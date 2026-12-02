@@ -171,7 +171,7 @@ jobs:
         env:
           PYTHONFAULTHANDLER: "1"
         run: |
-          python -X faulthandler -m pytest tests/test_negation_probe.py -q -rs 2>&1 | tee "$RUNNER_TEMP/test_negation_probe.out"
+          python -X faulthandler -m pytest tests/test_negation_probe.py -q -rs --lean-block 2>&1 | tee "$RUNNER_TEMP/test_negation_probe.out"
           if grep -Eq '[0-9]+ skipped' "$RUNNER_TEMP/test_negation_probe.out"; then
             echo "Lean tests in tests/test_negation_probe.py were skipped with TELPERION_LEAN_ENV set; every control must run here."
             exit 1
@@ -183,7 +183,7 @@ jobs:
         env:
           PYTHONFAULTHANDLER: "1"
         run: |
-          python -X faulthandler -m pytest tests/test_fingerprint.py -q -rs 2>&1 | tee "$RUNNER_TEMP/test_fingerprint.out"
+          python -X faulthandler -m pytest tests/test_fingerprint.py -q -rs --lean-block 2>&1 | tee "$RUNNER_TEMP/test_fingerprint.out"
           if grep -Eq '[0-9]+ skipped' "$RUNNER_TEMP/test_fingerprint.out"; then
             echo "Lean tests in tests/test_fingerprint.py were skipped with TELPERION_LEAN_ENV set; every control must run here."
             exit 1
@@ -195,7 +195,7 @@ jobs:
         env:
           PYTHONFAULTHANDLER: "1"
         run: |
-          python -X faulthandler -m pytest tests/test_lean_replay.py -q -rs 2>&1 | tee "$RUNNER_TEMP/test_lean_replay.out"
+          python -X faulthandler -m pytest tests/test_lean_replay.py -q -rs --lean-block 2>&1 | tee "$RUNNER_TEMP/test_lean_replay.out"
           if grep -Eq '[0-9]+ skipped' "$RUNNER_TEMP/test_lean_replay.out"; then
             echo "Lean tests in tests/test_lean_replay.py were skipped with TELPERION_LEAN_ENV set; every control must run here."
             exit 1
@@ -207,7 +207,7 @@ jobs:
         env:
           PYTHONFAULTHANDLER: "1"
         run: |
-          python -X faulthandler -m pytest tests/test_closure_audit_replay.py -q -rs 2>&1 | tee "$RUNNER_TEMP/test_closure_audit_replay.out"
+          python -X faulthandler -m pytest tests/test_closure_audit_replay.py -q -rs --lean-block 2>&1 | tee "$RUNNER_TEMP/test_closure_audit_replay.out"
           if grep -Eq '[0-9]+ skipped' "$RUNNER_TEMP/test_closure_audit_replay.out"; then
             echo "Lean tests in tests/test_closure_audit_replay.py were skipped with TELPERION_LEAN_ENV set; every control must run here."
             exit 1
@@ -219,7 +219,7 @@ jobs:
         env:
           PYTHONFAULTHANDLER: "1"
         run: |
-          python -X faulthandler -m pytest tests/test_statement_tie_lean.py -q -rs 2>&1 | tee "$RUNNER_TEMP/test_statement_tie_lean.out"
+          python -X faulthandler -m pytest tests/test_statement_tie_lean.py -q -rs --lean-block 2>&1 | tee "$RUNNER_TEMP/test_statement_tie_lean.out"
           if grep -Eq '[0-9]+ skipped' "$RUNNER_TEMP/test_statement_tie_lean.out"; then
             echo "Lean tests in tests/test_statement_tie_lean.py were skipped with TELPERION_LEAN_ENV set; every control must run here."
             exit 1

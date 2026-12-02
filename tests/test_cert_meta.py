@@ -3,6 +3,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # for the shared lean_env guard
 
@@ -228,6 +230,7 @@ def test_index_json_roundtrip_old_record_missing_proof_hash():
     assert idx.proof_regressions() == {}
 
 
+@pytest.mark.lean  # runs `lake env lean` in examples/log_combination/lean (cloned its packages, 2026-12-02)
 def test_measure_heartbeats_int_or_none():
     """measure_heartbeats returns an int > 0 or None gracefully (guarded on env)."""
     trivial = "theorem cert_meta_hb_probe : (1 : ℝ) + 1 = 2 := by norm_num"
