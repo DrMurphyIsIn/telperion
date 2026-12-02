@@ -79,6 +79,9 @@ class Row:
     V3prem: str = "-"       # V3[premises] (Not-form only): the false probe on the premises WITHOUT Q; gates
     K3: str = "-"           # the kernel record behind V3 = REFUTATION(kernel-checked): checker, exit status, hash
     V4p: str = "-"          # V4' (refutation only): each hypothesis alone has a witness; printed, never gating
+    emitter: str | None = None  # the emitter that wrote the file (REGISTRY key); None = vendored / no emitter. The
+                                # label derives the allowed V2 text for this emitter itself (§2g V-2): a row without
+                                # it gets only the strict rule (PASS[gateB]; NOT_APPLICABLE(no certificate) on [elab only])
 
 
 @dataclass(frozen=True)
@@ -142,7 +145,8 @@ def decide_shape(head: str, emitter: str | None, theorem: str | None = None, emi
     rows = es.refutation_rows(emitter)
     if rows and theorem is None:
         raise ValueError(f"decide_shape: {emitter} has registry rows by theorem name; the theorem name is required")
-    row = es.refutation_row(emitter, theorem) if rows else None
+    # §2g V-3 order: a prelude theorem is recognised by its own row first, whatever emitter wrote the file
+    row = (es.prelude_row(theorem) if theorem is not None else None) or (es.refutation_row(emitter, theorem) if rows else None)
     if emit_shape is not None and (row is None or row.value != es.REFUTATION_DATA_DEPENDENT):
         raise ValueError("decide_shape: emit metadata is read only for a DATA_DEPENDENT registry row")
     if row is None or row.value == es.REFUTATION_NEVER:
@@ -222,10 +226,13 @@ def derive_v9_prelude(theorem: str, declared: dict[str, str] | None = None, stat
     return table.get(theorem, "UNDECLARED")
 
 
-def derive_v2(emitter: str | None, gate_b: bool | None) -> str:
+def derive_v2(emitter: str | None, gate_b: bool | None, row: es.RefutationRow | None = None) -> str:
     """V2 from the registry (spec 1, 2b). emitter None = a vendored theorem with no certificate.
     KeyError for an emitter absent from the registry (never guessed). For a CERTIFICATE_SENSITIVE stance, Gate B
-    decides regardless of the control kind (bb B-3)."""
+    decides regardless of the control kind (bb B-3). §2g V-3: a PRELUDE registry row decides first: the library
+    theorem has no certificate whatever emitter wrote the file, so NOT_APPLICABLE(no certificate)."""
+    if row is not None and row.prelude:
+        return "NOT_APPLICABLE(no certificate)"
     if emitter is None:
         return "NOT_APPLICABLE(no certificate)"
     s = es.REGISTRY[emitter]
@@ -237,6 +244,26 @@ def derive_v2(emitter: str | None, gate_b: bool | None) -> str:
     if gate_b is None:
         return "OPEN[gateB not run]"
     return "PASS[gateB]" if gate_b else "VACUOUS[gateB]"
+
+
+def derive_v2_for(emitter: str | None, theorem: str | None, gate_b: bool | None) -> str:
+    """derive_v2 for one emitted theorem: looks up its registry row (a prelude row by name first, §2g V-3; else the
+    emitter's row) and hands it to derive_v2. KeyError for an unknown emitter."""
+    if emitter is not None:
+        es.REGISTRY[emitter]
+    row = es.prelude_row(theorem) if theorem is not None else None
+    if row is None and emitter is not None and theorem is not None:
+        row = es.refutation_row(emitter, theorem)
+    return derive_v2(emitter, gate_b, row=row)
+
+
+def _structural_v2(emitter: str | None) -> str | None:
+    """§2g V-2: the ONE NOT_APPLICABLE text a STRUCTURALLY_NONVACUOUS emitter may carry on a Not-form refutation,
+    computed by the battery from the registry stance; None for any other emitter or no emitter."""
+    if emitter is None or es.REGISTRY[emitter].stance != es.STRUCTURALLY_NONVACUOUS:
+        return None
+    v2 = derive_v2(emitter, None)
+    return v2 if v2.startswith("NOT_APPLICABLE(") else None       # never an OPEN[...] value
 
 
 _HEADER = re.compile(r"^(?:@\[[^\]]*\]\s*)*(?:private |protected |noncomputable )*(?:theorem|lemma)\s+(\S+)(.*?):=",
@@ -321,7 +348,8 @@ def label(r: Row) -> str:
         open_cols.append("V9=UNDECLARED")
     flags = [f"{c}={getattr(r, c)}" for c in ("V6", "V7") if getattr(r, c) != "-"]
     extra = (f" | V2={r.V2}" if r.V2.startswith("NOT_APPLICABLE") else "") + \
-        (f" | flags: {', '.join(flags)}" if flags else "")
+        (f" | flags: {', '.join(flags)}" if flags else "") + \
+        (f" | shape={r.shape}" if r.shape != ORDINARY else "")      # §2g P-3: "[elab; registry: data-dependent]"
     f_text = f" | F: {r.F}" if f == "unsearched" else ""
     if open_cols:
         return f"kernel-checked; open: {', '.join(open_cols)}{f_text} | {r.V9}{extra}"
@@ -338,23 +366,36 @@ def _label_refutation(r: Row) -> str:
     shape is [elab only] (no emitter: no Gate B, N-2/N-3); V3 = REFUTATION(kernel-checked) from the K3 record; on the
     Not-form also V3[premises] = PROBE_ONLY or N/A(no premises) (bb (a): every other value blocks); V4 =
     N/A(refutation); V9 declared. V3[probe], K3, V4' and the V6/V7 flags are printed, never gating. A DISCREPANCY
-    shape always blocks."""
+    shape always blocks.
+    §2g V-2: on the NOT-FORM only, an emitter whose registry stance is STRUCTURALLY_NONVACUOUS may instead carry
+    V2 = exactly the NOT_APPLICABLE text derive_v2 returns for r.emitter (computed here, never taken from the caller);
+    that reason is printed in full beside the label. The False-form stays strict at PASS[gateB].
+    §2g V-4: a DATA_DEPENDENT refutation without per-instance metadata stays open on
+    shape=unconfirmed(data-dependent, no metadata); its shape text is still printed."""
     open_cols = []
     if r.shape.startswith("DISCREPANCY"):
         open_cols.append(f"shape={r.shape}")
+    if r.shape.endswith(_DATA_DEPENDENT):
+        open_cols.append("shape=unconfirmed(data-dependent, no metadata)")
     f = _f_class(r.F)
     if f == "block":
         open_cols.append(f"F={r.F}")
     for c in ("V1", "V5", "V8"):
         if not getattr(r, c).startswith("PASS"):
             open_cols.append(f"{c}={getattr(r, c)}")
+    not_form = _form_of(r.shape) == NOT_FORM
     elab_only = _ELAB_ONLY in r.shape
-    v2_ok = r.V2 == ("NOT_APPLICABLE(no certificate)" if elab_only else "PASS[gateB]")
-    if not v2_ok:
+    if elab_only:
+        v2_allowed = {"NOT_APPLICABLE(no certificate)"}
+    else:
+        v2_allowed = {"PASS[gateB]"}
+        structural = _structural_v2(r.emitter) if not_form else None
+        if structural is not None:
+            v2_allowed.add(structural)
+    if r.V2 not in v2_allowed:
         open_cols.append(f"V2={r.V2}")
     if r.V3 != "REFUTATION(kernel-checked)":
         open_cols.append(f"V3={r.V3}")
-    not_form = _form_of(r.shape) == NOT_FORM
     if not_form and r.V3prem not in ("PROBE_ONLY", "N/A(no premises)"):
         open_cols.append(f"V3[premises]={r.V3prem}")
     if r.V4 != "N/A(refutation)":
@@ -370,6 +411,8 @@ def _label_refutation(r: Row) -> str:
         extra += f" | K3={r.K3}"
     if r.V4p != "-":
         extra += f" | V4'={r.V4p}"
+    if r.V2.startswith("NOT_APPLICABLE(") and f"V2={r.V2}" not in open_cols and not elab_only:
+        extra += f" | V2={r.V2}"                                   # §2g V-2: the structural reason, in full
     flags = [f"{c}={getattr(r, c)}" for c in ("V6", "V7") if getattr(r, c) != "-"]
     extra += f" | flags: {', '.join(flags)}" if flags else ""
     f_text = f" | F: {r.F}" if f == "unsearched" else ""

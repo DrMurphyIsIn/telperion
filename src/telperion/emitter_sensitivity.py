@@ -1528,6 +1528,15 @@ def refutation_row(emitter: str, theorem: str) -> RefutationRow | None:
     return top[0]
 
 
+def prelude_row(theorem: str) -> RefutationRow | None:
+    """The prelude row for a library theorem by NAME, whatever emitter wrote the file it appears in (spec §2g V-3).
+    Prelude names are fixed (no placeholders); a namespace prefix is allowed; the longest literal match wins."""
+    matches = [r for r in REFUTATION_REGISTRY if r.prelude and _name_pattern_regex(r.name_pattern).fullmatch(theorem)]
+    if not matches:
+        return None
+    return max(matches, key=lambda r: _literal_length(r.name_pattern))
+
+
 def data_dependent_keys() -> set[tuple[str, str]]:
     return {(r.emitter, r.name_pattern) for r in REFUTATION_REGISTRY if r.value == REFUTATION_DATA_DEPENDENT}
 

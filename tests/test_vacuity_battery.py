@@ -27,6 +27,7 @@ from telperion.vacuity_battery import (
     Row,
     decide_shape,
     derive_v2,
+    derive_v2_for,
     derive_v3,
     derive_v3_premises,
     derive_v4,
@@ -641,23 +642,148 @@ def test_limits_text_states_the_false_form_subset_limit():
     assert "false-form" in low and "proper subset" in low and "not-form" in low
 
 
+# ---------------------------------------------------------------- §2g: V2 for refutations, prelude V2, data-dependent labels
+
+STRUCTURAL = "BoxLocalizationEmitter"          # STRUCTURALLY_NONVACUOUS; writes the Not-form `hs1_PB`
+CERT_SENSITIVE = "InfeasibilityEmitter"        # CERTIFICATE_SENSITIVE; writes the False-form `{inst.lean_name}`
+STRUCT_V2 = f"NOT_APPLICABLE({es.REGISTRY[STRUCTURAL].reason})"
+
+
+def test_V3_derive_v2_prelude_row_decides_first():
+    """§2g V-3: a prelude theorem's V2 comes from its OWN registry row (NOT_APPLICABLE(no certificate)), whatever
+    emitter wrote the file; otherwise the emitter's stance decides, as before."""
+    prelude = es.refutation_row("WeilFormEnclosureEmitter", "weil_negative_refutes_rh")
+    assert prelude.prelude and es.REGISTRY["WeilFormEnclosureEmitter"].stance == es.CERTIFICATE_SENSITIVE
+    assert derive_v2("WeilFormEnclosureEmitter", True, row=prelude) == "NOT_APPLICABLE(no certificate)"
+    assert derive_v2("WeilFormEnclosureEmitter", True) == "PASS[gateB]"
+    assert derive_v2_for("WeilFormEnclosureEmitter", "weil_negative_refutes_rh", True) == "NOT_APPLICABLE(no certificate)"
+    assert derive_v2_for("InfeasibilityEmitter", "weil_negative_refutes_rh", True) == "NOT_APPLICABLE(no certificate)"
+    assert derive_v2_for(CERT_SENSITIVE, "inf_1", True) == "PASS[gateB]"
+    assert derive_v2_for(CERT_SENSITIVE, "inf_1", None) == "OPEN[gateB not run]"
+    assert derive_v2_for(STRUCTURAL, "hs1_PB", None) == STRUCT_V2
+    assert derive_v2_for(None, "vendored", None) == "NOT_APPLICABLE(no certificate)"
+    with pytest.raises(KeyError):
+        derive_v2_for("NoSuchEmitter", "t", True)
+
+
+def test_z_prelude_v2():
+    """A prelude theorem in a file written by a certificate-sensitive emitter: shape [elab only] and V2 from its own row."""
+    shape = decide_shape("Not", "WeilFormEnclosureEmitter", "weil_negative_refutes_rh")
+    v2 = derive_v2_for("WeilFormEnclosureEmitter", "weil_negative_refutes_rh", True)
+    out = label(Row("weil_negative_refutes_rh", **{**REF_NOT, "shape": shape, "V2": v2, "V3prem": "PROBE_ONLY"},
+                    emitter="WeilFormEnclosureEmitter"))
+    assert out.startswith("verified refutation | UNCONDITIONAL") and "[elab only]" in out
+    # the same prelude theorem inside a file written by ANOTHER emitter (V-3: "whatever emitter wrote the file")
+    assert decide_shape("Not", "InfeasibilityEmitter", "weil_negative_refutes_rh") == shape
+    out = label(Row("weil_negative_refutes_rh", **{**REF_NOT, "shape": shape, "V2": v2, "V3prem": "PROBE_ONLY"},
+                    emitter="InfeasibilityEmitter"))
+    assert out.startswith("verified refutation | UNCONDITIONAL")
+
+
+def test_z_notform_structural():
+    """§2g V-2: on the Not-form a STRUCTURALLY_NONVACUOUS emitter may have V2 = exactly derive_v2's NOT_APPLICABLE
+    text, printed in full beside the label; the False-form stays strict at PASS[gateB]."""
+    shape = decide_shape("Not", STRUCTURAL, "hs1_PB")
+    row = {**REF_NOT, "shape": shape, "V2": STRUCT_V2, "V3prem": "N/A(no premises)"}
+    out = label(Row("hs1_PB", **row, emitter=STRUCTURAL))
+    assert out.startswith("verified refutation | UNCONDITIONAL"), out
+    assert f"V2={STRUCT_V2}" in out                                            # the reason, in full
+    # the same V2 on a False-form theorem stays open on V2
+    out = label(Row("t", **{**REF, "V2": STRUCT_V2}, emitter=STRUCTURAL))
+    assert out.startswith("kernel-checked; open: V2=NOT_APPLICABLE("), out
+
+
+@pytest.mark.parametrize("v2", ["NOT_APPLICABLE(other text)", "NOT_APPLICABLE(no certificate)", STRUCT_V2 + " ",
+                                "NOT_APPLICABLE(" + es.REGISTRY[STRUCTURAL].reason.lower() + ")", "PASS[text]"])
+def test_P2_caller_supplied_not_applicable_text_does_not_pass(v2):
+    out = label(Row("hs1_PB", **{**REF_NOT, "shape": "refutation(Not-form)", "V2": v2, "V3prem": "N/A(no premises)"},
+                    emitter=STRUCTURAL))
+    assert out.startswith("kernel-checked; open: V2="), out
+
+
+def test_V2_structural_text_needs_the_structural_emitter():
+    """The allowed text is computed INSIDE the battery for the row's emitter: a certificate-sensitive emitter, or no
+    emitter at all, does not get the structural exception."""
+    row = {**REF_NOT, "shape": "refutation(Not-form)", "V2": STRUCT_V2, "V3prem": "N/A(no premises)"}
+    assert label(Row("t", **row, emitter=CERT_SENSITIVE)).startswith("kernel-checked; open: V2=")
+    assert label(Row("t", **row)).startswith("kernel-checked; open: V2=")
+    assert label(Row("t", **{**row, "V2": "PASS[gateB]"}, emitter=CERT_SENSITIVE)).startswith("verified refutation |")
+
+
+def test_V2_structural_exception_is_only_a_not_applicable_text(monkeypatch):
+    """A structural emitter whose derived V2 is OPEN[...] (declared_unwired) gets no exception: OPEN never passes."""
+    s = es.REGISTRY[STRUCTURAL]
+    unwired = es.SensitivityStance(s.stance, s.reason, s.checked_in,
+                                   es.NegControlStance(es.NEG_CONTROL_DECLARED_UNWIRED, "test"))
+    monkeypatch.setitem(es.REGISTRY, STRUCTURAL, unwired)
+    assert derive_v2(STRUCTURAL, None) == "OPEN[declared_unwired]"
+    row = {**REF_NOT, "shape": "refutation(Not-form)", "V3prem": "N/A(no premises)"}
+    for v2 in ("OPEN[declared_unwired]", STRUCT_V2):
+        assert label(Row("t", **{**row, "V2": v2}, emitter=STRUCTURAL)).startswith("kernel-checked; open: V2=")
+
+
+def test_z_datadep_nometa():
+    """§2g V-4: a data-dependent refutation without per-instance metadata stays open on shape; with metadata the
+    cross-check decides as for an ALWAYS row."""
+    shape = decide_shape("Not", "PreorderingMultiplierEmitter", "pm_7")
+    assert shape == "refutation(Not-form)[elab; registry: data-dependent]"
+    out = label(Row("pm_7", **{**REF_NOT, "shape": shape, "V2": "PASS[gateB]"}, emitter="PreorderingMultiplierEmitter"))
+    assert out.startswith("kernel-checked; open: shape=unconfirmed(data-dependent, no metadata)"), out
+    assert "shape=refutation(Not-form)[elab; registry: data-dependent]" in out
+    shape = decide_shape("Not", "PreorderingMultiplierEmitter", "pm_7", emit_shape="Not-form")
+    assert shape == "refutation(Not-form)"
+    out = label(Row("pm_7", **{**REF_NOT, "shape": shape, "V2": "PASS[gateB]"}, emitter="PreorderingMultiplierEmitter"))
+    assert out.startswith("verified refutation | UNCONDITIONAL"), out
+
+
+def test_z_datadep_ordinary():
+    """§2g P-3: an ordinary head on a DATA_DEPENDENT kind without metadata gets the ordinary label with the suffix."""
+    shape = decide_shape("LE.le", "PreorderingMultiplierEmitter", "pm_7")
+    assert shape == "ordinary[elab; registry: data-dependent]"
+    out = label(Row("pm_7", **{**FULL, "shape": shape}, emitter="PreorderingMultiplierEmitter"))
+    assert out == "verified, non-vacuous | UNCONDITIONAL | shape=ordinary[elab; registry: data-dependent]"
+    out = label(Row("pm_7", **{**FULL, "shape": shape, "V3": "VACUOUS"}, emitter="PreorderingMultiplierEmitter"))
+    assert out.startswith("kernel-checked; open: V3=VACUOUS") and "[elab; registry: data-dependent]" in out
+
+
+def test_z_finitedecide():
+    """FiniteDecide is data-dependent AND structural: without metadata the Not-form instance stays open on shape;
+    with metadata "Not-form" V-2 decides (V2 = derive_v2's exact text) and it reaches the label with the reason in
+    full; a caller-supplied NOT_APPLICABLE(other text) stays open."""
+    fd_v2 = derive_v2_for("FiniteDecideEmitter", "fd_1", None)
+    assert fd_v2 == f"NOT_APPLICABLE({es.REGISTRY['FiniteDecideEmitter'].reason})"
+    nometa = decide_shape("Not", "FiniteDecideEmitter", "fd_1")
+    base = {**REF_NOT, "V2": fd_v2, "V3prem": "N/A(no premises)"}
+    out = label(Row("fd_1", **{**base, "shape": nometa}, emitter="FiniteDecideEmitter"))
+    assert out.startswith("kernel-checked; open: shape=unconfirmed(data-dependent, no metadata)"), out
+    meta = decide_shape("Not", "FiniteDecideEmitter", "fd_1", emit_shape="Not-form")
+    out = label(Row("fd_1", **{**base, "shape": meta}, emitter="FiniteDecideEmitter"))
+    assert out.startswith("verified refutation | UNCONDITIONAL") and f"V2={fd_v2}" in out, out
+    out = label(Row("fd_1", **{**base, "shape": meta, "V2": "NOT_APPLICABLE(decided by decide)"},
+                    emitter="FiniteDecideEmitter"))
+    assert out.startswith("kernel-checked; open: V2=NOT_APPLICABLE(decided by decide)"), out
+
+
 # ---------------------------------------------------------------- the truth table (R6) with an independent restatement
 
+DD = "[elab; registry: data-dependent]"
 VALUES = {
-    "F": [F_OK, "REFUTED(evaluated)", F_UNSEARCHED, "NOT_RUN"],
+    "emitter": [None, CERT_SENSITIVE, STRUCTURAL],
+    "F": [F_OK, "REFUTED(evaluated)", F_UNSEARCHED],
     "V1": ["PASS[elab]", "VACUOUS[text]"],
-    "V2": ["PASS[gateB]", "OPEN[declared_unwired]", "NOT_APPLICABLE(x)", "NOT_APPLICABLE(no certificate)"],
-    "V3": ["PROBE_ONLY", "VACUOUS", "NOT_RUN", "REFUTATION(kernel-checked)", "OPEN(no kernel record)"],
-    "V3prem": ["-", "PROBE_ONLY", "N/A(no premises)", "VACUOUS", "NOT_RUN"],
-    "V4": ["WITNESSED", "PROBE_ONLY", "N/A(no hypotheses)", "N/A(refutation)"],
+    "V2": ["PASS[gateB]", "OPEN[declared_unwired]", "NOT_APPLICABLE(x)", "NOT_APPLICABLE(no certificate)", STRUCT_V2],
+    "V3": ["PROBE_ONLY", "NOT_RUN", "REFUTATION(kernel-checked)", "OPEN(no kernel record)"],
+    "V3prem": ["-", "PROBE_ONLY", "N/A(no premises)", "NOT_RUN"],
+    "V4": ["WITNESSED", "N/A(no hypotheses)", "N/A(refutation)"],
     "V5": ["PASS[elab]", "UNCHECKED[text]"],
     "V8": ["PASS[elab]", "VACUOUS[text]"],
     "V9": ["UNCONDITIONAL", "CONDITIONAL(GRH)", "UNDECLARED"],
-    "shape": ["ordinary", "refutation(False-form)", "refutation(Not-form)", "refutation(False-form)[elab only]",
-              "refutation(Not-form)[elab only]", "DISCREPANCY(elab=refutation(False-form), registry=NEVER)"],
+    "shape": ["ordinary", "ordinary" + DD, "refutation(False-form)", "refutation(Not-form)",
+              "refutation(False-form)[elab only]", "refutation(Not-form)[elab only]", "refutation(Not-form)" + DD,
+              "DISCREPANCY(elab=refutation(False-form), registry=NEVER)"],
 }
 
-# The restatement is a DECISION TABLE of allowed values per column and shape family (spec §2d-2f, R1), written
+# The restatement is a DECISION TABLE of allowed values per column and shape family (spec §2d-2g, R1), written
 # independently of the module's predicates: a row is open iff some column holds a value outside its allowed set.
 _ALLOWED_COMMON = {
     "F": {F_OK, F_UNSEARCHED},
@@ -665,7 +791,7 @@ _ALLOWED_COMMON = {
     "V9": {"UNCONDITIONAL", "CONDITIONAL(GRH)"},
 }
 _ALLOWED_ORDINARY = {
-    "V2": {"PASS[gateB]", "NOT_APPLICABLE(x)", "NOT_APPLICABLE(no certificate)"},
+    "V2": {"PASS[gateB]", "NOT_APPLICABLE(x)", "NOT_APPLICABLE(no certificate)", STRUCT_V2},
     "V3": {"PROBE_ONLY"},
     "V4": {"WITNESSED", "N/A(no hypotheses)"},
     "V3prem": set(VALUES["V3prem"]),                 # not a column of an ordinary row
@@ -681,9 +807,13 @@ def _expected(r: dict) -> str:
     shape = r["shape"]
     if shape.startswith("DISCREPANCY"):
         return "OPEN"
+    if shape.startswith("refutation") and shape.endswith(DD):
+        return "OPEN"                                 # V-4: data-dependent, no metadata: open on shape
     allowed = dict(_ALLOWED_COMMON)
     if shape.startswith("refutation"):
         allowed.update(_ALLOWED_REFUTATION_ELAB_ONLY if "[elab only]" in shape else _ALLOWED_REFUTATION_EMITTER)
+        if "(Not-form)" in shape and "[elab only]" not in shape and r["emitter"] == STRUCTURAL:
+            allowed["V2"] = {"PASS[gateB]", STRUCT_V2}   # V-2: the structural exception, Not-form only
         allowed["V3prem"] = _NOT_FORM_PREMISES if "(Not-form)" in shape else set(VALUES["V3prem"])
     else:
         allowed.update(_ALLOWED_ORDINARY)
@@ -709,6 +839,7 @@ def test_label_truth_table():
     cols = list(VALUES)
     n = 0
     seen = set()
+    structural_hits = 0
     for combo in itertools.product(*(VALUES[c] for c in cols)):
         r = dict(zip(cols, combo))
         out = label(Row("t", V6="-", V7="-", **r))
@@ -720,10 +851,16 @@ def test_label_truth_table():
         if exp in ("REFUTATION_CONDITIONAL", "CONDITIONAL") and r["F"] == F_UNSEARCHED:
             assert out.startswith(_PREFIX[exp] + " | F: UNSEARCHED(no Testable instance)"), (r, out)
         if exp not in ("FALSE", "OPEN"):
-            assert "NOT_RUN" not in out and "VACUOUS" not in out and "OPEN" not in out, (r, out)
+            assert "NOT_RUN" not in out and "VACUOUS" not in out and "OPEN[" not in out and "OPEN(" not in out, (r, out)
+            if r["V2"] == STRUCT_V2:
+                assert f"V2={STRUCT_V2}" in out, (r, out)          # V-2: the reason printed in full
+                structural_hits += 1
+            if r["shape"].endswith(DD):
+                assert r["shape"] in out, (r, out)                 # P-3: the suffix is printed
         n += 1
-    assert n == 4 * 2 * 4 * 5 * 5 * 4 * 2 * 2 * 3 * 6
+    assert n == 3 * 3 * 2 * 5 * 4 * 4 * 3 * 2 * 2 * 3 * 8
     assert seen == set(_PREFIX)
+    assert structural_hits > 0                                     # the structural exception was exercised
 
 
 # Hand-written boundary rows (bb N-4): each is one clause of the label rule, stated as a full row.
@@ -748,6 +885,11 @@ BOUNDARY = [
     ({**REF_NOT, "shape": "refutation(Not-form)[elab only]", "V2": "NOT_APPLICABLE(no certificate)",
       "V3prem": "N/A(no premises)"},
      "verified refutation | UNCONDITIONAL | shape=refutation(Not-form)[elab only] | V3[premises]=N/A(no premises)"),
+    ({**REF_NOT, "V2": STRUCT_V2, "V3prem": "N/A(no premises)", "emitter": STRUCTURAL},        # §2g V-2
+     f"verified refutation | UNCONDITIONAL | shape=refutation(Not-form) | V3[premises]=N/A(no premises) | V2={STRUCT_V2}"),
+    ({**REF_NOT, "shape": "refutation(Not-form)" + DD, "emitter": CERT_SENSITIVE},                # §2g V-4
+     "kernel-checked; open: shape=unconfirmed(data-dependent, no metadata) | UNCONDITIONAL"
+     " | shape=refutation(Not-form)[elab; registry: data-dependent] | V3[premises]=PROBE_ONLY"),
     ({**REF, "shape": "refutation(False-form)[elab only]", "V2": "NOT_APPLICABLE(no certificate)", "F": F_UNSEARCHED},
      "verified refutation | F: UNSEARCHED(no Testable instance) | UNCONDITIONAL | shape=refutation(False-form)[elab only]"
      " | V3[probe]=PROBE_ONLY"),
