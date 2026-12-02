@@ -212,6 +212,7 @@ def test_leading_width():
 #  unchanged -- this exercises the "input does not verify -> no-op" branch.)   #
 # --------------------------------------------------------------------------- #
 
+@pytest.mark.lean  # runs `lake env lean` in a tmp dir with no lean-toolchain (elan default resolved; 2026-12-02)
 @pytest.mark.skipif(not _HAVE_LAKE, reason="needs the lake toolchain to run the verifier")
 def test_simplify_returns_input_unchanged_when_not_verifiable(tmp_path):
     # Content that does NOT verify (an unknown identifier) must be a strict no-op:

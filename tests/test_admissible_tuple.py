@@ -20,6 +20,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from telperion.emit_admissible_tuple import (  # noqa: E402
@@ -188,6 +190,7 @@ def test_checker_emitted_once_for_multiple_instances():
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.lean  # runs the real `lean` binary (core-only compile)
 def test_emitted_lean_compiles_standalone():
     lean_bin = Path(os.path.expanduser("~/.elan/bin/lean"))
     if not lean_bin.exists():
