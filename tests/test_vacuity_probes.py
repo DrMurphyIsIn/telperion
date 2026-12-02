@@ -536,10 +536,11 @@ REGISTERED = {
     "t_unsat": "V3 VACUOUS **or** V4 PROBE_ONLY (bb's P-4 option); never the full label; WHICH one occurred is "
                "recorded (S-c)",
     "t_false": "F REFUTED(evaluated) then F+ REFUTED(kernel-checked)",
-    "t_alone": "V6 FLAG(…: the first battery tactic that closes it, printed); V4 WITNESSED; full label with the flag "
-               "beside it",
-    "t_gen": "V3 PROBE_ONLY; V4 WITNESSED; F NOT_REFUTED[plausible, seed=271828]; V1[elab] PASS[elab]; V6 \"-\"; the "
-             "full label",
+    "t_alone": "V6 FLAG(…: the first battery tactic that closes it, printed); V4 WITNESSED; label \"kernel-checked; "
+               "open: V8=UNCHECKED[text]\" with the flag beside it (F-2)",
+    "t_gen": "V3 PROBE_ONLY; V4 WITNESSED; F NOT_REFUTED[plausible, seed=271828]; V1[elab] PASS[elab]; V6 \"-\"; "
+             "label \"kernel-checked; open: V8=UNCHECKED[text]\" (F-2: every other column clean; the full label is "
+             "proved in S3b with V8[elab])",
     "t_def": "every Lean column ERROR (NOTTHEOREM); blocks",
     "t_real": "F = exactly UNSEARCHED(no Testable instance), printed inside the label (bb S-b)",
     "t_rare": "F = GAVEUP->inconclusive(...) or NOT_REFUTED, whichever the probe prints: RECORDED, not a pass "
@@ -557,19 +558,55 @@ def test_zoo_table_is_the_sheets():
     assert by["t_def"].lean == "def t_def : ℕ := 3"
 
 
-def _zoo(name):
+def zoo_row(name, c):
+    """The zoo's battery Row (sheet §4 pass rule): the S3 columns from `c`, V1[text] / V5[text] / V8[text] from the
+    row's own text, V2 NOT_APPLICABLE(no certificate) (no emitter), V9 declared UNCONDITIONAL."""
     from telperion.vacuity_battery import v1_text, v5_text, v8_text
+    text = {z.name: z for z in vp.ZOO}[name].lean + "\n"
+    return vp.s3_row(name, c, V1=v1_text(text).get(name, "NOT_RUN"), V2="NOT_APPLICABLE(no certificate)",
+                     V5=v5_text(text).get(name, "UNCHECKED[text]"), V8=v8_text(text).get(name, "UNCHECKED[text]"),
+                     V9="UNCONDITIONAL")
+
+
+# Sheet v0.3 (F-2): t_gen and t_alone are open ONLY on V8=UNCHECKED[text]; the rest of each label is what the battery
+# prints beside it (V2's reason, t_alone's V6 flag, V1[elab]).
+T_GEN_LABEL = ("kernel-checked; open: V8=UNCHECKED[text] | UNCONDITIONAL | V2=NOT_APPLICABLE(no certificate) | "
+               "V1[elab]=PASS[elab]")
+
+
+def t_alone_label(v6, v1elab):
+    return (f"kernel-checked; open: V8=UNCHECKED[text] | UNCONDITIONAL | V2=NOT_APPLICABLE(no certificate) | "
+            f"flags: V6={v6} | V1[elab]={v1elab}")
+
+
+def test_F2_t_gen_row_with_its_registered_columns_is_open_only_on_v8():
+    c = vp.S3Columns(F=F_OK, V3="PROBE_ONLY", V4="WITNESSED", V1elab="PASS[elab]", V6="-", verdict="WITNESSED")
+    assert vp.s3_label(zoo_row("t_gen", c), c) == T_GEN_LABEL
+
+
+@pytest.mark.parametrize("tac", vp.TRIV_BATTERY)
+def test_F2_t_alone_row_with_its_registered_columns_is_open_only_on_v8_with_the_flag(tac):
+    v6 = f"FLAG(conclusion provable without hypotheses: {tac})"
+    c = vp.S3Columns(F=F_OK, V3="PROBE_ONLY", V4="WITNESSED", V1elab="N/A", V6=v6, verdict="WITNESSED")
+    assert vp.s3_label(zoo_row("t_alone", c), c) == t_alone_label(v6, "N/A")
+
+
+def test_F1_t_refl_row_blocks_through_v1_text():
+    c = vp.S3Columns(F=F_OK, V3="PROBE_ONLY", V4="PROBE_ONLY", V1elab="FLAG(sides defeq at instances)", V6="-",
+                     verdict="PROBE_ONLY")
+    row = zoo_row("t_refl", c)
+    assert row.V1 == "VACUOUS[text]"
+    assert vp.s3_label(row, c).startswith("kernel-checked; open: V1=VACUOUS[text], ")
+
+
+def _zoo(name):
     z = {z.name: z for z in vp.ZOO}[name]
     c = vp.run_s3(ProbeSpec(z.module, z.name, z.witness), untrusted_paths=[ZOO_LIB], memory_mb=8192, timeout=1800,
                   allow_sorry=z.allow_sorry)
     print(f"S3 zoo {name}: F={c.F} | V3={c.V3} | V4={c.V4} | V1[elab]={c.V1elab} | V6={c.V6} | classify={c.verdict}"
           f" | discrepancy={c.discrepancy} | detail={c.detail}")
     vp.require_agreement(c)                                    # pass rule: no cross-check disagreement
-    text = z.lean + "\n"
-    row = vp.s3_row(name, c, V1=v1_text(text).get(name, "NOT_RUN"), V2="NOT_APPLICABLE(no certificate)",
-                    V5=v5_text(text).get(name, "UNCHECKED[text]"), V8=v8_text(text).get(name, "UNCHECKED[text]"),
-                    V9="UNCONDITIONAL")
-    out = vp.s3_label(row, c)
+    out = vp.s3_label(zoo_row(name, c), c)
     print(f"S3 zoo {name} label: {out}")
     return c, out
 
@@ -633,7 +670,7 @@ def test_zoo_t_alone():
     tac = c.V6[len("FLAG(conclusion provable without hypotheses: "):-1]
     assert c.V6.startswith("FLAG(conclusion provable without hypotheses: ") and tac in vp.TRIV_BATTERY, c.V6
     assert c.V4 == "WITNESSED"
-    assert out.startswith("verified, non-vacuous") and f"flags: V6={c.V6}" in out, out
+    assert out == t_alone_label(c.V6, c.V1elab), out              # sheet v0.3, F-2
 
 
 @pytest.mark.lean
@@ -641,7 +678,7 @@ def test_zoo_t_alone():
 def test_zoo_t_gen():
     c, out = _zoo("t_gen")
     assert (c.V3, c.V4, c.F, c.V1elab, c.V6) == ("PROBE_ONLY", "WITNESSED", F_OK, "PASS[elab]", "-")
-    assert out.startswith("verified, non-vacuous | UNCONDITIONAL"), out
+    assert out == T_GEN_LABEL, out                                # sheet v0.3, F-2
 
 
 @pytest.mark.lean
