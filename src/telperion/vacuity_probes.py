@@ -19,6 +19,10 @@ S3 SECTIONS (each prints exactly one result line; the sheet's §2b-2d):
   - FPLUS (only after ``NEGATION FAILURE``): instantiate the statement at the counterexample (data binders by name;
     Prop binders and then the negated conclusion by ``first | decide | norm_num``), and kernel-check the closed proof
     of ``¬ <statement>`` synchronously. ``PROVED axioms=[...]`` / ``FAILED`` / ``INCOMPLETE`` / TIMEOUT / RUNTIME.
+    The statement is the statement as the probe reads it (its head-unfolded type, ``unfoldHeads``), not the declared
+    type as written; the two are definitionally equal (bb N-4). Binders are matched to plausible's entries by NAME,
+    so a shadowed or macro-scoped binder name gives a wrong or missing value, which ends as "kernel check failed"
+    (safe: REFUTED still outranks; bb N-3).
   - ELAB: the conclusion of the non-reducing telescope (the probe's statement); with head Eq / Iff / HEq, its sides
     compared by ``withTransparency .instances (isDefEq l r)``. ``FLAG`` (defeq, mentions a telescope variable),
     ``CLOSED`` (defeq, closed), ``PASS``, ``NA head=<name>``.
@@ -473,7 +477,9 @@ def _v6(line: tuple[str, str]) -> str:
         bad = probe._axiom_problem("triv", axioms)
         if bad is None:
             return f"FLAG(conclusion provable without hypotheses: {TRIV_BATTERY[int(i)]})"
-        return f"N/A(battery did not run: {bad[:200]})"
+        return f"N/A(battery inconclusive: {bad[:200]})"
+    if st in ("TIMEOUT", "RUNTIME"):                 # bb N-1: it ran, out of budget; not "did not run"
+        return f"N/A(battery inconclusive: {st} {rest[:200]})"
     return f"N/A(battery did not run: {st} {rest[:200]})"
 
 
@@ -541,17 +547,19 @@ def columns_from_replay(r: lean_replay.ReplayResult, spec: ProbeSpec) -> S3Colum
 
 def run_s3(spec: ProbeSpec, project=None, wrapper: list[str] | None = None, timeout: int = 1800, *,
            untrusted_paths=(), trusted_env=None, manifest=None, elan_home=None,
-           memory_mb: int | None = lean_replay.DEFAULT_MEMORY_MB) -> S3Columns:
+           memory_mb: int | None = lean_replay.DEFAULT_MEMORY_MB, allow_sorry: bool = False) -> S3Columns:
     """ONE replay of `spec.module` running the S3 callback (`render_callback`), as negation_probe.run_probe runs
     the probe's; see the module docstring. Applied by the caller to the rows the battery labels (the cited theorems
-    of the emitter's theorem list), never to interior computation lemmas."""
+    of the emitter's theorem list), never to interior computation lemmas. `allow_sorry` (bb G-1) is passed to the
+    replay: by default a target that uses sorryAx is refused there, and every Lean column is ERROR (on a real row a
+    sorry is its own stop); only a planted zoo row (t_false) sets it."""
     try:
         callback = render_callback(spec.theorem, spec.witness)
     except ValueError as exc:
         return _all_error(str(exc))
     r = lean_replay.run_replay(spec.module, callback, project=project, untrusted_paths=untrusted_paths,
                                trusted_imports=spec.imports, trusted_env=trusted_env, manifest=manifest,
-                               elan_home=elan_home, wrapper=wrapper, timeout=timeout, allow_sorry=True,
+                               elan_home=elan_home, wrapper=wrapper, timeout=timeout, allow_sorry=allow_sorry,
                                memory_mb=memory_mb)
     return columns_from_replay(r, spec)
 
@@ -577,6 +585,7 @@ class ZooRow(NamedTuple):
     name: str
     lean: str
     witness: str | None = None
+    allow_sorry: bool = False         # bb G-1: only the planted t_false carries a sorry
 
     @property
     def module(self) -> str:
@@ -589,7 +598,7 @@ ZOO = (
     ZooRow("t_closed", "theorem t_closed : (2 : ℕ) + 2 = 4 := rfl"),
     ZooRow("t_contra", "theorem t_contra (x : ℤ) (h1 : x < 0) (h2 : 0 < x) : x = 7 := by omega"),
     ZooRow("t_unsat", "theorem t_unsat (x : ℝ) (h : x * x < 0) : x = 1 := by nlinarith [mul_self_nonneg x]"),
-    ZooRow("t_false", "theorem t_false : ∀ n : ℕ, n < 5 := sorry"),
+    ZooRow("t_false", "theorem t_false : ∀ n : ℕ, n < 5 := sorry", allow_sorry=True),
     ZooRow("t_alone", "theorem t_alone (x : ℕ) (h : 3 < x) : 0 ≤ x := Nat.zero_le x", "⟨4, by norm_num, trivial⟩"),
     ZooRow("t_gen", "theorem t_gen (x : ℕ) (h : 3 < x) : 4 ≤ x := h", "⟨4, by norm_num, trivial⟩"),
     ZooRow("t_def", "def t_def : ℕ := 3"),

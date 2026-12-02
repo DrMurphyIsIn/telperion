@@ -385,15 +385,21 @@ def test_v6_other_values(ln, want):
     assert cols(lines(triv=ln)).V6 == want
 
 
-@pytest.mark.parametrize("ln", ["TRIV FAILED could not build the goal", "TRIV TIMEOUT t", "TRIV RUNTIME r"])
-def test_v6_a_battery_that_did_not_run_says_so(ln):
+def test_v6_a_battery_that_did_not_run_says_so():
+    v6 = cols(lines(triv="TRIV FAILED could not build the goal")).V6
+    assert v6 == "N/A(battery did not run: FAILED could not build the goal)"
+
+
+@pytest.mark.parametrize("ln", ["TRIV TIMEOUT t", "TRIV RUNTIME r"])
+def test_N1_v6_a_battery_out_of_budget_is_inconclusive(ln):
+    """bb N-1: a battery that ran out of budget did run; it is inconclusive, not "did not run"."""
     v6 = cols(lines(triv=ln)).V6
-    assert v6.startswith("N/A(battery did not run: ") and "VACUOUS" not in v6
+    assert v6 == f"N/A(battery inconclusive: {ln[len('TRIV '):]})" and "did not run" not in v6
 
 
 def test_v6_flag_with_unclean_axioms_is_not_a_flag():
     v6 = cols(lines(triv="TRIV FLAG 2 axioms=[sorryAx]")).V6
-    assert v6.startswith("N/A(battery did not run: ")
+    assert v6.startswith("N/A(battery inconclusive: ") and not v6.startswith("FLAG")
 
 
 @pytest.mark.parametrize("bad", ["TRIV FLAG 8 axioms=[]", "TRIV FLAG x axioms=[]", "TRIV NA other", "TRIV MAYBE",
@@ -478,8 +484,37 @@ def test_run_s3_is_one_replay_of_the_s3_callback(monkeypatch):
     c = vp.run_s3(ProbeSpec("M", "Foo.t", "⟨4, by norm_num, trivial⟩"), memory_mb=8192, timeout=1800)
     assert len(seen) == 1
     assert seen[0][1] == vp.render_callback("Foo.t", "⟨4, by norm_num, trivial⟩")
-    assert seen[0][2]["allow_sorry"] is True and seen[0][2]["memory_mb"] == 8192
+    assert seen[0][2]["allow_sorry"] is False and seen[0][2]["memory_mb"] == 8192    # G-1: the default
     assert c.V4 == "WITNESSED"
+
+
+@pytest.mark.parametrize("flag", [False, True])
+def test_G1_allow_sorry_is_a_parameter_passed_to_the_replay(monkeypatch, flag):
+    seen = []
+    monkeypatch.setattr(vp.lean_replay, "run_replay",
+                        lambda module, callback, **kw: seen.append(kw["allow_sorry"]) or ReplayResult("OK", "", lines()))
+    vp.run_s3(ProbeSpec("M", "t"), allow_sorry=flag)
+    assert seen == [flag]
+
+
+def test_G1_a_sorry_module_without_the_flag_is_error_in_every_lean_column(monkeypatch):
+    """bb G-1: on a real row a sorry is its own stop. The replay refuses a target that uses sorryAx unless
+    allow_sorry (lean_replay: REPLAY FAILED ... uses sorryAx), and every Lean column is then ERROR."""
+    def fake(module, callback, **kw):
+        if kw["allow_sorry"]:
+            return ReplayResult("OK", "modules=[M] constants=1 declared=[] axioms=[sorryAx]",
+                                lines(neg="NEGATION FAILURE n := 5", fplus="FPLUS PROVED axioms=[]"))
+        return ReplayResult("FAILED", "the target module uses sorryAx (axioms=[sorryAx])")
+
+    monkeypatch.setattr(vp.lean_replay, "run_replay", fake)
+    c = vp.run_s3(ProbeSpec("S3Zoo_t_false", "t_false"))
+    assert (c.F, c.V3, c.V4, c.V1elab, c.V6) == ("ERROR",) * 5 and "sorryAx" in c.detail
+    assert c.verdict == "ERROR" and c.discrepancy is None
+    assert vp.run_s3(ProbeSpec("S3Zoo_t_false", "t_false"), allow_sorry=True).F == "REFUTED(kernel-checked)"
+
+
+def test_G1_only_the_zoos_t_false_allows_sorry():
+    assert [z.name for z in vp.ZOO if z.allow_sorry] == ["t_false"]
 
 
 def test_run_s3_refuses_a_bad_name_without_a_replay(monkeypatch):
@@ -525,7 +560,8 @@ def test_zoo_table_is_the_sheets():
 def _zoo(name):
     from telperion.vacuity_battery import v1_text, v5_text, v8_text
     z = {z.name: z for z in vp.ZOO}[name]
-    c = vp.run_s3(ProbeSpec(z.module, z.name, z.witness), untrusted_paths=[ZOO_LIB], memory_mb=8192, timeout=1800)
+    c = vp.run_s3(ProbeSpec(z.module, z.name, z.witness), untrusted_paths=[ZOO_LIB], memory_mb=8192, timeout=1800,
+                  allow_sorry=z.allow_sorry)
     print(f"S3 zoo {name}: F={c.F} | V3={c.V3} | V4={c.V4} | V1[elab]={c.V1elab} | V6={c.V6} | classify={c.verdict}"
           f" | discrepancy={c.discrepancy} | detail={c.detail}")
     vp.require_agreement(c)                                    # pass rule: no cross-check disagreement
