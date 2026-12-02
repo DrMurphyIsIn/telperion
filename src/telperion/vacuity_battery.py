@@ -1,4 +1,4 @@
-"""Vacuity battery, S2: the Python side of VACUITY_SPEC v0.3.
+"""Vacuity battery, S2: the Python side of VACUITY_SPEC v0.4 (bb's S2 review B-1..B-4 applied).
 
 One row per theorem, one result per column. This module computes the columns that need no Lean:
   V1 reflexive conclusion (the EXISTING text audit: nonvacuity._iter_theorem_statements/_is_reflexive; the report
@@ -6,12 +6,14 @@ One row per theorem, one result per column. This module computes the columns tha
   V2 certificate-insensitivity, DERIVED from the emitter registry (emitter_sensitivity.REGISTRY) and the
      per-instance Gate B result (assert_certificate_sensitive), never a parallel table,
   V5 empty domain and V8 stubbed definition (text checks, deliberately conservative: anything they cannot settle
-     is UNCHECKED, never PASS),
+     is UNCHECKED, never PASS; V5[text] PASSes only a statement with no bounded or finite binder at all, and V8[text]
+     is VACUOUS or UNCHECKED only),
 and the LABEL (rule R1). Columns F (refuted), V3 (contradictory hypotheses), V4 (witness), V6 and V7 (flags) come
 from the Lean-side probes (S3, checks/negation_probe); here they are inputs, and NOT_RUN blocks the label.
 
 Vocabulary follows the probe: VACUOUS, REFUTED, WITNESSED, PROBE_ONLY, inconclusive; one-sided results keep
-one-sided names (R3). A waiver is an ALLOW line, and it never counts as a witness (R4).
+one-sided names (R3). A waiver is an ALLOW line, and it never counts as a witness (R4). Every value computed here
+carries its method in brackets ([text], [gateB]); the Lean side supplies [elab]. F's clean value is NOT_REFUTED.
 """
 from __future__ import annotations
 
@@ -39,10 +41,10 @@ class Row:
     V2: str = "OPEN"
     V3: str = "NOT_RUN"
     V4: str = "NOT_RUN"
-    V5: str = "UNCHECKED"
+    V5: str = "UNCHECKED[text]"
     V6: str = "-"
     V7: str = "-"
-    V8: str = "UNCHECKED"
+    V8: str = "UNCHECKED[text]"
     V9: str = "UNDECLARED"
 
 
@@ -50,30 +52,34 @@ class Row:
 
 def v1_text(text: str) -> dict[str, str]:
     """V1[text]: the existing per-theorem reflexivity audit (audit.py's pass)."""
-    return {name: ("VACUOUS" if _is_reflexive(stmt) else "PASS") for name, stmt in _iter_theorem_statements(text)}
+    return {name: ("VACUOUS[text]" if _is_reflexive(stmt) else "PASS[text]")
+            for name, stmt in _iter_theorem_statements(text)}
 
 
 def derive_v2(emitter: str | None, gate_b: bool | None) -> str:
     """V2 from the registry (spec 1, 2b). emitter None = a vendored theorem with no certificate.
-    KeyError for an emitter absent from the registry (never guessed)."""
+    KeyError for an emitter absent from the registry (never guessed). For a CERTIFICATE_SENSITIVE stance, Gate B
+    decides regardless of the control kind (bb B-3)."""
     if emitter is None:
         return "NOT_APPLICABLE(no certificate)"
     s = es.REGISTRY[emitter]
     kind = s.neg_control.kind if s.neg_control else None
     if kind == es.NEG_CONTROL_DECLARED_UNWIRED:
-        return "OPEN"
-    if s.stance == es.STRUCTURALLY_NONVACUOUS or kind == es.NEG_CONTROL_NOT_APPLICABLE:
+        return "OPEN[declared_unwired]"
+    if s.stance == es.STRUCTURALLY_NONVACUOUS:
         return f"NOT_APPLICABLE({s.reason})"
     if gate_b is None:
-        return "OPEN"
-    return "PASS" if gate_b else "VACUOUS"
+        return "OPEN[gateB not run]"
+    return "PASS[gateB]" if gate_b else "VACUOUS[gateB]"
 
 
 _HEADER = re.compile(r"^(?:@\[[^\]]*\]\s*)*(?:private |protected |noncomputable )*(?:theorem|lemma)\s+(\S+)(.*?):=",
                      re.M | re.S)
 _EMPTY = re.compile(r"\bFin\s+0\b|\bFinset\.range\s+0\b|∈\s*\(?∅|\bEmpty\b")
-_BOUNDED = re.compile(r"[∀∃]\s*[^,]*?\s∈\s|\bFin\s+[a-zA-Z_]|\bFinset\.range\s+[a-zA-Z_(]")
-_STUB = re.compile(r"^(?:noncomputable )?def\s+(\S+)[^:=]*:\s*Prop\s*:=\s*(True|False)\b", re.M)
+# Any bounded or finite binder at all: membership, Fin, Finset, Fintype/Finite, Set, subtypes. Text cannot settle
+# their emptiness (Fin (k - k), Finset.Icc 5 3, {n // n < 0}), so their presence gives UNCHECKED, never PASS (B-2).
+_BOUNDED = re.compile(r"∈|∉|\bFin\b|\bFinset\b|\bFintype\b|\bFinite\b|\bSet\b|//")
+_STUB = re.compile(r"^(?:noncomputable )?(?:def|abbrev)\s+(\S+)[^:=\n]*(?::\s*Prop\s*)?:=\s*(True|False)\b", re.M)
 
 
 def _headers(text: str) -> dict[str, str]:
@@ -82,42 +88,51 @@ def _headers(text: str) -> dict[str, str]:
 
 def v5_text(text: str) -> dict[str, str]:
     """V5[text]: VACUOUS on a literal empty domain (Fin 0, Finset.range 0, ∅, Empty) in the statement;
-    UNCHECKED when a bounded quantifier over a non-literal range is present; PASS otherwise."""
+    UNCHECKED when any bounded or finite binder is present; PASS only when there is none at all."""
     out = {}
     for name, hdr in _headers(text).items():
-        out[name] = "VACUOUS" if _EMPTY.search(hdr) else ("UNCHECKED" if _BOUNDED.search(hdr) else "PASS")
+        out[name] = ("VACUOUS[text]" if _EMPTY.search(hdr)
+                     else ("UNCHECKED[text]" if _BOUNDED.search(hdr) else "PASS[text]"))
     return out
 
 
 def v8_text(text: str) -> dict[str, str]:
-    """V8[text]: VACUOUS if the statement names a definition of THIS text stubbed to `Prop := True/False`."""
+    """V8[text]: VACUOUS if the statement names a def/abbrev of THIS text stubbed to True/False; UNCHECKED otherwise.
+    Text cannot unfold definitions, so it never PASSes (bb B-2); PASS comes only from the Lean side ([elab])."""
     stubs = {m.group(1) for m in _STUB.finditer(text)}
-    return {name: ("VACUOUS" if any(re.search(r"\b" + re.escape(s) + r"\b", hdr) for s in stubs) else "PASS")
+    return {name: ("VACUOUS[text]" if any(re.search(r"\b" + re.escape(s) + r"\b", hdr) for s in stubs)
+                   else "UNCHECKED[text]")
             for name, hdr in _headers(text).items()}
 
 
 # ---------------------------------------------------------------- the label (rule R1)
 
 def label(r: Row) -> str:
-    """R1. REFUTED outranks all. "verified, non-vacuous" needs: F ran and found nothing; V1, V5, V8 PASS; V3 ran
-    and found nothing (PROBE_ONLY); V4 WITNESSED, or N/A when there are no Prop antecedents; V2 PASS or
-    NOT_APPLICABLE(reason). V9 always printed; flags V6/V7 printed when raised, never blocking."""
+    """R1. REFUTED outranks all. The full label needs: F NOT_REFUTED; V1, V5, V8 PASS (any method); V3 ran and
+    found nothing (PROBE_ONLY); V4 WITNESSED, or N/A when there are no Prop antecedents; V2 PASS or
+    NOT_APPLICABLE(reason); V9 declared (UNDECLARED blocks, bb B-1). A CONDITIONAL V9 gives "verified; non-vacuity
+    CONDITIONAL on: names". V2's NOT_APPLICABLE reason and raised flags V6/V7 are printed, never blocking."""
     if r.F == "REFUTED":
         return f"FALSE (refuted) | {r.V9}"
     open_cols = []
-    if r.F != "-":
+    if r.F != "NOT_REFUTED":
         open_cols.append(f"F={r.F}")
     for c in ("V1", "V5", "V8"):
-        if getattr(r, c) != "PASS":
+        if not getattr(r, c).startswith("PASS"):
             open_cols.append(f"{c}={getattr(r, c)}")
     if r.V3 != "PROBE_ONLY":
         open_cols.append(f"V3={r.V3}")
     if not (r.V4 == "WITNESSED" or r.V4.startswith("N/A")):
         open_cols.append(f"V4={r.V4}")
-    if not (r.V2 == "PASS" or r.V2.startswith("NOT_APPLICABLE")):
+    if not (r.V2.startswith("PASS") or r.V2.startswith("NOT_APPLICABLE")):
         open_cols.append(f"V2={r.V2}")
+    if r.V9 == "UNDECLARED":
+        open_cols.append("V9=UNDECLARED")
     flags = [f"{c}={getattr(r, c)}" for c in ("V6", "V7") if getattr(r, c) != "-"]
-    tail = f" | {r.V9}" + (f" | flags: {', '.join(flags)}" if flags else "")
+    extra = (f" | V2={r.V2}" if r.V2.startswith("NOT_APPLICABLE") else "") + \
+        (f" | flags: {', '.join(flags)}" if flags else "")
     if open_cols:
-        return f"kernel-checked; open: {', '.join(open_cols)}{tail}"
-    return f"verified, non-vacuous{tail}"
+        return f"kernel-checked; open: {', '.join(open_cols)} | {r.V9}{extra}"
+    if r.V9.startswith("CONDITIONAL(") and r.V9.endswith(")"):
+        return f"verified; non-vacuity CONDITIONAL on: {r.V9[len('CONDITIONAL('):-1]}{extra}"
+    return f"verified, non-vacuous | {r.V9}{extra}"

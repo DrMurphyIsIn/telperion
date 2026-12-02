@@ -31,34 +31,48 @@ GENUINE = "theorem t_gen (x : ℝ) (hx : 0 < x) : 0 < x ^ 2 := by positivity\n"
 
 
 def test_V1_catches_reflexive():
-    assert v1_text(REFLEXIVE) == {"t_refl": "VACUOUS"}
+    assert v1_text(REFLEXIVE) == {"t_refl": "VACUOUS[text]"}
 
 
 def test_V1_text_misses_ring_identity_by_design():
     """TRUSTED_FLOOR Finding 1: the text check's located gap; V2/V7 are the columns that catch it."""
-    assert v1_text(RING_IDENTITY) == {"t_ring": "PASS"}
+    assert v1_text(RING_IDENTITY) == {"t_ring": "PASS[text]"}
 
 
 def test_V5_catches_empty_domain():
-    assert v5_text(EMPTY_DOMAIN) == {"t_fin0": "VACUOUS"}
+    assert v5_text(EMPTY_DOMAIN) == {"t_fin0": "VACUOUS[text]"}
 
 
 def test_V5_genuine_is_pass_and_bounded_unknown_is_unchecked():
-    assert v5_text(GENUINE) == {"t_gen": "PASS"}
-    assert v5_text("theorem t_b (n : ℕ) : ∀ k ∈ Finset.range n, k < n := by simp\n") == {"t_b": "UNCHECKED"}
+    assert v5_text(GENUINE) == {"t_gen": "PASS[text]"}          # no bounded or finite binder at all
+    assert v5_text("theorem t_b (n : ℕ) : ∀ k ∈ Finset.range n, k < n := by simp\n") == {"t_b": "UNCHECKED[text]"}
+
+
+@pytest.mark.parametrize("stmt", ["(f : Fin (k - k) → ℕ) : True", "∀ x ∈ Finset.Icc 5 3, x = 0",
+                                  "∀ x : {n : ℕ // n < 0}, x.1 = 7", "∀ x ∈ (S : Set ℕ), x = 0"])
+def test_B2_V5_unsettled_binders_are_unchecked_not_pass(stmt):
+    """bb B-2: text cannot settle these; PASS means only 'no bounded or finite binder at all'."""
+    assert v5_text(f"theorem t_u {stmt} := sorry\n") == {"t_u": "UNCHECKED[text]"}
 
 
 def test_V8_catches_stub_definition():
-    assert v8_text(STUB_DEF) == {"t_stub": "VACUOUS"}
-    assert v8_text(GENUINE) == {"t_gen": "PASS"}
+    assert v8_text(STUB_DEF) == {"t_stub": "VACUOUS[text]"}
+    assert v8_text(GENUINE) == {"t_gen": "UNCHECKED[text]"}      # bb B-2: text mode is VACUOUS or UNCHECKED only
+
+
+@pytest.mark.parametrize("src", ["abbrev StubQ : Prop := True\n\ntheorem t_q : StubQ := trivial\n",
+                                 "def StubR := True\n\ntheorem t_r : StubR := trivial\n"])
+def test_B2_V8_other_stub_forms_caught_or_unchecked(src):
+    out = list(v8_text(src).values())[0]
+    assert out in ("VACUOUS[text]", "UNCHECKED[text]")
 
 
 def test_V2_derived_from_registry():
     sens = next(n for n, s in es.REGISTRY.items()
                 if s.stance == es.CERTIFICATE_SENSITIVE and s.neg_control.kind == es.NEG_CONTROL_ADAPTER)
-    assert derive_v2(sens, True) == "PASS"
-    assert derive_v2(sens, False) == "VACUOUS"
-    assert derive_v2(sens, None) == "OPEN"            # Gate B not run on this instance
+    assert derive_v2(sens, True) == "PASS[gateB]"
+    assert derive_v2(sens, False) == "VACUOUS[gateB]"
+    assert derive_v2(sens, None) == "OPEN[gateB not run]"            # Gate B not run on this instance
     structural = next(n for n, s in es.REGISTRY.items() if s.stance == es.STRUCTURALLY_NONVACUOUS)
     assert derive_v2(structural, None).startswith("NOT_APPLICABLE(")
     assert derive_v2(None, None) == "NOT_APPLICABLE(no certificate)"  # vendored theorem (spec 2b)
@@ -68,7 +82,7 @@ def test_V2_open_for_declared_unwired():
     unwired = es.neg_control_unwired_emitters()
     if not unwired:
         pytest.skip("no DECLARED_UNWIRED emitter in the registry")
-    assert derive_v2(unwired[0], True) == "OPEN"     # an adapter is possible but not built: never PASS
+    assert derive_v2(unwired[0], True) == "OPEN[declared_unwired]"     # an adapter is possible but not built: never PASS
 
 
 def test_V2_unknown_emitter_refused():
@@ -78,8 +92,8 @@ def test_V2_unknown_emitter_refused():
 
 # ---------------------------------------------------------------- the label (rule R1)
 
-FULL = dict(F="-", V1="PASS", V2="PASS", V3="PROBE_ONLY", V4="WITNESSED", V5="PASS", V6="-", V7="-",
-            V8="PASS", V9="UNCONDITIONAL")
+FULL = dict(F="NOT_REFUTED", V1="PASS[elab]", V2="PASS[gateB]", V3="PROBE_ONLY", V4="WITNESSED", V5="PASS[elab]",
+            V6="-", V7="-", V8="PASS[elab]", V9="UNCONDITIONAL")
 
 
 def test_genuine_hypothesised_theorem_reaches_full_label():
@@ -92,7 +106,12 @@ def test_refuted_outranks_everything():
 
 def test_conditional_always_printed():
     out = label(Row("t", **{**FULL, "V9": "CONDITIONAL(GRH; LLS Lemma 2.5)"}))
-    assert out == "verified, non-vacuous | CONDITIONAL(GRH; LLS Lemma 2.5)"
+    assert out == "verified; non-vacuity CONDITIONAL on: GRH; LLS Lemma 2.5"   # bb B-1
+
+
+def test_B1_undeclared_conditionality_blocks():
+    out = label(Row("t", **{**FULL, "V9": "UNDECLARED"}))
+    assert out.startswith("kernel-checked; open:") and "V9" in out
 
 
 def test_flags_do_not_block_but_are_printed():
@@ -102,20 +121,22 @@ def test_flags_do_not_block_but_are_printed():
 
 @pytest.mark.parametrize("col,val", [("V1", "VACUOUS"), ("V2", "OPEN"), ("V2", "VACUOUS"), ("V3", "VACUOUS"),
                                      ("V3", "inconclusive"), ("V3", "NOT_RUN"), ("V4", "PROBE_ONLY"),
-                                     ("V5", "UNCHECKED"), ("V5", "VACUOUS"), ("V8", "VACUOUS"), ("F", "NOT_RUN")])
+                                     ("V5", "UNCHECKED[text]"), ("V5", "VACUOUS[text]"), ("V8", "VACUOUS[text]"),
+                                     ("V8", "UNCHECKED[text]"), ("F", "NOT_RUN"), ("V9", "UNDECLARED")])
 def test_each_open_column_blocks_the_label(col, val):
     out = label(Row("t", **{**FULL, col: val}))
     assert out.startswith("kernel-checked; open:") and col in out
 
 
 VALUES = {
-    "F": ["-", "REFUTED", "NOT_RUN"],
-    "V1": ["PASS", "VACUOUS"],
-    "V2": ["PASS", "VACUOUS", "OPEN", "NOT_APPLICABLE(x)"],
+    "F": ["NOT_REFUTED", "REFUTED", "NOT_RUN"],
+    "V1": ["PASS[elab]", "VACUOUS[text]"],
+    "V2": ["PASS[gateB]", "VACUOUS[gateB]", "OPEN[declared_unwired]", "NOT_APPLICABLE(x)"],
     "V3": ["PROBE_ONLY", "VACUOUS", "inconclusive", "NOT_RUN"],
     "V4": ["WITNESSED", "PROBE_ONLY", "N/A(no hypotheses)", "ALLOW(why, who)"],
-    "V5": ["PASS", "VACUOUS", "UNCHECKED"],
-    "V8": ["PASS", "VACUOUS"],
+    "V5": ["PASS[elab]", "VACUOUS[text]", "UNCHECKED[text]"],
+    "V8": ["PASS[elab]", "VACUOUS[text]"],
+    "V9": ["UNCONDITIONAL", "CONDITIONAL(GRH)", "UNDECLARED"],
 }
 
 
@@ -123,11 +144,14 @@ def _expected(r: dict) -> str:
     """An independent restatement of R1, written separately from the module, for the truth table."""
     if r["F"] == "REFUTED":
         return "FALSE"
-    ok = (r["F"] == "-" and r["V1"] == "PASS" and r["V5"] == "PASS" and r["V8"] == "PASS"
-          and r["V3"] == "PROBE_ONLY"
+    ok = (r["F"] == "NOT_REFUTED" and r["V1"].startswith("PASS") and r["V5"].startswith("PASS")
+          and r["V8"].startswith("PASS") and r["V3"] == "PROBE_ONLY"
           and (r["V4"] == "WITNESSED" or r["V4"].startswith("N/A"))
-          and (r["V2"] == "PASS" or r["V2"].startswith("NOT_APPLICABLE")))
-    return "VERIFIED" if ok else "OPEN"
+          and (r["V2"].startswith("PASS") or r["V2"].startswith("NOT_APPLICABLE"))
+          and r["V9"] != "UNDECLARED")
+    if not ok:
+        return "OPEN"
+    return "CONDITIONAL" if r["V9"].startswith("CONDITIONAL") else "VERIFIED"
 
 
 def test_label_truth_table():
@@ -135,16 +159,18 @@ def test_label_truth_table():
     n = 0
     for combo in itertools.product(*(VALUES[c] for c in cols)):
         r = dict(zip(cols, combo))
-        out = label(Row("t", V6="-", V7="-", V9="UNCONDITIONAL", **r))
+        out = label(Row("t", V6="-", V7="-", **r))
         exp = _expected(r)
         if exp == "FALSE":
             assert out.startswith("FALSE (refuted)"), (r, out)
         elif exp == "VERIFIED":
             assert out.startswith("verified, non-vacuous"), (r, out)
+        elif exp == "CONDITIONAL":
+            assert out.startswith("verified; non-vacuity CONDITIONAL on:"), (r, out)
         else:
             assert out.startswith("kernel-checked; open:"), (r, out)
         n += 1
-    assert n == 3 * 2 * 4 * 4 * 4 * 3 * 2
+    assert n == 3 * 2 * 4 * 4 * 4 * 3 * 2 * 3
 
 
 def test_allow_waiver_is_not_witnessed():
@@ -155,3 +181,8 @@ def test_allow_waiver_is_not_witnessed():
 
 def test_limits_text_is_printed_verbatim():
     assert "named classes" in LIMITS_TEXT.lower() and "cannot show that a statement means" in LIMITS_TEXT.lower()
+
+
+def test_note_V2_reason_printed_beside_label():
+    out = label(Row("t", **{**FULL, "V2": "NOT_APPLICABLE(positivity shape)"}))
+    assert "V2=NOT_APPLICABLE(positivity shape)" in out
