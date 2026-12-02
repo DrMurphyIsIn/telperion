@@ -115,7 +115,8 @@ def test_V2_unknown_emitter_refused():
 F_OK = "NOT_REFUTED[plausible, seed=271828]"
 F_UNSEARCHED = "UNSEARCHED(no Testable instance)"
 FULL = dict(F=F_OK, V1="PASS[elab]", V2="PASS[gateB]", V3="PROBE_ONLY", V4="WITNESSED", V5="PASS[elab]",
-            V6="-", V7="-", V8="PASS[elab]", V9="UNCONDITIONAL")
+            V6="-", V7="-", V8="PASS[elab]", V9="UNCONDITIONAL",
+            emitter="InfeasibilityEmitter")     # X-1: PASS[gateB] needs an emitter (no emitter = no Gate B)
 
 
 def test_genuine_hypothesised_theorem_reaches_full_label():
@@ -759,7 +760,8 @@ def test_z_prelude_v2():
     assert derive_v2_for("InfeasibilityEmitter", "weil_negative_refutes_rh", None) == "OPEN[gateB not run]"
     out = label(Row("weil_negative_refutes_rh", **{**REF_NOT, "shape": shape, "V2": v2, "V3prem": "PROBE_ONLY"},
                     emitter="InfeasibilityEmitter"))
-    assert out.startswith("verified refutation"), "a caller may still hand in an [elab only] shape: fail-closed only by shape"
+    # X-2: an [elab only] shape handed in with an emitter that does not include this prelude is inconsistent: open
+    assert out.startswith("kernel-checked; open: shape=[elab only] inconsistent with emitter"), out
     # with the shape the battery actually decides for that file, the row is open
     out = label(Row("weil_negative_refutes_rh", **{**REF_NOT, "shape": decide_shape("Not", "InfeasibilityEmitter",
                                                                                "weil_negative_refutes_rh"),
@@ -814,16 +816,46 @@ def test_z_ordinary_v2_exact():
     """W-2: the ORDINARY label's V2 is exact: PASS[gateB]; exactly derive_v2's NOT_APPLICABLE text for the file's
     emitter; or NOT_APPLICABLE(no certificate) with no emitter. A caller-supplied NOT_APPLICABLE(any text) stays open."""
     for v2 in ("NOT_APPLICABLE(positivity shape)", "NOT_APPLICABLE(no certificate)", STRUCT_V2):
-        out = label(Row("t", **{**FULL, "V2": v2}, emitter=CERT_SENSITIVE))
+        out = label(Row("t", **{**FULL, "V2": v2, "emitter": CERT_SENSITIVE}))
         assert out.startswith(f"kernel-checked; open: V2={v2}"), out
-    out = label(Row("t", **{**FULL, "V2": STRUCT_V2}, emitter=STRUCTURAL))
+    out = label(Row("t", **{**FULL, "V2": STRUCT_V2, "emitter": STRUCTURAL}))
     assert out == f"verified, non-vacuous | UNCONDITIONAL | V2={STRUCT_V2}"
     for v2 in ("NOT_APPLICABLE(other)", STRUCT_V2 + " ", "NOT_APPLICABLE(no certificate)"):
-        assert label(Row("t", **{**FULL, "V2": v2}, emitter=STRUCTURAL)).startswith("kernel-checked; open: V2=")
-    assert label(Row("t", **{**FULL, "V2": "NOT_APPLICABLE(no certificate)"})) == \
+        assert label(Row("t", **{**FULL, "V2": v2, "emitter": STRUCTURAL})).startswith("kernel-checked; open: V2=")
+    assert label(Row("t", **{**FULL, "V2": "NOT_APPLICABLE(no certificate)", "emitter": None})) == \
         "verified, non-vacuous | UNCONDITIONAL | V2=NOT_APPLICABLE(no certificate)"           # vendored
-    assert label(Row("t", **{**FULL, "V2": "NOT_APPLICABLE(x)"})).startswith("kernel-checked; open: V2=")
-    assert label(Row("t", **{**FULL, "V2": STRUCT_V2})).startswith("kernel-checked; open: V2=")
+    for v2 in ("NOT_APPLICABLE(x)", STRUCT_V2, "PASS[gateB]"):                                   # X-1: no Gate B without an emitter
+        assert label(Row("t", **{**FULL, "V2": v2, "emitter": None})).startswith(f"kernel-checked; open: V2={v2}")
+
+
+def test_X1_ordinary_without_emitter_allows_only_no_certificate():
+    """X-1: on the ORDINARY label with Row.emitter None the allowed V2 is {NOT_APPLICABLE(no certificate)} only."""
+    base = {**FULL, "emitter": None}
+    assert label(Row("vendored", **{**base, "V2": "NOT_APPLICABLE(no certificate)"})).startswith("verified, non-vacuous")
+    out = label(Row("vendored", **{**base, "V2": "PASS[gateB]"}))
+    assert out == "kernel-checked; open: V2=PASS[gateB] | UNCONDITIONAL"
+    assert label(Row("t", **FULL)) == "verified, non-vacuous | UNCONDITIONAL"           # the same row WITH its emitter
+
+
+def test_X2_elab_only_shape_needs_a_prelude_row_for_the_named_emitter():
+    """X-2: an [elab only] shape on a row that names an emitter is consistent only if es.prelude_row(theorem, emitter)
+    is a row (the emitter's own or a declared includer's prelude); otherwise the row is open on the shape."""
+    base = {**REF_NOT, "shape": "refutation(Not-form)[elab only]", "V2": "NOT_APPLICABLE(no certificate)",
+            "V3prem": "PROBE_ONLY"}
+    out = label(Row("weil_negative_refutes_rh", **base, emitter="WeilFormEnclosureEmitter"))     # own prelude
+    assert out.startswith("verified refutation | UNCONDITIONAL"), out
+    out = label(Row("weil_negative_refutes_rh", **base, emitter="InfeasibilityEmitter"))         # not an includer
+    assert out.startswith("kernel-checked; open: shape=[elab only] inconsistent with emitter"), out
+    out = label(Row("inf_3", **base, emitter="InfeasibilityEmitter"))                           # not a prelude name
+    assert out.startswith("kernel-checked; open: shape=[elab only] inconsistent with emitter"), out
+    out = label(Row("not_form_eq_prime", **{**base, "shape": "refutation(False-form)[elab only]", "V3prem": "-"},
+                    emitter="QuadraticOrderRootTableEmitter"))                                  # unqualified: not the prelude
+    assert out.startswith("kernel-checked; open: shape=[elab only] inconsistent with emitter"), out
+    out = label(Row("QuadraticOrderRoot.not_form_eq_prime",
+                    **{**base, "shape": "refutation(False-form)[elab only]", "V3prem": "-"},
+                    emitter="QuadraticOrderRootTableEmitter"))
+    assert out.startswith("verified refutation | UNCONDITIONAL"), out
+    assert label(Row("z_noemit", **base)).startswith("verified refutation | UNCONDITIONAL")      # no emitter: unchanged
 
 
 def test_z_notform_structural():
@@ -886,9 +918,9 @@ def test_z_datadep_ordinary():
     """§2g P-3: an ordinary head on a DATA_DEPENDENT kind without metadata gets the ordinary label with the suffix."""
     shape = decide_shape("LE.le", "PreorderingMultiplierEmitter", "pm_7")
     assert shape == "ordinary[elab; registry: data-dependent]"
-    out = label(Row("pm_7", **{**FULL, "shape": shape}, emitter="PreorderingMultiplierEmitter"))
+    out = label(Row("pm_7", **{**FULL, "shape": shape, "emitter": "PreorderingMultiplierEmitter"}))
     assert out == "verified, non-vacuous | UNCONDITIONAL | shape=ordinary[elab; registry: data-dependent]"
-    out = label(Row("pm_7", **{**FULL, "shape": shape, "V3": "VACUOUS"}, emitter="PreorderingMultiplierEmitter"))
+    out = label(Row("pm_7", **{**FULL, "shape": shape, "V3": "VACUOUS", "emitter": "PreorderingMultiplierEmitter"}))
     assert out.startswith("kernel-checked; open: V3=VACUOUS") and "[elab; registry: data-dependent]" in out
 
 
@@ -955,6 +987,8 @@ def _expected(r: dict) -> str:
         return "OPEN"
     if shape.startswith("refutation") and shape.endswith(DD):
         return "OPEN"                                 # V-4: data-dependent, no metadata: open on shape
+    if "[elab only]" in shape and r["emitter"] is not None:
+        return "OPEN"                                 # X-2: theorem "t" is no prelude of any emitter
     allowed = dict(_ALLOWED_COMMON)
     if shape.startswith("refutation"):
         allowed.update(_ALLOWED_REFUTATION_ELAB_ONLY if "[elab only]" in shape else _ALLOWED_REFUTATION_EMITTER)
@@ -966,7 +1000,7 @@ def _expected(r: dict) -> str:
         if r["emitter"] == STRUCTURAL:
             allowed["V2"] = {"PASS[gateB]", STRUCT_V2}               # W-2: exactly derive_v2's text for this emitter
         elif r["emitter"] is None:
-            allowed["V2"] = {"PASS[gateB]", "NOT_APPLICABLE(no certificate)"}   # vendored / no emitter
+            allowed["V2"] = {"NOT_APPLICABLE(no certificate)"}      # X-1: vendored / no emitter: no Gate B exists
     if any(r[c] not in ok for c, ok in allowed.items()):
         return "OPEN"
     cond = r["V9"].startswith("CONDITIONAL")
@@ -1061,7 +1095,7 @@ def test_allow_waiver_is_not_witnessed():
 
 def test_note_V2_reason_printed_beside_label():
     """The NOT_APPLICABLE reason is printed in full beside the label, whether it passes (W-2 exact text) or not."""
-    out = label(Row("t", **{**FULL, "V2": STRUCT_V2}, emitter=STRUCTURAL))
+    out = label(Row("t", **{**FULL, "V2": STRUCT_V2, "emitter": STRUCTURAL}))
     assert out.startswith("verified") and f"V2={STRUCT_V2}" in out
     out = label(Row("t", **{**FULL, "V2": "NOT_APPLICABLE(positivity shape)"}))
     assert out.startswith("kernel-checked; open:") and "V2=NOT_APPLICABLE(positivity shape)" in out

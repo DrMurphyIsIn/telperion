@@ -348,12 +348,13 @@ def label(r: Row) -> str:
         open_cols.append(f"V3={r.V3}")
     if not (r.V4 == "WITNESSED" or (r.V4.startswith("N/A") and r.V4 != "N/A(refutation)")):
         open_cols.append(f"V4={r.V4}")
-    # §2g W-2: exact. PASS[gateB]; or exactly derive_v2's NOT_APPLICABLE text for the file's emitter (a structural
-    # stance); or NOT_APPLICABLE(no certificate) when there is no emitter (vendored / [elab only]). Caller text never.
-    v2_allowed = {"PASS[gateB]"}
+    # §2g W-2: exact. With an emitter: PASS[gateB], or exactly derive_v2's NOT_APPLICABLE text for that emitter (a
+    # structural stance). X-1: with NO emitter there is no Gate B, so NOT_APPLICABLE(no certificate) ONLY (vendored /
+    # [elab only]); PASS[gateB] does not pass. Caller text never.
     if r.emitter is None:
-        v2_allowed.add("NOT_APPLICABLE(no certificate)")
+        v2_allowed = {"NOT_APPLICABLE(no certificate)"}
     else:
+        v2_allowed = {"PASS[gateB]"}
         structural = _structural_v2(r.emitter)
         if structural is not None:
             v2_allowed.add(structural)
@@ -392,6 +393,10 @@ def _label_refutation(r: Row) -> str:
         open_cols.append(f"shape={r.shape}")
     if r.shape.endswith(_DATA_DEPENDENT):
         open_cols.append("shape=unconfirmed(data-dependent, no metadata)")
+    # §2g X-2: an [elab only] shape on a row that names an emitter is consistent only if that emitter's file includes
+    # a prelude row for THIS theorem (its own, or a declared includer's); a mixed row (caller-supplied shape) is open
+    if _ELAB_ONLY in r.shape and r.emitter is not None and es.prelude_row(r.theorem, r.emitter) is None:
+        open_cols.append("shape=[elab only] inconsistent with emitter")
     f = _f_class(r.F)
     if f == "block":
         open_cols.append(f"F={r.F}")
