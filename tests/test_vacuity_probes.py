@@ -538,7 +538,8 @@ REGISTERED = {
     "t_false": "F REFUTED(evaluated) then F+ REFUTED(kernel-checked)",
     "t_alone": "V6 FLAG(…: the first battery tactic that closes it, printed); V4 WITNESSED; label \"kernel-checked; "
                "open: V8=UNCHECKED[text]\" with the flag beside it (F-2)",
-    "t_gen": "V3 PROBE_ONLY; V4 WITNESSED; F NOT_REFUTED[plausible, seed=271828]; V1[elab] PASS[elab]; V6 \"-\"; "
+    "t_gen": "V3 PROBE_ONLY; V4 WITNESSED; F NOT_REFUTED[plausible, seed=271828]; V1[elab] N/A (head LE.le; bb T-2, "
+             "v0.4); V6 \"-\"; "
              "label \"kernel-checked; open: V8=UNCHECKED[text]\" (F-2: every other column clean; the full label is "
              "proved in S3b with V8[elab])",
     "t_def": "every Lean column ERROR (NOTTHEOREM); blocks",
@@ -571,7 +572,7 @@ def zoo_row(name, c):
 # Sheet v0.3 (F-2): t_gen and t_alone are open ONLY on V8=UNCHECKED[text]; the rest of each label is what the battery
 # prints beside it (V2's reason, t_alone's V6 flag, V1[elab]).
 T_GEN_LABEL = ("kernel-checked; open: V8=UNCHECKED[text] | UNCONDITIONAL | V2=NOT_APPLICABLE(no certificate) | "
-               "V1[elab]=PASS[elab]")
+               "V1[elab]=N/A")                  # sheet v0.4 (bb T-2): head LE.le gives N/A (§2c)
 
 
 def t_alone_label(v6, v1elab):
@@ -580,7 +581,7 @@ def t_alone_label(v6, v1elab):
 
 
 def test_F2_t_gen_row_with_its_registered_columns_is_open_only_on_v8():
-    c = vp.S3Columns(F=F_OK, V3="PROBE_ONLY", V4="WITNESSED", V1elab="PASS[elab]", V6="-", verdict="WITNESSED")
+    c = vp.S3Columns(F=F_OK, V3="PROBE_ONLY", V4="WITNESSED", V1elab="N/A", V6="-", verdict="WITNESSED")
     assert vp.s3_label(zoo_row("t_gen", c), c) == T_GEN_LABEL
 
 
@@ -677,7 +678,7 @@ def test_zoo_t_alone():
 @zoo
 def test_zoo_t_gen():
     c, out = _zoo("t_gen")
-    assert (c.V3, c.V4, c.F, c.V1elab, c.V6) == ("PROBE_ONLY", "WITNESSED", F_OK, "PASS[elab]", "-")
+    assert (c.V3, c.V4, c.F, c.V1elab, c.V6) == ("PROBE_ONLY", "WITNESSED", F_OK, "N/A", "-")   # v0.4 (bb T-2)
     assert out == T_GEN_LABEL, out                                # sheet v0.3, F-2
 
 
