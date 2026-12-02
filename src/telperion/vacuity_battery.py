@@ -277,13 +277,13 @@ _NOT_REFUTED = re.compile(r"NOT_REFUTED\[[^\]]+\]")
 
 
 def _f_class(f: str) -> str:
-    """§2e: REFUTED outranks; NOT_REFUTED[method] is the clean value; UNSEARCHED(...) is non-gating and printed inside
+    """§2e: REFUTED outranks; NOT_REFUTED[method] is the clean value; exactly UNSEARCHED(no Testable instance) is non-gating and printed inside
     the label; everything else (inconclusive, ERROR, NOT_RUN, a bare NOT_REFUTED without its method) blocks."""
     if f.startswith("REFUTED"):
         return "refuted"
     if _NOT_REFUTED.fullmatch(f):
         return "ok"
-    if f.startswith("UNSEARCHED("):
+    if f == "UNSEARCHED(no Testable instance)":   # bb V-1: the ONE non-gating value; any other UNSEARCHED(...) blocks
         return "unsearched"
     return "block"
 

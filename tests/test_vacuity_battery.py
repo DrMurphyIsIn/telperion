@@ -768,3 +768,14 @@ def test_allow_waiver_is_not_witnessed():
 def test_note_V2_reason_printed_beside_label():
     out = label(Row("t", **{**FULL, "V2": "NOT_APPLICABLE(positivity shape)"}))
     assert "V2=NOT_APPLICABLE(positivity shape)" in out
+
+
+@pytest.mark.parametrize("f", ["UNSEARCHED(timeout)", "UNSEARCHED()", "UNSEARCHED(no Testable instance) ",
+                               "UNSEARCHED(no testable instance)"])
+def test_V1_only_the_exact_unsearched_value_is_non_gating(f):
+    """bb V-1 (review 8196dbcc): the spec defines ONE non-gating value, UNSEARCHED(no Testable instance). Any other
+    UNSEARCHED(...) text blocks, on the ordinary label and on the refutation label."""
+    out = label(Row("t", **{**FULL, "F": f}))
+    assert out.startswith("kernel-checked; open:") and "F=" in out, out
+    out = label(Row("t", **{**REF, "F": f}))
+    assert out.startswith("kernel-checked; open:") and "F=" in out, out
