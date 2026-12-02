@@ -46,6 +46,8 @@ class Row:
     V7: str = "-"
     V8: str = "UNCHECKED[text]"
     V9: str = "UNDECLARED"
+    shape: str = "ordinary"     # decide_shape(): ordinary / refutation / refutation[elab only] / DISCREPANCY(...)
+    V4p: str = "-"              # V4' (refutation only): each hypothesis alone has a witness; printed, never gating
 
 
 # ---------------------------------------------------------------- columns computed here
@@ -54,6 +56,30 @@ def v1_text(text: str) -> dict[str, str]:
     """V1[text]: the existing per-theorem reflexivity audit (audit.py's pass)."""
     return {name: ("VACUOUS[text]" if _is_reflexive(stmt) else "PASS[text]")
             for name, stmt in _iter_theorem_statements(text)}
+
+
+def decide_shape(elab_conclusion_false: bool, emitter: str | None) -> str:
+    """Spec v0.8 §2d. `elab_conclusion_false` is decided on the elaborated type (S3) after introducing all binders and
+    Prop antecedents, with only Not unfolded. With an emitter, it is cross-checked against es.REFUTATION_SHAPED, and a
+    mismatch is a DISCREPANCY (it blocks). With no emitter the shape is the elaborated type's alone ([elab only]).
+    KeyError for an emitter absent from the registry."""
+    elab = "refutation" if elab_conclusion_false else "ordinary"
+    if emitter is None:
+        return "refutation[elab only]" if elab_conclusion_false else "ordinary"
+    es.REGISTRY[emitter]
+    reg = "refutation" if emitter in es.REFUTATION_SHAPED else "ordinary"
+    return elab if elab == reg else f"DISCREPANCY(elab={elab}, registry={reg})"
+
+
+def derive_v4(shape: str, probe_v4: str) -> str:
+    """V4 is decided by the battery from the shape, never taken from the emitter: a refutation's premises are
+    jointly unsatisfiable by its own claim, so N/A(refutation). On an ordinary shape the probe's value stands, and
+    N/A(refutation) there is an ERROR."""
+    if shape.startswith("refutation"):
+        return "N/A(refutation)"
+    if probe_v4 == "N/A(refutation)":
+        return "ERROR(N/A(refutation) on an ordinary shape)"
+    return probe_v4
 
 
 def derive_v2(emitter: str | None, gate_b: bool | None) -> str:
@@ -114,6 +140,8 @@ def label(r: Row) -> str:
     CONDITIONAL on: names". V2's NOT_APPLICABLE reason and raised flags V6/V7 are printed, never blocking."""
     if r.F == "REFUTED":
         return f"FALSE (refuted) | {r.V9}"
+    if r.shape.startswith("refutation") or r.shape.startswith("DISCREPANCY"):
+        return _label_refutation(r)
     open_cols = []
     if r.F != "NOT_REFUTED":
         open_cols.append(f"F={r.F}")
@@ -122,7 +150,7 @@ def label(r: Row) -> str:
             open_cols.append(f"{c}={getattr(r, c)}")
     if r.V3 != "PROBE_ONLY":
         open_cols.append(f"V3={r.V3}")
-    if not (r.V4 == "WITNESSED" or r.V4.startswith("N/A")):
+    if not (r.V4 == "WITNESSED" or (r.V4.startswith("N/A") and r.V4 != "N/A(refutation)")):
         open_cols.append(f"V4={r.V4}")
     if not (r.V2.startswith("PASS") or r.V2.startswith("NOT_APPLICABLE")):
         open_cols.append(f"V2={r.V2}")
@@ -136,3 +164,35 @@ def label(r: Row) -> str:
     if r.V9.startswith("CONDITIONAL(") and r.V9.endswith(")"):
         return f"verified; non-vacuity CONDITIONAL on: {r.V9[len('CONDITIONAL('):-1]}{extra}"
     return f"verified, non-vacuous | {r.V9}{extra}"
+
+
+def _label_refutation(r: Row) -> str:
+    """Spec v0.8 §2d, the refutation label rule in full: "verified refutation | <V9>" only if F NOT_REFUTED; V1, V5,
+    V8 PASS; V2 PASS[gateB], or NOT_APPLICABLE(no certificate) only when the shape is [elab only]; V3
+    REFUTATION(kernel-checked); V4 N/A(refutation); V9 declared. V4' and the V6/V7 flags are printed, never gating.
+    A DISCREPANCY shape always blocks."""
+    open_cols = []
+    if r.shape.startswith("DISCREPANCY"):
+        open_cols.append(f"shape={r.shape}")
+    if r.F != "NOT_REFUTED":
+        open_cols.append(f"F={r.F}")
+    for c in ("V1", "V5", "V8"):
+        if not getattr(r, c).startswith("PASS"):
+            open_cols.append(f"{c}={getattr(r, c)}")
+    v2_ok = r.V2.startswith("PASS") or (r.shape == "refutation[elab only]"
+                                        and r.V2 == "NOT_APPLICABLE(no certificate)")
+    if not v2_ok:
+        open_cols.append(f"V2={r.V2}")
+    if r.V3 != "REFUTATION(kernel-checked)":
+        open_cols.append(f"V3={r.V3}")
+    if r.V4 != "N/A(refutation)":
+        open_cols.append(f"V4={r.V4}")
+    if r.V9 == "UNDECLARED":
+        open_cols.append("V9=UNDECLARED")
+    extra = (f" | shape={r.shape}" if r.shape != "refutation" else "") + \
+        (f" | V4'={r.V4p}" if r.V4p != "-" else "")
+    flags = [f"{c}={getattr(r, c)}" for c in ("V6", "V7") if getattr(r, c) != "-"]
+    extra += f" | flags: {', '.join(flags)}" if flags else ""
+    if open_cols:
+        return f"kernel-checked; open: {', '.join(open_cols)} | {r.V9}{extra}"
+    return f"verified refutation | {r.V9}{extra}"

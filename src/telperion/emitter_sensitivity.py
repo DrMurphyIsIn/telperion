@@ -1326,6 +1326,16 @@ REGISTRY = {
 }
 
 
+# Emitters whose output is REFUTATION-shaped (conclusion False after introducing binders and Prop antecedents; Not
+# unfolded): an infeasibility or Positivstellensatz certificate. The vacuity battery (VACUITY_SPEC v0.8 §2d) decides
+# the shape on the elaborated type and cross-checks it against this set; a mismatch is a DISCREPANCY.
+REFUTATION_SHAPED = frozenset({
+    "InfeasibilityEmitter",
+    "SOSRefutationEmitter",
+    "RealNullstellensatzEmitter",
+    "OrderBalanceEmitter",
+})
+
 def undeclared_neg_control_emitters() -> list[str]:
     """Registry emitters with no negative-control declaration — the completeness
     gate. (After derivation every entry is declared, so a stray None means a bug.)"""
