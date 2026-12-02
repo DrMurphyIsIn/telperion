@@ -100,6 +100,18 @@ def test_passes_but_calls_lake():
     res = pytester.runpytest_subprocess("-p", "no:cacheprovider")
     assert res.ret == pytest.ExitCode.TESTS_FAILED
     res.stdout.fnmatch_lines(["*NO-LAKE GUARD*", "*argv=lake env lean t.lean*"])
+    # bb N-1: the evidence outlives the sandbox: a create-exclusive copy beside the pytest root
+    kept = list(pytester.path.glob("nolake_blocked_calls_*.log"))
+    assert len(kept) == 1 and "argv=lake env lean t.lean" in kept[0].read_text()
+    res.stdout.fnmatch_lines([f"*kept: {kept[0]}*"])
+
+
+def test_a_clean_session_keeps_no_log(pytester):
+    pytester.makeconftest(Path(conftest.__file__).read_text())
+    pytester.makepyfile(test_clean="def test_ok():\n    assert True\n")
+    res = pytester.runpytest_subprocess("-p", "no:cacheprovider")
+    assert res.ret == 0
+    assert not list(pytester.path.glob("nolake_blocked_calls_*.log"))
 
 
 def test_lean_marker_is_skipped_by_default(pytester):

@@ -14,8 +14,15 @@ Without ``--lean-block`` (the default):
 - TELPERION_NOLAKE_GUARD=1, so tests/lean_env.py's ``lean_env_ready`` reports not-ready and env-guarded tests skip;
 - TELPERION_LEAN_ENV is cleared;
 - tests marked ``@pytest.mark.lean`` are skipped;
-- at the end, any logged shim call FAILS the session, listing each call.
-``--lean-block`` (only inside an OKed Lean block) turns all of this off.
+- at the end, any logged shim call FAILS the session, listing each call, and the log is kept beside the pytest root
+  as nolake_blocked_calls_<UTC>.log (created exclusively, never overwritten) so the evidence outlives the sandbox.
+``--lean-block`` (only inside an OKed Lean block) turns all of this off. Each run sheet that uses it quotes the
+block's words.
+
+Limits (stated, not caught): a call through an absolute toolchain path that does not go through HOME or ELAN_HOME
+(e.g. a hard-coded /Users/.../.elan path, or /usr/local/bin/lean named directly), and tools outside the shim list
+(comparator, nanoda, cargo, ...). Pinning elan's default toolchain stops downloads; it does not stop a stray call,
+which only this guard does.
 """
 from __future__ import annotations
 
@@ -23,6 +30,7 @@ import os
 import shutil
 import stat
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -106,6 +114,13 @@ def pytest_sessionfinish(session, exitstatus):
     if calls:
         tr = session.config.pluginmanager.get_plugin("terminalreporter")
         lines = ["NO-LAKE GUARD: tests attempted toolchain calls (mark them @pytest.mark.lean):", *calls]
+        kept = Path(session.config.rootpath) / f"nolake_blocked_calls_{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}.log"
+        try:
+            with open(kept, "x") as fh:
+                fh.write("\n".join(calls) + "\n")
+            lines.append(f"kept: {kept}")
+        except OSError as e:
+            lines.append(f"log NOT kept ({kept}: {e}); calls listed above")
         if tr is not None:
             tr.write_line("")
             for ln in lines:
