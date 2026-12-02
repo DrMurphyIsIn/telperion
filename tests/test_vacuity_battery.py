@@ -129,6 +129,15 @@ def test_refuted_outranks_everything(f):
     assert label(Row("t", **{**FULL, "F": f})).startswith("FALSE (refuted)")
 
 
+@pytest.mark.parametrize("f", ["REFUTED(evaluated)", "REFUTED(kernel-checked)",
+                               "REFUTED(evaluated; kernel check failed: F+: the value `x` of n does not parse)"])
+@pytest.mark.parametrize("base", ["FULL", "REF"])
+def test_H1_refuted_label_prints_the_f_value_in_full(f, base):
+    """bb H-1 (S3 sheet v0.2 §2): the refuted label says WHICH REFUTED it is, on both shapes."""
+    row = {"FULL": FULL, "REF": REF}[base]
+    assert label(Row("t", **{**row, "F": f, "V9": "CONDITIONAL(GRH)"})) == f"FALSE (refuted) | F: {f} | CONDITIONAL(GRH)"
+
+
 def test_conditional_always_printed():
     out = label(Row("t", **{**FULL, "V9": "CONDITIONAL(GRH; LLS Lemma 2.5)"}))
     assert out == "verified; non-vacuity CONDITIONAL on: GRH; LLS Lemma 2.5"   # bb B-1

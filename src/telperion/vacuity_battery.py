@@ -334,8 +334,8 @@ def label(r: Row) -> str:
     CONDITIONAL V9 gives "verified; non-vacuity CONDITIONAL on: names". V2's NOT_APPLICABLE reason and raised flags
     V6/V7 are printed, never blocking. Refutation shapes go to _label_refutation."""
     f = _f_class(r.F)
-    if f == "refuted":
-        return f"FALSE (refuted) | {r.V9}"
+    if f == "refuted":      # bb H-1 (S3 sheet v0.2): WHICH REFUTED, in full (evaluated / kernel-checked / failed check)
+        return f"FALSE (refuted) | F: {r.F} | {r.V9}"
     if r.shape.startswith("refutation") or r.shape.startswith("DISCREPANCY"):
         return _label_refutation(r)
     open_cols = []
