@@ -135,6 +135,10 @@ def _split_top_level(s: str, sep: str) -> list[str]:
     return out
 
 
+_OPEN = "([{⦃⟨"
+_CLOSE = ")]}⦄⟩"
+
+
 def _iter_theorem_statements(text: str):
     """Yield (name, statement_text) for each `theorem <name> : <stmt> :=` in a
     Lean body.  Statements may span multiple lines (joined)."""
@@ -144,10 +148,23 @@ def _iter_theorem_statements(text: str):
     for m in re.finditer(r"\btheorem\s+(\S+)", text):
         name = m.group(1)
         rest = text[m.end():]
-        # find the `:` that starts the type (after optional binders up to `:`)
-        colon = rest.find(":")
-        assign = rest.find(":=")
-        if colon == -1 or assign == -1 or colon >= assign:
+        # the `:` that starts the type is the first one at bracket depth 0, so a binder's own `:` (`(x : ℕ)`,
+        # `{α : Type}`, `[inst : C α]`, `⦃x : ℕ⦄`, a default `(n : ℕ := 3)`) is skipped; the statement runs to
+        # the first `:=` at depth 0 after it (bb F-1, review of f35060c)
+        colon = assign = None
+        depth = 0
+        for i, ch in enumerate(rest):
+            if ch in _OPEN:
+                depth += 1
+            elif ch in _CLOSE:
+                depth -= 1
+            elif depth == 0 and ch == ":":
+                if rest.startswith(":=", i):
+                    assign = i
+                    break
+                if colon is None:
+                    colon = i
+        if colon is None or assign is None:
             continue
         stmt = rest[colon + 1:assign]
         yield name, " ".join(stmt.split())
