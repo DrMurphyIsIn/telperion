@@ -1,27 +1,44 @@
-"""Vacuity battery, S2 (Python side, no Lean): spec VACUITY_SPEC v0.3.
+"""Vacuity battery, S2 (Python side, no Lean): spec VACUITY_SPEC v0.11 (+ bb's amendments (a) and (b)).
 
 Columns computed here: V1 (text audit), V2 (derived from the registry + the per-instance Gate B result), V5 and V8
-(text checks), V9 (declared conditionality), and the LABEL. Columns F, V3, V4, V6, V7 come from Lean-side probe
-records (S3); here they are inputs. The zoo plants one case per column; a truth-table test pins the label rule R1.
+(text checks), the SHAPE (head symbol of the elaborated conclusion, cross-checked with the refutation registry), V3
+for a refutation (from its K3 record), V4 / V4' on a refutation, V9 for a prelude theorem (declared table only), and
+the LABEL. Columns F, V3 (ordinary), V4, V6, V7 come from Lean-side probe records (S3); here they are inputs. The zoo
+plants one case per column; a truth-table test pins the label rule R1 with an independent restatement.
+
+The registry tests read the emitter TEMPLATES: every registry row's regex must match its emitter's source (anchored
+by text, never by line number), and the REVERSE scan finds every theorem template whose statement carries False, ¬
+(also as the escape \\u00ac) or ∉ at paren depth 0 and requires it to be a registry row or a reasoned allowlist entry.
 """
 from __future__ import annotations
 
+import ast
 import itertools
+import re
+from pathlib import Path
 
 import pytest
 
 from telperion import emitter_sensitivity as es
 from telperion.vacuity_battery import (
     LIMITS_TEXT,
+    PRELUDE_V9_DECLARED,
+    K3Record,
     Row,
     decide_shape,
     derive_v2,
+    derive_v3,
+    derive_v3_premises,
     derive_v4,
+    derive_v4p,
+    derive_v9_prelude,
     label,
     v1_text,
     v5_text,
     v8_text,
 )
+
+SRC = Path(es.__file__).resolve().parent
 
 # ---------------------------------------------------------------- the zoo (one planted case per column)
 
@@ -94,7 +111,9 @@ def test_V2_unknown_emitter_refused():
 
 # ---------------------------------------------------------------- the label (rule R1)
 
-FULL = dict(F="NOT_REFUTED", V1="PASS[elab]", V2="PASS[gateB]", V3="PROBE_ONLY", V4="WITNESSED", V5="PASS[elab]",
+F_OK = "NOT_REFUTED[plausible, seed=271828]"
+F_UNSEARCHED = "UNSEARCHED(no Testable instance)"
+FULL = dict(F=F_OK, V1="PASS[elab]", V2="PASS[gateB]", V3="PROBE_ONLY", V4="WITNESSED", V5="PASS[elab]",
             V6="-", V7="-", V8="PASS[elab]", V9="UNCONDITIONAL")
 
 
@@ -102,8 +121,10 @@ def test_genuine_hypothesised_theorem_reaches_full_label():
     assert label(Row("t_gen", **FULL)) == "verified, non-vacuous | UNCONDITIONAL"
 
 
-def test_refuted_outranks_everything():
-    assert label(Row("t", **{**FULL, "F": "REFUTED"})).startswith("FALSE (refuted)")
+@pytest.mark.parametrize("f", ["REFUTED", "REFUTED(evaluated)", "REFUTED(kernel-checked)",
+                               "REFUTED(evaluated; kernel check failed: timeout)"])
+def test_refuted_outranks_everything(f):
+    assert label(Row("t", **{**FULL, "F": f})).startswith("FALSE (refuted)")
 
 
 def test_conditional_always_printed():
@@ -124,45 +145,564 @@ def test_flags_do_not_block_but_are_printed():
 @pytest.mark.parametrize("col,val", [("V1", "VACUOUS"), ("V2", "OPEN"), ("V2", "VACUOUS"), ("V3", "VACUOUS"),
                                      ("V3", "inconclusive"), ("V3", "NOT_RUN"), ("V4", "PROBE_ONLY"),
                                      ("V5", "UNCHECKED[text]"), ("V5", "VACUOUS[text]"), ("V8", "VACUOUS[text]"),
-                                     ("V8", "UNCHECKED[text]"), ("F", "NOT_RUN"), ("V9", "UNDECLARED")])
+                                     ("V8", "UNCHECKED[text]"), ("F", "NOT_RUN"), ("F", "inconclusive"),
+                                     ("F", "ERROR"), ("V9", "UNDECLARED")])
 def test_each_open_column_blocks_the_label(col, val):
     out = label(Row("t", **{**FULL, col: val}))
     assert out.startswith("kernel-checked; open:") and col in out
 
 
-VALUES = {
-    "F": ["NOT_REFUTED", "REFUTED", "NOT_RUN"],
-    "V1": ["PASS[elab]", "VACUOUS[text]"],
-    "V2": ["PASS[gateB]", "VACUOUS[gateB]", "OPEN[declared_unwired]", "NOT_APPLICABLE(x)",
-           "NOT_APPLICABLE(no certificate)"],
-    "V3": ["PROBE_ONLY", "VACUOUS", "inconclusive", "NOT_RUN", "REFUTATION(kernel-checked)"],
-    "V4": ["WITNESSED", "PROBE_ONLY", "N/A(no hypotheses)", "ALLOW(why, who)", "N/A(refutation)"],
-    "V5": ["PASS[elab]", "VACUOUS[text]", "UNCHECKED[text]"],
-    "V8": ["PASS[elab]", "VACUOUS[text]"],
-    "V9": ["UNCONDITIONAL", "CONDITIONAL(GRH)", "UNDECLARED"],
-    "shape": ["ordinary", "refutation", "refutation[elab only]", "DISCREPANCY(elab=refutation, registry=ordinary)"],
+# ---------------------------------------------------------------- F values (spec v0.10 §2e)
+
+def test_not_refuted_carries_its_method():
+    """§2e: NOT_REFUTED carries its method. A bare NOT_REFUTED (no method) is not the clean value and stays open."""
+    assert label(Row("t", **{**FULL, "F": "NOT_REFUTED[plausible, seed=7]"})) == \
+        "verified, non-vacuous | UNCONDITIONAL"
+    out = label(Row("t", **{**FULL, "F": "NOT_REFUTED"}))
+    assert out.startswith("kernel-checked; open:") and "F=NOT_REFUTED" in out
+
+
+def test_z_unsearched_is_non_gating_and_printed_inside_the_label():
+    """§2e: UNSEARCHED never prints as NOT_REFUTED, does not block, and sits INSIDE the label text."""
+    out = label(Row("z_unsearched", **{**FULL, "F": F_UNSEARCHED}))
+    assert out == "verified, non-vacuous | F: UNSEARCHED(no Testable instance) | UNCONDITIONAL"
+    assert "NOT_REFUTED" not in out
+    out = label(Row("z_unsearched", **{**FULL, "F": F_UNSEARCHED, "V9": "CONDITIONAL(GRH)"}))
+    assert out == "verified; non-vacuity CONDITIONAL on: GRH | F: UNSEARCHED(no Testable instance)"
+    out = label(Row("z_unsearched", **{**FULL, "F": F_UNSEARCHED, "V3": "NOT_RUN"}))
+    assert out.startswith("kernel-checked; open: V3=NOT_RUN") and "F: UNSEARCHED(no Testable instance)" in out
+
+
+# ---------------------------------------------------------------- the refutation registry (spec v0.11 §2f)
+
+def test_refutation_shaped_set_is_gone():
+    """bb B-1/B-2: the per-emitter set was wrong in unit and content; the registry by emitted theorem kind replaces it."""
+    assert not hasattr(es, "REFUTATION_SHAPED")
+
+
+def test_registry_rows_are_well_formed():
+    keys = [(r.emitter, r.name_pattern) for r in es.REFUTATION_REGISTRY]
+    assert len(keys) == len(set(keys)), "duplicate (emitter, name pattern) key"
+    for r in es.REFUTATION_REGISTRY:
+        assert r.value in (es.REFUTATION_ALWAYS, es.REFUTATION_NEVER, es.REFUTATION_DATA_DEPENDENT), r
+        assert r.emitter in es.REGISTRY, (r, "emitter unknown to the sensitivity registry")
+        assert r.module.startswith("emit_") and (SRC / f"{r.module}.py").is_file(), r
+        if r.value == es.REFUTATION_ALWAYS:
+            assert r.form in (es.FALSE_FORM, es.NOT_FORM), (r, "an ALWAYS row names its form")
+        if r.value == es.REFUTATION_DATA_DEPENDENT:
+            assert r.reason.strip(), (r, "a DATA_DEPENDENT row carries a reason")
+            assert r.form is None
+        if r.prelude:
+            assert r.value == es.REFUTATION_ALWAYS and "{" not in r.name_pattern, (r, "prelude rows are fixed names")
+
+
+def test_registry_row_regexes_match_their_emitter_source():
+    """Text-anchored, never by line number: each row's regex must match the template in that emitter's source file."""
+    for r in es.REFUTATION_REGISTRY:
+        text = (SRC / f"{r.module}.py").read_text(encoding="utf-8")
+        assert re.search(r.template_regex, text), (r.emitter, r.name_pattern, "regex does not match the source")
+
+
+def test_B1_real_nullstellensatz_is_registered_NEVER():
+    row = es.refutation_row("RealNullstellensatzEmitter", "rn_7")
+    assert row is not None and row.value == es.REFUTATION_NEVER
+    assert decide_shape("Eq", "RealNullstellensatzEmitter", "rn_7") == "ordinary"
+    assert decide_shape("False", "RealNullstellensatzEmitter", "rn_7").startswith("DISCREPANCY(")
+
+
+def test_data_dependent_keys_are_pinned():
+    assert es.data_dependent_keys() == {
+        ("FiniteDecideEmitter", "{prefix}"),
+        ("PreorderingMultiplierEmitter", "{name}"),
+    }
+
+
+def test_false_form_rows_are_the_three_certificate_refutations():
+    false_form = {(r.emitter, r.name_pattern) for r in es.REFUTATION_REGISTRY
+                  if r.value == es.REFUTATION_ALWAYS and r.form == es.FALSE_FORM and not r.prelude}
+    assert false_form == {("InfeasibilityEmitter", "{inst.lean_name}"), ("SOSRefutationEmitter", "{inst.lean_name}"),
+                          ("OrderBalanceEmitter", "{base}")}
+    for emitter, _ in false_form:
+        assert es.REGISTRY[emitter].stance == es.CERTIFICATE_SENSITIVE
+
+
+def test_prelude_rows_cover_the_survey():
+    prelude = {r.name_pattern for r in es.REFUTATION_REGISTRY if r.prelude}
+    assert prelude == {"bd_neg_refutes", "bagchi_recurrence_refutes", "lehmer_neg_refutes", "robin_neg_refutes",
+                       "li_neg_refutes_rh", "bragg_below_floor_refutes_rh", "weil_negative_refutes_rh",
+                       "not_form_eq_prime", "not_isWitness_two_two", "not_dvd_exponent",
+                       "not_absNorm_eq_of_no_root", "QuadInt.not_absNorm_eq_of_no_root"}
+
+
+# ---- the REVERSE test: an independent reading of every emit_*.py template --------------------------------------
+#
+# A hit is a `theorem`/`lemma` header found in the string literals of an emit_*.py file (f-string placeholders kept
+# as `{expr}`; escapes such as ¬ already decoded by the parser) whose statement (binders and type, up to `:=`)
+# carries False, ¬ or ∉ at bracket depth 0. Bracket depth 0 keeps `(h : ¬ p)` hypotheses out and keeps `… → ¬ P`,
+# `… → False`, `¬ (∀ …)`, `a ∉ s` and `A ∧ ¬ B` in. Limits (stated, not fixed): a statement assembled from a
+# placeholder (`{guard}`, `{_lean_prop(prop, prefix)}`, `{stmt}`) or from a non-literal (`+ name +`) is read with the
+# placeholder, so its False/¬ is invisible here; those kinds are registry rows anyway (RangeCompleteness bridge,
+# FiniteDecide, PreorderingMultiplier obstruction). Templates outside src/telperion/emit_*.py (lean.py skeletons,
+# ValuationFact.lean in emit_padic's helper) are out of scope.
+
+_HDR = re.compile(r"^[ \t]*(?:@\[[^\]]*\]\s*)*(?:private |protected |noncomputable )*(theorem|lemma)\s+(\S+)"
+                  r"((?:(?!\n[ \t]*(?:theorem|lemma)\s).)*?):=", re.S | re.M)
+_OPEN, _CLOSE = "([{⟨", ")]}⟩"
+_KEYWORD_ONLY = re.compile(r"\s*(theorem|lemma)\s*")
+
+
+def _string_nodes(tree: ast.AST) -> list[ast.AST]:
+    nodes = [n for n in ast.walk(tree)
+             if isinstance(n, ast.JoinedStr) or (isinstance(n, ast.Constant) and isinstance(n.value, str))]
+    inner = {id(v) for n in nodes if isinstance(n, ast.JoinedStr) for v in ast.walk(n) if v is not n}
+    nodes = [n for n in nodes if id(n) not in inner]
+    # a bare "theorem" / "lemma" constant is a Python-side keyword check, not a template
+    nodes = [n for n in nodes if not (isinstance(n, ast.Constant) and _KEYWORD_ONLY.fullmatch(n.value))]
+    return sorted(nodes, key=lambda n: (n.lineno, n.col_offset))
+
+
+def _text_of(node: ast.AST) -> str:
+    if isinstance(node, ast.Constant):
+        return node.value
+    return "".join(v.value if isinstance(v, ast.Constant) else "{" + ast.unparse(v.value) + "}"
+                   for v in node.values)
+
+
+def _depth0_marks(s: str) -> set[str]:
+    depth, found = 0, set()
+    for i, ch in enumerate(s):
+        if ch in _OPEN:
+            depth += 1
+        elif ch in _CLOSE:
+            depth = max(0, depth - 1)
+        elif depth == 0:
+            if ch in "¬∉":
+                found.add(ch)
+            elif s.startswith("False", i) and not (i and (s[i - 1].isalnum() or s[i - 1] == "_")) \
+                    and not (i + 5 < len(s) and (s[i + 5].isalnum() or s[i + 5] == "_")):
+                found.add("False")
+    return found
+
+
+def scan_refutation_templates() -> dict[tuple[str, str], set[str]]:
+    """(module, theorem-name token) -> marks found at depth 0 in its statement, over every src/telperion/emit_*.py."""
+    hits: dict[tuple[str, str], set[str]] = {}
+    for path in sorted(SRC.glob("emit_*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        joined = "\n".join(_text_of(n) for n in _string_nodes(tree))
+        for m in _HDR.finditer(joined):
+            if len(m.group(3)) > 2000:          # a header runs to the next `:=`; this is not a statement
+                continue
+            marks = _depth0_marks(m.group(3))
+            if marks:
+                hits.setdefault((path.stem, m.group(2)), set()).update(marks)
+    return hits
+
+
+# Hits that are not emitted theorem kinds, each with its reason. Keyed like the scanner: (module, name token).
+REVERSE_SCAN_ALLOWLIST: dict[tuple[str, str], str] = {
+    ("emit_infeasible", "<name>"): "Python docstring sketch of the template (angle-bracket placeholder); the live "
+                                   "template is the registry row (InfeasibilityEmitter, {inst.lean_name})",
+    ("emit_sos_refutation", "<name>"): "docstring sketch; live template is (SOSRefutationEmitter, {inst.lean_name})",
+    ("emit_integrality_gate", "<name>_valuation"): "docstring sketch of (IntegralityGateEmitter, {base}_valuation), "
+                                                   "an ordinary `A ∧ ¬ B` (registered NEVER)",
+    ("emit_padic", "<name>"): "docstring sketch of PadicValuationEmitter's `(p^k ∣ n) ∧ ¬ (p^(k+1) ∣ n)` (ordinary: "
+                              "the ¬ sits under a top-level ∧); the live template is ValuationFact.lean, outside "
+                              "emit_*.py",
+    ("emit_preordering_multiplier", "<name>"): "docstring sketch of obstruction_refutation_lean; the live template "
+                                               "is the DATA_DEPENDENT row (PreorderingMultiplierEmitter, {name})",
+    ("emit_range_completeness", "<nm>"): "docstring sketch of the coverage theorem: `m ∉ <nm>_excl` is a PREMISE "
+                                         "(`… → m ∉ excl → m ∈ list`), the conclusion `m ∈ list` is ordinary",
+    ("emit_range_completeness", "<nm>_of_squarefree"): "docstring sketch of the consumer theorem; same premise "
+                                                       "shape, ordinary conclusion",
+    ("emit_single_crossing_ladder", "per"): "docstring prose (`theorem per pair, …`) that the scanner reads as a "
+                                            "header; not a template",
 }
 
 
+def test_reverse_scan_every_template_with_False_Not_or_NotMem_is_registered_or_allowlisted():
+    hits = scan_refutation_templates()
+    # the scanner must actually see the templates (so an empty scan cannot pass vacuously)
+    for anchor in [("emit_infeasible", "{inst.lean_name}"), ("emit_sos_refutation", "{inst.lean_name}"),
+                   ("emit_order_balance", "{base}"), ("emit_twofreq_offline", "{name}"),
+                   ("emit_box_localization", "hs1_PB"), ("emit_quadratic_order_root_table", "not_form_eq_prime"),
+                   ("emit_leakage_dictionary", "{base}_not_completelyMultiplicative")]:
+        assert anchor in hits, (anchor, "the reverse scan no longer sees this template")
+    assert hits[("emit_twofreq_offline", "{name}")] == {"¬"}      # the ¬ escape is read as ¬
+    registered = {(r.module, r.name_pattern) for r in es.REFUTATION_REGISTRY}
+    uncovered = {k: sorted(v) for k, v in hits.items() if k not in registered and k not in REVERSE_SCAN_ALLOWLIST}
+    assert not uncovered, f"templates with False/¬/∉ that are neither registry rows nor allowlisted: {uncovered}"
+    for key, reason in REVERSE_SCAN_ALLOWLIST.items():
+        assert reason.strip(), key
+        assert key in hits, (key, "stale allowlist entry: the scanner no longer finds it")
+    # every registry row that the scanner CAN see agrees with the scan on the form of the mark
+    for r in es.REFUTATION_REGISTRY:
+        marks = hits.get((r.module, r.name_pattern))
+        if marks is None or r.value != es.REFUTATION_ALWAYS:
+            continue
+        assert ("False" in marks) == (r.form == es.FALSE_FORM), (r.emitter, r.name_pattern, marks, r.form)
+
+
+# ---------------------------------------------------------------- shape (spec v0.11 §2f: head symbol + registry)
+
+def test_decide_shape_head_symbol_rule():
+    """The HEAD SYMBOL of the elaborated conclusion decides: False or Not count, nothing else (Ne does not)."""
+    assert decide_shape("False", None) == "refutation(False-form)[elab only]"
+    assert decide_shape("Not", None) == "refutation(Not-form)[elab only]"          # bb F-3: no emitter
+    assert decide_shape("Ne", None) == "ordinary"                                    # z_ne: Ne is not unfolded
+    assert decide_shape("Eq", None) == "ordinary"
+    assert decide_shape("IsEmpty", None) == "ordinary"
+    with pytest.raises(ValueError):
+        decide_shape("", None)
+
+
+def test_decide_shape_cross_checks_the_registry():
+    assert decide_shape("False", "InfeasibilityEmitter", "inf_3") == "refutation(False-form)"
+    assert decide_shape("False", "OrderBalanceEmitter", "ob_1") == "refutation(False-form)"
+    assert decide_shape("Not", "SelfInversiveRigidityEmitter", "sir_p3_node") == "refutation(Not-form)"
+    assert decide_shape("LE.le", "SOSEmitter", "sos_1") == "ordinary"                 # no rows: NEVER by default
+    assert decide_shape("Eq", "InfeasibilityEmitter", "inf_3").startswith("DISCREPANCY(")
+    assert decide_shape("False", "SOSEmitter", "sos_1").startswith("DISCREPANCY(")
+    assert decide_shape("Not", "InfeasibilityEmitter", "inf_3").startswith("DISCREPANCY(")   # wrong FORM is a mismatch
+    with pytest.raises(KeyError):
+        decide_shape("False", "NoSuchEmitter", "t")
+    with pytest.raises(ValueError):
+        decide_shape("False", "InfeasibilityEmitter")              # rows exist for this emitter: the name is needed
+
+
+def test_decide_shape_prefers_the_most_specific_name_pattern():
+    """SelfInversive writes `{base}` (¬ …) beside `{base}_witness` (ordinary): the longer literal wins."""
+    assert es.refutation_row("SelfInversiveRigidityEmitter", "sir_p3_witness").value == es.REFUTATION_NEVER
+    assert es.refutation_row("SelfInversiveRigidityEmitter", "sir_p3_c1_eq").value == es.REFUTATION_NEVER
+    assert es.refutation_row("SelfInversiveRigidityEmitter", "sir_p3").value == es.REFUTATION_ALWAYS
+    assert decide_shape("Eq", "SelfInversiveRigidityEmitter", "sir_p3_witness") == "ordinary"
+    assert decide_shape("Exists", "TwoFreqOfflineEmitter", "tf_2_offline_zero") == "ordinary"   # NEVER sibling
+    assert decide_shape("Not", "TwoFreqOfflineEmitter", "tf_2_offline_zero").startswith("DISCREPANCY(")
+    assert decide_shape("Not", "TwoFreqOfflineEmitter", "tf_2") == "refutation(Not-form)"
+    assert es.refutation_row("RangeCompletenessEmitter", "rc_sound") is None            # unlisted sibling: NEVER
+    assert es.refutation_row("RangeCompletenessEmitter", "rc_sqfBelow_of_squarefree").value == es.REFUTATION_ALWAYS
+
+
+def test_decide_shape_data_dependent_uses_emit_metadata_or_says_so():
+    assert decide_shape("Not", "FiniteDecideEmitter", "fd_1") == "refutation(Not-form)[elab; registry: data-dependent]"
+    assert decide_shape("Eq", "FiniteDecideEmitter", "fd_1") == "ordinary[elab; registry: data-dependent]"
+    assert decide_shape("Not", "FiniteDecideEmitter", "fd_1", emit_shape="Not-form") == "refutation(Not-form)"
+    assert decide_shape("Eq", "FiniteDecideEmitter", "fd_1", emit_shape="ordinary") == "ordinary"
+    assert decide_shape("Not", "FiniteDecideEmitter", "fd_1", emit_shape="ordinary").startswith("DISCREPANCY(")
+    assert decide_shape("Eq", "FiniteDecideEmitter", "fd_1", emit_shape="Not-form").startswith("DISCREPANCY(")
+    with pytest.raises(ValueError):
+        decide_shape("Not", "FiniteDecideEmitter", "fd_1", emit_shape="refutation")       # not a shape word
+    with pytest.raises(ValueError):
+        decide_shape("False", "InfeasibilityEmitter", "inf_1", emit_shape="False-form")   # metadata only for DATA_DEPENDENT
+
+
+def test_decide_shape_prelude_theorem_is_elab_only():
+    """§2f: a library/prelude theorem in an emitted file prints [elab only]; the registry's form is still cross-checked."""
+    assert decide_shape("Not", "BaezDuarteEmitter", "bd_neg_refutes") == "refutation(Not-form)[elab only]"
+    assert decide_shape("False", "QuadraticOrderRootTableEmitter", "not_form_eq_prime") == \
+        "refutation(False-form)[elab only]"
+    assert decide_shape("False", "QuadraticOrderRootTableEmitter", "QuadInt.not_absNorm_eq_of_no_root") == \
+        "refutation(False-form)[elab only]"
+    assert decide_shape("Not", "QuadraticOrderRootTableEmitter", "QuadInt.not_dvd_exponent") == \
+        "refutation(Not-form)[elab only]"                           # namespace prefix on a fixed name
+    assert decide_shape("Eq", "BaezDuarteEmitter", "bd_neg_refutes").startswith("DISCREPANCY(")
+    assert decide_shape("LE.le", "BaezDuarteEmitter", "bd_7") == "ordinary"       # the emitter's own `{nm}` theorem
+
+
+def test_z_notmem_is_not_form_and_z_ne_is_ordinary():
+    """`1 ∉ s` elaborates to Not (head Not): refutation-shaped; `2 ≠ 3` is Ne: ordinary."""
+    assert decide_shape("Not", "BoxLocalizationEmitter", "hs1_PB") == "refutation(Not-form)"
+    assert decide_shape("Not", "_TuringBandEmitter", "hs1PB") == "refutation(Not-form)"
+    assert decide_shape("Ne", None) == "ordinary"
+
+
+# ---------------------------------------------------------------- V3 for a refutation (spec v0.9 / v0.11 §2f)
+
+REC = K3Record(theorem="z_arrow", artifact_hash="a1b2c3", checker="lean4checker", exit_status=0)
+
+
+def test_derive_v3_refutation_needs_a_k3_record_for_this_theorem_and_hash():
+    v3 = derive_v3("refutation(False-form)", "PROBE_ONLY", "z_arrow", "a1b2c3", [REC])
+    assert v3.V3 == "REFUTATION(kernel-checked)"
+    assert v3.V3p == "PROBE_ONLY"                                   # the probe's own result, printed beside
+    assert v3.K3 == "lean4checker exit 0 @ a1b2c3"                  # checker and exit status named
+    assert derive_v3("refutation(False-form)", "PROBE_ONLY", "z_arrow", "a1b2c3", []).V3 == "OPEN(no kernel record)"
+    assert derive_v3("refutation(False-form)", "PROBE_ONLY", "z_arrow", "ffffff", [REC]).V3 == "OPEN(no kernel record)"
+    assert derive_v3("refutation(False-form)", "PROBE_ONLY", "other", "a1b2c3", [REC]).V3 == "OPEN(no kernel record)"
+    failed = K3Record("z_arrow", "a1b2c3", "lean4checker", 1)
+    assert derive_v3("refutation(False-form)", "PROBE_ONLY", "z_arrow", "a1b2c3", [failed]).V3 == \
+        "OPEN(kernel record failed: lean4checker exit 1)"
+    assert derive_v3("refutation(False-form)", "PROBE_ONLY", "z_arrow", "a1b2c3", [failed, REC]).V3 == \
+        "OPEN(conflicting kernel records)"
+    assert derive_v3("refutation(Not-form)[elab only]", "NOT_RUN", "z_arrow", "a1b2c3", [REC]).V3 == \
+        "REFUTATION(kernel-checked)"
+
+
+def test_derive_v3_ordinary_keeps_the_probe_value():
+    v3 = derive_v3("ordinary", "VACUOUS", "t", "a1b2c3", [K3Record("t", "a1b2c3", "lean4checker", 0)])
+    assert (v3.V3, v3.V3p, v3.K3) == ("VACUOUS", "-", "-")
+
+
+def test_derive_v3_premises_decided_by_the_battery_from_the_telescope():
+    """bb (a): N/A(no premises) when nothing precedes ¬Q; otherwise the premise probe's own value; Not-form only."""
+    assert derive_v3_premises("refutation(Not-form)", has_premises=False, probe="NOT_RUN") == "N/A(no premises)"
+    assert derive_v3_premises("refutation(Not-form)[elab only]", has_premises=True, probe="PROBE_ONLY") == "PROBE_ONLY"
+    assert derive_v3_premises("refutation(Not-form)", has_premises=True, probe="VACUOUS") == "VACUOUS"
+    assert derive_v3_premises("refutation(Not-form)", has_premises=True, probe="NOT_RUN") == "NOT_RUN"
+    assert derive_v3_premises("refutation(False-form)", has_premises=True, probe="VACUOUS") == "-"
+    assert derive_v3_premises("ordinary", has_premises=True, probe="PROBE_ONLY") == "-"
+
+
+def test_v4_on_a_refutation_is_decided_by_the_battery():
+    assert derive_v4("refutation(False-form)", "PROBE_ONLY") == "N/A(refutation)"
+    assert derive_v4("refutation(Not-form)[elab only]", "WITNESSED") == "N/A(refutation)"
+    assert derive_v4("ordinary", "PROBE_ONLY") == "PROBE_ONLY"
+    assert derive_v4("ordinary", "N/A(refutation)") == "ERROR(N/A(refutation) on an ordinary shape)"
+
+
+def test_N6_v4p_on_a_conditional_not_form_never_flags():
+    flag = "FLAG(hypothesis hRH unsatisfiable alone)"
+    assert derive_v4p("refutation(Not-form)[elab only]", "CONDITIONAL(RH)", flag) == "N/A(opaque Prop)"
+    assert derive_v4p("refutation(Not-form)[elab only]", "CONDITIONAL(RH)", "UNSEARCHED") == "UNSEARCHED"
+    assert derive_v4p("refutation(Not-form)", "UNCONDITIONAL", flag) == flag          # z_trivref keeps its FLAG
+    assert derive_v4p("refutation(False-form)", "CONDITIONAL(RH)", flag) == flag
+    assert derive_v4p("refutation(False-form)", "UNCONDITIONAL", "WITNESSED-EACH") == "WITNESSED-EACH"
+    assert derive_v4p("ordinary", "UNCONDITIONAL", flag) == "-"
+
+
+# ---------------------------------------------------------------- V9 for prelude theorems (declared table only)
+
+def test_v9_prelude_from_the_declared_table_only():
+    table = {"weil_negative_refutes_rh": "CONDITIONAL(Weil positivity direction hpos; RiemannHypothesis)",
+             "not_isWitness_two_two": "UNCONDITIONAL"}
+    assert derive_v9_prelude("weil_negative_refutes_rh", table) == \
+        "CONDITIONAL(Weil positivity direction hpos; RiemannHypothesis)"
+    assert derive_v9_prelude("not_isWitness_two_two", table) == "UNCONDITIONAL"
+    assert derive_v9_prelude("bd_neg_refutes", table) == "UNDECLARED"
+    # never inferred from hypothesis names: a statement with `hRH` is still UNDECLARED without a table entry
+    assert derive_v9_prelude("bd_neg_refutes", table,
+                             statement="{P : Prop} (hRH : P → dN2 < eps) (hbad : eps ≤ L) : ¬P") == "UNDECLARED"
+    assert isinstance(PRELUDE_V9_DECLARED, dict)
+    for v in PRELUDE_V9_DECLARED.values():
+        assert v == "UNCONDITIONAL" or (v.startswith("CONDITIONAL(") and v.endswith(")"))
+
+
+# ---------------------------------------------------------------- the refutation zoo (spec §2d, R6 additions)
+
+REF = dict(F=F_OK, V1="PASS[elab]", V2="PASS[gateB]", V3="REFUTATION(kernel-checked)", V3p="PROBE_ONLY",
+           V4="N/A(refutation)", V5="PASS[elab]", V6="-", V7="-", V8="PASS[elab]", V9="UNCONDITIONAL",
+           shape="refutation(False-form)")
+REF_NOT = {**REF, "shape": "refutation(Not-form)", "V3p": "-", "V3prem": "PROBE_ONLY"}
+
+
+def test_z_infeas_reaches_verified_refutation():
+    out = label(Row("z_infeas", **REF))
+    assert out.startswith("verified refutation | UNCONDITIONAL") and "shape=refutation(False-form)" in out
+
+
+def test_z_contra_ordinary_contradiction_stays_vacuous():
+    out = label(Row("z_contra", **{**REF, "shape": "ordinary", "V3": "VACUOUS", "V3p": "-", "V4": "PROBE_ONLY"}))
+    assert out.startswith("kernel-checked; open:") and "V3=VACUOUS" in out
+
+
+def test_z_trivref_prints_the_v4p_flag_without_gating():
+    out = label(Row("z_trivref", **REF, V4p="FLAG(hypothesis h unsatisfiable alone)"))
+    assert out.startswith("verified refutation |") and "V4'=FLAG(hypothesis h unsatisfiable alone)" in out
+
+
+def test_z_not_elab_only_with_no_certificate_reaches_the_label():
+    out = label(Row("z_not", **{**REF_NOT, "shape": "refutation(Not-form)[elab only]",
+                                "V2": "NOT_APPLICABLE(no certificate)", "V3prem": "N/A(no premises)"}))
+    assert out.startswith("verified refutation |") and "[elab only]" in out and "V3[premises]=N/A(no premises)" in out
+
+
+def test_z_noemit_prints_its_shape_elab_only():
+    shape = decide_shape("False", None)
+    out = label(Row("z_noemit", **{**REF, "shape": shape, "V2": "NOT_APPLICABLE(no certificate)"}))
+    assert out.startswith("verified refutation |") and "shape=refutation(False-form)[elab only]" in out
+
+
+def test_N3_elab_only_with_a_gate_b_pass_is_inconsistent_and_open():
+    out = label(Row("t", **{**REF, "shape": "refutation(False-form)[elab only]"}))      # V2 = PASS[gateB], no emitter
+    assert out.startswith("kernel-checked; open:") and "V2=PASS[gateB]" in out
+
+
+def test_N2_v2_must_be_exactly_pass_gate_b():
+    out = label(Row("t", **{**REF, "V2": "PASS[text]"}))
+    assert out.startswith("kernel-checked; open:") and "V2=PASS[text]" in out
+    out = label(Row("t", **{**REF, "V2": "NOT_APPLICABLE(no certificate)"}))             # emitter-produced: Gate B needed
+    assert out.startswith("kernel-checked; open:") and "V2" in out
+
+
+def test_z_arrow_k3_and_z_arrow_nok3():
+    """The arrow-form refutation: WITH a K3 record for its current hash it reaches the label, its V3[probe] =
+    PROBE_ONLY printed beside; WITHOUT the record it stays open on V3 = OPEN(no kernel record)."""
+    shape = decide_shape("False", "InfeasibilityEmitter", "z_arrow")
+    with_rec = derive_v3(shape, "PROBE_ONLY", "z_arrow", "a1b2c3", [REC])
+    out = label(Row("z_arrow_k3", **{**REF, "shape": shape, "V3": with_rec.V3, "V3p": with_rec.V3p, "K3": with_rec.K3}))
+    assert out.startswith("verified refutation | UNCONDITIONAL")
+    assert "V3[probe]=PROBE_ONLY" in out and "K3=lean4checker exit 0 @ a1b2c3" in out
+    no_rec = derive_v3(shape, "PROBE_ONLY", "z_arrow", "d4e5f6", [REC])
+    out = label(Row("z_arrow_nok3", **{**REF, "shape": shape, "V3": no_rec.V3, "V3p": no_rec.V3p, "K3": no_rec.K3}))
+    assert out.startswith("kernel-checked; open: V3=OPEN(no kernel record)") and "V3[probe]=PROBE_ONLY" in out
+
+
+def test_v3_probe_never_gates_a_false_form_refutation():
+    for probe in ("PROBE_ONLY", "VACUOUS", "NOT_RUN", "inconclusive"):
+        out = label(Row("t", **{**REF, "V3p": probe}))
+        assert out.startswith("verified refutation |") and f"V3[probe]={probe}" in out
+
+
+def test_z_mismatch_whole_row_stays_open_on_shape():
+    """An emitter registered refutation-shaped whose elaborated conclusion is not False, and the reverse."""
+    for head, emitter, name in (("Eq", "InfeasibilityEmitter", "inf_1"), ("False", "SOSEmitter", "s_1")):
+        shape = decide_shape(head, emitter, name)
+        assert shape.startswith("DISCREPANCY(elab=")
+        out = label(Row("z_mismatch", **{**REF, "shape": shape}))
+        assert out.startswith("kernel-checked; open: shape=DISCREPANCY(") and "registry=" in out
+
+
+def test_z_unsearched_refutation_carries_the_f_text():
+    out = label(Row("z_unsearched", **{**REF, "F": F_UNSEARCHED}))
+    assert out.startswith("verified refutation | F: UNSEARCHED(no Testable instance) | UNCONDITIONAL")
+
+
+def test_z_notform_contra_stays_open_on_the_premise_probe():
+    """`(h1 : x < 0) (h2 : 0 < x) : ¬ Q`: the premises contradict each other before Q is assumed."""
+    shape = decide_shape("Not", None)
+    prem = derive_v3_premises(shape, has_premises=True, probe="VACUOUS")
+    out = label(Row("z_notform_contra", **{**REF_NOT, "shape": shape, "V2": "NOT_APPLICABLE(no certificate)",
+                                            "V3prem": prem}))
+    assert out.startswith("kernel-checked; open: V3[premises]=VACUOUS")
+
+
+@pytest.mark.parametrize("prem", ["NOT_RUN", "ERROR", "inconclusive", "VACUOUS"])
+def test_z_notform_premise_probe_every_other_value_blocks(prem):
+    """bb (a): PROBE_ONLY or N/A(no premises) are the only passing values; NOT_RUN stays open."""
+    out = label(Row("z_notform", **{**REF_NOT, "V3prem": prem}))
+    assert out.startswith("kernel-checked; open:") and f"V3[premises]={prem}" in out
+
+
+def test_z_notform_with_premises_probed_reaches_the_label():
+    out = label(Row("z_notform", **REF_NOT))
+    assert out.startswith("verified refutation | UNCONDITIONAL") and "V3[premises]=PROBE_ONLY" in out
+
+
+def test_z_notform_still_needs_the_k3_record():
+    out = label(Row("z_notform", **{**REF_NOT, "V3": "OPEN(no kernel record)"}))
+    assert out.startswith("kernel-checked; open: V3=OPEN(no kernel record)")
+
+
+def test_z_notmem_reaches_the_label_as_not_form():
+    shape = decide_shape("Not", "BoxLocalizationEmitter", "hs1_PB")
+    prem = derive_v3_premises(shape, has_premises=False, probe="NOT_RUN")
+    out = label(Row("hs1_PB", **{**REF_NOT, "shape": shape, "V3prem": prem}))
+    assert out.startswith("verified refutation | UNCONDITIONAL") and "V3[premises]=N/A(no premises)" in out
+
+
+def test_z_cond_refutation():
+    """A ¬RiemannHypothesis-style prelude theorem: declared V9 prints the N-1 wording; undeclared stays open on V9."""
+    shape = decide_shape("Not", "WeilFormEnclosureEmitter", "weil_negative_refutes_rh")
+    assert shape == "refutation(Not-form)[elab only]"
+    table = {"weil_negative_refutes_rh": "CONDITIONAL(Weil positivity direction hpos; RiemannHypothesis)"}
+    row = dict(REF_NOT, shape=shape, V2="NOT_APPLICABLE(no certificate)",
+               V9=derive_v9_prelude("weil_negative_refutes_rh", table),
+               V4p=derive_v4p(shape, derive_v9_prelude("weil_negative_refutes_rh", table),
+                              "FLAG(hypothesis hpos unsatisfiable alone)"))
+    out = label(Row("z_cond_refutation", **row))
+    assert out.startswith("verified refutation; CONDITIONAL on: Weil positivity direction hpos; RiemannHypothesis")
+    assert "V4'=N/A(opaque Prop)" in out and "FLAG" not in out
+    out = label(Row("z_cond_refutation", **{**row, "V9": derive_v9_prelude("weil_negative_refutes_rh", {})}))
+    assert out.startswith("kernel-checked; open: V9=UNDECLARED")
+
+
+def test_refutation_F_still_runs_and_refuted_outranks():
+    assert label(Row("t", **{**REF, "F": "REFUTED(evaluated)"})).startswith("FALSE (refuted)")
+    out = label(Row("t", **{**REF, "F": "NOT_RUN"}))
+    assert out.startswith("kernel-checked; open:") and "F=NOT_RUN" in out
+
+
+def test_discrepancy_blocks():
+    out = label(Row("t", **{**REF, "shape": "DISCREPANCY(elab=ordinary, registry=ALWAYS(False-form))"}))
+    assert out.startswith("kernel-checked; open:") and "shape=DISCREPANCY" in out
+
+
+def test_row_defaults_fail_closed():
+    """N-5: a caller that forgets decide_shape gets an ordinary row with V3/V4 NOT_RUN: open, never a label."""
+    assert Row("t").shape == "ordinary"
+    assert label(Row("t")).startswith("kernel-checked; open:")
+
+
+def test_limits_text_states_the_false_form_subset_limit():
+    """bb (b): on the False-form no premise is distinguished; a contradictory proper subset of the premises is not
+    detected (V4' sees single hypotheses only); the same theorem in Not-form gets the stronger check."""
+    low = LIMITS_TEXT.lower()
+    assert "named classes" in low and "cannot show that a statement means" in low
+    assert "false-form" in low and "proper subset" in low and "not-form" in low
+
+
+# ---------------------------------------------------------------- the truth table (R6) with an independent restatement
+
+VALUES = {
+    "F": [F_OK, "REFUTED(evaluated)", F_UNSEARCHED, "NOT_RUN"],
+    "V1": ["PASS[elab]", "VACUOUS[text]"],
+    "V2": ["PASS[gateB]", "OPEN[declared_unwired]", "NOT_APPLICABLE(x)", "NOT_APPLICABLE(no certificate)"],
+    "V3": ["PROBE_ONLY", "VACUOUS", "NOT_RUN", "REFUTATION(kernel-checked)", "OPEN(no kernel record)"],
+    "V3prem": ["-", "PROBE_ONLY", "N/A(no premises)", "VACUOUS", "NOT_RUN"],
+    "V4": ["WITNESSED", "PROBE_ONLY", "N/A(no hypotheses)", "N/A(refutation)"],
+    "V5": ["PASS[elab]", "UNCHECKED[text]"],
+    "V8": ["PASS[elab]", "VACUOUS[text]"],
+    "V9": ["UNCONDITIONAL", "CONDITIONAL(GRH)", "UNDECLARED"],
+    "shape": ["ordinary", "refutation(False-form)", "refutation(Not-form)", "refutation(False-form)[elab only]",
+              "refutation(Not-form)[elab only]", "DISCREPANCY(elab=refutation(False-form), registry=NEVER)"],
+}
+
+# The restatement is a DECISION TABLE of allowed values per column and shape family (spec §2d-2f, R1), written
+# independently of the module's predicates: a row is open iff some column holds a value outside its allowed set.
+_ALLOWED_COMMON = {
+    "F": {F_OK, F_UNSEARCHED},
+    "V1": {"PASS[elab]"}, "V5": {"PASS[elab]"}, "V8": {"PASS[elab]"},
+    "V9": {"UNCONDITIONAL", "CONDITIONAL(GRH)"},
+}
+_ALLOWED_ORDINARY = {
+    "V2": {"PASS[gateB]", "NOT_APPLICABLE(x)", "NOT_APPLICABLE(no certificate)"},
+    "V3": {"PROBE_ONLY"},
+    "V4": {"WITNESSED", "N/A(no hypotheses)"},
+    "V3prem": set(VALUES["V3prem"]),                 # not a column of an ordinary row
+}
+_ALLOWED_REFUTATION_EMITTER = {"V2": {"PASS[gateB]"}, "V3": {"REFUTATION(kernel-checked)"}, "V4": {"N/A(refutation)"}}
+_ALLOWED_REFUTATION_ELAB_ONLY = {**_ALLOWED_REFUTATION_EMITTER, "V2": {"NOT_APPLICABLE(no certificate)"}}
+_NOT_FORM_PREMISES = {"PROBE_ONLY", "N/A(no premises)"}
+
+
 def _expected(r: dict) -> str:
-    """An independent restatement of R1 (spec v0.8), written separately from the module, for the truth table."""
-    if r["F"] == "REFUTED":
+    if r["F"].startswith("REFUTED"):
         return "FALSE"
-    if r["shape"].startswith("DISCREPANCY"):
+    shape = r["shape"]
+    if shape.startswith("DISCREPANCY"):
         return "OPEN"
-    common = (r["F"] == "NOT_REFUTED" and r["V1"].startswith("PASS") and r["V5"].startswith("PASS")
-              and r["V8"].startswith("PASS") and r["V9"] != "UNDECLARED")
-    if r["shape"].startswith("refutation"):
-        v2_ok = r["V2"].startswith("PASS") or (r["shape"] == "refutation[elab only]"
-                                               and r["V2"] == "NOT_APPLICABLE(no certificate)")
-        ok = common and v2_ok and r["V3"] == "REFUTATION(kernel-checked)" and r["V4"] == "N/A(refutation)"
-        return "REFUTATION" if ok else "OPEN"
-    ok = (common and r["V3"] == "PROBE_ONLY"
-          and (r["V4"] == "WITNESSED" or (r["V4"].startswith("N/A") and r["V4"] != "N/A(refutation)"))
-          and (r["V2"].startswith("PASS") or r["V2"].startswith("NOT_APPLICABLE")))
-    if not ok:
+    allowed = dict(_ALLOWED_COMMON)
+    if shape.startswith("refutation"):
+        allowed.update(_ALLOWED_REFUTATION_ELAB_ONLY if "[elab only]" in shape else _ALLOWED_REFUTATION_EMITTER)
+        allowed["V3prem"] = _NOT_FORM_PREMISES if "(Not-form)" in shape else set(VALUES["V3prem"])
+    else:
+        allowed.update(_ALLOWED_ORDINARY)
+    if any(r[c] not in ok for c, ok in allowed.items()):
         return "OPEN"
-    return "CONDITIONAL" if r["V9"].startswith("CONDITIONAL") else "VERIFIED"
+    cond = r["V9"].startswith("CONDITIONAL")
+    if shape.startswith("refutation"):
+        return "REFUTATION_CONDITIONAL" if cond else "REFUTATION"
+    return "CONDITIONAL" if cond else "VERIFIED"
+
+
+_PREFIX = {
+    "FALSE": "FALSE (refuted)",
+    "VERIFIED": "verified, non-vacuous",
+    "CONDITIONAL": "verified; non-vacuity CONDITIONAL on: GRH",
+    "REFUTATION": "verified refutation",
+    "REFUTATION_CONDITIONAL": "verified refutation; CONDITIONAL on: GRH",
+    "OPEN": "kernel-checked; open:",
+}
 
 
 def test_label_truth_table():
@@ -174,19 +714,49 @@ def test_label_truth_table():
         out = label(Row("t", V6="-", V7="-", **r))
         exp = _expected(r)
         seen.add(exp)
-        if exp == "FALSE":
-            assert out.startswith("FALSE (refuted)"), (r, out)
-        elif exp == "VERIFIED":
-            assert out.startswith("verified, non-vacuous"), (r, out)
-        elif exp == "CONDITIONAL":
-            assert out.startswith("verified; non-vacuity CONDITIONAL on:"), (r, out)
-        elif exp == "REFUTATION":
-            assert out.startswith("verified refutation |"), (r, out)
-        else:
-            assert out.startswith("kernel-checked; open:"), (r, out)
+        assert out.startswith(_PREFIX[exp]), (r, out, exp)
+        if exp in ("REFUTATION", "VERIFIED") and r["F"] == F_UNSEARCHED:
+            assert out.startswith(_PREFIX[exp] + " | F: UNSEARCHED(no Testable instance) | " + r["V9"]), (r, out)
+        if exp in ("REFUTATION_CONDITIONAL", "CONDITIONAL") and r["F"] == F_UNSEARCHED:
+            assert out.startswith(_PREFIX[exp] + " | F: UNSEARCHED(no Testable instance)"), (r, out)
+        if exp not in ("FALSE", "OPEN"):
+            assert "NOT_RUN" not in out and "VACUOUS" not in out and "OPEN" not in out, (r, out)
         n += 1
-    assert n == 3 * 2 * 5 * 5 * 5 * 3 * 2 * 3 * 4
-    assert seen == {"FALSE", "VERIFIED", "CONDITIONAL", "REFUTATION", "OPEN"}
+    assert n == 4 * 2 * 4 * 5 * 5 * 4 * 2 * 2 * 3 * 6
+    assert seen == set(_PREFIX)
+
+
+# Hand-written boundary rows (bb N-4): each is one clause of the label rule, stated as a full row.
+BOUNDARY = [
+    ({**FULL}, "verified, non-vacuous | UNCONDITIONAL"),
+    ({**FULL, "V4": "N/A(no hypotheses)"}, "verified, non-vacuous | UNCONDITIONAL"),
+    ({**FULL, "V4": "N/A(refutation)"},                                                   # never on an ordinary shape
+     "kernel-checked; open: V4=N/A(refutation) | UNCONDITIONAL"),
+    ({**FULL, "V2": "NOT_APPLICABLE(positivity shape)"},
+     "verified, non-vacuous | UNCONDITIONAL | V2=NOT_APPLICABLE(positivity shape)"),
+    ({**FULL, "V3": "REFUTATION(kernel-checked)"},
+     "kernel-checked; open: V3=REFUTATION(kernel-checked) | UNCONDITIONAL"),
+    ({**REF}, "verified refutation | UNCONDITIONAL | shape=refutation(False-form) | V3[probe]=PROBE_ONLY"),
+    ({**REF, "V9": "CONDITIONAL(GRH)"},
+     "verified refutation; CONDITIONAL on: GRH | shape=refutation(False-form) | V3[probe]=PROBE_ONLY"),
+    ({**REF, "V3": "PROBE_ONLY"},                                                          # the probe is not the record
+     "kernel-checked; open: V3=PROBE_ONLY | UNCONDITIONAL | shape=refutation(False-form) | V3[probe]=PROBE_ONLY"),
+    ({**REF, "V4": "WITNESSED"},
+     "kernel-checked; open: V4=WITNESSED | UNCONDITIONAL | shape=refutation(False-form) | V3[probe]=PROBE_ONLY"),
+    ({**REF_NOT, "V3prem": "-"},                                                           # Not-form: the probe must run
+     "kernel-checked; open: V3[premises]=- | UNCONDITIONAL | shape=refutation(Not-form)"),
+    ({**REF_NOT, "shape": "refutation(Not-form)[elab only]", "V2": "NOT_APPLICABLE(no certificate)",
+      "V3prem": "N/A(no premises)"},
+     "verified refutation | UNCONDITIONAL | shape=refutation(Not-form)[elab only] | V3[premises]=N/A(no premises)"),
+    ({**REF, "shape": "refutation(False-form)[elab only]", "V2": "NOT_APPLICABLE(no certificate)", "F": F_UNSEARCHED},
+     "verified refutation | F: UNSEARCHED(no Testable instance) | UNCONDITIONAL | shape=refutation(False-form)[elab only]"
+     " | V3[probe]=PROBE_ONLY"),
+]
+
+
+@pytest.mark.parametrize("row,expected", BOUNDARY)
+def test_label_boundary_rows(row, expected):
+    assert label(Row("t", **row)) == expected
 
 
 def test_allow_waiver_is_not_witnessed():
@@ -195,83 +765,6 @@ def test_allow_waiver_is_not_witnessed():
     assert out.startswith("kernel-checked; open:") and "V4" in out
 
 
-def test_limits_text_is_printed_verbatim():
-    assert "named classes" in LIMITS_TEXT.lower() and "cannot show that a statement means" in LIMITS_TEXT.lower()
-
-
 def test_note_V2_reason_printed_beside_label():
     out = label(Row("t", **{**FULL, "V2": "NOT_APPLICABLE(positivity shape)"}))
     assert "V2=NOT_APPLICABLE(positivity shape)" in out
-
-
-# ---------------------------------------------------------------- refutation shape (spec v0.8 §2d)
-
-REF = dict(F="NOT_REFUTED", V1="PASS[elab]", V2="PASS[gateB]", V3="REFUTATION(kernel-checked)",
-           V4="N/A(refutation)", V5="PASS[elab]", V6="-", V7="-", V8="PASS[elab]", V9="UNCONDITIONAL",
-           shape="refutation")
-
-
-def test_refutation_emitters_are_registered_and_certificate_sensitive():
-    assert es.REFUTATION_SHAPED == {"InfeasibilityEmitter", "SOSRefutationEmitter", "RealNullstellensatzEmitter",
-                                    "OrderBalanceEmitter"}
-    for n in es.REFUTATION_SHAPED:
-        assert es.REGISTRY[n].stance == es.CERTIFICATE_SENSITIVE
-
-
-def test_decide_shape_cross_checks_the_registry():
-    assert decide_shape(True, "InfeasibilityEmitter") == "refutation"
-    assert decide_shape(False, "SOSEmitter") == "ordinary"
-    assert decide_shape(False, "InfeasibilityEmitter").startswith("DISCREPANCY(")
-    assert decide_shape(True, "SOSEmitter").startswith("DISCREPANCY(")
-    assert decide_shape(True, None) == "refutation[elab only]"          # bb F-3: no emitter
-    assert decide_shape(False, None) == "ordinary"
-    with pytest.raises(KeyError):
-        decide_shape(True, "NoSuchEmitter")
-
-
-def test_v4_on_a_refutation_is_decided_by_the_battery():
-    assert derive_v4("refutation", "PROBE_ONLY") == "N/A(refutation)"
-    assert derive_v4("refutation[elab only]", "WITNESSED") == "N/A(refutation)"
-    assert derive_v4("ordinary", "PROBE_ONLY") == "PROBE_ONLY"
-    assert derive_v4("ordinary", "N/A(refutation)") == "ERROR(N/A(refutation) on an ordinary shape)"
-
-
-def test_z_infeas_reaches_verified_refutation():
-    assert label(Row("z_infeas", **REF)) == "verified refutation | UNCONDITIONAL"
-
-
-def test_z_contra_ordinary_contradiction_stays_vacuous():
-    out = label(Row("z_contra", **{**REF, "shape": "ordinary", "V3": "VACUOUS", "V4": "PROBE_ONLY"}))
-    assert out.startswith("kernel-checked; open:") and "V3=VACUOUS" in out
-
-
-def test_z_trivref_prints_the_v4p_flag_without_gating():
-    out = label(Row("z_trivref", **REF, V4p="FLAG(hypothesis h unsatisfiable alone)"))
-    assert out.startswith("verified refutation |") and "V4'=FLAG(hypothesis h unsatisfiable alone)" in out
-
-
-def test_z_not_elab_only_with_no_certificate_reaches_the_label():
-    out = label(Row("z_not", **{**REF, "shape": "refutation[elab only]", "V2": "NOT_APPLICABLE(no certificate)"}))
-    assert out.startswith("verified refutation |") and "[elab only]" in out
-
-
-def test_emitter_refutation_without_gate_b_stays_open():
-    out = label(Row("t", **{**REF, "V2": "NOT_APPLICABLE(no certificate)"}))
-    assert out.startswith("kernel-checked; open:") and "V2" in out
-
-
-def test_z_ne_is_ordinary():
-    assert decide_shape(False, None) == "ordinary"
-    assert label(Row("z_ne", **{**REF, "shape": "ordinary", "V3": "PROBE_ONLY", "V4": "N/A(no hypotheses)"})) \
-        == "verified, non-vacuous | UNCONDITIONAL"
-
-
-def test_refutation_F_still_runs_and_refuted_outranks():
-    assert label(Row("t", **{**REF, "F": "REFUTED"})).startswith("FALSE (refuted)")
-    out = label(Row("t", **{**REF, "F": "NOT_RUN"}))
-    assert out.startswith("kernel-checked; open:") and "F=NOT_RUN" in out
-
-
-def test_discrepancy_blocks():
-    out = label(Row("t", **{**REF, "shape": "DISCREPANCY(elab=ordinary, registry=refutation)"}))
-    assert out.startswith("kernel-checked; open:") and "shape=DISCREPANCY" in out

@@ -1,4 +1,5 @@
-"""Vacuity battery, S2: the Python side of VACUITY_SPEC v0.4 (bb's S2 review B-1..B-4 applied).
+"""Vacuity battery, S2: the Python side of VACUITY_SPEC v0.11 (bb's S2 reviews B-1..B-4, B-1..B-3 of the refutation
+review, N-1..N-3, N-5, N-6, and bb's amendments (a) and (b) to v0.11 applied).
 
 One row per theorem, one result per column. This module computes the columns that need no Lean:
   V1 reflexive conclusion (the EXISTING text audit: nonvacuity._iter_theorem_statements/_is_reflexive; the report
@@ -8,17 +9,25 @@ One row per theorem, one result per column. This module computes the columns tha
   V5 empty domain and V8 stubbed definition (text checks, deliberately conservative: anything they cannot settle
      is UNCHECKED, never PASS; V5[text] PASSes only a statement with no bounded or finite binder at all, and V8[text]
      is VACUOUS or UNCHECKED only),
-and the LABEL (rule R1). Columns F (refuted), V3 (contradictory hypotheses), V4 (witness), V6 and V7 (flags) come
-from the Lean-side probes (S3, checks/negation_probe); here they are inputs, and NOT_RUN blocks the label.
+  the SHAPE (decide_shape: the head symbol of the elaborated conclusion, False / Not / other, cross-checked with the
+     refutation registry emitter_sensitivity.REFUTATION_REGISTRY by emitted theorem kind),
+  V3 on a refutation (derive_v3: from a K3 kernel record for THIS theorem at the current artifact hash; the false
+     probe's own result is printed beside it and never gates; on the Not-form the premise probe gates too),
+  V4 / V4' on a refutation (derive_v4, derive_v4p), V9 for a prelude theorem (derive_v9_prelude: a declared table,
+     never inferred from hypothesis names),
+and the LABEL (rule R1). Columns F (refuted), V3 (ordinary), V4 (witness), V6 and V7 (flags) come from the
+Lean-side probes (S3, checks/negation_probe); here they are inputs, and NOT_RUN blocks the label.
 
 Vocabulary follows the probe: VACUOUS, REFUTED, WITNESSED, PROBE_ONLY, inconclusive; one-sided results keep
 one-sided names (R3). A waiver is an ALLOW line, and it never counts as a witness (R4). Every value computed here
-carries its method in brackets ([text], [gateB]); the Lean side supplies [elab]. F's clean value is NOT_REFUTED.
+carries its method in brackets ([text], [gateB]); the Lean side supplies [elab]. F's clean value is
+NOT_REFUTED[<method>]; UNSEARCHED(no Testable instance) does not block and is printed inside the label (§2e).
 """
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Iterable, NamedTuple
 
 from . import emitter_sensitivity as es
 from .nonvacuity import _is_reflexive, _iter_theorem_statements
@@ -27,14 +36,32 @@ LIMITS_TEXT = (
     "Telperion excludes named classes of vacuity mechanically and says where the classes end. It cannot show that "
     "a statement means what the prose says (that is the reader's job, with the statement card). Inconclusive "
     "probes exclude nothing. For a CONDITIONAL theorem, non-vacuity is exactly as open as its hypothesis. The "
-    "accurate sentence is: no vacuity of classes V1-V8 found; V9 as stated; F (REFUTED) none."
+    "accurate sentence is: no vacuity of classes V1-V8 found; V9 as stated; F (REFUTED) none. "
+    "On a False-form refutation (`... -> False`) no premise is distinguished, so a contradictory proper subset of "
+    "the premises (the refutation holding without the rest of the system) is not detected: V4' sees only single "
+    "hypotheses. The same theorem written in Not-form (`... : not Q`) gets the stronger check (the premise probe "
+    "without Q)."
 )
 
 COLUMNS = ("F", "V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9")
 
+# shape vocabulary (decide_shape)
+ORDINARY = "ordinary"
+FALSE_FORM = es.FALSE_FORM
+NOT_FORM = es.NOT_FORM
+_ELAB_ONLY = "[elab only]"
+_DATA_DEPENDENT = "[elab; registry: data-dependent]"
+
+# V9 for prelude / library theorems, keyed by prelude theorem name (spec §2f). Entries are DECLARED by a reader of
+# the prelude, never inferred from hypothesis names. Shipped empty: a declaration is a human claim about the
+# theorem's dependence, and none has been made yet; callers pass their own table to derive_v9_prelude.
+PRELUDE_V9_DECLARED: dict[str, str] = {}
+
 
 @dataclass(frozen=True)
 class Row:
+    """One theorem's columns. Defaults FAIL CLOSED (N-5): a caller that forgets decide_shape gets an ordinary row
+    whose V3/V4 are NOT_RUN, so a refutation never reaches a label by omission."""
     theorem: str
     F: str = "NOT_RUN"
     V1: str = "NOT_RUN"
@@ -46,8 +73,27 @@ class Row:
     V7: str = "-"
     V8: str = "UNCHECKED[text]"
     V9: str = "UNDECLARED"
-    shape: str = "ordinary"     # decide_shape(): ordinary / refutation / refutation[elab only] / DISCREPANCY(...)
-    V4p: str = "-"              # V4' (refutation only): each hypothesis alone has a witness; printed, never gating
+    shape: str = ORDINARY   # decide_shape(): ordinary / refutation(False-form) / refutation(Not-form), with the
+                            # suffix [elab only] or [elab; registry: data-dependent], or DISCREPANCY(...)
+    V3p: str = "-"          # V3[probe] (refutation only): the false probe's own result; printed, never gating
+    V3prem: str = "-"       # V3[premises] (Not-form only): the false probe on the premises WITHOUT Q; gates
+    K3: str = "-"           # the kernel record behind V3 = REFUTATION(kernel-checked): checker, exit status, hash
+    V4p: str = "-"          # V4' (refutation only): each hypothesis alone has a witness; printed, never gating
+
+
+@dataclass(frozen=True)
+class K3Record:
+    """A kernel check of one artifact: the K3 evidence a refutation's V3 is read from (spec v0.9)."""
+    theorem: str
+    artifact_hash: str
+    checker: str
+    exit_status: int
+
+
+class V3Result(NamedTuple):
+    V3: str
+    V3p: str
+    K3: str
 
 
 # ---------------------------------------------------------------- columns computed here
@@ -58,17 +104,92 @@ def v1_text(text: str) -> dict[str, str]:
             for name, stmt in _iter_theorem_statements(text)}
 
 
-def decide_shape(elab_conclusion_false: bool, emitter: str | None) -> str:
-    """Spec v0.8 §2d. `elab_conclusion_false` is decided on the elaborated type (S3) after introducing all binders and
-    Prop antecedents, with only Not unfolded. With an emitter, it is cross-checked against es.REFUTATION_SHAPED, and a
-    mismatch is a DISCREPANCY (it blocks). With no emitter the shape is the elaborated type's alone ([elab only]).
-    KeyError for an emitter absent from the registry."""
-    elab = "refutation" if elab_conclusion_false else "ordinary"
+def _elab_shape(head: str) -> str:
+    if not head:
+        raise ValueError("decide_shape: the elaborated conclusion's head symbol is required")
+    if head == "False":
+        return f"refutation({FALSE_FORM})"
+    if head == "Not":
+        return f"refutation({NOT_FORM})"
+    return ORDINARY
+
+
+def _form_of(shape: str) -> str | None:
+    if shape.startswith(f"refutation({FALSE_FORM})"):
+        return FALSE_FORM
+    if shape.startswith(f"refutation({NOT_FORM})"):
+        return NOT_FORM
+    return None
+
+
+def decide_shape(head: str, emitter: str | None, theorem: str | None = None, emit_shape: str | None = None) -> str:
+    """Spec v0.11 §2f. `head` is the HEAD SYMBOL of the elaborated conclusion after introducing all binders and Prop
+    antecedents with only Not unfolded (decided in Lean, S3): `False` gives the False-form, `Not` the Not-form (so
+    `¬ P` and `a ∉ s` count), anything else (`Ne`, `Eq`, `IsEmpty`, ...) is ordinary. No list of notations is kept.
+
+    With an emitter the shape is cross-checked against the refutation registry row for (emitter, theorem name):
+    ALWAYS must agree in form, NEVER (or no row) must be ordinary, a mismatch is a DISCREPANCY (blocks, to bb). A
+    DATA_DEPENDENT row is checked against the emitter's per-instance `emit_shape` metadata ("False-form", "Not-form"
+    or "ordinary") when given, else the elaborated shape prints with "[elab; registry: data-dependent]". A prelude
+    row (library theorem inside an emitted file) prints [elab only], its form still cross-checked. With no emitter
+    the shape is the elaborated type's alone ([elab only]). KeyError for an emitter absent from the registry;
+    ValueError for a missing theorem name when the emitter has rows, or for emit metadata on a non-data-dependent row.
+    """
+    elab = _elab_shape(head)
     if emitter is None:
-        return "refutation[elab only]" if elab_conclusion_false else "ordinary"
+        return elab + _ELAB_ONLY if elab != ORDINARY else ORDINARY
     es.REGISTRY[emitter]
-    reg = "refutation" if emitter in es.REFUTATION_SHAPED else "ordinary"
-    return elab if elab == reg else f"DISCREPANCY(elab={elab}, registry={reg})"
+    rows = es.refutation_rows(emitter)
+    if rows and theorem is None:
+        raise ValueError(f"decide_shape: {emitter} has registry rows by theorem name; the theorem name is required")
+    row = es.refutation_row(emitter, theorem) if rows else None
+    if emit_shape is not None and (row is None or row.value != es.REFUTATION_DATA_DEPENDENT):
+        raise ValueError("decide_shape: emit metadata is read only for a DATA_DEPENDENT registry row")
+    if row is None or row.value == es.REFUTATION_NEVER:
+        return elab if elab == ORDINARY else f"DISCREPANCY(elab={elab}, registry=NEVER)"
+    if row.value == es.REFUTATION_DATA_DEPENDENT:
+        if emit_shape is None:
+            return elab + _DATA_DEPENDENT
+        if emit_shape not in (FALSE_FORM, NOT_FORM, ORDINARY):
+            raise ValueError(f"decide_shape: emit metadata shape {emit_shape!r} is not False-form/Not-form/ordinary")
+        meta = ORDINARY if emit_shape == ORDINARY else f"refutation({emit_shape})"
+        return elab if elab == meta else f"DISCREPANCY(elab={elab}, emit metadata={meta})"
+    reg = f"refutation({row.form})"
+    tag = "prelude" if row.prelude else "ALWAYS"
+    if elab != reg:
+        return f"DISCREPANCY(elab={elab}, registry={tag}({row.form}))"
+    return elab + _ELAB_ONLY if row.prelude else elab
+
+
+def derive_v3(shape: str, probe_v3: str, theorem: str, artifact_hash: str,
+              records: Iterable[K3Record] = ()) -> V3Result:
+    """V3 for a refutation (spec v0.9): REFUTATION(kernel-checked) iff a K3 record for THIS theorem with the CURRENT
+    artifact hash exists and its checker exited 0; otherwise OPEN(no kernel record) (or the failed record named).
+    The false probe's own result is returned as V3p (printed beside, never gating for this shape: the probe splits
+    premises at the colon and sees only data binders on the arrow form). On an ordinary shape the probe's value IS
+    V3 and the record is not consulted. The Not-form's premise probe is a separate column (derive_v3_premises)."""
+    if not shape.startswith("refutation"):
+        return V3Result(probe_v3, "-", "-")
+    hits = [r for r in records if r.theorem == theorem and r.artifact_hash == artifact_hash]
+    if not hits:
+        return V3Result("OPEN(no kernel record)", probe_v3, "-")
+    if len({r.exit_status == 0 for r in hits}) > 1:
+        return V3Result("OPEN(conflicting kernel records)", probe_v3,
+                        "; ".join(f"{r.checker} exit {r.exit_status}" for r in hits))
+    rec = hits[0]
+    k3 = f"{rec.checker} exit {rec.exit_status} @ {rec.artifact_hash}"
+    if rec.exit_status != 0:
+        return V3Result(f"OPEN(kernel record failed: {rec.checker} exit {rec.exit_status})", probe_v3, k3)
+    return V3Result("REFUTATION(kernel-checked)", probe_v3, k3)
+
+
+def derive_v3_premises(shape: str, has_premises: bool, probe: str) -> str:
+    """V3[premises] on the Not-form (spec §2f, bb (a)): the false probe on the premises WITHOUT Q. The battery
+    decides N/A(no premises) from the telescope when nothing precedes ¬Q (`1 ∉ s`, `¬ ∃ x, …`); otherwise the
+    probe's own value stands (PROBE_ONLY passes; VACUOUS, NOT_RUN, ERROR, inconclusive block). "-" off the Not-form."""
+    if _form_of(shape) != NOT_FORM:
+        return "-"
+    return "N/A(no premises)" if not has_premises else probe
 
 
 def derive_v4(shape: str, probe_v4: str) -> str:
@@ -80,6 +201,25 @@ def derive_v4(shape: str, probe_v4: str) -> str:
     if probe_v4 == "N/A(refutation)":
         return "ERROR(N/A(refutation) on an ordinary shape)"
     return probe_v4
+
+
+def derive_v4p(shape: str, v9: str, probe_v4p: str) -> str:
+    """V4' (refutation only, printed, never gating): each hypothesis alone has a witness. On a CONDITIONAL Not-form
+    (N-6: `hRH : P → …` ⊢ ¬P, where P itself is a premise after intros) a FLAG would ask for a witness of an opaque
+    Prop, so it prints N/A(opaque Prop) instead; UNSEARCHED and the other values stand. "-" on an ordinary shape."""
+    if not shape.startswith("refutation"):
+        return "-"
+    if _form_of(shape) == NOT_FORM and v9.startswith("CONDITIONAL(") and probe_v4p.startswith("FLAG("):
+        return "N/A(opaque Prop)"
+    return probe_v4p
+
+
+def derive_v9_prelude(theorem: str, declared: dict[str, str] | None = None, statement: str | None = None) -> str:
+    """V9 for a prelude / library theorem (spec §2f): from the DECLARED table keyed by prelude theorem name, else
+    UNDECLARED (blocks). `statement` is accepted and deliberately ignored: V9 is never inferred from hypothesis names
+    (a name like hRH is a premise of a generic lemma, not a stated dependence)."""
+    table = PRELUDE_V9_DECLARED if declared is None else declared
+    return table.get(theorem, "UNDECLARED")
 
 
 def derive_v2(emitter: str | None, gate_b: bool | None) -> str:
@@ -133,17 +273,40 @@ def v8_text(text: str) -> dict[str, str]:
 
 # ---------------------------------------------------------------- the label (rule R1)
 
+_NOT_REFUTED = re.compile(r"NOT_REFUTED\[[^\]]+\]")
+
+
+def _f_class(f: str) -> str:
+    """§2e: REFUTED outranks; NOT_REFUTED[method] is the clean value; UNSEARCHED(...) is non-gating and printed inside
+    the label; everything else (inconclusive, ERROR, NOT_RUN, a bare NOT_REFUTED without its method) blocks."""
+    if f.startswith("REFUTED"):
+        return "refuted"
+    if _NOT_REFUTED.fullmatch(f):
+        return "ok"
+    if f.startswith("UNSEARCHED("):
+        return "unsearched"
+    return "block"
+
+
+def _conditional_names(v9: str) -> str | None:
+    if v9.startswith("CONDITIONAL(") and v9.endswith(")"):
+        return v9[len("CONDITIONAL("):-1]
+    return None
+
+
 def label(r: Row) -> str:
-    """R1. REFUTED outranks all. The full label needs: F NOT_REFUTED; V1, V5, V8 PASS (any method); V3 ran and
-    found nothing (PROBE_ONLY); V4 WITNESSED, or N/A when there are no Prop antecedents; V2 PASS or
-    NOT_APPLICABLE(reason); V9 declared (UNDECLARED blocks, bb B-1). A CONDITIONAL V9 gives "verified; non-vacuity
-    CONDITIONAL on: names". V2's NOT_APPLICABLE reason and raised flags V6/V7 are printed, never blocking."""
-    if r.F == "REFUTED":
+    """R1. REFUTED outranks all. The full label needs: F NOT_REFUTED[method] (UNSEARCHED passes and is printed inside
+    the label); V1, V5, V8 PASS (any method); V3 ran and found nothing (PROBE_ONLY); V4 WITNESSED, or N/A when there
+    are no Prop antecedents; V2 PASS[gateB] or NOT_APPLICABLE(reason); V9 declared (UNDECLARED blocks, bb B-1). A
+    CONDITIONAL V9 gives "verified; non-vacuity CONDITIONAL on: names". V2's NOT_APPLICABLE reason and raised flags
+    V6/V7 are printed, never blocking. Refutation shapes go to _label_refutation."""
+    f = _f_class(r.F)
+    if f == "refuted":
         return f"FALSE (refuted) | {r.V9}"
     if r.shape.startswith("refutation") or r.shape.startswith("DISCREPANCY"):
         return _label_refutation(r)
     open_cols = []
-    if r.F != "NOT_REFUTED":
+    if f == "block":
         open_cols.append(f"F={r.F}")
     for c in ("V1", "V5", "V8"):
         if not getattr(r, c).startswith("PASS"):
@@ -152,47 +315,67 @@ def label(r: Row) -> str:
         open_cols.append(f"V3={r.V3}")
     if not (r.V4 == "WITNESSED" or (r.V4.startswith("N/A") and r.V4 != "N/A(refutation)")):
         open_cols.append(f"V4={r.V4}")
-    if not (r.V2.startswith("PASS") or r.V2.startswith("NOT_APPLICABLE")):
+    if not (r.V2 == "PASS[gateB]" or r.V2.startswith("NOT_APPLICABLE")):
         open_cols.append(f"V2={r.V2}")
     if r.V9 == "UNDECLARED":
         open_cols.append("V9=UNDECLARED")
     flags = [f"{c}={getattr(r, c)}" for c in ("V6", "V7") if getattr(r, c) != "-"]
     extra = (f" | V2={r.V2}" if r.V2.startswith("NOT_APPLICABLE") else "") + \
         (f" | flags: {', '.join(flags)}" if flags else "")
+    f_text = f" | F: {r.F}" if f == "unsearched" else ""
     if open_cols:
-        return f"kernel-checked; open: {', '.join(open_cols)} | {r.V9}{extra}"
-    if r.V9.startswith("CONDITIONAL(") and r.V9.endswith(")"):
-        return f"verified; non-vacuity CONDITIONAL on: {r.V9[len('CONDITIONAL('):-1]}{extra}"
-    return f"verified, non-vacuous | {r.V9}{extra}"
+        return f"kernel-checked; open: {', '.join(open_cols)}{f_text} | {r.V9}{extra}"
+    names = _conditional_names(r.V9)
+    if names is not None:
+        return f"verified; non-vacuity CONDITIONAL on: {names}{f_text}{extra}"
+    return f"verified, non-vacuous{f_text} | {r.V9}{extra}"
 
 
 def _label_refutation(r: Row) -> str:
-    """Spec v0.8 §2d, the refutation label rule in full: "verified refutation | <V9>" only if F NOT_REFUTED; V1, V5,
-    V8 PASS; V2 PASS[gateB], or NOT_APPLICABLE(no certificate) only when the shape is [elab only]; V3
-    REFUTATION(kernel-checked); V4 N/A(refutation); V9 declared. V4' and the V6/V7 flags are printed, never gating.
-    A DISCREPANCY shape always blocks."""
+    """Spec §2d-2f, the refutation label rule in full: "verified refutation | <V9>" (or, N-1, "verified refutation;
+    CONDITIONAL on: <names>") only if F NOT_REFUTED[method] (UNSEARCHED passes, printed inside); V1, V5, V8 PASS;
+    V2 = PASS[gateB] exactly for an emitter-produced refutation, and NOT_APPLICABLE(no certificate) exactly when the
+    shape is [elab only] (no emitter: no Gate B, N-2/N-3); V3 = REFUTATION(kernel-checked) from the K3 record; on the
+    Not-form also V3[premises] = PROBE_ONLY or N/A(no premises) (bb (a): every other value blocks); V4 =
+    N/A(refutation); V9 declared. V3[probe], K3, V4' and the V6/V7 flags are printed, never gating. A DISCREPANCY
+    shape always blocks."""
     open_cols = []
     if r.shape.startswith("DISCREPANCY"):
         open_cols.append(f"shape={r.shape}")
-    if r.F != "NOT_REFUTED":
+    f = _f_class(r.F)
+    if f == "block":
         open_cols.append(f"F={r.F}")
     for c in ("V1", "V5", "V8"):
         if not getattr(r, c).startswith("PASS"):
             open_cols.append(f"{c}={getattr(r, c)}")
-    v2_ok = r.V2.startswith("PASS") or (r.shape == "refutation[elab only]"
-                                        and r.V2 == "NOT_APPLICABLE(no certificate)")
+    elab_only = _ELAB_ONLY in r.shape
+    v2_ok = r.V2 == ("NOT_APPLICABLE(no certificate)" if elab_only else "PASS[gateB]")
     if not v2_ok:
         open_cols.append(f"V2={r.V2}")
     if r.V3 != "REFUTATION(kernel-checked)":
         open_cols.append(f"V3={r.V3}")
+    not_form = _form_of(r.shape) == NOT_FORM
+    if not_form and r.V3prem not in ("PROBE_ONLY", "N/A(no premises)"):
+        open_cols.append(f"V3[premises]={r.V3prem}")
     if r.V4 != "N/A(refutation)":
         open_cols.append(f"V4={r.V4}")
     if r.V9 == "UNDECLARED":
         open_cols.append("V9=UNDECLARED")
-    extra = (f" | shape={r.shape}" if r.shape != "refutation" else "") + \
-        (f" | V4'={r.V4p}" if r.V4p != "-" else "")
+    extra = f" | shape={r.shape}"
+    if r.V3p != "-":
+        extra += f" | V3[probe]={r.V3p}"
+    if not_form and f"V3[premises]={r.V3prem}" not in open_cols:
+        extra += f" | V3[premises]={r.V3prem}"
+    if r.K3 != "-":
+        extra += f" | K3={r.K3}"
+    if r.V4p != "-":
+        extra += f" | V4'={r.V4p}"
     flags = [f"{c}={getattr(r, c)}" for c in ("V6", "V7") if getattr(r, c) != "-"]
     extra += f" | flags: {', '.join(flags)}" if flags else ""
+    f_text = f" | F: {r.F}" if f == "unsearched" else ""
     if open_cols:
-        return f"kernel-checked; open: {', '.join(open_cols)} | {r.V9}{extra}"
-    return f"verified refutation | {r.V9}{extra}"
+        return f"kernel-checked; open: {', '.join(open_cols)}{f_text} | {r.V9}{extra}"
+    names = _conditional_names(r.V9)
+    if names is not None:
+        return f"verified refutation; CONDITIONAL on: {names}{f_text}{extra}"
+    return f"verified refutation{f_text} | {r.V9}{extra}"

@@ -30,6 +30,7 @@ declared here.
 from __future__ import annotations
 
 import importlib
+import re
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -1326,15 +1327,210 @@ REGISTRY = {
 }
 
 
-# Emitters whose output is REFUTATION-shaped (conclusion False after introducing binders and Prop antecedents; Not
-# unfolded): an infeasibility or Positivstellensatz certificate. The vacuity battery (VACUITY_SPEC v0.8 §2d) decides
-# the shape on the elaborated type and cross-checks it against this set; a mismatch is a DISCREPANCY.
-REFUTATION_SHAPED = frozenset({
-    "InfeasibilityEmitter",
-    "SOSRefutationEmitter",
-    "RealNullstellensatzEmitter",
-    "OrderBalanceEmitter",
-})
+# ---------------------------------------------------------------------------------------------------------------
+# Refutation registry (VACUITY_SPEC v0.11 §2f; survey vacuity/REFUTATION_SURVEY_v0.1 246c6ff5).
+#
+# The unit is the EMITTED THEOREM KIND, keyed by (emitter class, emitted theorem-name pattern), not the emitter: one
+# emitter writes theorems of different shapes (SelfInversiveRigidity's `{base}` is `¬ (∀ x, …)`, its `{base}_witness`
+# is an equation). The value says whether that kind's conclusion, after introducing all binders and Prop antecedents
+# with only Not unfolded, has head symbol False or Not:
+#   REFUTATION_ALWAYS          every instance; `form` names which sub-shape (FALSE_FORM `… → False` / `: False`,
+#                              NOT_FORM `… : ¬ Q`, `a ∉ s`);
+#   REFUTATION_NEVER           listed because its template holds a ¬ (under ∧, or in a premise) or because a reviewer
+#                              once registered it wrongly (RealNullstellensatz concludes `p = 0`, bb B-1), or because
+#                              it is the ordinary sibling of an ALWAYS pattern that would otherwise swallow it;
+#   REFUTATION_DATA_DEPENDENT  the shape varies per instance; `reason` says why. The emitter may write the shape into
+#                              its emit metadata (per-instance cross-check); otherwise the battery prints
+#                              "[elab; registry: data-dependent]".
+# An emitter with no row at all is NEVER for every theorem name. Prelude rows (`prelude=True`) are library theorems
+# written by a module-level prelude/atom function, not by `emit_body`; they enter the battery only inside an emitted
+# file and print [elab only] there (spec §2f).
+#
+# `template_regex` must match the emitter's SOURCE FILE text (tests/test_vacuity_battery.py checks it): the anchor is
+# the template text, never a line number. The reverse test there scans every emit_*.py for a theorem template whose
+# statement carries False, ¬ or ∉ and requires it to be a row here or an allowlisted non-template.
+REFUTATION_ALWAYS = "always"
+REFUTATION_NEVER = "never"
+REFUTATION_DATA_DEPENDENT = "data_dependent"
+FALSE_FORM = "False-form"
+NOT_FORM = "Not-form"
+
+
+@dataclass(frozen=True)
+class RefutationRow:
+    emitter: str            # key in REGISTRY
+    name_pattern: str       # the emitted theorem-name template as written in the source (`{base}_node`, `hs1_PB`)
+    value: str              # REFUTATION_ALWAYS / REFUTATION_NEVER / REFUTATION_DATA_DEPENDENT
+    module: str             # source module basename (emit_…)
+    template_regex: str     # must match that module's source text
+    form: str | None = None  # ALWAYS rows: FALSE_FORM or NOT_FORM
+    reason: str = ""        # required for DATA_DEPENDENT; why a NEVER row is listed
+    prelude: bool = False   # a library/prelude theorem, not written by emit_body
+
+
+_R = RefutationRow
+
+REFUTATION_REGISTRY: tuple[RefutationRow, ...] = (
+    # -- certificate refutations (False-form), emit_body ----------------------------------------------------------
+    _R("InfeasibilityEmitter", "{inst.lean_name}", REFUTATION_ALWAYS, "emit_infeasible",
+       r'theorem \{inst\.lean_name\} : ∀ \{binder\} : ℝ,\{hyp_arrows\} "\s*f"False := by', form=FALSE_FORM),
+    _R("SOSRefutationEmitter", "{inst.lean_name}", REFUTATION_ALWAYS, "emit_sos_refutation",
+       r'theorem \{inst\.lean_name\} : ∀ \{binder\} : ℝ,\{arrows\} False := by', form=FALSE_FORM),
+    _R("OrderBalanceEmitter", "{base}", REFUTATION_ALWAYS, "emit_order_balance",
+       r'theorem \{base\} \(\{p_binders\} : ℝ\) [\s\S]*?\{bound_hyps\} :\\n"\s*f"    False := by', form=FALSE_FORM),
+    _R("RealNullstellensatzEmitter", "{inst.lean_name}", REFUTATION_NEVER, "emit_real_nullstellensatz",
+       r'theorem \{inst\.lean_name\} : ∀ \{binder\} : ℝ,\{arrows\} "\s*f"\{p_s\} = 0 := by',
+       reason="concludes p = 0 on the real variety, not False (bb B-1 corrected the v0.8 set)"),
+    # -- Not-form theorems written by emit_body -------------------------------------------------------------------
+    _R("LeakageDictionaryEmitter", "{base}_not_completelyMultiplicative", REFUTATION_ALWAYS, "emit_leakage_dictionary",
+       r'theorem \{base\}_not_completelyMultiplicative \{\{b : ℕ → ℝ\}\}[\s\S]*?'
+       r'¬ Quasicrystal\.CompletelyMultiplicative \{base\}_amp :=', form=NOT_FORM),
+    _R("LeakageDictionaryEmitter", "{base}_multiplicativity_is_necessary", REFUTATION_ALWAYS, "emit_leakage_dictionary",
+       r'theorem \{base\}_multiplicativity_is_necessary :\\n"\s*f"    ¬ \(∀ a b : ℕ → ℝ,', form=NOT_FORM),
+    _R("SelfInversiveRigidityEmitter", "{base}", REFUTATION_ALWAYS, "emit_selfinversive_rigidity",
+       r'theorem \{base\} :\\n"\s*f"    ¬ \(∀ x : ℂ, Quasicrystal\.twoFreq \{base\}_c1 \{base\}_c2 \{l1\} \{l2\} '
+       r'x = 0 → x\.im = 0\) := by', form=NOT_FORM),
+    _R("SelfInversiveRigidityEmitter", "{base}_of_witness", REFUTATION_ALWAYS, "emit_selfinversive_rigidity",
+       r'theorem \{base\}_of_witness :\\n"\s*f"    ¬ \(∀ x : ℂ, Quasicrystal\.twoFreq', form=NOT_FORM),
+    _R("SelfInversiveRigidityEmitter", "{base}_node", REFUTATION_ALWAYS, "emit_selfinversive_rigidity",
+       r'theorem \{base\}_node :\\n"\s*f"    ¬ \(∀ x : ℂ,', form=NOT_FORM),
+    _R("SelfInversiveRigidityEmitter", "{base}_witness", REFUTATION_NEVER, "emit_selfinversive_rigidity",
+       r'theorem \{base\}_witness :\\n"\s*f"    Quasicrystal\.twoFreq \{base\}_c1 \{base\}_c2 \{l1\} \{l2\} '
+       r'\(Complex\.I / 2\) = 0 := by', reason="ordinary sibling (an equation) of the `{base}` ¬ theorem"),
+    _R("SelfInversiveRigidityEmitter", "{base}_c1_eq", REFUTATION_NEVER, "emit_selfinversive_rigidity",
+       r'theorem \{base\}_c1_eq : \{base\}_c1 = 1 := by', reason="ordinary sibling (an equation)"),
+    _R("SelfInversiveRigidityEmitter", "{base}_c2_eq", REFUTATION_NEVER, "emit_selfinversive_rigidity",
+       r'theorem \{base\}_c2_eq : \{base\}_c2 = \(\(-\(1 / Real\.sqrt \{p\}\) : ℝ\) : ℂ\) := by',
+       reason="ordinary sibling (an equation)"),
+    _R("TwoFreqOfflineEmitter", "{name}", REFUTATION_ALWAYS, "emit_twofreq_offline",
+       r'else f"theorem \{name\} :\\n    "\)\s*out = \[head, sig\]\s*out\.append\(\s*'
+       r'f"\\u00ac \(\\u2200 x : \\u2102, twoFreq \{c1\} \{c2\} \{l1\} \{l2\} x = 0 \\u2192 x\.im = 0\) := by',
+       form=NOT_FORM),
+    _R("TwoFreqOfflineEmitter", "{name}_offline_zero", REFUTATION_NEVER, "emit_twofreq_offline",
+       r'theorem \{name\}_offline_zero :\\n"\s*f"    ∃ x : ℂ, twoFreq', reason="ordinary sibling (∃ … ∧ …)"),
+    _R("TwoFreqOfflineEmitter", "{name}_displacement", REFUTATION_NEVER, "emit_twofreq_offline",
+       r'theorem \{name\}_displacement :\\n"\s*f"    ∀ x : ℂ, twoFreq \{c1\} \{c2\} \{l1\} \{l2\} x = 0 → x\.im = 1 / 2',
+       reason="ordinary sibling (∀ …, … → x.im = 1 / 2)"),
+    _R("RangeCompletenessEmitter", "{nm}_sqfBelow_of_squarefree", REFUTATION_ALWAYS, "emit_range_completeness",
+       r'def guard\(self, var: str\):\s*return ForallIcc\("k", 2, self\.k,\s*Not\(Cmp\("dvd", Mul\(Var\("k"\), '
+       r'Var\("k"\)\), Var\(var\)\)\)\)[\s\S]*?'
+       r'def bridge_name\(nm: str\) -> str:\s*return f"\{nm\}_sqfBelow_of_squarefree"[\s\S]*?'
+       r'theorem \{self\.bridge_name\(nm\)\} \{\{\{var\} : ℕ\}\} \(hm : Squarefree \{var\}\) :\\n"\s*f"    \{guard\} := by',
+       form=NOT_FORM),
+    _R("BoxLocalizationEmitter", "hs1_PB", REFUTATION_ALWAYS, "emit_box_localization",
+       r'theorem hs1_PB : \(1 : ℂ\) ∉ Metric\.ball cPB RPB := by', form=NOT_FORM),
+    _R("_TuringBandEmitter", "hs1PB", REFUTATION_ALWAYS, "emit_turing_band",
+       r'theorem hs1PB : \(1 : ℂ\) ∉ Metric\.ball cPB RPB := by', form=NOT_FORM),
+    _R("IntegralityGateEmitter", "{base}_valuation", REFUTATION_NEVER, "emit_integrality_gate",
+       r'theorem \{base\}_valuation : "\s*f"\(\{pk\} ∣ \{vf\.n\}\) ∧ ¬ \(\{pk1\} ∣ \{vf\.n\}\) := by norm_num',
+       reason="the ¬ sits under a top-level ∧: head symbol And, ordinary"),
+    # -- data-dependent kinds -------------------------------------------------------------------------------------
+    _R("FiniteDecideEmitter", "{prefix}", REFUTATION_DATA_DEPENDENT, "emit_finite_decide",
+       r'if isinstance\(node, Not\):\s*return f"¬ \{_lean_atom\(node\.body, prefix\)\}"[\s\S]*?'
+       r'if isinstance\(node, NotMem\):\s*return f"\{_lean_expr\(node\.elem, prefix\)\} ∉ \{prefix\}_\{node\.table\}"'
+       r'[\s\S]*?theorem \{prefix\} : \{_lean_prop\(prop, prefix\)\} := by decide',
+       reason="the statement is the caller's prop AST rendered by _lean_prop: a Not or NotMem root gives a Not-form "
+              "refutation (`¬ atom`, `e ∉ table`), a Cmp/And/Mem/Forall root is ordinary; the emitter knows the root "
+              "per instance and may write the shape into its emit metadata"),
+    _R("PreorderingMultiplierEmitter", "{name}", REFUTATION_DATA_DEPENDENT, "emit_preordering_multiplier",
+       r'_signature\(f"theorem \{name\}", binders, f"0 ≤ \{p_s\}"\)[\s\S]*?'
+       r'stmt = f"¬ \{quant\}0 ≤ \{render\(obs\.target\)\}"[\s\S]*?\+ f"theorem \{name\} :\\n"\s*\+ _wrap\(f"    \{stmt\}"',
+       reason="two writers share the `{name}` template: emit_body writes `0 ≤ p` (ordinary); the exported "
+              "obstruction_refutation_lean writes `¬ ∀ x y : ℝ, … → 0 ≤ p` (Not-form) for an OBSTRUCTED_AND_LOCATED "
+              "refusal; which one an emitted file holds is the caller's choice"),
+    _R("PreorderingMultiplierEmitter", "{name}_real", REFUTATION_NEVER, "emit_preordering_multiplier",
+       r'_signature\(f"theorem \{name\}", binders, f"0 ≤ \(\{face\.target\}\)\.re"\)',
+       reason="the complex face `0 ≤ (target).re`; listed so the `{name}` catch-all does not claim it"),
+    # -- prelude / library theorems (not written by emit_body; [elab only] in the battery) ------------------------
+    _R("BaezDuarteEmitter", "bd_neg_refutes", REFUTATION_ALWAYS, "emit_baez_duarte",
+       r'theorem bd_neg_refutes \{P : Prop\} \(dN2 L eps : ℝ\)\\n"\s*"    \(hRH : P → dN2 < eps\) \(hLo : L ≤ dN2\) '
+       r'\(hbad : eps ≤ L\) : ¬P :=', form=NOT_FORM, prelude=True,
+       reason="baez_duarte_refutation_atom_lean(); generic in P, premises hRH/hLo/hbad"),
+    _R("BagchiRecurrenceEmitter", "bagchi_recurrence_refutes", REFUTATION_ALWAYS, "emit_bagchi_recurrence",
+       r'theorem bagchi_recurrence_refutes \{P : Prop\} \(dev L eps : ℝ\)\\n"\s*"    \(hRH : P → dev < eps\) '
+       r'\(hLo : L ≤ dev\) \(hbad : eps ≤ L\) : ¬P :=', form=NOT_FORM, prelude=True,
+       reason="bagchi_refutation_atom_lean(); generic in P"),
+    _R("LehmerPairEmitter", "lehmer_neg_refutes", REFUTATION_ALWAYS, "emit_lehmer_pair",
+       r'theorem lehmer_neg_refutes \{P : Prop\} \(Lam L : ℝ\)\\n"\s*"    \(hRH : P → Lam ≤ 0\) \(hLo : L ≤ Lam\) '
+       r'\(hpos : 0 < L\) : ¬P :=', form=NOT_FORM, prelude=True, reason="lehmer_refutation_atom_lean(); generic in P"),
+    _R("RobinGrowthEmitter", "robin_neg_refutes", REFUTATION_ALWAYS, "emit_robin_growth",
+       r'theorem robin_neg_refutes \{P : Prop\} \(sigma_n R hi : ℝ\)\\n"\s*"    \(hRobin : P → sigma_n < R\) '
+       r'\(hUp : R ≤ hi\) \(hlt : hi < sigma_n\) : ¬P :=', form=NOT_FORM, prelude=True,
+       reason="robin_refutation_atom_lean(); generic in P"),
+    _R("LiPositivityLadderEmitter", "li_neg_refutes_rh", REFUTATION_ALWAYS, "emit_li_positivity",
+       r'theorem li_neg_refutes_rh \(n : ℕ\) \(hi : ℝ\)\\n"\s*"    \(hhi : \(taylorCoeff riemannXi n\)\.re ≤ hi\) '
+       r'\(hneg : hi < 0\) :\\n"\s*"    ¬RiemannHypothesis :=', form=NOT_FORM, prelude=True,
+       reason="li_refutation_atom_lean(); no in-src caller"),
+    _R("BraggFloorEmitter", "bragg_below_floor_refutes_rh", REFUTATION_ALWAYS, "emit_bragg_floor",
+       r'theorem bragg_below_floor_refutes_rh \(n : ℕ\) \(braggVal : ℝ\)\\n"[\s\S]*?'
+       r'\(hbelow : braggVal < -\(1 \+ \(LiCriterion\.taylorCoeff Complex\.Gammaℝ n\)\.re\)\) :\\n"\s*'
+       r'"    ¬RiemannHypothesis :=', form=NOT_FORM, prelude=True,
+       reason="bragg_below_floor_refutes_rh_lean(); hcomp is the undischarged seam"),
+    _R("WeilFormEnclosureEmitter", "weil_negative_refutes_rh", REFUTATION_ALWAYS, "emit_weil_form_enclosure",
+       r'theorem weil_negative_refutes_rh \(g : ℝ → ℂ\) \(_hg : WeilExplicit\.IsWeilTest g\)\\n"[\s\S]*?'
+       r'" < 0\) : ¬ RiemannHypothesis :=', form=NOT_FORM, prelude=True,
+       reason="weil_form_prelude_lean(); hpos is the classical Weil direction, never proved here"),
+    _R("QuadraticOrderRootTableEmitter", "not_form_eq_prime", REFUTATION_ALWAYS, "emit_quadratic_order_root_table",
+       r'theorem not_form_eq_prime \{t c : ℤ\} \(ht : t = 0 ∨ t = 1\) \{p : ℕ\} \(hp : p\.Prime\)\s*'
+       r'\(hb : 4 \* \(p : ℤ\) ≤ 4 \* c - t \^ 2\) \(hpc : \(p : ℤ\) ≠ c\) \(x y : ℤ\)\s*'
+       r'\(h : x \^ 2 \+ t \* x \* y \+ c \* y \^ 2 = p\) : False := by', form=FALSE_FORM, prelude=True,
+       reason="_PRELUDE (QuadraticOrderRoot.lean)"),
+    _R("QuadraticOrderRootTableEmitter", "not_isWitness_two_two", REFUTATION_ALWAYS, "emit_quadratic_order_root_table",
+       r'theorem not_isWitness_two_two : ¬ IsWitness 0 2 2 0 :=', form=NOT_FORM, prelude=True,
+       reason="_PRELUDE (QuadraticOrderRoot.lean)"),
+    _R("QuadraticOrderRootTableEmitter", "not_dvd_exponent", REFUTATION_ALWAYS, "emit_quadratic_order_root_table",
+       r'theorem not_dvd_exponent \(p : ℕ\) \[hp : Fact p\.Prime\] : ¬ p ∣ RingOfIntegers\.exponent D\.θ := by',
+       form=NOT_FORM, prelude=True, reason="_PRELUDE, namespace QuadInt"),
+    _R("QuadraticOrderRootTableEmitter", "not_absNorm_eq_of_no_root", REFUTATION_ALWAYS,
+       "emit_quadratic_order_root_table",
+       r'theorem not_absNorm_eq_of_no_root \(θ : 𝓞 K\) \(t c : ℤ\)\s*\(hθ : θ \^ 2 = \(t : 𝓞 K\) \* θ - \(c : 𝓞 K\)\)\s*'
+       r'\(P : Ideal \(𝓞 K\)\) \[hP : P\.IsMaximal\] \(q : ℕ\) \(hq : q\.Prime\) \(hN : absNorm P = q\)\s*'
+       r'\(hroot : ∀ z : ZMod q, z \^ 2 - \(t : ZMod q\) \* z \+ \(c : ZMod q\) ≠ 0\) : False := by',
+       form=FALSE_FORM, prelude=True, reason="_PRELUDE (QuadraticOrderRoot.lean)"),
+    _R("QuadraticOrderRootTableEmitter", "QuadInt.not_absNorm_eq_of_no_root", REFUTATION_ALWAYS,
+       "emit_quadratic_order_root_table",
+       r'theorem QuadInt\.not_absNorm_eq_of_no_root \{t c : ℕ\} \(D : QuadInt K t c\)\s*'
+       r'\(P : Ideal \(𝓞 K\)\) \[P\.IsMaximal\] \(q : ℕ\) \(hq : q\.Prime\) \(hN : absNorm P = q\)\s*'
+       r'\(hroot : ∀ z : ZMod q, z \^ 2 - \(t : ZMod q\) \* z \+ \(c : ZMod q\) ≠ 0\) : False :=',
+       form=FALSE_FORM, prelude=True, reason="_PRELUDE (QuadraticOrderRoot.lean)"),
+)
+
+
+def _name_pattern_regex(pattern: str) -> re.Pattern[str]:
+    """`{base}_node` matches `sir_p3_node`; a fixed name also matches with a namespace prefix (`QuadInt.not_dvd_exponent`
+    for `not_dvd_exponent`)."""
+    parts = re.split(r"\{[^{}]*\}", pattern)
+    body = ".+?".join(re.escape(p) for p in parts)
+    if len(parts) == 1:
+        body = r"(?:\S+\.)?" + body
+    return re.compile(body)
+
+
+def _literal_length(pattern: str) -> int:
+    return len(re.sub(r"\{[^{}]*\}", "", pattern))
+
+
+def refutation_rows(emitter: str) -> list[RefutationRow]:
+    return [r for r in REFUTATION_REGISTRY if r.emitter == emitter]
+
+
+def refutation_row(emitter: str, theorem: str) -> RefutationRow | None:
+    """The registry row for one emitted theorem name, or None (= NEVER). Among matching patterns the one with the
+    longest literal part wins (`{base}_witness` over `{base}`); a tie between rows of different value is refused."""
+    matches = [r for r in refutation_rows(emitter) if _name_pattern_regex(r.name_pattern).fullmatch(theorem)]
+    if not matches:
+        return None
+    best = max(_literal_length(r.name_pattern) for r in matches)
+    top = [r for r in matches if _literal_length(r.name_pattern) == best]
+    if len({(r.value, r.form, r.prelude) for r in top}) > 1:
+        raise ValueError(f"refutation registry: ambiguous rows for {emitter} {theorem!r}: "
+                         f"{[r.name_pattern for r in top]}")
+    return top[0]
+
+
+def data_dependent_keys() -> set[tuple[str, str]]:
+    return {(r.emitter, r.name_pattern) for r in REFUTATION_REGISTRY if r.value == REFUTATION_DATA_DEPENDENT}
+
 
 def undeclared_neg_control_emitters() -> list[str]:
     """Registry emitters with no negative-control declaration — the completeness
