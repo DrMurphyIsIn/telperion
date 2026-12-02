@@ -33,7 +33,14 @@ def _installed(toolchain: str) -> bool:
     return os.access(lean, os.X_OK)
 
 
-rc2 = pytest.mark.skipif(not _installed(RC2), reason="no v4.34.0-rc2 toolchain installed")
+_rc2_installed = pytest.mark.skipif(not _installed(RC2), reason="no v4.34.0-rc2 toolchain installed")
+
+
+def rc2(f):
+    """Compiles with the real v4.34.0-rc2 `lean` (and v4.35.0 for the cross-version check): a Lean call."""
+    return pytest.mark.lean(_rc2_installed(f))
+
+
 RC2_ENV = os.environ.get("TELPERION_LEAN_ENV_RC2")
 rc2_env = pytest.mark.skipif(not RC2_ENV, reason="TELPERION_LEAN_ENV_RC2 not set (a built Mathlib v4.34.0-rc2 env)")
 

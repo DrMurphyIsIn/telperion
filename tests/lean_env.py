@@ -16,6 +16,7 @@ multi-minute rebuild this helper exists to prevent.
 """
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -38,6 +39,8 @@ def lean_env_ready(env_dir) -> bool:
     A ``True`` result means ``verify_lean`` / ``measure_heartbeats`` against ``env_dir``
     will elaborate quickly (~seconds) rather than kick off a full dependency build.
     """
+    if os.environ.get("TELPERION_NOLAKE_GUARD") == "1":   # tests/conftest.py's no-lake guard: never ready
+        return False
     return shutil.which("lake") is not None and mathlib_built(env_dir)
 
 
