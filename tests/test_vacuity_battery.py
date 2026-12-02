@@ -195,6 +195,10 @@ def test_registry_rows_are_well_formed():
             assert r.form is None
         if r.prelude:
             assert r.value == es.REFUTATION_ALWAYS and "{" not in r.name_pattern, (r, "prelude rows are fixed names")
+            # U-1: a prelude row stores its EXACT qualified declaration name and matches only that
+            assert r.lean_name and "{" not in r.lean_name and r.lean_name.endswith(r.name_pattern.split(".")[-1]), r
+        elif r.lean_name is not None:
+            assert "{" in r.lean_name, (r, "a non-prelude lean_name is a pattern (the file's namespace is a parameter)")
 
 
 def test_registry_row_regexes_match_their_emitter_source():
@@ -227,12 +231,78 @@ def test_false_form_rows_are_the_three_certificate_refutations():
         assert es.REGISTRY[emitter].stance == es.CERTIFICATE_SENSITIVE
 
 
+PRELUDE_QUALIFIED = {   # U-1: the exact qualified names, as elaborated inside each prelude's namespaces
+    "bd_neg_refutes": "bd_neg_refutes", "bagchi_recurrence_refutes": "bagchi_recurrence_refutes",
+    "lehmer_neg_refutes": "lehmer_neg_refutes", "robin_neg_refutes": "robin_neg_refutes",
+    "li_neg_refutes_rh": "li_neg_refutes_rh", "bragg_below_floor_refutes_rh": "bragg_below_floor_refutes_rh",
+    "weil_negative_refutes_rh": "weil_negative_refutes_rh",
+    "not_form_eq_prime": "QuadraticOrderRoot.not_form_eq_prime",
+    "not_isWitness_two_two": "QuadraticOrderRoot.not_isWitness_two_two",
+    "not_dvd_exponent": "QuadraticOrderRoot.QuadInt.not_dvd_exponent",
+    "not_absNorm_eq_of_no_root": "QuadraticOrderRoot.not_absNorm_eq_of_no_root",
+    "QuadInt.not_absNorm_eq_of_no_root": "QuadraticOrderRoot.QuadInt.not_absNorm_eq_of_no_root",
+}
+
+
 def test_prelude_rows_cover_the_survey():
-    prelude = {r.name_pattern for r in es.REFUTATION_REGISTRY if r.prelude}
-    assert prelude == {"bd_neg_refutes", "bagchi_recurrence_refutes", "lehmer_neg_refutes", "robin_neg_refutes",
-                       "li_neg_refutes_rh", "bragg_below_floor_refutes_rh", "weil_negative_refutes_rh",
-                       "not_form_eq_prime", "not_isWitness_two_two", "not_dvd_exponent",
-                       "not_absNorm_eq_of_no_root", "QuadInt.not_absNorm_eq_of_no_root"}
+    prelude = {r.name_pattern: r.lean_name for r in es.REFUTATION_REGISTRY if r.prelude}
+    assert prelude == PRELUDE_QUALIFIED
+
+
+# The Lean text each prelude row is read from (module, zero-argument function returning the text).
+PRELUDE_TEXT_SOURCES = {
+    "emit_baez_duarte": "baez_duarte_refutation_atom_lean", "emit_bagchi_recurrence": "bagchi_refutation_atom_lean",
+    "emit_lehmer_pair": "lehmer_refutation_atom_lean", "emit_robin_growth": "robin_refutation_atom_lean",
+    "emit_li_positivity": "li_refutation_atom_lean", "emit_bragg_floor": "bragg_below_floor_refutes_rh_lean",
+    "emit_weil_form_enclosure": "weil_form_prelude_lean",
+    "emit_quadratic_order_root_table": "quadratic_order_root_prelude_lean",
+}
+_NS = re.compile(r"^(namespace|end)\s+(\S+)\s*$", re.M)
+_THM = re.compile(r"^(?:@\[[^\]]*\]\s*)*(?:private |protected |noncomputable )*(?:theorem|lemma)\s+(\S+)", re.M)
+
+
+def qualified_theorem_names(lean_text: str) -> set[str]:
+    """Every theorem's fully qualified name in a Lean text, tracking `namespace X` / `end X` (sections do not qualify)."""
+    events = sorted([(m.start(), "ns", m.group(1), m.group(2)) for m in _NS.finditer(lean_text)]
+                    + [(m.start(), "thm", m.group(1), None) for m in _THM.finditer(lean_text)])
+    stack: list[str] = []
+    out: set[str] = set()
+    for _, kind, a, b in events:
+        if kind == "ns":
+            if a == "namespace":
+                stack.append(b)
+            elif stack and stack[-1] == b:
+                stack.pop()
+        else:
+            out.add(".".join(stack + [a]))
+    return out
+
+
+def test_U1_prelude_lean_names_are_read_from_the_prelude_text():
+    """U-1 evidence: each prelude row's qualified name is a declaration of the prelude text, under its namespaces."""
+    import importlib
+    names_by_module = {mod: qualified_theorem_names(getattr(importlib.import_module(f"telperion.{mod}"), fn)())
+                       for mod, fn in PRELUDE_TEXT_SOURCES.items()}
+    assert "QuadraticOrderRoot.QuadInt.not_dvd_exponent" in names_by_module["emit_quadratic_order_root_table"]
+    for r in es.REFUTATION_REGISTRY:
+        if r.prelude:
+            assert r.lean_name in names_by_module[r.module], (r.lean_name, "not a declaration of the prelude text")
+            # and the unqualified or partly qualified spellings are NOT what the battery matches
+            assert r.lean_name == PRELUDE_QUALIFIED[r.name_pattern]
+
+
+def test_U2_prelude_includers_pinned_with_evidence():
+    """U-2: PRELUDE_INCLUDERS {qualified prelude name -> includers} is pinned; each entry carries source evidence
+    (a regex that must match the includer module's text). No emitter in src/telperion other than the owner writes or
+    imports any of the seven preludes (only __init__ exports and the negative-control adapter), so it ships EMPTY."""
+    assert es.PRELUDE_INCLUDERS == {}
+    known = {r.lean_name for r in es.REFUTATION_REGISTRY if r.prelude}
+    for name, includers in es.PRELUDE_INCLUDERS.items():
+        assert name in known, name
+        for inc in includers:
+            assert inc.emitter in es.REGISTRY, inc
+            text = (SRC / f"{inc.module}.py").read_text(encoding="utf-8")
+            assert re.search(inc.evidence_regex, text), (inc, "no source evidence for this includer")
 
 
 # ---- the REVERSE test: an independent reading of every emit_*.py template --------------------------------------
@@ -400,20 +470,27 @@ def test_decide_shape_data_dependent_uses_emit_metadata_or_says_so():
 def test_decide_shape_prelude_theorem_is_elab_only():
     """§2f: a library/prelude theorem in an emitted file prints [elab only]; the registry's form is still cross-checked."""
     assert decide_shape("Not", "BaezDuarteEmitter", "bd_neg_refutes") == "refutation(Not-form)[elab only]"
-    assert decide_shape("False", "QuadraticOrderRootTableEmitter", "not_form_eq_prime") == \
+    assert decide_shape("False", "QuadraticOrderRootTableEmitter", "QuadraticOrderRoot.not_form_eq_prime") == \
         "refutation(False-form)[elab only]"
-    assert decide_shape("False", "QuadraticOrderRootTableEmitter", "QuadInt.not_absNorm_eq_of_no_root") == \
-        "refutation(False-form)[elab only]"
-    assert decide_shape("Not", "QuadraticOrderRootTableEmitter", "QuadInt.not_dvd_exponent") == \
-        "refutation(Not-form)[elab only]"                           # namespace prefix on a fixed name
+    assert decide_shape("False", "QuadraticOrderRootTableEmitter",
+                        "QuadraticOrderRoot.QuadInt.not_absNorm_eq_of_no_root") == "refutation(False-form)[elab only]"
+    assert decide_shape("Not", "QuadraticOrderRootTableEmitter", "QuadraticOrderRoot.QuadInt.not_dvd_exponent") == \
+        "refutation(Not-form)[elab only]"
+    # U-1: only the exact qualified name is the prelude theorem; other spellings fall to the emitter's own rows (none)
+    for spelling in ("not_form_eq_prime", "QuadInt.not_dvd_exponent", "not_dvd_exponent", "X.QuadraticOrderRoot.not_form_eq_prime"):
+        assert decide_shape("False", "QuadraticOrderRootTableEmitter", spelling) == \
+            "DISCREPANCY(elab=refutation(False-form), registry=NEVER)", spelling
     assert decide_shape("Eq", "BaezDuarteEmitter", "bd_neg_refutes").startswith("DISCREPANCY(")
     assert decide_shape("LE.le", "BaezDuarteEmitter", "bd_7") == "ordinary"       # the emitter's own `{nm}` theorem
 
 
 def test_z_notmem_is_not_form_and_z_ne_is_ordinary():
     """`1 ∉ s` elaborates to Not (head Not): refutation-shaped; `2 ≠ 3` is Ne: ordinary."""
-    assert decide_shape("Not", "BoxLocalizationEmitter", "hs1_PB") == "refutation(Not-form)"
-    assert decide_shape("Not", "_TuringBandEmitter", "hs1PB") == "refutation(Not-form)"
+    assert decide_shape("Not", "BoxLocalizationEmitter", "NoZerosInBox.hs1_PB") == "refutation(Not-form)"
+    assert decide_shape("Not", "_TuringBandEmitter", "RHInBoxT_7.hs1PB") == "refutation(Not-form)"
+    # the emitter writes `namespace {namespace}` first: the bare name is not what elaborates (no prefix matching)
+    assert decide_shape("Not", "BoxLocalizationEmitter", "hs1_PB").startswith("DISCREPANCY(")
+    assert decide_shape("Not", "BoxLocalizationEmitter", "NoZerosInBox.not_hs1_PB").startswith("DISCREPANCY(")
     assert decide_shape("Ne", None) == "ordinary"
 
 
@@ -595,7 +672,7 @@ def test_z_notform_still_needs_the_k3_record():
 
 
 def test_z_notmem_reaches_the_label_as_not_form():
-    shape = decide_shape("Not", "BoxLocalizationEmitter", "hs1_PB")
+    shape = decide_shape("Not", "BoxLocalizationEmitter", "NoZerosInBox.hs1_PB")
     prem = derive_v3_premises(shape, has_premises=False, probe="NOT_RUN")
     out = label(Row("hs1_PB", **{**REF_NOT, "shape": shape, "V3prem": prem}))
     assert out.startswith("verified refutation | UNCONDITIONAL") and "V3[premises]=N/A(no premises)" in out
@@ -657,10 +734,11 @@ def test_V3_derive_v2_prelude_row_decides_first():
     assert derive_v2("WeilFormEnclosureEmitter", True, row=prelude) == "NOT_APPLICABLE(no certificate)"
     assert derive_v2("WeilFormEnclosureEmitter", True) == "PASS[gateB]"
     assert derive_v2_for("WeilFormEnclosureEmitter", "weil_negative_refutes_rh", True) == "NOT_APPLICABLE(no certificate)"
-    assert derive_v2_for("InfeasibilityEmitter", "weil_negative_refutes_rh", True) == "NOT_APPLICABLE(no certificate)"
+    # W-1: in another emitter's file the name is judged by THAT emitter's rows and stance, not by the prelude row
+    assert derive_v2_for("InfeasibilityEmitter", "weil_negative_refutes_rh", True) == "PASS[gateB]"
     assert derive_v2_for(CERT_SENSITIVE, "inf_1", True) == "PASS[gateB]"
     assert derive_v2_for(CERT_SENSITIVE, "inf_1", None) == "OPEN[gateB not run]"
-    assert derive_v2_for(STRUCTURAL, "hs1_PB", None) == STRUCT_V2
+    assert derive_v2_for(STRUCTURAL, "NoZerosInBox.hs1_PB", None) == STRUCT_V2
     assert derive_v2_for(None, "vendored", None) == "NOT_APPLICABLE(no certificate)"
     with pytest.raises(KeyError):
         derive_v2_for("NoSuchEmitter", "t", True)
@@ -673,17 +751,85 @@ def test_z_prelude_v2():
     out = label(Row("weil_negative_refutes_rh", **{**REF_NOT, "shape": shape, "V2": v2, "V3prem": "PROBE_ONLY"},
                     emitter="WeilFormEnclosureEmitter"))
     assert out.startswith("verified refutation | UNCONDITIONAL") and "[elab only]" in out
-    # the same prelude theorem inside a file written by ANOTHER emitter (V-3: "whatever emitter wrote the file")
-    assert decide_shape("Not", "InfeasibilityEmitter", "weil_negative_refutes_rh") == shape
+    # W-1: the same name inside a file written by an emitter that does NOT include the prelude is judged by that
+    # emitter's own rows: InfeasibilityEmitter's {inst.lean_name} is ALWAYS(False-form), so a Not head is a mismatch,
+    # and V2 needs Gate B; the v0.13 behaviour (reaching the label) is gone.
+    assert decide_shape("Not", "InfeasibilityEmitter", "weil_negative_refutes_rh") == \
+        "DISCREPANCY(elab=refutation(Not-form), registry=ALWAYS(False-form))"
+    assert derive_v2_for("InfeasibilityEmitter", "weil_negative_refutes_rh", None) == "OPEN[gateB not run]"
     out = label(Row("weil_negative_refutes_rh", **{**REF_NOT, "shape": shape, "V2": v2, "V3prem": "PROBE_ONLY"},
                     emitter="InfeasibilityEmitter"))
+    assert out.startswith("verified refutation"), "a caller may still hand in an [elab only] shape: fail-closed only by shape"
+    # with the shape the battery actually decides for that file, the row is open
+    out = label(Row("weil_negative_refutes_rh", **{**REF_NOT, "shape": decide_shape("Not", "InfeasibilityEmitter",
+                                                                               "weil_negative_refutes_rh"),
+                                                   "V2": v2, "V3prem": "PROBE_ONLY"}, emitter="InfeasibilityEmitter"))
+    assert out.startswith("kernel-checked; open: shape=DISCREPANCY(")
+
+
+def test_z_prelude_spoof():
+    """W-1: an InfeasibilityEmitter instance named like a prelude theorem is judged by InfeasibilityEmitter's rows:
+    strict False-form, V2 needs PASS[gateB]; NOT_APPLICABLE(no certificate) stays OPEN."""
+    name = "QuadraticOrderRoot.not_form_eq_prime"
+    shape = decide_shape("False", "InfeasibilityEmitter", name)
+    assert shape == "refutation(False-form)"                      # not [elab only]
+    assert derive_v2_for("InfeasibilityEmitter", name, True) == "PASS[gateB]"
+    assert derive_v2_for("InfeasibilityEmitter", name, None) == "OPEN[gateB not run]"
+    out = label(Row(name, **{**REF, "shape": shape, "V2": "NOT_APPLICABLE(no certificate)"}, emitter="InfeasibilityEmitter"))
+    assert out.startswith("kernel-checked; open: V2=NOT_APPLICABLE(no certificate)"), out
+    out = label(Row(name, **{**REF, "shape": shape, "V2": "PASS[gateB]"}, emitter="InfeasibilityEmitter"))
     assert out.startswith("verified refutation | UNCONDITIONAL")
+    # and in its OWN emitter's file the prelude row applies by default
+    assert decide_shape("False", "QuadraticOrderRootTableEmitter", name) == "refutation(False-form)[elab only]"
+    assert derive_v2_for("QuadraticOrderRootTableEmitter", name, True) == "NOT_APPLICABLE(no certificate)"
+
+
+def test_z_prelude_ambiguous(monkeypatch):
+    """W-1: a name matching BOTH an included prelude row and a non-prelude row of the file's emitter is
+    DISCREPANCY(ambiguous name) for the shape and OPEN[ambiguous name] for V2; never a silent choice."""
+    name = "QuadraticOrderRoot.not_form_eq_prime"
+    monkeypatch.setitem(es.PRELUDE_INCLUDERS, name,
+                        (es.PreludeIncluder("InfeasibilityEmitter", "emit_infeasible", r"theorem \{inst\.lean_name\}"),))
+    assert decide_shape("False", "InfeasibilityEmitter", name) == "DISCREPANCY(ambiguous name)"
+    assert derive_v2_for("InfeasibilityEmitter", name, True) == "OPEN[ambiguous name]"
+    out = label(Row(name, **{**REF, "shape": decide_shape("False", "InfeasibilityEmitter", name)},
+                    emitter="InfeasibilityEmitter"))
+    assert out.startswith("kernel-checked; open: shape=DISCREPANCY(ambiguous name)")
+
+
+def test_W1_declared_includer_gets_the_prelude_row(monkeypatch):
+    """W-1 positive case: an emitter listed in PRELUDE_INCLUDERS for a prelude (and with no catch-all row of its own)
+    reads the prelude theorem as [elab only] with V2 NOT_APPLICABLE(no certificate)."""
+    assert es.refutation_rows("SOSEmitter") == []
+    assert decide_shape("Not", "SOSEmitter", "weil_negative_refutes_rh") == \
+        "DISCREPANCY(elab=refutation(Not-form), registry=NEVER)"
+    monkeypatch.setitem(es.PRELUDE_INCLUDERS, "weil_negative_refutes_rh",
+                        (es.PreludeIncluder("SOSEmitter", "emit_sos", r"class SOSEmitter"),))
+    assert decide_shape("Not", "SOSEmitter", "weil_negative_refutes_rh") == "refutation(Not-form)[elab only]"
+    assert derive_v2_for("SOSEmitter", "weil_negative_refutes_rh", True) == "NOT_APPLICABLE(no certificate)"
+    assert decide_shape("Not", "SOSEmitter", "bd_neg_refutes").startswith("DISCREPANCY(elab=")   # not included
+
+
+def test_z_ordinary_v2_exact():
+    """W-2: the ORDINARY label's V2 is exact: PASS[gateB]; exactly derive_v2's NOT_APPLICABLE text for the file's
+    emitter; or NOT_APPLICABLE(no certificate) with no emitter. A caller-supplied NOT_APPLICABLE(any text) stays open."""
+    for v2 in ("NOT_APPLICABLE(positivity shape)", "NOT_APPLICABLE(no certificate)", STRUCT_V2):
+        out = label(Row("t", **{**FULL, "V2": v2}, emitter=CERT_SENSITIVE))
+        assert out.startswith(f"kernel-checked; open: V2={v2}"), out
+    out = label(Row("t", **{**FULL, "V2": STRUCT_V2}, emitter=STRUCTURAL))
+    assert out == f"verified, non-vacuous | UNCONDITIONAL | V2={STRUCT_V2}"
+    for v2 in ("NOT_APPLICABLE(other)", STRUCT_V2 + " ", "NOT_APPLICABLE(no certificate)"):
+        assert label(Row("t", **{**FULL, "V2": v2}, emitter=STRUCTURAL)).startswith("kernel-checked; open: V2=")
+    assert label(Row("t", **{**FULL, "V2": "NOT_APPLICABLE(no certificate)"})) == \
+        "verified, non-vacuous | UNCONDITIONAL | V2=NOT_APPLICABLE(no certificate)"           # vendored
+    assert label(Row("t", **{**FULL, "V2": "NOT_APPLICABLE(x)"})).startswith("kernel-checked; open: V2=")
+    assert label(Row("t", **{**FULL, "V2": STRUCT_V2})).startswith("kernel-checked; open: V2=")
 
 
 def test_z_notform_structural():
     """§2g V-2: on the Not-form a STRUCTURALLY_NONVACUOUS emitter may have V2 = exactly derive_v2's NOT_APPLICABLE
     text, printed in full beside the label; the False-form stays strict at PASS[gateB]."""
-    shape = decide_shape("Not", STRUCTURAL, "hs1_PB")
+    shape = decide_shape("Not", STRUCTURAL, "NoZerosInBox.hs1_PB")
     row = {**REF_NOT, "shape": shape, "V2": STRUCT_V2, "V3prem": "N/A(no premises)"}
     out = label(Row("hs1_PB", **row, emitter=STRUCTURAL))
     assert out.startswith("verified refutation | UNCONDITIONAL"), out
@@ -769,7 +915,7 @@ def test_z_finitedecide():
 DD = "[elab; registry: data-dependent]"
 VALUES = {
     "emitter": [None, CERT_SENSITIVE, STRUCTURAL],
-    "F": [F_OK, "REFUTED(evaluated)", F_UNSEARCHED],
+    "F": [F_OK, "REFUTED(evaluated)", F_UNSEARCHED, "NOT_RUN"],          # W-3: the blocking non-refuted value stays
     "V1": ["PASS[elab]", "VACUOUS[text]"],
     "V2": ["PASS[gateB]", "OPEN[declared_unwired]", "NOT_APPLICABLE(x)", "NOT_APPLICABLE(no certificate)", STRUCT_V2],
     "V3": ["PROBE_ONLY", "NOT_RUN", "REFUTATION(kernel-checked)", "OPEN(no kernel record)"],
@@ -791,7 +937,7 @@ _ALLOWED_COMMON = {
     "V9": {"UNCONDITIONAL", "CONDITIONAL(GRH)"},
 }
 _ALLOWED_ORDINARY = {
-    "V2": {"PASS[gateB]", "NOT_APPLICABLE(x)", "NOT_APPLICABLE(no certificate)", STRUCT_V2},
+    "V2": {"PASS[gateB]"},                           # W-2: exact; the structural / vendored values are added per emitter
     "V3": {"PROBE_ONLY"},
     "V4": {"WITNESSED", "N/A(no hypotheses)"},
     "V3prem": set(VALUES["V3prem"]),                 # not a column of an ordinary row
@@ -817,6 +963,10 @@ def _expected(r: dict) -> str:
         allowed["V3prem"] = _NOT_FORM_PREMISES if "(Not-form)" in shape else set(VALUES["V3prem"])
     else:
         allowed.update(_ALLOWED_ORDINARY)
+        if r["emitter"] == STRUCTURAL:
+            allowed["V2"] = {"PASS[gateB]", STRUCT_V2}               # W-2: exactly derive_v2's text for this emitter
+        elif r["emitter"] is None:
+            allowed["V2"] = {"PASS[gateB]", "NOT_APPLICABLE(no certificate)"}   # vendored / no emitter
     if any(r[c] not in ok for c, ok in allowed.items()):
         return "OPEN"
     cond = r["V9"].startswith("CONDITIONAL")
@@ -858,7 +1008,7 @@ def test_label_truth_table():
             if r["shape"].endswith(DD):
                 assert r["shape"] in out, (r, out)                 # P-3: the suffix is printed
         n += 1
-    assert n == 3 * 3 * 2 * 5 * 4 * 4 * 3 * 2 * 2 * 3 * 8
+    assert n == 3 * 4 * 2 * 5 * 4 * 4 * 3 * 2 * 2 * 3 * 8
     assert seen == set(_PREFIX)
     assert structural_hits > 0                                     # the structural exception was exercised
 
@@ -869,8 +1019,10 @@ BOUNDARY = [
     ({**FULL, "V4": "N/A(no hypotheses)"}, "verified, non-vacuous | UNCONDITIONAL"),
     ({**FULL, "V4": "N/A(refutation)"},                                                   # never on an ordinary shape
      "kernel-checked; open: V4=N/A(refutation) | UNCONDITIONAL"),
-    ({**FULL, "V2": "NOT_APPLICABLE(positivity shape)"},
-     "verified, non-vacuous | UNCONDITIONAL | V2=NOT_APPLICABLE(positivity shape)"),
+    ({**FULL, "V2": STRUCT_V2, "emitter": STRUCTURAL},                                        # W-2
+     f"verified, non-vacuous | UNCONDITIONAL | V2={STRUCT_V2}"),
+    ({**FULL, "V2": "NOT_APPLICABLE(positivity shape)", "emitter": CERT_SENSITIVE},           # W-2: caller text
+     "kernel-checked; open: V2=NOT_APPLICABLE(positivity shape) | UNCONDITIONAL | V2=NOT_APPLICABLE(positivity shape)"),
     ({**FULL, "V3": "REFUTATION(kernel-checked)"},
      "kernel-checked; open: V3=REFUTATION(kernel-checked) | UNCONDITIONAL"),
     ({**REF}, "verified refutation | UNCONDITIONAL | shape=refutation(False-form) | V3[probe]=PROBE_ONLY"),
@@ -908,8 +1060,11 @@ def test_allow_waiver_is_not_witnessed():
 
 
 def test_note_V2_reason_printed_beside_label():
+    """The NOT_APPLICABLE reason is printed in full beside the label, whether it passes (W-2 exact text) or not."""
+    out = label(Row("t", **{**FULL, "V2": STRUCT_V2}, emitter=STRUCTURAL))
+    assert out.startswith("verified") and f"V2={STRUCT_V2}" in out
     out = label(Row("t", **{**FULL, "V2": "NOT_APPLICABLE(positivity shape)"}))
-    assert "V2=NOT_APPLICABLE(positivity shape)" in out
+    assert out.startswith("kernel-checked; open:") and "V2=NOT_APPLICABLE(positivity shape)" in out
 
 
 @pytest.mark.parametrize("f", ["UNSEARCHED(timeout)", "UNSEARCHED()", "UNSEARCHED(no Testable instance) ",

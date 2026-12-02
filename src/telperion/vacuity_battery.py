@@ -145,8 +145,11 @@ def decide_shape(head: str, emitter: str | None, theorem: str | None = None, emi
     rows = es.refutation_rows(emitter)
     if rows and theorem is None:
         raise ValueError(f"decide_shape: {emitter} has registry rows by theorem name; the theorem name is required")
-    # §2g V-3 order: a prelude theorem is recognised by its own row first, whatever emitter wrote the file
-    row = (es.prelude_row(theorem) if theorem is not None else None) or (es.refutation_row(emitter, theorem) if rows else None)
+    # §2g W-1: the row for this name in THIS emitter's file: an included prelude row, else the emitter's own rows
+    # (es.refutation_row); a name matching both is AMBIGUOUS_NAME and blocks
+    row = es.refutation_row(emitter, theorem) if theorem is not None else None
+    if row is es.AMBIGUOUS_NAME:
+        return "DISCREPANCY(ambiguous name)"
     if emit_shape is not None and (row is None or row.value != es.REFUTATION_DATA_DEPENDENT):
         raise ValueError("decide_shape: emit metadata is read only for a DATA_DEPENDENT registry row")
     if row is None or row.value == es.REFUTATION_NEVER:
@@ -247,13 +250,15 @@ def derive_v2(emitter: str | None, gate_b: bool | None, row: es.RefutationRow | 
 
 
 def derive_v2_for(emitter: str | None, theorem: str | None, gate_b: bool | None) -> str:
-    """derive_v2 for one emitted theorem: looks up its registry row (a prelude row by name first, §2g V-3; else the
-    emitter's row) and hands it to derive_v2. KeyError for an unknown emitter."""
+    """derive_v2 for one emitted theorem: looks up its registry row in THIS emitter's file (§2g W-1: an included
+    prelude row applies only in a file of its own or a declared including emitter; otherwise the emitter's own row
+    and stance decide) and hands it to derive_v2. OPEN[ambiguous name] when a prelude row and a non-prelude row both
+    match (blocks). KeyError for an unknown emitter."""
     if emitter is not None:
         es.REGISTRY[emitter]
-    row = es.prelude_row(theorem) if theorem is not None else None
-    if row is None and emitter is not None and theorem is not None:
-        row = es.refutation_row(emitter, theorem)
+    row = es.refutation_row(emitter, theorem) if (emitter is not None and theorem is not None) else None
+    if row is es.AMBIGUOUS_NAME:
+        return "OPEN[ambiguous name]"
     return derive_v2(emitter, gate_b, row=row)
 
 
@@ -324,7 +329,8 @@ def _conditional_names(v9: str) -> str | None:
 def label(r: Row) -> str:
     """R1. REFUTED outranks all. The full label needs: F NOT_REFUTED[method] (UNSEARCHED passes and is printed inside
     the label); V1, V5, V8 PASS (any method); V3 ran and found nothing (PROBE_ONLY); V4 WITNESSED, or N/A when there
-    are no Prop antecedents; V2 PASS[gateB] or NOT_APPLICABLE(reason); V9 declared (UNDECLARED blocks, bb B-1). A
+    are no Prop antecedents; V2 exactly PASS[gateB], or exactly the NOT_APPLICABLE text derive_v2 returns for the
+    file's emitter, or NOT_APPLICABLE(no certificate) with no emitter (§2g W-2); V9 declared (UNDECLARED blocks, bb B-1). A
     CONDITIONAL V9 gives "verified; non-vacuity CONDITIONAL on: names". V2's NOT_APPLICABLE reason and raised flags
     V6/V7 are printed, never blocking. Refutation shapes go to _label_refutation."""
     f = _f_class(r.F)
@@ -342,7 +348,16 @@ def label(r: Row) -> str:
         open_cols.append(f"V3={r.V3}")
     if not (r.V4 == "WITNESSED" or (r.V4.startswith("N/A") and r.V4 != "N/A(refutation)")):
         open_cols.append(f"V4={r.V4}")
-    if not (r.V2 == "PASS[gateB]" or r.V2.startswith("NOT_APPLICABLE")):
+    # §2g W-2: exact. PASS[gateB]; or exactly derive_v2's NOT_APPLICABLE text for the file's emitter (a structural
+    # stance); or NOT_APPLICABLE(no certificate) when there is no emitter (vendored / [elab only]). Caller text never.
+    v2_allowed = {"PASS[gateB]"}
+    if r.emitter is None:
+        v2_allowed.add("NOT_APPLICABLE(no certificate)")
+    else:
+        structural = _structural_v2(r.emitter)
+        if structural is not None:
+            v2_allowed.add(structural)
+    if r.V2 not in v2_allowed:
         open_cols.append(f"V2={r.V2}")
     if r.V9 == "UNDECLARED":
         open_cols.append("V9=UNDECLARED")

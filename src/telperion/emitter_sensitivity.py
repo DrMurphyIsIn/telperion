@@ -1366,6 +1366,15 @@ class RefutationRow:
     form: str | None = None  # ALWAYS rows: FALSE_FORM or NOT_FORM
     reason: str = ""        # required for DATA_DEPENDENT; why a NEVER row is listed
     prelude: bool = False   # a library/prelude theorem, not written by emit_body
+    lean_name: str | None = None
+    # The declaration name as it ELABORATES, when it differs from `name_pattern` (the source token the reverse scan
+    # anchors on). Prelude rows (U-1): the exact fully qualified name under the prelude's namespaces
+    # (`QuadraticOrderRoot.QuadInt.not_dvd_exponent`); matched by string equality only, no namespace-prefix or suffix
+    # matching. Reasoning: in a compiled file that contains the prelude, no second declaration of that exact name can
+    # exist, so an emitter cannot shadow it there. Limit: a file from an including emitter that does NOT contain the
+    # prelude could declare that exact name itself; the guards left are the form cross-check and the emitter's own
+    # rows (a name matching a non-prelude row is DISCREPANCY(ambiguous name)). Emit-body rows written inside a
+    # caller-chosen `namespace {namespace}` carry the pattern with that placeholder (`{namespace}.hs1_PB`).
 
 
 _R = RefutationRow
@@ -1418,9 +1427,11 @@ REFUTATION_REGISTRY: tuple[RefutationRow, ...] = (
        r'theorem \{self\.bridge_name\(nm\)\} \{\{\{var\} : ℕ\}\} \(hm : Squarefree \{var\}\) :\\n"\s*f"    \{guard\} := by',
        form=NOT_FORM),
     _R("BoxLocalizationEmitter", "hs1_PB", REFUTATION_ALWAYS, "emit_box_localization",
-       r'theorem hs1_PB : \(1 : ℂ\) ∉ Metric\.ball cPB RPB := by', form=NOT_FORM),
+       r'f"namespace \{namespace\}\\n\\n"[\s\S]*?theorem hs1_PB : \(1 : ℂ\) ∉ Metric\.ball cPB RPB := by', form=NOT_FORM,
+       lean_name="{namespace}.hs1_PB"),
     _R("_TuringBandEmitter", "hs1PB", REFUTATION_ALWAYS, "emit_turing_band",
-       r'theorem hs1PB : \(1 : ℂ\) ∉ Metric\.ball cPB RPB := by', form=NOT_FORM),
+       r'A\(f"namespace \{namespace\}\\n\\n"\)[\s\S]*?theorem hs1PB : \(1 : ℂ\) ∉ Metric\.ball cPB RPB := by', form=NOT_FORM,
+       lean_name="{namespace}.hs1PB"),
     _R("IntegralityGateEmitter", "{base}_valuation", REFUTATION_NEVER, "emit_integrality_gate",
        r'theorem \{base\}_valuation : "\s*f"\(\{pk\} ∣ \{vf\.n\}\) ∧ ¬ \(\{pk1\} ∣ \{vf\.n\}\) := by norm_num',
        reason="the ¬ sits under a top-level ∧: head symbol And, ordinary"),
@@ -1444,66 +1455,97 @@ REFUTATION_REGISTRY: tuple[RefutationRow, ...] = (
     # -- prelude / library theorems (not written by emit_body; [elab only] in the battery) ------------------------
     _R("BaezDuarteEmitter", "bd_neg_refutes", REFUTATION_ALWAYS, "emit_baez_duarte",
        r'theorem bd_neg_refutes \{P : Prop\} \(dN2 L eps : ℝ\)\\n"\s*"    \(hRH : P → dN2 < eps\) \(hLo : L ≤ dN2\) '
-       r'\(hbad : eps ≤ L\) : ¬P :=', form=NOT_FORM, prelude=True,
+       r'\(hbad : eps ≤ L\) : ¬P :=', form=NOT_FORM, prelude=True, lean_name="bd_neg_refutes",
        reason="baez_duarte_refutation_atom_lean(); generic in P, premises hRH/hLo/hbad"),
     _R("BagchiRecurrenceEmitter", "bagchi_recurrence_refutes", REFUTATION_ALWAYS, "emit_bagchi_recurrence",
        r'theorem bagchi_recurrence_refutes \{P : Prop\} \(dev L eps : ℝ\)\\n"\s*"    \(hRH : P → dev < eps\) '
-       r'\(hLo : L ≤ dev\) \(hbad : eps ≤ L\) : ¬P :=', form=NOT_FORM, prelude=True,
+       r'\(hLo : L ≤ dev\) \(hbad : eps ≤ L\) : ¬P :=', form=NOT_FORM, prelude=True, lean_name="bagchi_recurrence_refutes",
        reason="bagchi_refutation_atom_lean(); generic in P"),
     _R("LehmerPairEmitter", "lehmer_neg_refutes", REFUTATION_ALWAYS, "emit_lehmer_pair",
        r'theorem lehmer_neg_refutes \{P : Prop\} \(Lam L : ℝ\)\\n"\s*"    \(hRH : P → Lam ≤ 0\) \(hLo : L ≤ Lam\) '
-       r'\(hpos : 0 < L\) : ¬P :=', form=NOT_FORM, prelude=True, reason="lehmer_refutation_atom_lean(); generic in P"),
+       r'\(hpos : 0 < L\) : ¬P :=', form=NOT_FORM, prelude=True, lean_name="lehmer_neg_refutes", reason="lehmer_refutation_atom_lean(); generic in P"),
     _R("RobinGrowthEmitter", "robin_neg_refutes", REFUTATION_ALWAYS, "emit_robin_growth",
        r'theorem robin_neg_refutes \{P : Prop\} \(sigma_n R hi : ℝ\)\\n"\s*"    \(hRobin : P → sigma_n < R\) '
-       r'\(hUp : R ≤ hi\) \(hlt : hi < sigma_n\) : ¬P :=', form=NOT_FORM, prelude=True,
+       r'\(hUp : R ≤ hi\) \(hlt : hi < sigma_n\) : ¬P :=', form=NOT_FORM, prelude=True, lean_name="robin_neg_refutes",
        reason="robin_refutation_atom_lean(); generic in P"),
     _R("LiPositivityLadderEmitter", "li_neg_refutes_rh", REFUTATION_ALWAYS, "emit_li_positivity",
        r'theorem li_neg_refutes_rh \(n : ℕ\) \(hi : ℝ\)\\n"\s*"    \(hhi : \(taylorCoeff riemannXi n\)\.re ≤ hi\) '
-       r'\(hneg : hi < 0\) :\\n"\s*"    ¬RiemannHypothesis :=', form=NOT_FORM, prelude=True,
+       r'\(hneg : hi < 0\) :\\n"\s*"    ¬RiemannHypothesis :=', form=NOT_FORM, prelude=True, lean_name="li_neg_refutes_rh",
        reason="li_refutation_atom_lean(); no in-src caller"),
     _R("BraggFloorEmitter", "bragg_below_floor_refutes_rh", REFUTATION_ALWAYS, "emit_bragg_floor",
        r'theorem bragg_below_floor_refutes_rh \(n : ℕ\) \(braggVal : ℝ\)\\n"[\s\S]*?'
        r'\(hbelow : braggVal < -\(1 \+ \(LiCriterion\.taylorCoeff Complex\.Gammaℝ n\)\.re\)\) :\\n"\s*'
-       r'"    ¬RiemannHypothesis :=', form=NOT_FORM, prelude=True,
+       r'"    ¬RiemannHypothesis :=', form=NOT_FORM, prelude=True, lean_name="bragg_below_floor_refutes_rh",
        reason="bragg_below_floor_refutes_rh_lean(); hcomp is the undischarged seam"),
     _R("WeilFormEnclosureEmitter", "weil_negative_refutes_rh", REFUTATION_ALWAYS, "emit_weil_form_enclosure",
        r'theorem weil_negative_refutes_rh \(g : ℝ → ℂ\) \(_hg : WeilExplicit\.IsWeilTest g\)\\n"[\s\S]*?'
-       r'" < 0\) : ¬ RiemannHypothesis :=', form=NOT_FORM, prelude=True,
+       r'" < 0\) : ¬ RiemannHypothesis :=', form=NOT_FORM, prelude=True, lean_name="weil_negative_refutes_rh",
        reason="weil_form_prelude_lean(); hpos is the classical Weil direction, never proved here"),
     _R("QuadraticOrderRootTableEmitter", "not_form_eq_prime", REFUTATION_ALWAYS, "emit_quadratic_order_root_table",
        r'theorem not_form_eq_prime \{t c : ℤ\} \(ht : t = 0 ∨ t = 1\) \{p : ℕ\} \(hp : p\.Prime\)\s*'
        r'\(hb : 4 \* \(p : ℤ\) ≤ 4 \* c - t \^ 2\) \(hpc : \(p : ℤ\) ≠ c\) \(x y : ℤ\)\s*'
-       r'\(h : x \^ 2 \+ t \* x \* y \+ c \* y \^ 2 = p\) : False := by', form=FALSE_FORM, prelude=True,
+       r'\(h : x \^ 2 \+ t \* x \* y \+ c \* y \^ 2 = p\) : False := by', form=FALSE_FORM, prelude=True, lean_name="QuadraticOrderRoot.not_form_eq_prime",
        reason="_PRELUDE (QuadraticOrderRoot.lean)"),
     _R("QuadraticOrderRootTableEmitter", "not_isWitness_two_two", REFUTATION_ALWAYS, "emit_quadratic_order_root_table",
-       r'theorem not_isWitness_two_two : ¬ IsWitness 0 2 2 0 :=', form=NOT_FORM, prelude=True,
+       r'theorem not_isWitness_two_two : ¬ IsWitness 0 2 2 0 :=', form=NOT_FORM, prelude=True, lean_name="QuadraticOrderRoot.not_isWitness_two_two",
        reason="_PRELUDE (QuadraticOrderRoot.lean)"),
     _R("QuadraticOrderRootTableEmitter", "not_dvd_exponent", REFUTATION_ALWAYS, "emit_quadratic_order_root_table",
        r'theorem not_dvd_exponent \(p : ℕ\) \[hp : Fact p\.Prime\] : ¬ p ∣ RingOfIntegers\.exponent D\.θ := by',
-       form=NOT_FORM, prelude=True, reason="_PRELUDE, namespace QuadInt"),
+       form=NOT_FORM, prelude=True, lean_name="QuadraticOrderRoot.QuadInt.not_dvd_exponent", reason="_PRELUDE, namespace QuadInt"),
     _R("QuadraticOrderRootTableEmitter", "not_absNorm_eq_of_no_root", REFUTATION_ALWAYS,
        "emit_quadratic_order_root_table",
        r'theorem not_absNorm_eq_of_no_root \(θ : 𝓞 K\) \(t c : ℤ\)\s*\(hθ : θ \^ 2 = \(t : 𝓞 K\) \* θ - \(c : 𝓞 K\)\)\s*'
        r'\(P : Ideal \(𝓞 K\)\) \[hP : P\.IsMaximal\] \(q : ℕ\) \(hq : q\.Prime\) \(hN : absNorm P = q\)\s*'
        r'\(hroot : ∀ z : ZMod q, z \^ 2 - \(t : ZMod q\) \* z \+ \(c : ZMod q\) ≠ 0\) : False := by',
-       form=FALSE_FORM, prelude=True, reason="_PRELUDE (QuadraticOrderRoot.lean)"),
+       form=FALSE_FORM, prelude=True, lean_name="QuadraticOrderRoot.not_absNorm_eq_of_no_root", reason="_PRELUDE (QuadraticOrderRoot.lean)"),
     _R("QuadraticOrderRootTableEmitter", "QuadInt.not_absNorm_eq_of_no_root", REFUTATION_ALWAYS,
        "emit_quadratic_order_root_table",
        r'theorem QuadInt\.not_absNorm_eq_of_no_root \{t c : ℕ\} \(D : QuadInt K t c\)\s*'
        r'\(P : Ideal \(𝓞 K\)\) \[P\.IsMaximal\] \(q : ℕ\) \(hq : q\.Prime\) \(hN : absNorm P = q\)\s*'
        r'\(hroot : ∀ z : ZMod q, z \^ 2 - \(t : ZMod q\) \* z \+ \(c : ZMod q\) ≠ 0\) : False :=',
-       form=FALSE_FORM, prelude=True, reason="_PRELUDE (QuadraticOrderRoot.lean)"),
+       form=FALSE_FORM, prelude=True, lean_name="QuadraticOrderRoot.QuadInt.not_absNorm_eq_of_no_root", reason="_PRELUDE (QuadraticOrderRoot.lean)"),
 )
 
 
+@dataclass(frozen=True)
+class PreludeIncluder:
+    """One emitter DECLARED to include a prelude in the files it writes (spec §2g W-1/U-2), with source evidence:
+    `evidence_regex` must match `module`'s text at the line that writes or imports the prelude."""
+    emitter: str
+    module: str
+    evidence_regex: str
+
+
+# U-2: {qualified prelude name -> emitters, other than the row's own, whose files include that prelude}. Pinned by a
+# test that also checks each entry's evidence. SHIPPED EMPTY: in src/telperion no emitter other than the owner writes
+# or imports any of the seven preludes (the only other references are the __init__ exports and the negative-control
+# harness adapter negctrl_adapters/adapter_quadratic_order_root_table.py, which is not a REGISTRY emitter). So each
+# prelude row applies only in its own emitter's files. An emitter whose own rows would also match the prelude's name
+# (a catch-all like InfeasibilityEmitter's {inst.lean_name}) cannot be listed here without every such name becoming
+# DISCREPANCY(ambiguous name).
+PRELUDE_INCLUDERS: dict[str, tuple[PreludeIncluder, ...]] = {}
+
+
+class _AmbiguousName:
+    """Sentinel returned by refutation_row when both an included prelude row and a non-prelude row of the file's
+    emitter match the name (W-1): decide_shape prints DISCREPANCY(ambiguous name), derive_v2_for OPEN[ambiguous name]."""
+    def __repr__(self) -> str:
+        return "AMBIGUOUS_NAME"
+
+
+AMBIGUOUS_NAME = _AmbiguousName()
+
+
+def _match_name(row: RefutationRow) -> str:
+    return row.lean_name if row.lean_name is not None else row.name_pattern
+
+
 def _name_pattern_regex(pattern: str) -> re.Pattern[str]:
-    """`{base}_node` matches `sir_p3_node`; a fixed name also matches with a namespace prefix (`QuadInt.not_dvd_exponent`
-    for `not_dvd_exponent`)."""
+    """`{base}_node` matches `sir_p3_node` (and `NS.sir_p3_node`: a placeholder may span dots); `{namespace}.hs1_PB`
+    matches `NoZerosInBox.hs1_PB`. A pattern without placeholders matches only its exact text: no namespace prefix or
+    suffix is ever added (U-1)."""
     parts = re.split(r"\{[^{}]*\}", pattern)
-    body = ".+?".join(re.escape(p) for p in parts)
-    if len(parts) == 1:
-        body = r"(?:\S+\.)?" + body
-    return re.compile(body)
+    return re.compile(".+?".join(re.escape(p) for p in parts))
 
 
 def _literal_length(pattern: str) -> int:
@@ -1514,27 +1556,40 @@ def refutation_rows(emitter: str) -> list[RefutationRow]:
     return [r for r in REFUTATION_REGISTRY if r.emitter == emitter]
 
 
-def refutation_row(emitter: str, theorem: str) -> RefutationRow | None:
-    """The registry row for one emitted theorem name, or None (= NEVER). Among matching patterns the one with the
-    longest literal part wins (`{base}_witness` over `{base}`); a tie between rows of different value is refused."""
-    matches = [r for r in refutation_rows(emitter) if _name_pattern_regex(r.name_pattern).fullmatch(theorem)]
-    if not matches:
+def prelude_row(theorem: str, emitter: str | None) -> RefutationRow | None:
+    """The prelude row that applies to `theorem` in a file written by `emitter` (spec §2g W-1, U-1): the row's
+    lean_name must EQUAL the theorem's qualified name, and the file's emitter must be the row's own emitter or be
+    listed for that prelude in PRELUDE_INCLUDERS. In any other emitter's file the name is judged by that emitter's own
+    rows, so an emitter's theorem written under a prelude's name cannot borrow the prelude's [elab only] / no-certificate
+    treatment. None when no emitter is given."""
+    if emitter is None:
         return None
-    best = max(_literal_length(r.name_pattern) for r in matches)
-    top = [r for r in matches if _literal_length(r.name_pattern) == best]
-    if len({(r.value, r.form, r.prelude) for r in top}) > 1:
+    for r in REFUTATION_REGISTRY:
+        if r.prelude and r.lean_name == theorem and (
+                r.emitter == emitter or any(i.emitter == emitter for i in PRELUDE_INCLUDERS.get(theorem, ()))):
+            return r
+    return None
+
+
+def refutation_row(emitter: str, theorem: str) -> "RefutationRow | None | _AmbiguousName":
+    """The registry row for one emitted theorem name in a file written by `emitter`: the included prelude row (W-1),
+    else the emitter's own non-prelude row with the longest literal part (`{base}_witness` over `{base}`), else None
+    (= NEVER). AMBIGUOUS_NAME when both a prelude row and a non-prelude row match (W-1: never a silent choice). A tie
+    between non-prelude rows of different value is refused."""
+    prelude = prelude_row(theorem, emitter)
+    own = [r for r in refutation_rows(emitter) if not r.prelude and _name_pattern_regex(_match_name(r)).fullmatch(theorem)]
+    if prelude is not None and own:
+        return AMBIGUOUS_NAME
+    if prelude is not None:
+        return prelude
+    if not own:
+        return None
+    best = max(_literal_length(_match_name(r)) for r in own)
+    top = [r for r in own if _literal_length(_match_name(r)) == best]
+    if len({(r.value, r.form) for r in top}) > 1:
         raise ValueError(f"refutation registry: ambiguous rows for {emitter} {theorem!r}: "
                          f"{[r.name_pattern for r in top]}")
     return top[0]
-
-
-def prelude_row(theorem: str) -> RefutationRow | None:
-    """The prelude row for a library theorem by NAME, whatever emitter wrote the file it appears in (spec §2g V-3).
-    Prelude names are fixed (no placeholders); a namespace prefix is allowed; the longest literal match wins."""
-    matches = [r for r in REFUTATION_REGISTRY if r.prelude and _name_pattern_regex(r.name_pattern).fullmatch(theorem)]
-    if not matches:
-        return None
-    return max(matches, key=lambda r: _literal_length(r.name_pattern))
 
 
 def data_dependent_keys() -> set[tuple[str, str]]:
