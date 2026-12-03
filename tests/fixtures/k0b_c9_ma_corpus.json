@@ -1,0 +1,1069 @@
+{
+ "made_at": "58ece430",
+ "seed": 20261203,
+ "ma_rows_md5": "3cd33e8282ebfb2250feca071df25103",
+ "rows": [
+  {
+   "goal": "Add(Integer(1), Mul(Integer(-1), Pow(Add(Symbol('u', nonnegative=True), Integer(2)), Integer(-1))))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "tests:prove/tactic/benchmark/k0a",
+   "verdict": "PROVED",
+   "refusals": []
+  },
+  {
+   "goal": "Add(Symbol('u', nonnegative=True), Integer(-1))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "tests:prove/tactic/benchmark/k0a",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Pow(Add(Symbol('u', nonnegative=True), Integer(-1)), Integer(2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "tests:prove/tactic/benchmark/k0a",
+   "verdict": "PROVED",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Mul(Pow(Add(Symbol('u', nonnegative=True), Integer(-1)), Integer(2)), Pow(Add(Symbol('u', nonnegative=True), Integer(1)), Integer(-1)))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "tests:prove/tactic/benchmark/k0a",
+   "verdict": "NOT_POLYA_IN_THIS_FORM",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Pow(Symbol('x', nonnegative=True), Integer(4)), Pow(Symbol('y', nonnegative=True), Integer(2))), Mul(Pow(Symbol('x', nonnegative=True), Integer(2)), Pow(Symbol('y', nonnegative=True), Integer(4))), Mul(Integer(-1), Integer(3), Pow(Symbol('x', nonnegative=True), Integer(2)), Pow(Symbol('y', nonnegative=True), Integer(2))), Integer(1))",
+   "symbols": [
+    "Symbol('x', nonnegative=True)",
+    "Symbol('y', nonnegative=True)"
+   ],
+   "source": "tests:prove/tactic/benchmark/k0a",
+   "verdict": "PROVED",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Pow(Symbol('x', nonnegative=True), Integer(2)), Mul(Integer(-1), Symbol('x', nonnegative=True)), Integer(1))",
+   "symbols": [
+    "Symbol('x', nonnegative=True)"
+   ],
+   "source": "tests:prove/tactic/benchmark/k0a",
+   "verdict": "PROVED",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Symbol('u', nonnegative=True), Integer(1))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "tests:prove/tactic/benchmark/k0a",
+   "verdict": "PROVED",
+   "refusals": []
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Integer(2), Pow(Add(Symbol('u', nonnegative=True), Integer(2)), Integer(-1))), Mul(Pow(Add(Symbol('u', nonnegative=True), Integer(1)), Integer(-1)), Add(Symbol('u', nonnegative=True), Integer(2))))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "benchmark:ratio_a2",
+   "verdict": "PROVED",
+   "refusals": []
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Integer(3), Pow(Add(Symbol('u', nonnegative=True), Integer(2)), Integer(-1))), Mul(Pow(Add(Symbol('u', nonnegative=True), Integer(1)), Integer(-1)), Add(Symbol('u', nonnegative=True), Integer(3))))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "benchmark:ratio_a3",
+   "verdict": "PROVED",
+   "refusals": []
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Pow(Add(Symbol('u', nonnegative=True), Integer(2)), Integer(-1))), Pow(Add(Symbol('u', nonnegative=True), Integer(1)), Integer(-1)))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "benchmark:diff_recip",
+   "verdict": "PROVED",
+   "refusals": []
+  },
+  {
+   "goal": "Mul(Symbol('u', nonnegative=True), Pow(Add(Symbol('u', nonnegative=True), Integer(1)), Integer(-1)))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "benchmark:u_over_1pu",
+   "verdict": "PROVED",
+   "refusals": []
+  },
+  {
+   "goal": "Mul(Pow(Symbol('u', nonnegative=True), Integer(2)), Pow(Add(Symbol('u', nonnegative=True), Integer(1)), Integer(-1)))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "benchmark:u2_over_1pu",
+   "verdict": "PROVED",
+   "refusals": []
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Pow(Add(Symbol('u', nonnegative=True), Symbol('v', nonnegative=True), Integer(2)), Integer(-1))), Pow(Add(Symbol('u', nonnegative=True), Integer(2)), Integer(-1)))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "benchmark:twovar_mono",
+   "verdict": "PROVED",
+   "refusals": []
+  },
+  {
+   "goal": "Mul(Symbol('u', nonnegative=True), Symbol('v', nonnegative=True), Pow(Add(Symbol('u', nonnegative=True), Integer(1)), Integer(-1)), Pow(Add(Symbol('v', nonnegative=True), Integer(1)), Integer(-1)))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "benchmark:twovar_prod",
+   "verdict": "PROVED",
+   "refusals": []
+  },
+  {
+   "goal": "Pow(Add(Mul(Integer(2), Symbol('u', nonnegative=True)), Integer(-1)), Integer(2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "benchmark:tie_sq2",
+   "verdict": "PROVED",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Pow(Symbol('u', nonnegative=True), Integer(2)), Pow(Symbol('v', nonnegative=True), Integer(2))), Integer(-3))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Pow(Symbol('u', nonnegative=True), Integer(3))), Mul(Integer(5), Symbol('u', nonnegative=True)))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Pow(Symbol('u', nonnegative=True), Integer(3))), Mul(Integer(3), Symbol('u', nonnegative=True)))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Mul(Integer(-1), Integer(2), Pow(Symbol('u', nonnegative=True), Integer(3)))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Integer(3), Pow(Symbol('u', nonnegative=True), Integer(3))), Mul(Integer(-1), Integer(2), Pow(Symbol('u', nonnegative=True), Integer(2))), Integer(3))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(3), Pow(Symbol('u', nonnegative=True), Integer(2))), Integer(-3))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Pow(Symbol('u', nonnegative=True), Integer(3)), Mul(Integer(-1), Integer(2), Symbol('u', nonnegative=True)), Integer(-5))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(2), Pow(Symbol('u', nonnegative=True), Integer(2))), Mul(Integer(-1), Integer(2), Symbol('u', nonnegative=True)), Integer(1))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "PROVED",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(3), Symbol('u', nonnegative=True)), Integer(1))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "PROVED",
+   "refusals": []
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Integer(2), Symbol('u', nonnegative=True)), Integer(-4))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(2), Pow(Symbol('u', nonnegative=True), Integer(2))), Mul(Integer(-1), Symbol('u', nonnegative=True)), Integer(-2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Pow(Symbol('u', nonnegative=True), Integer(3)), Mul(Integer(-1), Integer(3), Pow(Symbol('u', nonnegative=True), Integer(2))))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Integer(3), Pow(Symbol('u', nonnegative=True), Integer(3))), Mul(Integer(-1), Integer(3), Symbol('u', nonnegative=True)), Integer(-2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(2), Pow(Symbol('u', nonnegative=True), Integer(2))), Integer(-2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Symbol('u', nonnegative=True), Symbol('v', nonnegative=True)), Integer(2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(2), Pow(Symbol('u', nonnegative=True), Integer(2))), Mul(Integer(2), Symbol('u', nonnegative=True)), Integer(-1))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Integer(3), Pow(Symbol('u', nonnegative=True), Integer(3)), Pow(Symbol('v', nonnegative=True), Integer(2))), Mul(Integer(2), Pow(Symbol('u', nonnegative=True), Integer(2)), Symbol('v', nonnegative=True)), Integer(-3))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(2), Pow(Symbol('u', nonnegative=True), Integer(2))), Integer(-1))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(2), Pow(Symbol('u', nonnegative=True), Integer(3))), Integer(-2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(2), Pow(Symbol('u', nonnegative=True), Integer(2))), Symbol('u', nonnegative=True), Integer(-1))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Pow(Symbol('u', nonnegative=True), Integer(3)), Pow(Symbol('u', nonnegative=True), Integer(2)), Integer(-1))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Integer(2), Mul(Integer(-1), Integer(3), Pow(Symbol('u', nonnegative=True), Integer(2))))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(2), Pow(Symbol('u', nonnegative=True), Integer(3)), Pow(Symbol('v', nonnegative=True), Integer(2))), Mul(Integer(-1), Integer(3), Pow(Symbol('u', nonnegative=True), Integer(3))), Integer(3))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(3), Pow(Symbol('u', nonnegative=True), Integer(3)), Pow(Symbol('v', nonnegative=True), Integer(2))), Mul(Integer(2), Pow(Symbol('u', nonnegative=True), Integer(3))), Integer(-3))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(3), Pow(Symbol('u', nonnegative=True), Integer(3))), Integer(-1))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(2), Pow(Symbol('u', nonnegative=True), Integer(3))), Mul(Integer(-1), Integer(3), Pow(Symbol('u', nonnegative=True), Integer(2))), Mul(Integer(2), Symbol('u', nonnegative=True)), Integer(-3))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Integer(2), Pow(Symbol('u', nonnegative=True), Integer(3))), Mul(Symbol('u', nonnegative=True), Symbol('v', nonnegative=True)), Mul(Integer(2), Pow(Symbol('v', nonnegative=True), Integer(3))), Integer(-2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(2), Pow(Symbol('u', nonnegative=True), Integer(3))), Symbol('u', nonnegative=True), Integer(-2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(2), Pow(Symbol('u', nonnegative=True), Integer(2)), Pow(Symbol('v', nonnegative=True), Integer(3))), Mul(Integer(-1), Pow(Symbol('v', nonnegative=True), Integer(2))))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Integer(1), Mul(Integer(-1), Integer(3), Symbol('v', nonnegative=True)))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Integer(2), Symbol('u', nonnegative=True)), Integer(-3))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Pow(Symbol('u', nonnegative=True), Integer(3)), Pow(Symbol('v', nonnegative=True), Integer(2))), Integer(3))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "PROVED",
+   "refusals": []
+  },
+  {
+   "goal": "Add(Pow(Symbol('u', nonnegative=True), Integer(2)), Integer(1))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "PROVED",
+   "refusals": []
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Pow(Symbol('u', nonnegative=True), Integer(3))), Mul(Integer(2), Pow(Symbol('u', nonnegative=True), Integer(2))), Symbol('u', nonnegative=True), Integer(-1))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Integer(2), Mul(Integer(-1), Integer(2), Pow(Symbol('u', nonnegative=True), Integer(2))))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Integer(3), Mul(Integer(-1), Integer(6), Symbol('u', nonnegative=True)))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(2), Pow(Symbol('u', nonnegative=True), Integer(3))), Pow(Symbol('u', nonnegative=True), Integer(2)), Integer(-2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Integer(3), Pow(Symbol('u', nonnegative=True), Integer(2))), Mul(Integer(-1), Integer(3), Symbol('u', nonnegative=True)), Integer(-1))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Integer(2), Pow(Symbol('u', nonnegative=True), Integer(3)), Pow(Symbol('v', nonnegative=True), Integer(3))), Mul(Integer(-1), Symbol('u', nonnegative=True)), Integer(-2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Integer(3), Pow(Symbol('u', nonnegative=True), Integer(2))), Mul(Integer(-1), Integer(2), Symbol('u', nonnegative=True)), Integer(3))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Integer(2), Pow(Symbol('u', nonnegative=True), Integer(3)), Pow(Symbol('v', nonnegative=True), Integer(2))), Mul(Integer(3), Symbol('u', nonnegative=True), Symbol('v', nonnegative=True)), Integer(3))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Integer(3), Pow(Symbol('u', nonnegative=True), Integer(2)), Symbol('v', nonnegative=True)), Mul(Integer(-1), Integer(3), Symbol('u', nonnegative=True), Symbol('v', nonnegative=True)), Integer(2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Pow(Symbol('u', nonnegative=True), Integer(3)), Symbol('v', nonnegative=True)), Mul(Symbol('u', nonnegative=True), Pow(Symbol('v', nonnegative=True), Integer(3))), Mul(Integer(-1), Integer(2), Symbol('u', nonnegative=True)), Integer(1))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Integer(2), Pow(Symbol('u', nonnegative=True), Integer(3))), Mul(Integer(-1), Integer(2), Pow(Symbol('u', nonnegative=True), Integer(2)), Pow(Symbol('v', nonnegative=True), Integer(3))), Mul(Integer(-1), Integer(3), Symbol('u', nonnegative=True)), Integer(2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(3), Pow(Symbol('u', nonnegative=True), Integer(2))), Mul(Integer(-1), Integer(3), Symbol('u', nonnegative=True)), Integer(-2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(3), Pow(Symbol('u', nonnegative=True), Integer(3)), Pow(Symbol('v', nonnegative=True), Integer(2))), Mul(Integer(-1), Integer(3), Symbol('u', nonnegative=True), Pow(Symbol('v', nonnegative=True), Integer(3))), Mul(Integer(-1), Integer(2), Symbol('u', nonnegative=True), Pow(Symbol('v', nonnegative=True), Integer(2))))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Pow(Symbol('u', nonnegative=True), Integer(3)), Pow(Symbol('v', nonnegative=True), Integer(2))), Mul(Integer(-1), Integer(2), Symbol('u', nonnegative=True), Symbol('v', nonnegative=True)), Mul(Integer(3), Pow(Symbol('v', nonnegative=True), Integer(3))), Integer(-3))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(2), Symbol('u', nonnegative=True), Pow(Symbol('v', nonnegative=True), Integer(3))), Mul(Integer(2), Pow(Symbol('v', nonnegative=True), Integer(3))), Mul(Integer(-1), Integer(3), Symbol('v', nonnegative=True)), Integer(-1))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)",
+    "Symbol('v', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Integer(3), Symbol('u', nonnegative=True)), Integer(-2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  },
+  {
+   "goal": "Add(Mul(Integer(-1), Pow(Symbol('u', nonnegative=True), Integer(2))), Integer(-2))",
+   "symbols": [
+    "Symbol('u', nonnegative=True)"
+   ],
+   "source": "random:seed=20261203",
+   "verdict": "FALSE",
+   "refusals": [
+    [
+     "DirectPolyaEmitter",
+     "CertificationError"
+    ],
+    [
+     "SOSEmitter",
+     "CertificationError"
+    ]
+   ]
+  }
+ ]
+}

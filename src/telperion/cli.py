@@ -555,8 +555,9 @@ def cmd_prove(args) -> int:
 
     Lean goes to stdout on success, with one status line on stderr (K-0a, D-1: the Lean is emitted, not compiled);
     the triage goes to stderr.  Exit code:
-    0 = certificate emitted (not kernel-checked), 2 = FALSE (rational counterexample), 3 = NOT_POLYA (hints),
-    4 = CERTIFIABLE-but-unemitted (coverage gap).
+    0 = certificate emitted (not kernel-checked) - there is no --kernel option yet,
+    2 = FALSE (rational counterexample), 3 = NOT_POLYA (hints), 4 = CERTIFIABLE-but-unemitted (coverage gap),
+    10 = GATE_ERROR (Telperion's own certify or emit step failed and no rung closed; no Lean emitted).
     """
     import sympy as sp
 
@@ -575,19 +576,27 @@ def cmd_prove(args) -> int:
 
         resp = discharge(expr, syms, aux_name=args.name)
         print(_json.dumps(resp))
-        return 0 if resp["proved"] else {"FALSE": 2, "NOT_POLYA_IN_THIS_FORM": 3}.get(resp["verdict"], 4)
+        return 0 if resp["proved"] else _PROVE_EXIT.get(resp["verdict"], 4)
+
+    from .trust.claims import Status, status_line
 
     res = prove_goal(expr, syms, name=args.name,
                      namespace=tuple(args.namespace.split(".")) if args.namespace else None,
                      trials=args.trials)
     if res.proved:
-        from .trust.claims import Status, status_line
-
         print(res.lean)
-        print(status_line(Status.CERTIFICATE_EMITTED, emitter=res.emitter), file=sys.stderr)
+        line = status_line(Status.CERTIFICATE_EMITTED, emitter=res.emitter)
+        if res.gate_errors:
+            line += f" (earlier rung(s) hit GATE_ERROR: {len(res.gate_errors)}; see --json gate_errors)"
+        print(line, file=sys.stderr)
         return 0
+    if res.verdict == "GATE_ERROR":
+        print(status_line(Status.GATE_ERROR, stage=res.gate_errors[0][1]), file=sys.stderr)
     print(res.render(), file=sys.stderr)
-    return {"FALSE": 2, "NOT_POLYA_IN_THIS_FORM": 3}.get(res.verdict, 4)
+    return _PROVE_EXIT.get(res.verdict, 4)
+
+
+_PROVE_EXIT = {"FALSE": 2, "NOT_POLYA_IN_THIS_FORM": 3, "GATE_ERROR": 10}
 
 
 def cmd_sonc(args) -> int:
