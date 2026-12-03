@@ -50,7 +50,7 @@ from typing import Callable, List, Optional, Tuple
 #: The three axioms every Comparator run (and this route) permits (judge.py / rejudge_queue.sh
 #: `export_targets`): propext, Quot.sound, Classical.choice -- never sorryAx, never a
 #: project-local axiom.
-PERMITTED_AXIOMS = ("propext", "Quot.sound", "Classical.choice")
+from ..trust.policy import CLEAN_AXIOMS_ORDERED as PERMITTED_AXIOMS  # noqa: E402  (O1: one TrustPolicy)
 
 
 class NanodaDirectError(Exception):

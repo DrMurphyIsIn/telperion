@@ -15,7 +15,7 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-FLOOR = "leanprover/lean4:v4.34.1"
+from ..trust.policy import TOOLCHAIN_FLOOR as FLOOR  # noqa: E402  (O1: one TrustPolicy)
 _TC = re.compile(r"^leanprover/lean4:v(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?$")
 
 

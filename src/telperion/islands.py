@@ -109,7 +109,7 @@ _SESSION_PATH_RE = re.compile(r"/claude-\d+/(?:[^/\s]*/)*?[0-9a-fA-F]{8}-[0-9a-f
 #: exactly this set. Taken from the two real island logs: v4.35.0 from riemann-jensen's spec run (md5 76bc5e06),
 #: v4.34.0-rc2 from zeta-zeros-v2's (md5 573d6ead), which exports no optParam/autoParam/semiOutParam/outParam. A tag
 #: not listed here is a FAIL; a new tag needs its entry, read off a real log.
-_CLEAN = ("propext", "Quot.sound", "Classical.choice")
+from .trust.policy import CLEAN_AXIOMS_ORDERED as _CLEAN  # noqa: E402  (O1: one TrustPolicy)
 _PRIMITIVES = ("Nat.add", "Nat.sub", "Nat.mul", "Nat.pow", "Nat.gcd", "Nat.div", "Nat.mod", "Nat.beq", "Nat.ble",
                "Nat.land", "Nat.lor", "Nat.xor", "Nat.shiftLeft", "Nat.shiftRight", "String.ofList", "Char.ofNat",
                "List", "eagerReduce")

@@ -48,7 +48,7 @@ from .provenance import EmitResult
 # capstone's ``#print axioms`` set).  Anything beyond this -- ``sorryAx``,
 # ``ofReduceBool`` (native_decide), a smuggled ``axiom`` -- must be a Comparator
 # failure, not a silent pass.
-CLEAN_AXIOMS: tuple[str, ...] = ("propext", "Quot.sound", "Classical.choice")
+from .trust.policy import CLEAN_AXIOMS_ORDERED as CLEAN_AXIOMS  # noqa: E402  (O1: one TrustPolicy; the tuple keeps its order)
 
 # ``theorem foo`` / ``lemma foo`` / ``theorem «foo»`` at line start (post-header,
 # the emitter never indents a top-level declaration).

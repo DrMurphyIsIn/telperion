@@ -122,10 +122,7 @@ from typing import Iterable, Sequence
 from .comparator import CLEAN_AXIOMS
 
 #: Root modules that count as "library": their constants are tallied, not listed.
-DEFAULT_LIBRARY_ROOTS: tuple[str, ...] = (
-    "Init", "Lean", "Std", "Batteries", "Mathlib", "Aesop", "Qq", "ProofWidgets",
-    "Plausible", "LeanSearchClient", "ImportGraph", "Lake", "Cli",
-)
+from .trust.policy import LIBRARY_ROOTS as DEFAULT_LIBRARY_ROOTS  # noqa: E402  (O1: one TrustPolicy)
 
 #: Constants that must never be in a real closure.
 DEFAULT_ABSENT_CONSTANTS: tuple[str, ...] = ("sorryAx",)

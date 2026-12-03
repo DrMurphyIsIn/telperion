@@ -59,7 +59,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 # Axioms Mathlib itself is built on -- always permitted.
-_MATHLIB_AXIOMS = frozenset({"propext", "Classical.choice", "Quot.sound"})
+from .trust.policy import CLEAN_AXIOMS as _MATHLIB_AXIOMS  # noqa: E402  (O1: one TrustPolicy; a frozenset, as before)
 
 # A diagnostic HEADER: `<file>:<line>:<col>: <severity>:`  We anchor on the
 # `:L:C: <severity>:` tail so paths with colons (unlikely here) do not confuse us.

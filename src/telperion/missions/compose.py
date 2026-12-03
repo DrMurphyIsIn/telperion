@@ -43,7 +43,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
 #: The only axioms any part may use (the same whitelist as every Comparator config here).
-CLEAN_AXIOMS = frozenset({"propext", "Classical.choice", "Quot.sound"})
+from ..trust.policy import CLEAN_AXIOMS  # noqa: E402  (O1: one TrustPolicy; a frozenset, as before)
 
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 
