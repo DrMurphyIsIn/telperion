@@ -6,7 +6,6 @@ lean-marked zoo v2 tests are in tests/test_vacuity_probes.py (B3 runs that file 
 """
 from __future__ import annotations
 
-import ast
 import hashlib
 import sys
 from pathlib import Path
@@ -18,10 +17,6 @@ from telperion import vacuity_probes as vp
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import s3b_registry as reg  # noqa: E402
 
-# The registration files live outside the repository; the no-lake guard (conftest) points HOME into a sandbox, so the
-# real home is taken from the loaded conftest. Absent files skip their cross-check (the embedded copies still bind).
-_HOME = Path(getattr(sys.modules.get("conftest"), "REAL_HOME", "") or Path.home())
-S3B = _HOME / "rh-team" / "ext" / "telperion_plan" / "s3" / "s3b"
 F_OK = reg.F_OK
 
 
@@ -217,28 +212,11 @@ def _report(name, c=None):
     return vp.report_lines(name, c or c0, lean + "\n", V2="NOT_APPLICABLE(no certificate)", V9="UNCONDITIONAL")
 
 
-def test_labels_v4_copy_is_the_registered_file():
-    assert hashlib.md5(reg.LABELS_V4_TEXT.encode("utf-8")).hexdigest() == reg.LABELS_V4_MD5
-    f = S3B / "labels_v4.txt"
-    if not f.is_file():
-        pytest.skip("s3/s3b/labels_v4.txt not present")
-    assert f.read_bytes() == reg.LABELS_V4_TEXT.encode("utf-8")
-
-
-def test_registered_values_copy_is_the_registration_script():
-    f = S3B / "register_labels_v4.py"
-    if not f.is_file():
-        pytest.skip("s3/s3b/register_labels_v4.py not present")
-    assert hashlib.md5(f.read_bytes()).hexdigest() == "ad7865acf08144efedab22961aba692f"
-    tree = ast.parse(f.read_text(encoding="utf-8"))
-    head = []
-    for node in tree.body:                      # its module-level statements up to the label loop (no printing)
-        if isinstance(node, ast.For):
-            break
-        head.append(node)
-    ns: dict = {}
-    exec(compile(ast.Module(head, []), str(f), "exec"), ns)
-    assert ns["R"] == reg.R and ns["V3P"] == reg.V3P
+def test_labels_v4_copy_is_md5_pinned():
+    """The embedded copy of labels_v4.txt is the binding (bb C-1): its md5 is pinned here. Its equality with the team
+    file is checked outside the repository (a block gate), never by this suite."""
+    assert hashlib.md5(reg.LABELS_V4_TEXT.encode("utf-8")).hexdigest() == reg.LABELS_V4_MD5 == \
+        "0617c0b4d7202fda85b828af53861346"
 
 
 def test_every_registered_label_line_byte_for_byte():
@@ -311,3 +289,4 @@ def test_zoo_table_in_code_has_the_19_rows():
         assert by[name].lean == lean, name
         assert by[name].witness == reg.WITNESS.get(name), name
     assert [z.name for z in vp.ZOO if z.allow_sorry] == ["t_false"]
+    assert by["t_def"].lean == "def t_def : ℕ := 3"                   # bb N-1 (review aa1dea75)
