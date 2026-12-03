@@ -495,6 +495,12 @@ def render_callback(theorem: str, witness: str | None) -> str:
     return src
 
 
+def render_probe_section(theorem: str, ns: str) -> str:
+    """K-1 K1-3: the WITNESS-FREE probe callback (`render_callback(theorem, None)`) as a composite section
+    (`lean_replay.as_section`). It takes no witness: a witnessed probe stays a separate replay (sheet v0.3 Q-1 d)."""
+    return lean_replay.as_section(render_callback(theorem, None), ns)
+
+
 def _witness_check(kind: str, decl: str, witness: str) -> str:
     """The Lean lines, inside a probe's budget with the ∃-closure bound to `ex`, that parse the witness (a string
     literal: data), elaborate it against `ex`, add it as the auxiliary theorem `decl` (kernel-checked synchronously,

@@ -12,6 +12,7 @@ from typing import Iterable
 
 from ..trust.policy import CLEAN_AXIOMS_ORDERED as CLEAN_AXIOMS
 from ..trust.policy import LIBRARY_ROOTS as DEFAULT_LIBRARY_ROOTS, excepted_label
+from .lean_replay import as_section
 
 #: Constants that must never be in a real closure.
 DEFAULT_ABSENT_CONSTANTS: tuple[str, ...] = ("sorryAx",)
@@ -328,6 +329,11 @@ def render_audit_callback(spec: AuditSpec, nonce: str) -> str:
         "__PROTOCOL_VERSION__": _lean_string(PROTOCOL_VERSION),
     }
     return re.sub(r"__[A-Z_]+__", lambda m: repl[m.group(0)], _CALLBACK)
+
+
+def render_audit_section(spec: AuditSpec, nonce: str, ns: str) -> str:
+    """K-1 K1-3: `render_audit_callback`'s text as a composite section (`lean_replay.as_section`)."""
+    return as_section(render_audit_callback(spec, nonce), ns)
 
 
 @dataclass

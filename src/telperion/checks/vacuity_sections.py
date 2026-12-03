@@ -338,6 +338,12 @@ def render_callback(theorem: str, witness: str | None) -> str:
     return src + _SECTIONS
 
 
+def render_s3_section(theorem: str, ns: str) -> str:
+    """K-1 K1-3: the WITNESS-FREE S3 callback (`render_callback(theorem, None)`) as a composite section
+    (`lean_replay.as_section`). It takes no witness (sheet v0.3 Q-1 d)."""
+    return lean_replay.as_section(render_callback(theorem, None), ns)
+
+
 # ---------------------------------------------------------------- the columns (§2a)
 
 def probe_lines(lines: list[str]) -> list[str]:

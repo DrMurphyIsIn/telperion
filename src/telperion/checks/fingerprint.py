@@ -546,6 +546,13 @@ def render_fingerprint_callback(targets: list[str], nonce: str,
             .replace("__TARGETS__", _names(targets)))           # last: a target name is data, never re-scanned
 
 
+def render_fingerprint_section(targets: list[str], nonce: str, ns: str, *, library_roots: tuple[str, ...] = LIBRARY_ROOTS,
+                               mode: str = "type", list_declared: bool = False) -> str:
+    """K-1 K1-3: `render_fingerprint_callback`'s text as a composite section (`lean_replay.as_section`)."""
+    return lean_replay.as_section(render_fingerprint_callback(targets, nonce, library_roots=library_roots, mode=mode,
+                                                              list_declared=list_declared), ns)
+
+
 def parse_declared(output: str, nonce: str) -> dict[str, list[str]]:
     """{"theorem": [...], "propdef": [...], "other": [...]} from the ``FP-DECL <nonce> <kind> <name>`` lines
     (`list_declared`)."""

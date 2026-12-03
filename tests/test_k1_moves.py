@@ -77,6 +77,11 @@ def _defs(text: str, package: str) -> dict[str, str]:
     return out
 
 
+#: Definitions a LATER K-1 commit added to a moved-to module, by name (anything else unlisted still fails below).
+ADDED_LATER = {"src/telperion/checks/audit.py": {"render_audit_section"},                          # K1-3
+               "src/telperion/checks/vacuity_sections.py": {"render_s3_section"}}                  # K1-3
+
+
 @pytest.mark.parametrize("pre,new,new_pkg,names", [
     ("closure_audit_at_b512765.py", "src/telperion/checks/audit.py", "telperion.checks", AUDIT_NAMES),
     ("vacuity_probes_at_b512765.py", "src/telperion/checks/vacuity_sections.py", "telperion.checks", VACUITY_NAMES),
@@ -86,7 +91,7 @@ def test_each_moved_definition_is_the_pre_move_one(pre, new, new_pkg, names):
     got = _defs((ROOT / new).read_text(encoding="utf-8"), new_pkg)
     assert set(names) <= set(old) and set(names) <= set(got)
     assert [n for n in names if got[n] != old[n]] == []
-    extra = set(got) - set(names)
+    extra = set(got) - set(names) - ADDED_LATER[new]
     assert extra == set(), extra                    # the new module defines nothing else
 
 
