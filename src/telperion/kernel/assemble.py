@@ -75,14 +75,17 @@ def assemble(prop: str, cert_text: str, tactic: str) -> Modules:
 
 
 def _cert_body(cert_text: str) -> str:
-    """The Cert text without its header comment and its `import Mathlib` line."""
+    """The Cert text without its leading comments (its header comment and any comment before the import: validate
+    lets comments precede the imports; K2-9c) and its `import Mathlib` line."""
     segs = lean_segments(cert_text)
     i = 0
     while i < len(segs) and segs[i][0] == "code" and not segs[i][1].strip():
         i += 1
     if i == len(segs) or segs[i][0] != "comment" or not segs[i][1].startswith("/-"):
         raise ValueError("the certificate text does not begin with its header comment")
-    rest = "".join(t for _, t in segs[i + 1:]).lstrip("\n")
+    while i < len(segs) and (segs[i][0] == "comment" or (segs[i][0] == "code" and not segs[i][1].strip())):
+        i += 1
+    rest = "".join(t for _, t in segs[i:]).lstrip("\n")
     if not rest.startswith("import Mathlib\n"):
         raise ValueError("the certificate text's header is not followed by `import Mathlib`")
     return rest[len("import Mathlib\n"):].lstrip("\n")
