@@ -128,6 +128,7 @@ class ReplayResult:
     olean_closure: list[list[str]] = field(default_factory=list)  # OK only: its [module, part, sha256] list
     trusted_env_sha256: str | None = None  # OK only: `trusted_env_digest` of the verified trusted manifest
     excepted: str | None = None        # the exceptions-file project whose entry let a below-floor env in (K-0b C7)
+    tag: str = ""                      # the replay run's line tag (K-1: a composite's demux needs it); per run
 
 
 @dataclass(frozen=True)
@@ -742,6 +743,23 @@ def _targets(target_module) -> list[str]:
     return [target_module] if isinstance(target_module, str) else list(target_module)
 
 
+_SECTION_NS_RE = re.compile(r"[A-Z][A-Za-z0-9_]*")
+_CALLBACK_DEF = "def TelperionReplay.callback"
+
+
+def as_section(callback_src: str, ns: str) -> str:
+    """A composite replay's SECTION (K-1 K1-3): `callback_src`, a single check's callback text exactly as it renders
+    today, inside `namespace TelperionK.<ns>`, with its one `def TelperionReplay.callback` renamed `def run` (its
+    parameters kept). Every helper the callback defines is then namespaced per section, so sections never clash.
+    ValueError unless `ns` is a plain capitalized identifier and the text defines the callback exactly once."""
+    if not _SECTION_NS_RE.fullmatch(ns):
+        raise ValueError(f"section namespace must be a capitalized identifier [A-Z][A-Za-z0-9_]*, not {ns!r}")
+    n = callback_src.count(_CALLBACK_DEF)
+    if n != 1:
+        raise ValueError(f"a section's callback text must define {_CALLBACK_DEF} exactly once, not {n} times")
+    return f"namespace TelperionK.{ns}\n\n" + callback_src.replace(_CALLBACK_DEF, "def run", 1) + f"\nend TelperionK.{ns}\n"
+
+
 def render_replay_script(trusted_imports, target_module, trusted_prefixes, callback_src: str, nonce: str,
                          search_path=(), heartbeats: int = DEFAULT_HEARTBEATS, *, expect_oleans=None,
                          allow_axioms: bool = False,
@@ -1120,6 +1138,7 @@ def run_replay(target_module, callback_src: str, *, project=None, untrusted_path
             if status == "LISTED":
                 return _R("ERROR", "a list result from the replay run", [], out)
             res = _R(status, detail, lines, out, parse_axioms(detail) if status == "OK" else None)
+            res.tag = nonce
             if status == "OK":
                 read = set(pre_lines(out, nonce, "READ"))
                 if read != set(copies):

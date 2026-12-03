@@ -1,0 +1,39 @@
+{
+ "files": {
+  "audit_absent_consts": "21c612b5293cd304e5a0a1f0debfe254",
+  "audit_absent_modules": "17c0dc401e85bdf6d9956965895587da",
+  "audit_allowed_axioms": "0c393533f30921a81919684c2da3b49b",
+  "audit_closure_out": "5b55f3053f5fbfae844c1866afd05293",
+  "audit_default": "9a4ce4de492172f6756cc70ac927c880",
+  "audit_no_recursors": "9b81ddecc590da0e8430298864914661",
+  "audit_scan": "9c9039296517e249c37b9ac5cbeef4b8",
+  "fp_type": "42ff19631dc1e646c5b7c51aead95820",
+  "fp_type_declared": "0d366fb48b273eb3aecb86ccd8d566c9",
+  "fp_value": "038f46b3596ed23d9b26f9b4d811468c",
+  "fp_value_declared": "7f11f849d91cc7503c77ad675d96ce85",
+  "probe_plain": "161ef65b301c0a3d4bb0402c0c906d6d",
+  "probe_witness": "8f04aced09014219ac640b49dd0f0f40",
+  "replay_closure": "8ec4f72f829f1cf18b172ae7b9ed412b",
+  "replay_plain": "43e4a3cc00bb3d06c6ea87fff843201e",
+  "replay_sorry": "78f909d3fb09ab82db1b9f9c7ff45eff",
+  "replay_sorry_closure": "992c196f3c6d0a1890aef7827c5688be",
+  "s3_plain": "097125e12f0cf03543a18dcbc30b5fa4",
+  "s3_witness": "2bea669e58c5d24e377ec9c6c705c64c"
+ },
+ "frozen_at": "c6f5247",
+ "refusals": {
+  "audit_bad_nonce": "nonce must be alphanumeric",
+  "audit_bad_target": "Lean name 'Foo.01': component '01' has a leading zero, so it is neither a numeric component nor a string one as Lean prints names; refusing",
+  "audit_empty_component": "malformed Lean name 'Foo..bar'",
+  "audit_empty_target": "empty Lean name in AuditSpec",
+  "fp_bad_mode": "fingerprint mode must be one of ('type', 'value'), not 'bogus'",
+  "fp_bad_target": "malformed Lean name 'Foo..bar'",
+  "fp_empty_target": "malformed Lean name ''",
+  "probe_bad_name": "not a plain Lean name: 'Foo bar' (component 'Foo bar'); refusing it",
+  "probe_empty_component": "not a plain Lean name: 'Foo..bar' (component ''); refusing it",
+  "replay_bad_module": "not a plain Lean module name: 'Foo bar'",
+  "replay_bad_nonce": "nonce must be alphanumeric: 'ab-c'",
+  "replay_placeholder_module": "module name 'Foo.__TAG__' has a component spelled like a script placeholder; refusing",
+  "s3_bad_name": "not a plain Lean name: 'Foo bar' (component 'Foo bar'); refusing it"
+ }
+}
