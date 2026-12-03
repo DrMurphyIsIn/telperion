@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from telperion.checks import build as checks_build
 from telperion.checks import fingerprint
 from telperion.kernel import build
 
@@ -29,7 +30,7 @@ def fake_run_lean(monkeypatch):
         olean = Path(argv[argv.index("-o") + 1])
         olean.write_bytes(b"olean")
         return 0, "ok"
-    monkeypatch.setattr(build, "run_lean", fake)
+    monkeypatch.setattr(checks_build, "run_lean", fake)
     monkeypatch.setattr(fingerprint, "run_lean", fake)          # _compile_body passes fingerprint's runner
     monkeypatch.setenv("LEAN_PATH", "/should/be/scrubbed")
     monkeypatch.setenv("LEANFOO", "x")
@@ -59,7 +60,7 @@ def test_rendered_command_is_unchanged(tmp_path, fake_run_lean, entry, memory_mb
 
 
 def test_compile_failure_message_is_unchanged(tmp_path, monkeypatch):
-    monkeypatch.setattr(build, "run_lean", lambda argv, cwd, timeout, env=None: (1, "boom"))
+    monkeypatch.setattr(checks_build, "run_lean", lambda argv, cwd, timeout, env=None: (1, "boom"))
     monkeypatch.setattr(fingerprint, "run_lean", lambda argv, cwd, timeout, env=None: (1, "boom"))
     cdir = tmp_path / "c"
     cdir.mkdir()
@@ -76,7 +77,7 @@ def test_timeout_message_is_unchanged(tmp_path, monkeypatch):
 
     def boom(argv, cwd, timeout, env=None):
         raise subprocess.TimeoutExpired(argv, timeout)
-    monkeypatch.setattr(build, "run_lean", boom)
+    monkeypatch.setattr(checks_build, "run_lean", boom)
     monkeypatch.setattr(fingerprint, "run_lean", boom)
     cdir = tmp_path / "c"
     cdir.mkdir()
@@ -87,7 +88,7 @@ def test_timeout_message_is_unchanged(tmp_path, monkeypatch):
 def test_compile_body_keeps_fingerprints_runner_seam(tmp_path, monkeypatch):
     """fingerprint's tests fake the build by patching fingerprint.run_lean; that seam still governs it."""
     seen = []
-    monkeypatch.setattr(build, "run_lean", lambda *a, **k: pytest.fail("kernel.build's own runner was used"))
+    monkeypatch.setattr(checks_build, "run_lean", lambda *a, **k: pytest.fail("build_module's own runner was used"))
 
     def fake(argv, cwd, timeout, env=None):
         seen.append(argv)
@@ -98,3 +99,8 @@ def test_compile_body_keeps_fingerprints_runner_seam(tmp_path, monkeypatch):
     cdir.mkdir()
     fingerprint._compile_body("x", "TpM", cdir, [], [], "lean", 5, None)
     assert len(seen) == 1
+
+
+def test_kernel_build_re_exports_the_l1_implementation():
+    """K-0b C11 (bb P-1): the implementation is at L1 (checks/build.py); kernel/build.py re-exports it."""
+    assert build.build_module is checks_build.build_module and build.BuildResult is checks_build.BuildResult

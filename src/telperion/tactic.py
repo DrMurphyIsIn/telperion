@@ -30,7 +30,8 @@ Contract (JSON-serializable both ways, so it crosses a process/tool boundary):
     }
 
 `verdict: "GATE_ERROR"` means no rung closed and at least one failed inside Telperion's own certify or emit step (a
-Telperion bug, not a verdict on the goal); no Lean is emitted.
+Telperion bug, not a verdict on the goal); no Lean is emitted. The FALSE / NOT_POLYA triage is then not run, so a goal
+that is false AND hits a Telperion bug reports only the bug.
 
 `proved: true` and `verdict: "PROVED"` both mean that a certificate was emitted as Lean, not that the Lean kernel
 has checked it.

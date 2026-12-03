@@ -639,8 +639,9 @@ class Fingerprints(dict):
 def _compile_body(body: str, module: str, cdir: Path, search: list[str], prefix: list[str], lean: str,
                   timeout: int, memory_mb: int | None) -> Path:
     """Compile `body` as `module` into `cdir/build` with the pinned lean (no lake); return the olean.
-    K-0b C8: the build itself is kernel.build.build_module (the same command); the errors here are as before."""
-    from ..kernel.build import build_module      # lazy: an L1 -> L2 edge K-1 removes (KERNEL_BRIDGE_ARCH v0.3)
+    K-0b C8: the build itself is build_module (checks/build.py since C11; the same command); the errors here are as
+    before."""
+    from .build import build_module
     try:
         res = build_module(body, module, workdir=cdir, search=search, prefix=prefix, lean=lean, timeout=timeout,
                            memory_mb=memory_mb, runner=run_lean)

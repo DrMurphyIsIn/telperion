@@ -102,3 +102,16 @@ def test_the_grep_finds_a_planted_literal(tmp_path):
     f = tmp_path / "planted.py"
     f.write_text('OK = ("propext", "Quot.sound", "Classical.choice")\nNOT = ("propext",)\n', encoding="utf-8")
     assert literal_axiom_sets(f) == [1]
+
+
+def test_memory_and_heartbeats_have_one_definition():
+    """K-0b C11 (bb N-2): the policy's memory bound and heartbeat budget are THE values; the checks alias them."""
+    import inspect
+    from telperion import closure_audit
+    from telperion.checks import lean_replay, negation_probe
+    assert (P.DEFAULT_MEMORY_MB, P.DEFAULT_HEARTBEATS) == (8192, 200000)
+    assert (P.DEFAULT_POLICY.memory_mb, P.DEFAULT_POLICY.heartbeats) == (P.DEFAULT_MEMORY_MB, P.DEFAULT_HEARTBEATS)
+    assert lean_replay.DEFAULT_MEMORY_MB is P.DEFAULT_MEMORY_MB
+    assert negation_probe.HEARTBEATS is P.DEFAULT_HEARTBEATS
+    for fn in (lean_replay.run_replay, lean_replay.render_replay_script, closure_audit.run_closure_audit_replayed):
+        assert inspect.signature(fn).parameters["heartbeats"].default is P.DEFAULT_HEARTBEATS, fn.__name__

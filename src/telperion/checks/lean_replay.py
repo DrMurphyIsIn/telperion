@@ -99,7 +99,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import paths
-from ..trust.policy import TOOLCHAIN_FLOOR, below_floor, parse_exceptions_text
+from ..trust.policy import DEFAULT_HEARTBEATS, TOOLCHAIN_FLOOR, below_floor, parse_exceptions_text
+from ..trust.policy import DEFAULT_MEMORY_MB as _POLICY_MEMORY_MB
 from .lean_text import lean_name_literal
 from .lean_run import run_lean
 
@@ -742,7 +743,8 @@ def _targets(target_module) -> list[str]:
 
 
 def render_replay_script(trusted_imports, target_module, trusted_prefixes, callback_src: str, nonce: str,
-                         search_path=(), heartbeats: int = 200000, *, expect_oleans=None, allow_axioms: bool = False,
+                         search_path=(), heartbeats: int = DEFAULT_HEARTBEATS, *, expect_oleans=None,
+                         allow_axioms: bool = False,
                          allow_sorry: bool = False, list_only: bool = False,
                          callback_takes_closure: bool = False) -> str:
     """The Lean script that replays `target_module`'s untrusted closure and then runs `callback_src`.
@@ -918,7 +920,7 @@ def default_manifest_path(trusted_env=None) -> Path:
 MANIFEST_HINT = "build it with `telperion trusted-manifest build --env {env}`"
 
 
-DEFAULT_MEMORY_MB = 8192
+DEFAULT_MEMORY_MB = _POLICY_MEMORY_MB          # an alias of trust.policy's (K-0b C11, bb N-2)
 _NO_CALLBACK = "def TelperionReplay.callback : Lean.Elab.Term.TermElabM Unit := pure ()\n"
 
 
@@ -981,7 +983,7 @@ def copy_space_warning(dest) -> str | None:
 
 def run_replay(target_module, callback_src: str, *, project=None, untrusted_paths=(),
                trusted_imports=("Mathlib",), trusted_env=None, manifest=None, elan_home=None,
-               wrapper: list[str] | None = None, timeout: int = 1800, heartbeats: int = 200000,
+               wrapper: list[str] | None = None, timeout: int = 1800, heartbeats: int = DEFAULT_HEARTBEATS,
                allow_axioms: bool = False, allow_sorry: bool = False, expect_oleans=None,
                prefixes_override=None, memory_mb: int | None = DEFAULT_MEMORY_MB,
                callback_takes_closure: bool = False, allow_excepted: bool = False,

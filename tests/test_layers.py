@@ -9,6 +9,12 @@ included) against the layer table of KERNEL_BRIDGE_ARCH v0.3:
 Imports point downward only. At K-0b C4 it enforces the edges C1-C3 made true:
 - L0: telperion.trust imports nothing from telperion outside trust;
 - L1: telperion.checks imports neither missions, islands nor closure_audit.
+K-0b C11 (bb P-1) adds the L1/L2 boundary that C8 crossed with a lazy import inside a function (the walk already
+saw it; no rule was looking for it):
+- L1: telperion.checks imports nothing from L2 or above: kernel, the doors (prove, tactic) or the clients (cli,
+  mcp_server);
+- L2: telperion.kernel imports nothing from L3 or above: prove, tactic, cli, mcp_server, missions, islands,
+  closure_audit.
 A remaining violation is listed in ALLOWLIST with the item that removes it; the list may only shrink (its length is
 pinned), and a stale entry fails too."""
 from __future__ import annotations
@@ -70,11 +76,20 @@ def violations(root: Path = SRC) -> set[tuple[str, str]]:
         for target, _line in imports(f, root):
             if _under(mod, f"{pkg}.trust") and not _under(target, f"{pkg}.trust"):
                 out.add((mod, target))
-            if _under(mod, f"{pkg}.checks"):
-                for banned in (f"{pkg}.missions", f"{pkg}.islands", f"{pkg}.closure_audit"):
-                    if _under(target, banned):
-                        out.add((mod, banned))
+            for layer, banned in _BANNED.items():
+                if _under(mod, f"{pkg}.{layer}"):
+                    for b in banned:
+                        if _under(target, f"{pkg}.{b}"):
+                            out.add((mod, f"{pkg}.{b}"))
     return out
+
+
+#: layer -> what it may not import (besides L0's rule above), at any depth, lazy imports included
+_ABOVE_L2 = ("prove", "tactic", "cli", "mcp_server", "missions", "islands", "closure_audit")
+_BANNED = {
+    "checks": ("missions", "islands", "closure_audit", "kernel", "prove", "tactic", "cli", "mcp_server"),
+    "kernel": _ABOVE_L2,
+}
 
 
 def test_layers_hold_except_the_allowlist():
@@ -99,3 +114,16 @@ def test_an_upward_import_is_caught(tmp_path):
     (pkg / "checks" / "bad.py").write_text("def f():\n    from telperion.missions import judge\n")
     assert violations(pkg) == {("telperion.trust.bad", "telperion.checks"),
                                ("telperion.checks.bad", "telperion.missions")}
+
+
+def test_a_lazy_upward_import_into_the_kernel_layer_is_caught(tmp_path):
+    """bb P-1: the C8 shape, an L1 module importing L2 inside a function body, nested two levels deep."""
+    pkg = tmp_path / "telperion"
+    for d in (pkg, pkg / "checks", pkg / "kernel"):
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "__init__.py").write_text("")
+    (pkg / "checks" / "lazy.py").write_text("def f():\n    if True:\n        from ..kernel.build import x\n")
+    (pkg / "kernel" / "up.py").write_text("class C:\n    def m(self):\n        import telperion.prove\n")
+    (pkg / "kernel" / "down.py").write_text("def g():\n    from ..checks import lean_run\n")
+    assert violations(pkg) == {("telperion.checks.lazy", "telperion.kernel"),
+                               ("telperion.kernel.up", "telperion.prove")}

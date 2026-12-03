@@ -88,9 +88,14 @@ class TrustPolicy:
     heartbeats: int
 
 
+#: Lean's --memory bound for a replay run (MB), and the heartbeat budget of a replay and of each probe. The ONE
+#: definition (K-0b C11, bb N-2): lean_replay.DEFAULT_MEMORY_MB and negation_probe.HEARTBEATS are aliases of these.
+DEFAULT_MEMORY_MB = 8192
+DEFAULT_HEARTBEATS = 200000
+
 DEFAULT_POLICY = TrustPolicy(clean_axioms=CLEAN_AXIOMS, refused_axioms=frozenset(REFUSED_AXIOMS),
                              toolchain_floor=TOOLCHAIN_FLOOR, library_roots=LIBRARY_ROOTS,
-                             memory_mb=8192, heartbeats=200000)
+                             memory_mb=DEFAULT_MEMORY_MB, heartbeats=DEFAULT_HEARTBEATS)
 
 
 def classify_axioms(axioms: Iterable[str], policy: TrustPolicy = DEFAULT_POLICY

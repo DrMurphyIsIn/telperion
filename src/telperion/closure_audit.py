@@ -123,6 +123,7 @@ from .comparator import CLEAN_AXIOMS
 
 #: Root modules that count as "library": their constants are tallied, not listed.
 from .trust.policy import LIBRARY_ROOTS as DEFAULT_LIBRARY_ROOTS, excepted_label  # noqa: E402  (O1: one TrustPolicy)
+from .trust.policy import DEFAULT_HEARTBEATS  # noqa: E402  (K-0b C11, bb N-2)
 from .checks.lean_text import _IDENT_COMPONENT, lean_name_literal, lean_string_literal  # noqa: E402,F401  (O3-a: re-exported)
 
 #: Constants that must never be in a real closure.
@@ -1017,7 +1018,7 @@ def run_closure_audit_replayed(
     memory_mb=_REPLAY_DEFAULT,
     untrusted_paths=(),
     elan_home=None,
-    heartbeats: int = 200000,
+    heartbeats: int = DEFAULT_HEARTBEATS,
     allow_excepted: bool = False,
     excepted_for=None,
 ) -> AuditResult:

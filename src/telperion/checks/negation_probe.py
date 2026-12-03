@@ -110,7 +110,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..trust.policy import LIBRARY_ROOTS as DEFAULT_LIBRARY_ROOTS, excepted_label
+from ..trust.policy import DEFAULT_HEARTBEATS, excepted_label
+from ..trust.policy import LIBRARY_ROOTS as DEFAULT_LIBRARY_ROOTS
 from .lean_text import lean_name_literal
 from ..comparator import CLEAN_AXIOMS
 from . import lean_replay
@@ -121,7 +122,7 @@ VERDICTS = ("VACUOUS", "REFUTED", "PROBE_ONLY", "WITNESSED", "ERROR")
 FALSE_TACTIC = "first | (exfalso; omega) | linarith | (simp_all; done) | (norm_num at *; done) | aesop"
 NUM_INST = 200
 PLAUSIBLE_SEED = 271828          # fixed, so a REFUTED is reproducible
-HEARTBEATS = 200000
+HEARTBEATS = DEFAULT_HEARTBEATS  # an alias of trust.policy's (K-0b C11, bb N-2)
 TACTIC_IMPORTS = ("Mathlib",)
 
 # The result statuses each probe may print. TIMEOUT (a maxHeartbeats exception) makes that probe inconclusive.
