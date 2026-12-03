@@ -8,7 +8,7 @@ name: telperion-lean-checks
 on:
   workflow_dispatch:
   schedule:
-    # Monday 06:23 UTC.
+    # Monday 06:23 UTC. It runs all five shards: the matrix below has no event condition (CI fix sheet F-5).
     - cron: "23 6 * * 1"
   push:
     paths:
@@ -67,6 +67,14 @@ on:
       - ".github/workflows/lean-checks.yml"
 permissions:
   contents: read
+# NOT IN CI (CI fix sheet v0.2 F-5). These lean-marked controls run in no shard, neither on a push nor weekly:
+# - tests/test_vacuity_probes.py, test_zoo_v2 and test_zoo_v2_t_def (the S3b zoo, merged into K-1 as K1-0): they need
+#   TELPERION_S3_ZOO_LIB, the zoo modules the S3b block compiled in its own dir (the s3 dir), which nothing here
+#   builds. They join a shard only once their fixtures can be built in CI from the pinned env.
+# - K-2's lean-marked controls: not on main yet (6d749d9); the same rule applies to them when they merge.
+# - tests/test_negation_probe_memory.py (F-2's memory-abort control): local only, in an OKed Lean block that sets
+#   TELPERION_MEMORY_CONTROL=1. It plants a blow-up of Lean's memory, which can exhaust a hosted runner.
+# END NOT IN CI
 jobs:
   lean-checks:
     # The step 4 checks' Lean tests: the negation probe, the statement fingerprint, and the kernel replay both of them

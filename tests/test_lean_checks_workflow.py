@@ -217,3 +217,28 @@ def test_f4_the_path_list_covers_the_shards_and_their_imports():
     assert "telperion.checks.negation_probe" in mods and "telperion.trust.policy" in mods
     missing = [m for m in mods if not _covered(_module_file(m).relative_to(ROOT).as_posix(), push)]
     assert missing == []
+
+
+# F-5: the weekly controls. The Monday cron stays and runs every shard (the matrix has no event condition), and the
+# K-1/K-2 lean-marked controls that cannot run in CI yet are listed in the workflow as "not in CI", with the reason.
+def test_f5_the_weekly_run_runs_every_shard():
+    wf = _workflow()
+    on = wf.get("on", wf.get(True))
+    assert on["schedule"] == [{"cron": "23 6 * * 1"}] and "workflow_dispatch" in on
+    job = _job()
+    assert "if" not in job and len(_matrix()) == len(SHARDS)
+    assert all("github.event" not in str(s.get("if", "")) for s in job["steps"])
+
+
+def test_f5_the_controls_not_in_ci_are_listed_with_the_reason():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    block = text[text.index("# NOT IN CI"):]
+    block = " ".join(ln.strip().lstrip("#").strip() for ln in block.splitlines()
+                     if ln.strip().startswith("#")).split("END NOT IN CI")[0]
+    for said in ("tests/test_vacuity_probes.py", "test_zoo_v2", "test_zoo_v2_t_def", "TELPERION_S3_ZOO_LIB",
+                 "built in CI from the pinned env", "K-2", "tests/test_negation_probe_memory.py",
+                 "exhaust a hosted runner"):
+        assert said in block, said
+    # and none of them is in a shard
+    shard_files = {f for _, fs in SHARDS for f in fs}
+    assert not shard_files & {"tests/test_vacuity_probes.py", "tests/test_negation_probe_memory.py"}
