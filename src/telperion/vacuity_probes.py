@@ -30,6 +30,21 @@ S3 SECTIONS (each prints exactly one result line; the sheet's §2b-2d):
     tactic in its own budget; the first that closes it (no mvars, no sorry, kernel-checked, clean axioms) prints
     ``FLAG <index> axioms=[...]``; else ``NONE``; ``NA depends`` / ``NA nohyp``.
 
+S3b SECTIONS (VACUITY_S3B_SHEET v0.4 §2; each prints exactly one result line):
+  - HEAD: the head of the conclusion after the FULL non-reducing telescope over the head-unfolded type (`OK <name>`,
+    or `OK (non-constant:fvar|lam|other)`); PREMISES stays the probe's BOUNDED count. HEAD feeds decide_shape
+    (battery_shape) and PREMISES > 0 feeds derive_v3_premises.
+  - V8: VACUOUS when the expanded statement is exactly True or False, or its conclusion is True; INCONSISTENT when it
+    is exactly False and the theorem is proved without sorryAx (top severity, never VACUOUS); else PASS. PASS[elab]
+    means only "not a literal True/False after head unfolding" (V8_LIMIT).
+  - V5: every non-Prop binder of the full telescope, instance and Sort binders skipped and listed; IsEmpty, then
+    Nonempty, by synthInstance in each binder's own budget; anything else, a budget run out or a synthInstance error
+    leaves the binder undetermined (UNCHECKED[elab](<binders>), never PASS).
+`battery_row` builds the battery Row from the RAW probe values, every gating column through derive_v3 /
+derive_v3_premises / derive_v4 (bb ruling 2da1831b R-3); V5 and V8 take the [elab] value (combine_v5 / combine_v8, a
+V8 text-VACUOUS / elab-PASS disagreement is a blocking DISCREPANCY); `report_lines` prints V5[text] and V8[text]
+beside them.
+
 COLUMNS. `columns` maps the callback's lines to column values exactly per the sheet's §2a table, never from
 classify()'s single verdict. classify() still runs on the same lines (RUNTIME folded back to the probe's own status,
 `probe_lines`) and `cross_check` compares its verdict with the columns: a disagreement is a DISCREPANCY about S3
@@ -47,13 +62,14 @@ from .checks import negation_probe as probe
 from .checks.negation_probe import HEARTBEATS, PLAUSIBLE_SEED, ProbeSpec
 from .closure_audit import lean_name_literal
 from .comparator import CLEAN_AXIOMS
-from .vacuity_battery import Row, label
+from .vacuity_battery import (ORDINARY, Row, decide_shape, derive_v3, derive_v3_premises, derive_v4, label, v1_text,
+                              v5_text, v8_text)
 
 # V6's battery, fixed, in the sheet's order (§2d). The Lean source is generated from this tuple.
 TRIV_BATTERY = ("trivial", "rfl", "decide", "omega", "positivity", "(norm_num; done)", "(simp; done)", "linarith")
 FPLUS_TACTIC = "first | decide | norm_num"
 # The kinds whose runtime exceptions print RUNTIME; the witness checks keep the probe's fold (WITNESS FAILED = ERROR).
-RUNTIME_KINDS = ("FALSE", "NEGATION", "FPLUS", "ELAB", "TRIV")
+RUNTIME_KINDS = ("FALSE", "NEGATION", "FPLUS", "ELAB", "TRIV", "HEAD", "V8", "V5")
 
 STATUSES = {
     "FALSE": (*probe.STATUSES["FALSE"], "RUNTIME"),
@@ -64,6 +80,9 @@ STATUSES = {
     "FPLUS": ("PROVED", "FAILED", "INCOMPLETE", "TIMEOUT", "RUNTIME"),
     "ELAB": ("FLAG", "CLOSED", "PASS", "NA", "FAILED", "TIMEOUT", "RUNTIME"),
     "TRIV": ("FLAG", "NONE", "NA", "FAILED", "TIMEOUT", "RUNTIME"),
+    "HEAD": ("OK", "FAILED", "TIMEOUT", "RUNTIME"),                   # S3b §2a
+    "V8": ("PASS", "VACUOUS", "INCONSISTENT", "FAILED", "TIMEOUT", "RUNTIME"),   # S3b §2b
+    "V5": ("DONE", "FAILED", "TIMEOUT", "RUNTIME"),                   # S3b §2c
 }
 # What the probe's own budget prints for a runtime exception, so classify() reads the lines as the probe would print
 # them.
@@ -76,6 +95,14 @@ V1_ELAB_VALUES = {"FLAG": "FLAG(sides defeq at instances)", "CLOSED": "CLOSED[el
                   "NA": "N/A", "TIMEOUT": "inconclusive[elab]", "RUNTIME": "inconclusive[elab]",
                   "FAILED": "inconclusive[elab]"}
 V6_NA = {"depends": "N/A(conclusion depends on a hypothesis)", "nohyp": "N/A(no hypotheses)"}
+# S3b §2b: V8[elab]. PASS[elab] means only "not a literal True/False after head unfolding" (known misses, bb Q-1:
+# `True ∧ True`, `P → P`, `∃ x, True`; binder types are not unfolded).
+V8_ELAB_VALUES = {"PASS": "PASS[elab]", "VACUOUS": "VACUOUS[elab]", "INCONSISTENT": "INCONSISTENT(proved False)",
+                  "FAILED": "UNCHECKED[elab]", "TIMEOUT": "UNCHECKED[elab]", "RUNTIME": "UNCHECKED[elab]"}
+V8_LIMIT = ("V8[elab] PASS[elab] means only: not a literal True/False after head unfolding (misses `True ∧ True`, "
+            "`P → P`, `∃ x, True`; binder types are not unfolded)")
+INCONSISTENT_ALERT = ("INCONSISTENT(proved False): the expanded statement is exactly False and the theorem is proved "
+                      "without sorryAx; top severity, to bb and the user before any reading (as P-1)")
 
 # bb S-d: the cross-check's named exemptions. Both are satisfied by the cross-check's rule itself (classify's verdict
 # is then whatever the other columns give); they are recorded on the result so a reader sees which one applied.
@@ -102,6 +129,11 @@ class S3Columns:
     detail: str = ""                  # why every Lean column is ERROR
     olean_sha256: str | None = None
     axioms: list | None = None
+    HEAD: str = ""                    # S3b §2a: the conclusion's head after the FULL non-reducing telescope
+    PREMISES: int | None = None       # the probe's bounded premise count (its PREMISES line)
+    V5elab: str = ""                  # S3b §2c
+    V8elab: str = ""                  # S3b §2b
+    alerts: list[str] = field(default_factory=list)   # top-severity findings, to bb and the user before any reading
 
 
 # ---------------------------------------------------------------- the callback
@@ -220,6 +252,22 @@ def trivOne (lps : List Name) (goal : Expr) (k i : Nat) (tac : TSyntax `tactic) 
   modifyThe Core.State fun s => { s with messages := msgs }
   return r.join
 
+/-- HEAD (S3b §2a): the head of the conclusion after the FULL non-reducing telescope, a non-constant head by its
+kind. No whnf: `Not` reads as `Not`, `False` as `False`. -/
+def headOf (body : Expr) : String :=
+  match body.consumeMData.getAppFn with
+  | .const n _ => toString n
+  | .fvar _ => "(non-constant:fvar)"
+  | .lam .. => "(non-constant:lam)"
+  | _ => "(non-constant:other)"
+
+/-- V5[elab] (S3b §2c) on one binder type `t`: 0 when `IsEmpty t` is synthesized, 1 when `Nonempty t` is, 2
+otherwise. -/
+def domain (t : Expr) : TermElabM Nat := do
+  if (← synthInstance? (← mkAppM ``IsEmpty #[t])).isSome then return 0
+  if (← synthInstance? (← mkAppM ``Nonempty #[t])).isSome then return 1
+  return 2
+
 end TelperionS3
 
 """.replace("__HEARTBEATS__", str(HEARTBEATS)).replace(
@@ -268,6 +316,39 @@ _SECTIONS = f"""\
       match hit with
       | some (j, axs) => {_LINE} s!"TRIV FLAG {{j}} axioms={{axs.toList}}"
       | none => {_LINE} "TRIV NONE"
+  TelperionProbe.budget "HEAD" "FAILED" do
+    forallTelescope ty fun _ body => do
+      {_LINE} s!"HEAD OK {{TelperionS3.headOf body}}"
+  TelperionProbe.budget "V8" "FAILED" do
+    let proved := !((← collectAxioms TelperionProbe.target).contains ``sorryAx)
+    let s := ty.consumeMData
+    if s.isConstOf ``False then
+      if proved then {_LINE} "V8 INCONSISTENT expanded statement is False"
+      else {_LINE} "V8 VACUOUS expanded statement is False (the proof uses sorryAx)"
+    else if s.isConstOf ``True then
+      {_LINE} "V8 VACUOUS expanded statement is True"
+    else
+      forallTelescope ty fun _ body => do
+        if body.consumeMData.isConstOf ``True then {_LINE} "V8 VACUOUS conclusion is True"
+        else {_LINE} "V8 PASS"
+  TelperionProbe.budget "V5" "FAILED" do
+    let (empty, unknown, skipped) ← forallTelescope ty fun xs _ => do
+      let mut empty : Array String := #[]
+      let mut unknown : Array String := #[]
+      let mut skipped : Array String := #[]
+      for x in xs do
+        let d ← x.fvarId!.getDecl
+        if ← isProp d.type then continue
+        let nm := toString d.userName
+        if d.binderInfo.isInstImplicit || (← whnfR d.type).isSort then
+          skipped := skipped.push nm
+          continue
+        match ← TelperionS3.attempt (TelperionS3.domain d.type) with
+        | some 0 => empty := empty.push nm
+        | some 1 => pure ()
+        | _ => unknown := unknown.push nm
+      return (empty, unknown, skipped)
+    {_LINE} s!"V5 DONE empty={{";".intercalate empty.toList}} unknown={{";".intercalate unknown.toList}} skipped={{";".intercalate skipped.toList}}"
 """
 
 _RUNTIME_LIST = "[" + ", ".join(f'"{k}"' for k in RUNTIME_KINDS) + "]"
@@ -297,7 +378,7 @@ PATCHES = (
 
 def render_callback(theorem: str, witness: str | None) -> str:
     """The ONE replay callback of S3: ``negation_probe.render_callback(theorem, witness)`` with the PATCHES applied
-    and the S3 sections (FPLUS, ELAB, TRIV) appended to its body. ValueError for a name the probe refuses, or when a
+    and the S3 sections (FPLUS, ELAB, TRIV; S3b: HEAD, V8, V5) appended to its body. ValueError for a name the probe refuses, or when a
     patch does not match the probe's text exactly once."""
     src = probe.render_callback(theorem, witness)
     for old, new in PATCHES:
@@ -347,7 +428,11 @@ def _protocol_error(lines: list[str], witness: bool) -> tuple[str | None, dict]:
     if nothm:
         return f"the target is a {nothm[0][len('NOTTHEOREM '):]}, not a theorem (NOTTHEOREM)", {}
     got: dict[str, tuple[str, str] | None] = {}
-    for kind in ("FALSE", "NEGATION", "ELAB", "TRIV"):
+    prem = [m for m in (re.fullmatch(r"PREMISES (\d+)", ln) for ln in lines) if m]
+    if len(prem) != 1 or sum(ln.startswith("PREMISES") for ln in lines) != 1:
+        return f"printed {sum(ln.startswith('PREMISES') for ln in lines)} PREMISES lines (want exactly one, a count)", {}
+    got["PREMISES"] = ("OK", prem[0].group(1))
+    for kind in ("FALSE", "NEGATION", "ELAB", "TRIV", "HEAD", "V8", "V5"):
         got[kind], why = _one(lines, kind, required=True)
         if why:
             return why, {}
@@ -368,6 +453,12 @@ def _protocol_error(lines: list[str], witness: bool) -> tuple[str | None, dict]:
     st, rest = got["ELAB"]
     if st == "NA" and not rest.startswith("head="):
         return f"ELAB NA without its head: {rest!r}", {}
+    st, rest = got["HEAD"]
+    if st == "OK" and not re.fullmatch(r"\S+", rest):
+        return f"HEAD OK without one head name: {rest!r}", {}
+    st, rest = got["V5"]
+    if st == "DONE" and not _V5_DONE.fullmatch(rest):
+        return f"V5 DONE malformed: {rest!r}", {}
     st, rest = got["TRIV"]
     if st == "NA" and rest not in V6_NA:
         return f"TRIV NA with an unknown reason {rest!r}", {}
@@ -379,7 +470,39 @@ def _protocol_error(lines: list[str], witness: bool) -> tuple[str | None, dict]:
 
 
 def _all_error(detail: str) -> S3Columns:
-    return S3Columns("ERROR", "ERROR", "ERROR", "ERROR", "ERROR", detail=detail)
+    return S3Columns("ERROR", "ERROR", "ERROR", "ERROR", "ERROR", detail=detail, HEAD="ERROR", V5elab="ERROR",
+                     V8elab="ERROR")
+
+
+_V5_DONE = re.compile(r"empty=(\S*) unknown=(\S*) skipped=(\S*)")
+
+
+def _names(field_: str) -> list[str]:
+    return [n for n in field_.split(";") if n]
+
+
+def _v5(line: tuple[str, str], notes: list[str]) -> str:
+    """S3b §2c: VACUOUS[elab] if a binder is IsEmpty; else UNCHECKED[elab](<binders>) if some binder is neither IsEmpty
+    nor Nonempty by synthInstance (or its own budget ran out, or synthInstance failed); else PASS[elab]. A section that
+    did not finish is UNCHECKED, never PASS. Instance and Sort binders are skipped and listed."""
+    st, rest = line
+    if st != "DONE":
+        notes.append(f"V5[elab] did not finish: {st} {rest[:200]}")
+        return f"UNCHECKED[elab](V5 check did not finish: {st})"
+    empty, unknown, skipped = (_names(g) for g in _V5_DONE.fullmatch(rest).groups())
+    if skipped:
+        notes.append(f"V5[elab] skipped (instance or Sort binders): {', '.join(skipped)}")
+    if empty:
+        notes.append(f"V5[elab] empty binder(s): {', '.join(empty)}")
+        return "VACUOUS[elab]"
+    if unknown:
+        return f"UNCHECKED[elab]({', '.join(unknown)})"
+    return "PASS[elab]"
+
+
+def _head(line: tuple[str, str]) -> str:
+    st, rest = line
+    return rest if st == "OK" else f"UNREAD({st})"
 
 
 def _unclean(rest: str) -> str:
@@ -492,9 +615,12 @@ def columns(lines: list[str], witness: bool) -> S3Columns:
     else:
         notes: list[str] = []
         ex: list[str] = []
+        v8 = V8_ELAB_VALUES[got["V8"][0]]
         cols = S3Columns(F=_f(got["NEGATION"], got["FPLUS"], notes, ex), V3=_v3(got["FALSE"], notes, ex),
                          V4=_v4(got, lines, witness, notes), V1elab=V1_ELAB_VALUES[got["ELAB"][0]],
-                         V6=_v6(got["TRIV"]), notes=notes, exemptions=list(dict.fromkeys(ex)))
+                         V6=_v6(got["TRIV"]), notes=notes, exemptions=list(dict.fromkeys(ex)),
+                         HEAD=_head(got["HEAD"]), PREMISES=int(got["PREMISES"][1]), V5elab=_v5(got["V5"], notes),
+                         V8elab=v8, alerts=[INCONSISTENT_ALERT] if v8.startswith("INCONSISTENT") else [])
     cols.verdict = probe.classify(probe_lines(lines), witness).verdict
     cols.discrepancy = cross_check(cols, cols.verdict)
     return cols
@@ -505,7 +631,7 @@ def expected_verdict(cols: S3Columns) -> str:
     column is ERROR; then VACUOUS iff V3 = VACUOUS; then REFUTED iff F = REFUTED(...); then WITNESSED iff V4 =
     WITNESSED; else PROBE_ONLY (bb S-d: an unclean-axiom False and the inconclusive values have no verdict of their
     own, so they land here or on whatever the other columns give)."""
-    if "ERROR" in (cols.F, cols.V3, cols.V4, cols.V1elab, cols.V6):
+    if "ERROR" in (cols.F, cols.V3, cols.V4, cols.V1elab, cols.V6, cols.HEAD, cols.V5elab, cols.V8elab):
         return "ERROR"
     if cols.V3 == "VACUOUS":
         return "VACUOUS"
@@ -572,6 +698,65 @@ def s3_row(theorem: str, cols: S3Columns, **python_cols) -> Row:
     return Row(theorem, F=cols.F, V3=cols.V3, V4=cols.V4, V6=cols.V6, **python_cols)
 
 
+def combine_v8(text_value: str, elab: str) -> str:
+    """S3b §2b: V8[elab] replaces V8[text] in the label when present. A disagreement (text VACUOUS, elab PASS) is a
+    DISCREPANCY that BLOCKS the label (fail closed, bb A-5)."""
+    if not elab:
+        return text_value
+    if text_value.startswith("VACUOUS") and elab.startswith("PASS"):
+        return f"DISCREPANCY(V8[text]={text_value}, V8[elab]={elab})"
+    return elab
+
+
+def combine_v5(text_value: str, elab: str) -> str:
+    """S3b §2c: V5[elab] replaces V5[text] in the label when present; V5[text] is printed beside (report_lines)."""
+    return elab or text_value
+
+
+def battery_shape(theorem: str, cols: S3Columns, emitter: str | None = None, emit_shape: str | None = None) -> str:
+    """S3b §2a: the shape from the Lean-side HEAD (decide_shape, with its registry cross-check when an emitter is
+    named). An all-ERROR row stays `ordinary` (its ERROR columns block it); a HEAD that was not read is a DISCREPANCY
+    that blocks, never a silent `ordinary`."""
+    if cols.HEAD == "ERROR":
+        return ORDINARY
+    if not cols.HEAD or cols.HEAD.startswith("UNREAD("):
+        return f"DISCREPANCY(HEAD not read: {cols.HEAD or 'no HEAD'})"
+    return decide_shape(cols.HEAD, emitter, theorem if emitter is not None else None, emit_shape)
+
+
+def battery_row(theorem: str, cols: S3Columns, text: str, *, emitter: str | None = None,
+                emit_shape: str | None = None, artifact_hash: str = "-", records=(), **python_cols) -> Row:
+    """The battery Row of one probed theorem (S3b). Every gating column is derived by the battery from the RAW probe
+    values in `cols` (bb ruling 2da1831b R-3):
+    - shape from HEAD (battery_shape: decide_shape and its registry cross-check);
+    - V3 and V3[probe] by derive_v3 (on a refutation shape V3 needs a K3 record for THIS theorem at `artifact_hash`
+      among `records`, else OPEN(no kernel record), and the false probe's own result is V3[probe]; on an ordinary
+      shape the probe's value stands);
+    - V3[premises] by derive_v3_premises, has_premises = PREMISES > 0 (the probe's bounded count);
+    - V4 by derive_v4 (N/A(refutation) on a refutation shape);
+    - V1[text] from `text`; V5 and V8 the [elab] values when present (combine_v5 / combine_v8, which keep the text
+      value otherwise and turn a V8 text/elab disagreement into a blocking DISCREPANCY).
+    F and V6 are the probe's. V2, V9 and anything else are the caller's (`python_cols`)."""
+    shape = battery_shape(theorem, cols, emitter, emit_shape)
+    v3 = derive_v3(shape, cols.V3, theorem, artifact_hash, records)
+    return Row(theorem, F=cols.F, V3=v3.V3, V3p=v3.V3p, K3=v3.K3, V4=derive_v4(shape, cols.V4), V6=cols.V6,
+               V1=v1_text(text).get(theorem, "NOT_RUN"),
+               V5=combine_v5(v5_text(text).get(theorem, "UNCHECKED[text]"), cols.V5elab),
+               V8=combine_v8(v8_text(text).get(theorem, "UNCHECKED[text]"), cols.V8elab),
+               shape=shape, V3prem=derive_v3_premises(shape, (cols.PREMISES or 0) > 0, cols.V3), emitter=emitter,
+               **python_cols)
+
+
+def report_lines(theorem: str, cols: S3Columns, text: str, **kw) -> tuple[str, str]:
+    """The two report lines of one row, in the registration's format (sheet §4): the columns, with V5[text] and
+    V8[text] printed beside the [elab] values that replace them in the label, then the label."""
+    row = battery_row(theorem, cols, text, **kw)
+    head = (f"{theorem} | HEAD {cols.HEAD} | PREMISES {cols.PREMISES} | shape {row.shape} | "
+            f"V5[text] {v5_text(text).get(theorem, 'UNCHECKED[text]')} | "
+            f"V8[text] {v8_text(text).get(theorem, 'UNCHECKED[text]')} | V1[text] {row.V1}")
+    return head, f"   LABEL: {s3_label(row, cols)}"
+
+
 def s3_label(row: Row, cols: S3Columns) -> str:
     """The battery's label with V1[elab] printed beside it (non-gating, spec §2 / bb P-2). No label past a
     DISCREPANCY: S3Discrepancy is raised instead."""
@@ -604,4 +789,14 @@ ZOO = (
     ZooRow("t_def", "def t_def : ℕ := 3"),
     ZooRow("t_real", "theorem t_real (x : ℝ) (h : 0 < x) : 0 < x * x := by positivity"),
     ZooRow("t_rare", "theorem t_rare (n : ℕ) (h : n = 123456789) : n % 2 = 1 := by subst h; norm_num"),
+    # S3b zoo v2 (VACUITY_S3B_SHEET v0.3 §4)
+    ZooRow("t_true_stub", "def StubP : Prop := True\ntheorem t_true_stub : StubP := trivial"),
+    ZooRow("t_hidden_stub", "def HidP (n : ℕ) : Prop := 0 ≤ n → True\ntheorem t_hidden_stub : ∀ n, HidP n := fun _ _ => trivial"),
+    ZooRow("t_list", "theorem t_list (l : List ℕ) : l.length ≤ l.length + 1 := Nat.le_succ _"),
+    ZooRow("t_notform", "theorem t_notform : ¬ ((2 : ℕ) + 2 = 5) := by decide"),
+    ZooRow("t_false_form", "theorem t_false_form (h : (1 : ℕ) = 2) : False := absurd h (by decide)"),
+    ZooRow("t_fin0", "theorem t_fin0 (i : Fin 0) : (i : ℕ) = 7 := i.elim0"),
+    ZooRow("t_fin_n", "theorem t_fin_n (n : ℕ) (i : Fin n) : (i : ℕ) < n := i.isLt"),
+    ZooRow("t_rare_w", "theorem t_rare_w (n : ℕ) (h : n = 123456789) : n % 2 = 1 := by subst h; norm_num",
+           "⟨123456789, rfl, trivial⟩"),
 )

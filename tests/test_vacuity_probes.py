@@ -11,6 +11,8 @@ manifest in TELPERION_TRUSTED_MANIFEST). Their registered expectations are quote
 from __future__ import annotations
 
 import os
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -26,8 +28,8 @@ W_OK = ["WITNESS PROVED axioms=[propext]", "REDUCED PROVED axioms=[propext]", "A
 
 
 def lines(false=NO_FALSE, neg="NEGATION SUCCESS", witness=(), fplus=None, elab="ELAB PASS", triv="TRIV NONE",
-          premises="PREMISES 1"):
-    out = [premises, false, neg, *witness, fplus, elab, triv]
+          premises="PREMISES 1", head="HEAD OK Eq", v8="V8 PASS", v5="V5 DONE empty= unknown= skipped="):
+    out = [premises, false, neg, *witness, fplus, elab, triv, head, v8, v5]       # S3b: HEAD, V8, V5
     return [ln for ln in out if ln is not None]
 
 
@@ -513,7 +515,7 @@ def test_G1_a_sorry_module_without_the_flag_is_error_in_every_lean_column(monkey
     assert vp.run_s3(ProbeSpec("S3Zoo_t_false", "t_false"), allow_sorry=True).F == "REFUTED(kernel-checked)"
 
 
-def test_G1_only_the_zoos_t_false_allows_sorry():
+def test_G1_only_the_planted_t_false_allows_sorry():
     assert [z.name for z in vp.ZOO if z.allow_sorry] == ["t_false"]
 
 
@@ -523,41 +525,7 @@ def test_run_s3_refuses_a_bad_name_without_a_replay(monkeypatch):
     assert (c.F, c.V3, c.V4, c.V1elab, c.V6) == ("ERROR",) * 5
 
 
-# ---------------------------------------------------------------- §4 the Lean zoo (lean-marked: the block only)
-
-ZOO_LIB = os.environ.get("TELPERION_S3_ZOO_LIB")
-
-# The sheet's §4 table, column "registered", verbatim.
-REGISTERED = {
-    "t_refl": "V1[elab] FLAG(sides defeq at instances); V3 PROBE_ONLY; F NOT_REFUTED; still blocks through V1[text]",
-    "t_addzero": "V1[elab] FLAG(sides defeq at instances) (V1[text] PASS: the TRUSTED_FLOOR class); F NOT_REFUTED",
-    "t_closed": "V1[elab] CLOSED[elab], not VACUOUS (P-2)",
-    "t_contra": "V3 VACUOUS",
-    "t_unsat": "V3 VACUOUS **or** V4 PROBE_ONLY (bb's P-4 option); never the full label; WHICH one occurred is "
-               "recorded (S-c)",
-    "t_false": "F REFUTED(evaluated) then F+ REFUTED(kernel-checked)",
-    "t_alone": "V6 FLAG(…: the first battery tactic that closes it, printed); V4 WITNESSED; label \"kernel-checked; "
-               "open: V8=UNCHECKED[text]\" with the flag beside it (F-2)",
-    "t_gen": "V3 PROBE_ONLY; V4 WITNESSED; F NOT_REFUTED[plausible, seed=271828]; V1[elab] N/A (head LE.le; bb T-2, "
-             "v0.4); V6 \"-\"; "
-             "label \"kernel-checked; open: V8=UNCHECKED[text]\" (F-2: every other column clean; the full label is "
-             "proved in S3b with V8[elab])",
-    "t_def": "every Lean column ERROR (NOTTHEOREM); blocks",
-    "t_real": "F = exactly UNSEARCHED(no Testable instance), printed inside the label (bb S-b)",
-    "t_rare": "F = GAVEUP->inconclusive(...) or NOT_REFUTED, whichever the probe prints: RECORDED, not a pass "
-              "condition (bb S-b)",
-}
-
-
-def test_zoo_table_is_the_sheets():
-    assert [z.name for z in vp.ZOO] == list(REGISTERED)
-    assert len(vp.ZOO) == 11
-    by = {z.name: z for z in vp.ZOO}
-    assert by["t_alone"].witness == by["t_gen"].witness == "⟨4, by norm_num, trivial⟩"
-    assert all(z.witness is None for z in vp.ZOO if z.name not in ("t_alone", "t_gen"))
-    assert by["t_false"].lean == "theorem t_false : ∀ n : ℕ, n < 5 := sorry"
-    assert by["t_def"].lean == "def t_def : ℕ := 3"
-
+# ---------------------------------------------------------------- the S3a zoo rows' labels (Python only)
 
 def zoo_row(name, c):
     """The zoo's battery Row (sheet §4 pass rule): the S3 columns from `c`, V1[text] / V5[text] / V8[text] from the
@@ -600,107 +568,62 @@ def test_F1_t_refl_row_blocks_through_v1_text():
     assert vp.s3_label(row, c).startswith("kernel-checked; open: V1=VACUOUS[text], ")
 
 
-def _zoo(name):
+# ---------------------------------------------------------------- §4 the zoo v2 (lean-marked: the S3b block only)
+# VACUITY_S3B_SHEET v0.3 §3 B3 runs ONLY this file with -k zoo and expects 19/19: the 19 tests below are the only
+# tests here whose names contain "zoo". Registered values and lines: tests/s3b_registry.py (verbatim copies of register_labels_v4 / labels_v4).
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import s3b_registry as reg  # noqa: E402
+
+ZOO_LIB = os.environ.get("TELPERION_S3_ZOO_LIB")
+zoo = pytest.mark.skipif(not (ZOO_LIB and os.environ.get("TELPERION_LEAN_ENV")),
+                         reason="TELPERION_S3_ZOO_LIB / TELPERION_LEAN_ENV not set (the S3b block's zoo)")
+_COLS = ("HEAD", "PREMISES", "F", "V3", "V4", "V1elab", "V6", "verdict", "V5elab", "V8elab")
+
+
+def _zoo_run(name):
     z = {z.name: z for z in vp.ZOO}[name]
     c = vp.run_s3(ProbeSpec(z.module, z.name, z.witness), untrusted_paths=[ZOO_LIB], memory_mb=8192, timeout=1800,
                   allow_sorry=z.allow_sorry)
-    print(f"S3 zoo {name}: F={c.F} | V3={c.V3} | V4={c.V4} | V1[elab]={c.V1elab} | V6={c.V6} | classify={c.verdict}"
-          f" | discrepancy={c.discrepancy} | detail={c.detail}")
+    print(f"S3b zoo {name}: " + " | ".join(f"{k}={getattr(c, k)}" for k in _COLS) +
+          f" | discrepancy={c.discrepancy} | alerts={c.alerts} | detail={c.detail}")
     vp.require_agreement(c)                                    # pass rule: no cross-check disagreement
-    out = vp.s3_label(zoo_row(name, c), c)
-    print(f"S3 zoo {name} label: {out}")
-    return c, out
-
-
-zoo = pytest.mark.skipif(not (ZOO_LIB and os.environ.get("TELPERION_LEAN_ENV")),
-                         reason="TELPERION_S3_ZOO_LIB / TELPERION_LEAN_ENV not set (the S3 block's zoo)")
+    head, lab = vp.report_lines(name, c, z.lean + "\n", V2="NOT_APPLICABLE(no certificate)", V9="UNCONDITIONAL")
+    print(head)
+    print(lab)
+    return c, head, lab
 
 
 @pytest.mark.lean
 @zoo
-def test_zoo_t_refl():
-    c, out = _zoo("t_refl")
-    assert c.V1elab == "FLAG(sides defeq at instances)" and c.V3 == "PROBE_ONLY" and c.F == F_OK
-    assert out.startswith("kernel-checked; open:") and "V1=VACUOUS[text]" in out, out
+@pytest.mark.parametrize("name", list(reg.R))
+def test_zoo_v2(name, record_property):
+    c, head, lab = _zoo_run(name)
+    _lean, *values = reg.R[name]
+    want = dict(zip(_COLS, values))
+    got = {k: getattr(c, k) for k in _COLS}
+    branches = [(want, None, None)] + [({**want, **over}, must, exact)
+                                       for over, must, exact in reg.OTHER_BRANCH.get(name, [])]
+    hit = [i for i, (b, _, _) in enumerate(branches) if b == got]
+    record_property("registered_branch", hit)                  # either-or rows: WHICH branch occurred is recorded
+    print(f"S3b zoo {name}: registered branch {hit}")
+    assert hit, (got, want)
+    k = list(reg.R).index(name)
+    assert head + "\n" == reg.LABELS_V4[2 * k], head
+    if hit[0] == 0:
+        assert lab + "\n" == reg.LABELS_V4[2 * k + 1], lab   # the registered line, byte for byte
+    else:
+        _, must, exact = branches[hit[0]]
+        opened = lab[len("   LABEL: kernel-checked; open: "):].split(" | ")[0]
+        assert lab.startswith("   LABEL: kernel-checked; open: ") and must in opened.split(", "), (lab, must)
+        if exact is not None:
+            assert lab == "   LABEL: " + exact, lab                # bb N-6: t_false_form's second-branch line
 
 
 @pytest.mark.lean
 @zoo
-def test_zoo_t_addzero():
-    c, out = _zoo("t_addzero")
-    assert c.V1elab == "FLAG(sides defeq at instances)" and c.F == F_OK
-    assert "V1=" not in out.split(" | ")[0], out                # V1[text] PASS
-
-
-@pytest.mark.lean
-@zoo
-def test_zoo_t_closed():
-    c, _ = _zoo("t_closed")
-    assert c.V1elab == "CLOSED[elab]" and "VACUOUS" not in c.V1elab
-
-
-@pytest.mark.lean
-@zoo
-def test_zoo_t_contra():
-    c, _ = _zoo("t_contra")
-    assert c.V3 == "VACUOUS"
-
-
-@pytest.mark.lean
-@zoo
-def test_zoo_t_unsat(record_property):
-    c, out = _zoo("t_unsat")
-    which = [w for w, ok in (("V3 VACUOUS", c.V3 == "VACUOUS"), ("V4 PROBE_ONLY", c.V4 == "PROBE_ONLY")) if ok]
-    record_property("t_unsat_outcome", which)                    # S-c: which one occurred is recorded
-    print(f"S3 zoo t_unsat outcome: {which}")
-    assert which and not out.startswith("verified"), (which, out)
-
-
-@pytest.mark.lean
-@zoo
-def test_zoo_t_false():
-    c, out = _zoo("t_false")
-    assert c.F == "REFUTED(kernel-checked)", c.F
-    assert out.startswith("FALSE (refuted) | F: REFUTED(kernel-checked)"), out
-
-
-@pytest.mark.lean
-@zoo
-def test_zoo_t_alone():
-    c, out = _zoo("t_alone")
-    tac = c.V6[len("FLAG(conclusion provable without hypotheses: "):-1]
-    assert c.V6.startswith("FLAG(conclusion provable without hypotheses: ") and tac in vp.TRIV_BATTERY, c.V6
-    assert c.V4 == "WITNESSED"
-    assert out == t_alone_label(c.V6, c.V1elab), out              # sheet v0.3, F-2
-
-
-@pytest.mark.lean
-@zoo
-def test_zoo_t_gen():
-    c, out = _zoo("t_gen")
-    assert (c.V3, c.V4, c.F, c.V1elab, c.V6) == ("PROBE_ONLY", "WITNESSED", F_OK, "N/A", "-")   # v0.4 (bb T-2)
-    assert out == T_GEN_LABEL, out                                # sheet v0.3, F-2
-
-
-@pytest.mark.lean
-@zoo
-def test_zoo_t_def():
-    c, out = _zoo("t_def")
-    assert (c.F, c.V3, c.V4, c.V1elab, c.V6) == ("ERROR",) * 5 and "def" in c.detail
-    assert out.startswith("kernel-checked; open:"), out
-
-
-@pytest.mark.lean
-@zoo
-def test_zoo_t_real():
-    c, out = _zoo("t_real")
-    assert c.F == "UNSEARCHED(no Testable instance)"
-    assert " | F: UNSEARCHED(no Testable instance)" in out, out
-
-
-@pytest.mark.lean
-@zoo
-def test_zoo_t_rare(record_property):
-    c, _ = _zoo("t_rare")
-    record_property("t_rare_F", c.F)                             # RECORDED, not a pass condition
-    print(f"S3 zoo t_rare F (recorded): {c.F}")
+def test_zoo_v2_t_def():
+    c, head, lab = _zoo_run("t_def")
+    assert (c.F, c.V3, c.V4, c.V1elab, c.V6, c.HEAD, c.V5elab, c.V8elab) == ("ERROR",) * 8
+    assert c.PREMISES is None and "NOTTHEOREM" in c.detail
+    assert lab.startswith("   LABEL: kernel-checked; open:"), lab
