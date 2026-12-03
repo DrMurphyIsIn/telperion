@@ -761,12 +761,28 @@ def _fingerprint(project: Path, imports: list[str], targets: list[str], wrapper:
     finally:
         if cdir is not None:
             shutil.rmtree(cdir, ignore_errors=True)
+    out = fingerprints_from_replay(r, nonce, targets, mode, list_declared=list_declared, body=body is not None)
+    if ranges is not None:
+        replayed_sha = next((e[2] for e in r.olean_closure if e[0] == module and e[1] == "olean"), None)
+        if replayed_sha != ranges_sha:
+            raise ValueError("the body olean whose declaration ranges were read is not the one replayed "
+                             f"({str(ranges_sha)[:12]}... vs {str(replayed_sha)[:12]}...)")
+    out.ranges = ranges
+    return out
+
+
+def fingerprints_from_replay(r, nonce: str, targets: list[str], mode: str, *, list_declared: bool = False,
+                             body: bool = False) -> Fingerprints:
+    """The Fingerprints of a replay run of `render_fingerprint_callback(targets, nonce, mode=mode, list_declared=...)`
+    (a ``lean_replay.ReplayResult``, or a composite section's view of one, K-1), or ValueError as `_fingerprint` has
+    always raised it. `body` names the body-compile case (its olean-mismatch is reported as body-olean-mismatch).
+    Moved out of `_fingerprint` unchanged (K-1 K1-4) so that a composite section parses exactly as a separate run."""
     if r.status == "FAILED":
         ax = re.search(r"declares the axiom (\S+); refusing", r.detail)
         if ax:                                                  # Ruling 10: untrusted axioms never enter the env
             raise ValueError(f"refused: {ax.group(1)} axiom declared by an untrusted module; untrusted axioms are "
                              "refused by replay")
-        detail = r.detail.replace("olean-mismatch", "body-olean-mismatch") if body is not None else r.detail
+        detail = r.detail.replace("olean-mismatch", "body-olean-mismatch") if body else r.detail
         raise ValueError(f"replay refused: {detail}")
     if r.status != "OK":
         raise ValueError(f"fingerprint run failed: {r.detail}")
@@ -775,15 +791,9 @@ def _fingerprint(project: Path, imports: list[str], targets: list[str], wrapper:
     absent = [t for t, k in keys.items() if k not in fps]
     if absent:
         raise ValueError(f"no fingerprint printed for {', '.join(absent)}:\n{r.output[-4000:]}")
-    if ranges is not None:
-        replayed_sha = next((e[2] for e in r.olean_closure if e[0] == module and e[1] == "olean"), None)
-        if replayed_sha != ranges_sha:
-            raise ValueError("the body olean whose declaration ranges were read is not the one replayed "
-                             f"({str(ranges_sha)[:12]}... vs {str(replayed_sha)[:12]}...)")
     out = Fingerprints({t: fps[k] for t, k in keys.items()}, r.olean_sha256, r.olean_closure, r.axioms, mode,
                        getattr(r, "trusted_env_sha256", None),
                        parse_declared(r.output, nonce) if list_declared else None)
-    out.ranges = ranges
     out.excepted = r.excepted
     return out
 
