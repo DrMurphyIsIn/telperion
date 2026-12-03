@@ -129,3 +129,45 @@ def test_frozen_corpus_has_no_wholly_vacuous_emission():
         except NonVacuityError:
             flagged.add(f.parent.parent.name)
     assert flagged == set(), flagged
+
+
+# --- F-1 (bb, review of f35060c): the type colon is the first `:` at bracket depth 0 -----------------------------
+
+from telperion.audit import audit_lean_text  # noqa: E402
+from telperion.nonvacuity import _is_reflexive, _iter_theorem_statements  # noqa: E402
+from telperion.vacuity_battery import v1_text  # noqa: E402
+
+
+@pytest.mark.parametrize("src,stmt", [
+    ("theorem t (x : ℕ) : x = x := rfl\n", "x = x"),                                          # explicit
+    ("theorem t {α : Type} (x : α) : x = x := rfl\n", "x = x"),                               # implicit
+    ("theorem t ⦃x : ℕ⦄ : x = x := rfl\n", "x = x"),                                         # strict implicit
+    ("theorem t {α : Type} [inst : Inhabited α] (x : α) : x = x := rfl\n", "x = x"),          # named instance
+    ("theorem t {α : Type} [Inhabited α] (x : α) : x = x := rfl\n", "x = x"),                 # anonymous instance
+    ("theorem t (n : ℕ := 3) : n = n := rfl\n", "n = n"),                                    # default argument
+    ("theorem t (p : ℕ × ℕ := ⟨1, 2⟩) : p = p := rfl\n", "p = p"),                          # default with ⟨⟩
+    ("theorem t (x : ℕ)\n    (h : 0 < x) :\n    x = x := rfl\n", "x = x"),                     # multi-line
+])
+def test_F1_type_colon_skips_binders(src, stmt):
+    assert list(_iter_theorem_statements(src)) == [("t", stmt)]
+    assert _is_reflexive(stmt)
+    assert v1_text(src) == {"t": "VACUOUS[text]"}
+    assert any(f.code == "VACUOUS" and f.theorem == "t" for f in audit_lean_text(src).findings)
+    with pytest.raises(NonVacuityError):
+        check_nonvacuous(src)
+
+
+@pytest.mark.parametrize("src,stmt", [
+    ("theorem t : ∀ n : ℕ, n < 0 → n = 7 := by omega\n", "∀ n : ℕ, n < 0 → n = 7"),        # arrow form, unchanged
+    ("theorem t : (0:ℝ) ≤ 0 := by norm_num\n", "(0:ℝ) ≤ 0"),                                 # binder-free, unchanged
+    ("theorem t : ∀ x : ℝ, x + 1 ≤ x + 1 := by intro x; exact le_refl _\n", "∀ x : ℝ, x + 1 ≤ x + 1"),
+    ("theorem t (x : ℕ) (h : 3 < x) : 4 ≤ x := h\n", "4 ≤ x"),                               # genuine, binders
+])
+def test_F1_binder_free_and_arrow_forms_unchanged(src, stmt):
+    assert list(_iter_theorem_statements(src)) == [("t", stmt)]
+
+
+def test_F1_genuine_theorem_with_binders_passes():
+    src = "theorem t (x : ℕ) (h : 3 < x) : 4 ≤ x := h\n"
+    assert v1_text(src) == {"t": "PASS[text]"}
+    check_nonvacuous(src)                                     # must not raise
