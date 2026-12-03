@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "telperion"
 version = "0.2.0.dev0"
-description = "Certify families of rational-function inequalities in sympy, validate them in exact arithmetic, and batch-emit kernel-checked Lean 4."
+description = "Certify families of rational-function inequalities in sympy, validate them in exact arithmetic, and batch-emit Lean 4: emitted Lean, which the Lean kernel checks when you build it."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "BUSL-1.1" }

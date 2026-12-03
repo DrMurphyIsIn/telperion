@@ -1,5 +1,5 @@
 """telperion: certify rational-inequality families in sympy, validate them in
-exact arithmetic, and batch-emit kernel-checked Lean 4.
+exact arithmetic, and batch-emit Lean 4: emitted Lean, which the Lean kernel checks when you build it.
 
 Trust model: the generator is UNTRUSTED by design — the Lean kernel is the sole
 trusted component.  A defective certificate manifests as a compile failure,

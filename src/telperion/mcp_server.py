@@ -31,13 +31,15 @@ mcp = FastMCP(
     "telperion",
     instructions=(
         "Telperion certifies families of rational-function inequalities in "
-        "sympy and batch-emits kernel-checked Lean 4. Workflow (enforced): "
+        "sympy and batch-emits Lean 4 for the kernel to check. Workflow (enforced): "
         "define a family module -> certify_family -> emit_family (requires the "
         "module to define validation()) -> compile the emitted Lean in the "
         "project's CI -> diff_family to detect drift. Use polya_probe first to "
         "test whether a single inequality is certifiable at all. A refusal "
         "names the failing (grid point, corner) — fix the family, never the "
-        "emitted Lean."
+        "emitted Lean. No tool here compiles Lean: the Lean they return is "
+        "emitted, not yet checked. Do not report it as verified or proved "
+        "until it has been built with Lean."
     ),
 )
 
@@ -81,11 +83,14 @@ def diagnose(target: str, symbols: str = "u", trials: int = 400) -> str:
 @mcp.tool()
 def prove_goal(expression: str, symbols: str = "u", name: str = "Goal") -> str:
     """Single-goal backend socket: certify 0 <= <expression> (nonnegative
-    symbols) and return a complete, kernel-checkable Lean theorem — or, on
-    refusal, the triage (FALSE with an exact rational counterexample /
+    symbols) and return a complete Lean theorem, which this tool emits for the
+    kernel to check when you build it (it is NOT checked yet: do not report it
+    as verified or proved before it has been built) — or, on refusal, the
+    triage (FALSE with an exact rational counterexample /
     NOT_POLYA_IN_THIS_FORM with remedy hints / CERTIFIABLE). This is the
     primitive an LLM prover loop calls to discharge a certificate-shaped
-    subgoal: sound by construction, deterministic, no sampling. expression:
+    subgoal: deterministic, no sampling; its soundness is the kernel's, when
+    the emitted Lean is built. expression:
     sympy syntax; symbols: comma-separated, e.g. 'u,v'."""
     import sympy as sp
 
@@ -118,10 +123,14 @@ def audit_lean(lean_text: str) -> str:
 def discharge_goal(target: str, symbols: str = "u", aux_name: str = "telperion_aux") -> str:
     """Backend-bridge for an LLM prover loop: hand a certificate-shaped subgoal
     `0 <= target` to Telperion's deterministic backend and get back a
-    JSON contract with a spliceable auxiliary Lean lemma (sound, deterministic,
-    no sampling) — or an exact FALSE/NOT_POLYA/CERTIFIABLE triage. `over_all_reals`
+    JSON contract with a spliceable auxiliary Lean lemma (emitted Lean that the
+    kernel checks when you build it; deterministic, no sampling) — or an exact
+    FALSE/NOT_POLYA/CERTIFIABLE triage. `over_all_reals`
     tells the caller the lemma's binder shape (SOS `forall x:R` vs Polya with
-    `0<=x` hypotheses) for application. This is the socket a Lean tactic frontend
+    `0<=x` hypotheses) for application. The lemma is emitted Lean for the kernel
+    to check when you build it: the response carries kernel_checked=false and
+    label CERTIFICATE_EMITTED, and a caller must not report the lemma as verified
+    or proved before it has been built. This is the socket a Lean tactic frontend
     or a prover's tool call hits; the kernel remains the sole arbiter of truth."""
     import json as _json
 

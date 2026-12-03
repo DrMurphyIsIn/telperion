@@ -553,8 +553,9 @@ def cmd_probe(args) -> int:
 def cmd_prove(args) -> int:
     """Single-goal backend: emit Lean for 0 <= <expr>, or triage the refusal.
 
-    Lean goes to stdout on success; the triage goes to stderr.  Exit code:
-    0 = proved, 2 = FALSE (rational counterexample), 3 = NOT_POLYA (hints),
+    Lean goes to stdout on success, with one status line on stderr (K-0a, D-1: the Lean is emitted, not compiled);
+    the triage goes to stderr.  Exit code:
+    0 = certificate emitted (not kernel-checked), 2 = FALSE (rational counterexample), 3 = NOT_POLYA (hints),
     4 = CERTIFIABLE-but-unemitted (coverage gap).
     """
     import sympy as sp
@@ -580,7 +581,10 @@ def cmd_prove(args) -> int:
                      namespace=tuple(args.namespace.split(".")) if args.namespace else None,
                      trials=args.trials)
     if res.proved:
+        from .trust.claims import Status, status_line
+
         print(res.lean)
+        print(status_line(Status.CERTIFICATE_EMITTED, emitter=res.emitter), file=sys.stderr)
         return 0
     print(res.render(), file=sys.stderr)
     return {"FALSE": 2, "NOT_POLYA_IN_THIS_FORM": 3}.get(res.verdict, 4)
