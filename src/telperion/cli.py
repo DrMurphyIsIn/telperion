@@ -638,6 +638,9 @@ def _cmd_prove_kernel(args) -> int:
         print(_kernel_status_line(out), file=sys.stderr)
         if v.status.value != "KERNEL_CHECKED":
             print(f"telperion: detail: {v.detail}", file=sys.stderr)
+    if out.ledger_errors and not getattr(args, "json", False):           # bb r-3: never dropped
+        print(f"telperion: ledger: could not record the attempt ({'; '.join(out.ledger_errors)}); the verdict is "
+              "unchanged", file=sys.stderr)
     return _PROVE_EXIT.get(res.verdict, 4) if v is None else v.exit_code
 
 
@@ -667,8 +670,9 @@ def _kernel_status_line(out) -> str:
 
 
 def _kernel_json(out, res) -> dict:
-    """The `telperion.prove/2` object: every v1 key, K-0a's and K-0b's, plus schema, lean_block and kernel{}."""
-    from .tactic import _OVER_ALL_REALS_EMITTERS
+    """The `telperion.prove/2` object: every v1 key, K-0a's and K-0b's, plus schema, lean_block and kernel{}.
+    `over_all_reals` is always false under --kernel (bb s-1): the checked claim is R2's statement on the nonnegative
+    domain, kernel.statement_text, whatever the emitter's certificate states."""
     from .trust.policy import policy_digest
     v = out.final
     checked = v is not None and v.status.value == "KERNEL_CHECKED"
@@ -682,7 +686,7 @@ def _kernel_json(out, res) -> dict:
         k0 = {"certificate_emitted": False, "kernel_checked": False, "kernel_stage": "not_run", "label": res.verdict}
     else:
         v1 = {"proved": checked, "verdict": v.status.value, "aux_lemma": block, "emitter": v.emitter or None,
-              "over_all_reals": v.emitter in _OVER_ALL_REALS_EMITTERS, "counterexample": None, "hints": [],
+              "over_all_reals": False, "counterexample": None, "hints": [],
               "detail": v.detail}
         k0 = {"certificate_emitted": any(a.row not in ("1", "2") and a.stage != "setup" for a in attempts),
               "kernel_checked": checked, "kernel_stage": v.stage, "label": v.label}
@@ -699,7 +703,7 @@ def _kernel_json(out, res) -> dict:
               "division_total": out.division_total,
               "axioms": list(v.axioms) if v is not None and v.axioms is not None else None, "failure": failure,
               "attempts": [a.to_json() for a in attempts], "timings": out.timings, "olean_sha256": out.olean_sha256,
-              "checked_modules": out.checked_modules}
+              "checked_modules": out.checked_modules, "ledger_errors": list(out.ledger_errors)}
     return {**v1, **k0, "schema": "telperion.prove/2", "lean_block": block, "kernel": kernel}
 
 

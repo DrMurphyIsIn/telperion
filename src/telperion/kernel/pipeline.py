@@ -302,10 +302,12 @@ def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, 
         if v.status in (Status.KERNEL_CHECKED, Status.INFRA):
             out.final = v
             break
-    if out.final is None and out.attempts:
-        out.final = next((a for a in out.attempts if a.row != "2"), out.attempts[0])
-    if out.final is not None and out.attempts:
-        info = infos[out.attempts.index(out.final)]
+    pairs = list(zip(out.attempts, infos))              # bb s-2: each verdict with its own rung's facts
+    final_info = next((i for a, i in pairs if a is out.final), None)
+    if out.final is None and pairs:
+        out.final, final_info = next(((a, i) for a, i in pairs if a.row != "2"), pairs[0])
+    if final_info is not None:
+        info = final_info
         for k in ("rand", "checked_modules", "reassembly", "olean_sha256", "trusted_env_sha256",
                   "statement_fingerprint"):
             if k in info:

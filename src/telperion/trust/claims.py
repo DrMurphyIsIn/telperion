@@ -72,6 +72,9 @@ def status_line(status: Status, *, emitter: str | None = None, stage: str | None
     if status is Status.GATE_ERROR:
         if stage not in GATE_STAGES:
             raise ValueError(f"GATE_ERROR needs a stage in {GATE_STAGES}, not {stage!r}")
-        return f"telperion: {status.value} at {stage} - {SENTENCE[status].format(stage=stage)}"
+        text = SENTENCE[status].format(stage=stage)
+        if stage not in ("certify", "emit"):            # bb s-3: at a kernel stage Lean was emitted, then not shown
+            text = text.replace("no Lean emitted", "no Lean shown")
+        return f"telperion: {status.value} at {stage} - {text}"
     via = " via the tie tactic; the certificate was not used" if not attributed else f" via {emitter}" if emitter else ""
     return f"telperion: {status.value}{via} - {SENTENCE[status].format(**fields)}"

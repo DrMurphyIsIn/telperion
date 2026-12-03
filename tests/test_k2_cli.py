@@ -27,7 +27,7 @@ V1_KEYS = ("proved", "verdict", "aux_lemma", "emitter", "over_all_reals", "count
 K0_KEYS = ("certificate_emitted", "kernel_checked", "kernel_stage", "label", "refusals", "gate_errors")
 KERNEL_KEYS = ("toolchain", "env_digest", "policy_digest", "statement_text", "statement_fingerprint", "tie",
                "attributed", "division_total", "axioms", "failure", "attempts", "timings", "olean_sha256",
-               "checked_modules")
+               "checked_modules", "ledger_errors")       # K2-9b r-3
 CLAIM = re.compile(r"kernel[- ]checked", re.IGNORECASE)
 
 
@@ -173,7 +173,7 @@ def test_json_v2_checked(capsys, fake):
     assert resp["kernel_checked"] is True and resp["certificate_emitted"] is True and resp["kernel_stage"] == "checked"
     assert resp["label"] == "KERNEL_CHECKED; vacuity not examined (K-3)"
     assert resp["lean_block"] == BLOCK == resp["aux_lemma"] and resp["emitter"] == "SOSEmitter"
-    assert resp["over_all_reals"] is True
+    assert resp["over_all_reals"] is False                     # K2-9b s-1
     k = resp["kernel"]
     assert set(k) == set(KERNEL_KEYS)
     assert (k["olean_sha256"], k["env_digest"], k["statement_fingerprint"]) == (D, "e" * 64, "f" * 64)
@@ -278,9 +278,12 @@ def test_the_cli_hands_the_pipeline_its_unit(capsys, fake):
 @pytest.mark.parametrize("stage", ["validate", "build_stmt", "build_cert", "build_tie", "replay", "tie", "axioms",
                                    "audit", "fingerprint", "certify", "emit"])
 def test_gate_error_line_at_each_stage(stage):
+    """bb s-3 (K2-9b): at a kernel stage Lean WAS emitted and then not shown, so the line says "no Lean shown"; at
+    certify and emit (K-0b) it still says "no Lean emitted"."""
+    tail = "no Lean emitted" if stage in ("certify", "emit") else "no Lean shown"
     assert status_line(Status.GATE_ERROR, stage=stage) == (
         f"telperion: GATE_ERROR at {stage} - Telperion failed inside its own {stage} step (a Telperion bug, please "
-        "report it); no Lean emitted")
+        f"report it); {tail}")
 
 
 @pytest.mark.parametrize("stage", [None, "", "checked", "input", "setup", "x"])

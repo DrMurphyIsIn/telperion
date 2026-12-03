@@ -204,6 +204,10 @@ def validate_input(name: str, symbols, namespace: str | None) -> None:
     a user `--namespace` is refused, since --kernel fixes it to TelperionK.<name> (n-3)."""
     if namespace is not None:
         raise InputRefused("--namespace cannot be used with --kernel (the namespace is TelperionK.<name>)")
+    try:
+        check_name(name.lower())                        # bb r-1: the emitters name their theorem name.lower()
+    except (ValueError, AttributeError) as e:
+        raise InputRefused(f"theorem name refused: its lowercase is the emitter's theorem name: {e}") from None
     seen = set()
     for what, n in (("theorem name", name), *(("symbol", s) for s in symbols)):
         try:
