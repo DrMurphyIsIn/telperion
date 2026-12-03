@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from typing import Iterable
 
@@ -30,6 +31,23 @@ LIBRARY_ROOTS: tuple[str, ...] = (
     "Init", "Lean", "Std", "Batteries", "Mathlib", "Aesop", "Qq", "ProofWidgets",
     "Plausible", "LeanSearchClient", "ImportGraph", "Lake", "Cli",
 )
+
+
+# parse_toolchain and below_floor moved VERBATIM from checks/kernel_policy (K-0b C3, O3-b).
+_TC = re.compile(r"^leanprover/lean4:v(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?$")
+
+
+def parse_toolchain(s: str) -> tuple[int, int, int, int, int]:
+    m = _TC.match(s.strip())
+    if not m:
+        raise ValueError(f"cannot parse Lean toolchain {s.strip()!r}")
+    maj, mi, pa, rc = m.groups()
+    return (int(maj), int(mi), int(pa), 0 if rc else 1, int(rc or 0))
+
+
+def below_floor(toolchain: str) -> bool:
+    return parse_toolchain(toolchain) < parse_toolchain(TOOLCHAIN_FLOOR)
+
 
 
 @dataclass(frozen=True)
