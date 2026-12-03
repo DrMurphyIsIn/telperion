@@ -85,10 +85,12 @@ def prove_goal(expression: str, symbols: str = "u", name: str = "Goal") -> str:
     """Single-goal backend socket: certify 0 <= <expression> (nonnegative
     symbols) and return a complete Lean theorem, which this tool emits for the
     kernel to check when you build it (it is NOT checked yet: do not report it
-    as verified or proved before it has been built) — or, on refusal, the triage (FALSE with an exact rational counterexample /
+    as verified or proved before it has been built) — or, on refusal, the
+    triage (FALSE with an exact rational counterexample /
     NOT_POLYA_IN_THIS_FORM with remedy hints / CERTIFIABLE). This is the
     primitive an LLM prover loop calls to discharge a certificate-shaped
-    subgoal: sound by construction, deterministic, no sampling. expression:
+    subgoal: deterministic, no sampling; its soundness is the kernel's, when
+    the emitted Lean is built. expression:
     sympy syntax; symbols: comma-separated, e.g. 'u,v'."""
     import sympy as sp
 
@@ -121,8 +123,9 @@ def audit_lean(lean_text: str) -> str:
 def discharge_goal(target: str, symbols: str = "u", aux_name: str = "telperion_aux") -> str:
     """Backend-bridge for an LLM prover loop: hand a certificate-shaped subgoal
     `0 <= target` to Telperion's deterministic backend and get back a
-    JSON contract with a spliceable auxiliary Lean lemma (sound, deterministic,
-    no sampling) — or an exact FALSE/NOT_POLYA/CERTIFIABLE triage. `over_all_reals`
+    JSON contract with a spliceable auxiliary Lean lemma (emitted Lean that the
+    kernel checks when you build it; deterministic, no sampling) — or an exact
+    FALSE/NOT_POLYA/CERTIFIABLE triage. `over_all_reals`
     tells the caller the lemma's binder shape (SOS `forall x:R` vs Polya with
     `0<=x` hypotheses) for application. The lemma is emitted Lean for the kernel
     to check when you build it: the response carries kernel_checked=false and

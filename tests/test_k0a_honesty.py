@@ -169,16 +169,14 @@ def test_T5_trust_is_stdlib_only():
 
 # ---------------------------------------------------------------- T-6 the docs-claim test (scoped)
 
-CLAIM = re.compile(r"kernel-check(?:ed|able)", re.IGNORECASE)
+# bb review b3d59845 N-1: "sound by construction" claims the same thing for a lemma nobody has built yet
+CLAIM = re.compile(r"kernel-check(?:ed|able)|sound by construction", re.IGNORECASE)
 SURFACES = ("README.md", "docs/METHODOLOGY.md", "src/telperion/__init__.py", "src/telperion/cli.py",
             "pyproject.toml", "src/telperion/prove.py", "src/telperion/tactic.py", "src/telperion/mcp_server.py")
 # (file, text the line must contain, reason with its evidence). Each entry must match exactly one line.
 ALLOWED = (
     ("README.md", "3. **Kernel-checked Lean 4.** Only a family that certified",
      "the build sentence: it goes on to say the kernel re-proves every theorem when you run `lake build` (sheet C-4)"),
-    ("README.md", "union by a kernel-checked `le_or_gt` chain",
-     "a dogfooded example whose Lean is built in a Lean project: examples/mobius_tangent_cell/lean/ (a lake project "
-     "with MobiusTangentCell.lean; tests/test_emit_mobius_tangent_cell.py: 'The kernel run is the dogfood lake build')"),
     ("src/telperion/cli.py", "0 = certificate emitted (not kernel-checked)",
      "a negation: cmd_prove's exit-code doc says the check did NOT happen (sheet C-4)"),
 )
@@ -191,7 +189,7 @@ def _occurrences():
                 yield rel, i, line
 
 
-def test_T6_kernel_check_words_only_in_allowed_contexts():
+def test_T6_claim_words_only_in_allowed_contexts():
     hits = list(_occurrences())
     stray = [(rel, i, line.strip()[:120]) for rel, i, line in hits
              if not any(rel == f and s in line for f, s, _ in ALLOWED)]

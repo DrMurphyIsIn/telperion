@@ -5,7 +5,7 @@ An LLM/RL prover (Goedel-Prover-V2, Seed-Prover, ...) runs a Lean-verifier loop.
 When its search hits a goal of the shape ``0 <= <expr>`` — a polynomial or
 rational inequality — it can hand that goal to Telperion instead of sampling a
 tactic proof: `discharge` returns a spliceable auxiliary lemma as emitted Lean, which the Lean kernel checks
-when you build it (sound by construction, deterministic, CPU-seconds), or an exact triage.
+when you build it (deterministic, CPU-seconds), or an exact triage.
 
 Contract (JSON-serializable both ways, so it crosses a process/tool boundary):
 
