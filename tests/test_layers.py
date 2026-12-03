@@ -15,6 +15,9 @@ saw it; no rule was looking for it):
   mcp_server);
 - L2: telperion.kernel imports nothing from L3 or above: prove, tactic, cli, mcp_server, missions, islands,
   closure_audit.
+K-1 K1-2 (sheet v0.3 Q-2) moves the audit's and the S3 probe's Lean sides down into checks/ (checks/audit.py,
+checks/vacuity_sections.py); closure_audit and vacuity_probes re-export them. vacuity_probes (the battery glue) and
+vacuity_battery sit beside closure_audit in L4-side analysis, so neither checks nor kernel may import them.
 A remaining violation is listed in ALLOWLIST with the item that removes it; the list may only shrink (its length is
 pinned), and a stale entry fails too."""
 from __future__ import annotations
@@ -85,9 +88,11 @@ def violations(root: Path = SRC) -> set[tuple[str, str]]:
 
 
 #: layer -> what it may not import (besides L0's rule above), at any depth, lazy imports included
-_ABOVE_L2 = ("prove", "tactic", "cli", "mcp_server", "missions", "islands", "closure_audit")
+_ABOVE_L2 = ("prove", "tactic", "cli", "mcp_server", "missions", "islands", "closure_audit", "vacuity_probes",
+             "vacuity_battery")
 _BANNED = {
-    "checks": ("missions", "islands", "closure_audit", "kernel", "prove", "tactic", "cli", "mcp_server"),
+    "checks": ("missions", "islands", "closure_audit", "kernel", "prove", "tactic", "cli", "mcp_server",
+               "vacuity_probes", "vacuity_battery"),
     "kernel": _ABOVE_L2,
 }
 
@@ -127,3 +132,15 @@ def test_a_lazy_upward_import_into_the_kernel_layer_is_caught(tmp_path):
     (pkg / "kernel" / "down.py").write_text("def g():\n    from ..checks import lean_run\n")
     assert violations(pkg) == {("telperion.checks.lazy", "telperion.kernel"),
                                ("telperion.kernel.up", "telperion.prove")}
+
+
+def test_the_vacuity_glue_stays_above_checks_and_kernel(tmp_path):
+    """K-1 K1-2: a lazy import of vacuity_probes / vacuity_battery from checks or kernel is caught."""
+    pkg = tmp_path / "telperion"
+    for d in (pkg, pkg / "checks", pkg / "kernel"):
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "__init__.py").write_text("")
+    (pkg / "kernel" / "k.py").write_text("def f():\n    from ..vacuity_probes import s3_row\n")
+    (pkg / "checks" / "c.py").write_text("def g():\n    import telperion.vacuity_battery\n")
+    assert violations(pkg) == {("telperion.kernel.k", "telperion.vacuity_probes"),
+                               ("telperion.checks.c", "telperion.vacuity_battery")}
