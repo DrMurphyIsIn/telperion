@@ -153,7 +153,7 @@ def test_a_longer_token_is_not_a_keyword(tok):
 
 # ---------------------------------------------------------------- set_option whitelist
 @pytest.mark.parametrize("opt,good", [
-    ("maxHeartbeats 400000", True), ("maxHeartbeats 0", True), ("maxRecDepth 8192", True),
+    ("maxHeartbeats 400000", True), ("maxHeartbeats 1", True), ("maxHeartbeats 0", False), ("maxRecDepth 8192", True),
     ("maxHeartbeats 400001", False), ("maxHeartbeats 999999999", False), ("maxRecDepth 8193", False),
     ("debug.skipKernelTC true", False), ("pp.all true", False), ("maxHeartbeats x", False),
     ("maxHeartbeats", False),

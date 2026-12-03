@@ -14,7 +14,7 @@ from telperion.trust.names import LEAN_KEYWORDS, check_name
 
 @pytest.mark.parametrize("name,parts", [
     ("goal", ("goal",)), ("Goal", ("Goal",)), ("TelperionK.goal", ("TelperionK", "goal")), ("a_1", ("a_1",)),
-    ("_x", ("_x",)), ("u", ("u",)), ("x2y", ("x2y",)), ("A.B.C", ("A", "B", "C")),
+    ("a_", ("a_",)), ("u", ("u",)), ("x2y", ("x2y",)), ("A.B.C", ("A", "B", "C")),
 ])
 def test_accepted(name, parts):
     assert check_name(name) == parts

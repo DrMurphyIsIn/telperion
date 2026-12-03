@@ -31,6 +31,9 @@ COMMAND_KEYWORDS: tuple[str, ...] = (
     "def", "abbrev", "instance", "structure", "inductive", "class", "open", "section", "variable", "universe",
     "mutual", "deriving", "export", "private", "protected", "noncomputable", "local", "scoped", "lemma", "example",
     "builtin_initialize", "add_decl_doc", "run_meta", "unseal", "irreducible_def",
+    # bb G-2
+    "alias", "notation3", "meta", "omit", "include", "binder_predicate", "unif_hint", "add_aesop_rules", "seal",
+    "recall", "proof_wanted", "suppress_compilation", "compile_inductive", "library_note",
 )
 #: every token beginning with one of these is a command keyword too
 COMMAND_PREFIXES: tuple[str, ...] = ("register_", "declare_")
@@ -39,11 +42,14 @@ K1A_TOKENS: tuple[str, ...] = (
     "native_decide", "run_tac", "by_elab", "unsafe", "partial", "opaque", "implemented_by", "extern", "csimp", "macro",
     "macro_rules", "elab", "elab_rules", "syntax", "declare_syntax_cat", "notation", "infix", "prefix", "postfix",
     "initialize", "run_cmd", "run_elab", "debug.skipKernelTC", "axiom", "sorry", "admit", "attribute",
+    # bb G-2: build-time code (decide +native, the compiler and reduction trust, simprocs), a file read, a web call
+    "native", "bv_decide", "ofReduceBool", "reduceBool", "reduceNat", "trustCompiler", "polyrith", "include_str",
+    "simproc", "simproc_decl", "dsimproc", "dsimproc_decl", "builtin_simproc",
 )
 #: m-3's exception (bb w-2): dotted library names a corpus text uses that the component match would refuse, each
 #: (name, the corpus text that needs it). Matched only as a whole token. Empty: the section 9 corpus needs none.
 CORPUS_LIBRARY_NAMES: tuple[tuple[str, str], ...] = ()
-#: the only options a module may set, each with its ceiling
+#: the only options a module may set, each with its ceiling; the value must be 1..ceiling (0 means no limit, G-3)
 SET_OPTION_LIMITS: dict[str, int] = {"maxHeartbeats": 400000, "maxRecDepth": 8192}
 
 _TOKEN = re.compile(r"[\w'!?.]+")
@@ -123,7 +129,7 @@ def _tokens(code: str, kind: str) -> None:
         raise ModuleRefused(f"{kind}: a `#` command ({code[m.start():m.start() + 12].split()[0]!r})")
     for m in _SET_OPTION.finditer(code):
         opt, val = m.group(1), m.group(2)
-        if opt not in SET_OPTION_LIMITS or not (val or "").isdigit() or int(val) > SET_OPTION_LIMITS[opt]:
+        if opt not in SET_OPTION_LIMITS or not (val or "").isdigit() or not 1 <= int(val) <= SET_OPTION_LIMITS[opt]:
             raise ModuleRefused(f"{kind}: set_option {opt} {val} is outside the whitelist {SET_OPTION_LIMITS}")
 
 

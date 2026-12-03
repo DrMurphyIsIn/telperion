@@ -8,10 +8,19 @@ nonnegative real, bound with an ANONYMOUS hypothesis (n-1), so a symbol named `h
     ∀ (u v : ℝ), 0 ≤ u → 0 ≤ v → (0:ℝ) ≤ <expr>        (zero symbols: (0:ℝ) ≤ <expr>, no binders; n-5)
 
 A negative power renders as `(1:ℝ) / ...`; Lean's `/` is total (x/0 = 0), so `division_total` is set and the
-pipeline says so (n-4). Anything outside the table is refused (RenderRefused, INPUT_REFUSED upstream)."""
+pipeline says so (n-4). Anything outside the table is refused (RenderRefused, INPUT_REFUSED upstream), and so is an
+exponent beyond MAX_EXPONENT or an integer (or a rational's numerator or denominator) of more than MAX_INT_DIGITS
+digits (bb p-1: refused at input, not left to the build).
+
+A symbol declared positive (is_nonnegative is then True) is accepted and bound with `0 ≤ u`: the statement is then
+over the closed domain, STRONGER than a positive domain asks, which is sound (bb p-2)."""
 from sympy.core import Add, Expr, Integer, Mul, Pow, Rational, Symbol
 
 from ..trust.names import check_name
+
+MAX_EXPONENT = 10000
+MAX_INT_DIGITS = 1000
+_INT_LIMIT = 10 ** MAX_INT_DIGITS
 
 
 class RenderRefused(ValueError):
@@ -51,9 +60,11 @@ def _symbol_names(symbols) -> tuple[str, ...]:
 
 def _render(e, declared: frozenset, neg: list) -> str:
     t = type(e)
-    if isinstance(e, Integer):                                  # One, Zero, NegativeOne are Integer subclasses
-        return f"({int(e)}:ℝ)"
-    if isinstance(e, Rational):
+    if isinstance(e, Rational):                                 # Integer (One, Zero, ...) is a Rational subclass
+        if abs(int(e.p)) >= _INT_LIMIT or int(e.q) >= _INT_LIMIT:
+            raise RenderRefused(f"an integer of more than {MAX_INT_DIGITS} digits")
+        if isinstance(e, Integer):
+            return f"({int(e)}:ℝ)"
         return f"(({int(e.p)}:ℝ) / ({int(e.q)}:ℝ))"
     if t is Symbol:
         if e not in declared:
@@ -68,6 +79,8 @@ def _render(e, declared: frozenset, neg: list) -> str:
         if not isinstance(x, Integer):
             raise RenderRefused(f"exponent {x} is not an integer")
         n = int(x)
+        if abs(n) > MAX_EXPONENT:
+            raise RenderRefused(f"exponent {n} is beyond {MAX_EXPONENT}")
         if n >= 0:
             return f"({_render(b, declared, neg)} ^ ({n}:ℕ))"
         neg.append(True)
