@@ -16,7 +16,7 @@ Per theorem, the first matching row (Q-10, S-4):
 | # | condition | verdict | passing |
 |---|---|---|---|
 | 1 | the replay could not be set up (env, manifest, pinned toolchain) | ERROR(INFRA) | no |
-| 2 | the composite is PROTOCOL, or the theorem's probe section RAISED or held a foreign line | ERROR | no |
+| 2 | the composite is PROTOCOL, or the AUDIT or FP section (they cover every theorem) or the theorem's probe section RAISED or held a foreign line | ERROR | no |
 | 3 | the replay FAILED (a refusal) | REFUSED(<its text>) | no |
 | 3b | the replay ended in any other ERROR | ERROR | no |
 | 4 | missing from the audit's targets (or kind "missing"), or the audit verdict is not PASS | AUDIT_FAIL | no |
@@ -27,9 +27,10 @@ Per theorem, the first matching row (Q-10, S-4):
 | 9 | probe UNEXAMINED | UNEXAMINED | no |
 | 10 | probe PROBE_ONLY | PROBE_ONLY | no |
 | 11 | a WITNESSED separate run whose olean_sha256, olean_closure or trusted_env_sha256 differs from the composite's | ERROR(binding) | no |
-| 12 | probe WITNESSED from a separate run bound to the composite | WITNESSED | yes |
+| 12 | probe WITNESSED from a separate run bound to the composite: all three digests PRESENT (not None, closure not empty) on both sides and equal | WITNESSED | yes |
 | 13 | anything not matched above | ERROR | no |
-`passing` is data for K-5 (the same terms as missions.provenance.checks_problem for a WITNESSED probe)."""
+`passing` is data for K-5 (the same terms as missions.provenance.checks_problem for a WITNESSED probe).
+An empty theorem list, or a theorem named twice, is refused with ValueError before any replay runs (bb P-4)."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -70,8 +71,10 @@ class CheckVerdict:
 
 
 def _same_binding(a, b) -> bool:
-    return (a.olean_sha256, a.olean_closure, a.trusted_env_sha256) == (b.olean_sha256, b.olean_closure,
-                                                                       b.trusted_env_sha256)
+    """All three digests present on both sides (bb P-2) and equal."""
+    present = all(x.olean_sha256 and x.olean_closure and x.trusted_env_sha256 for x in (a, b))
+    return present and (a.olean_sha256, a.olean_closure, a.trusted_env_sha256) == \
+        (b.olean_sha256, b.olean_closure, b.trusted_env_sha256)
 
 
 class KernelPipeline:
@@ -81,6 +84,11 @@ class KernelPipeline:
                     timeout: int = 3600, memory_mb: int | None = DEFAULT_MEMORY_MB, allow_sorry: bool = True,
                     witnesses: dict[str, str] | None = None) -> CheckVerdict:
         """See the module docstring."""
+        if not theorems:
+            raise ValueError("check_built needs at least one theorem")
+        repeated = sorted({t for t in theorems if list(theorems).count(t) > 1})
+        if repeated:
+            raise ValueError(f"check_built: repeated theorem(s) {repeated}")
         witnesses = dict(witnesses or {})
         plain = [t for t in theorems if t not in witnesses]
         sections = [AuditSection(AuditSpec(imports=(module,), targets=tuple(theorems))),
@@ -111,18 +119,21 @@ class KernelPipeline:
                             r.trusted_env_sha256, audit, fps, probes)
 
 
-def _probe_error(sections, plain, t, r) -> str | None:
-    """Why the theorem's composite probe section is ERROR (RAISED or a foreign line), or None."""
-    if t not in plain or r.status != "OK":
+def _section_error(sections, plain, t, r) -> str | None:
+    """Why a section covering theorem `t` is ERROR (RAISED or a foreign line), or None: the AUDIT and FP sections
+    (they cover every theorem, bb P-1) and, for a witness-free theorem, its PROBE section."""
+    if r.status != "OK":
         return None
     slices, why = split_sections(r.output, r.tag, plan_of(sections), sections)
     if slices is None:
         return None
-    sl = slices[2 + plain.index(t)]
-    if sl.raised is not None:
-        return f"probe section RAISED: {sl.raised}"
-    if sl.foreign is not None:
-        return f"probe section holds a foreign protocol line: {sl.foreign}"
+    covering = [(0, "AUDIT"), (1, "FP")] + ([(2 + plain.index(t), "PROBE")] if t in plain else [])
+    for i, name in covering:
+        sl = slices[i]
+        if sl.raised is not None:
+            return f"{name} section RAISED: {sl.raised}"
+        if sl.foreign is not None:
+            return f"{name} section holds a foreign protocol line: {sl.foreign}"
     return None
 
 
@@ -134,7 +145,7 @@ def _verdict(t: str, r, protocol, audit, fps, probe, witnessed, sections, plain)
         return v("ERROR(INFRA)", r.detail)
     if protocol is not None:                                                                 # 2
         return v("ERROR", f"composite PROTOCOL: {protocol}")
-    pe = _probe_error(sections, plain, t, r)
+    pe = _section_error(sections, plain, t, r)
     if pe is not None:
         return v("ERROR", pe)
     if r.status == "FAILED":                                                                 # 3

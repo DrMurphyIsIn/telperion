@@ -126,6 +126,8 @@ def split_sections(output: str, tag: str, plan: Sequence[tuple[str, int]], secti
             cur[2].append(body)
             continue
         key, idx, what, msg = m.group(1), m.group(2), m.group(3), m.group(4)
+        if what in ("BEGIN", "END") and msg is not None:            # bb P-3: only RAISED carries a message
+            return None, f"malformed marker {body[:120]!r}"
         if key not in KEYS or not idx.isdigit():
             return None, f"unknown key or index in {body[:120]!r}"
         i = int(idx)
