@@ -464,10 +464,17 @@ class ChecksRecord:
     #: Task 7). False: the audit imported the submission (`--legacy-import`, or a record from before step 5), which
     #: `provenance.checks_problem` refuses. Written only when true.
     closure_isolated: bool = False
+    #: K-0b C7: "BELOW_FLOOR(excepted: <project>)" when the three checks ran on a trusted env below the toolchain
+    #: floor under that exceptions-file entry (their JSONs' `toolchain_status`, which must agree); "" otherwise.
+    #: Written only when set.
+    toolchain_status: str = ""
 
     def __post_init__(self):
         if not str(self.date).strip():
             raise SchemaError("checks.date must be non-empty")
+        if self.toolchain_status and not re.fullmatch(r"BELOW_FLOOR\(excepted: [^()\s]+\)", self.toolchain_status):
+            raise SchemaError(f"checks.toolchain_status must be empty or BELOW_FLOOR(excepted: <project>), "
+                              f"not {self.toolchain_status!r}")
         if not isinstance(self.closure_isolated, bool):
             raise SchemaError(f"checks.closure_isolated must be true or false, not {self.closure_isolated!r}")
         for f in ("artifact_sha256", "olean_sha256", "statement_fingerprint"):
@@ -789,6 +796,8 @@ def _node_to_doc(node: Node) -> dict:
             doc["checks"]["axioms"] = list(k.axioms)
         if k.closure_isolated:
             doc["checks"]["closure_isolated"] = True
+        if k.toolchain_status:
+            doc["checks"]["toolchain_status"] = k.toolchain_status
     return doc
 
 
@@ -880,7 +889,8 @@ def _doc_to_node(doc: dict, path: Path) -> Node:
                 statement_fingerprint=k["statement_fingerprint"],
                 theorem=k.get("theorem", ""), note=k.get("note", ""),
                 axioms=tuple(k["axioms"]) if isinstance(k.get("axioms"), list) else k.get("axioms"),
-                closure_isolated=k.get("closure_isolated", False))
+                closure_isolated=k.get("closure_isolated", False),
+                toolchain_status=k.get("toolchain_status", ""))
         compose = None
         if "compose" in doc:
             c = doc["compose"]

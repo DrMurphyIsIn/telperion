@@ -1116,7 +1116,31 @@ def _common_json_problems(what: str, doc: dict, isl: Island) -> list[str]:
         probs.append(f"{what} says its --file was newer than the module's build (stale)")
     if not isinstance(doc.get("olean_sha256"), str) or not _HEX64.fullmatch(doc["olean_sha256"]):
         probs.append(f"{what} carries no olean_sha256 (the replayed closure it ran on)")
-    return probs
+    return probs + _excepted_problems(what, doc, isl)
+
+
+def _excepted_problems(what: str, doc: dict, isl: Island) -> list[str]:
+    """K-0b C7: a check run on a below-floor env carries `toolchain_status` BELOW_FLOOR(excepted: <project>); for an
+    island's own replay that project must be the island itself."""
+    from .trust.policy import excepted_label
+    mark = doc.get("toolchain_status")
+    want = excepted_label(f"{ISLANDS_DIR}/{isl.name}")
+    if mark is None or mark == want:
+        return []
+    return [f"{what} ran under {_short(mark)}, not this island's exception ({want})"]
+
+
+def _island_flag(name: str, toolchain: str) -> list[str]:
+    """`--island NAME` for the checks of an island whose toolchain is below the floor (its exceptions-file entry
+    must then let the trusted env in, K-0b C7); nothing for an island at or above the floor."""
+    from .trust.policy import below_floor
+    return ["--island", name] if below_floor(toolchain) else []
+
+
+def _toolchain_status(docs) -> Optional[str]:
+    """The one BELOW_FLOOR label the checks' JSONs carry, or None (K-0b C7; `_excepted_problems` checked them)."""
+    marks = {d.get("toolchain_status") for d in docs if isinstance(d, dict)} - {None}
+    return next(iter(marks)) if len(marks) == 1 else None
 
 
 def _probe_problems(doc, isl: Island) -> tuple[Optional[str], list[str]]:
@@ -2067,7 +2091,7 @@ def _archive_evidence(d: Path, log_bytes: bytes, log_xz: bytes, probes: Sequence
 def _conclude(root: Path, isl: Island, problems: Sequence[str], checks: dict, *, how: str, date: str, tag: str,
               nanoda_rev: str, log_bytes: bytes, probes: Sequence[tuple[str, bytes]], fp_raw: Optional[bytes],
               commands: Sequence[tuple[str, RunResult]] = (), raw_log: Optional[bytes] = None,
-              scratch_hits: int = 0) -> ReplayResult:
+              scratch_hits: int = 0, toolchain_status: Optional[str] = None) -> ReplayResult:
     """Write the outcome, shared by both replay commands. *log_bytes* is the log as judged and archived (normalized,
     when a scratch prefix was given; *raw_log* is then the log as received). PASS: archive the evidence, then write
     [replay] (in that order, so a crash between leaves an old [replay] whose evidence no longer matches:
@@ -2110,6 +2134,9 @@ def _conclude(root: Path, isl: Island, problems: Sequence[str], checks: dict, *,
     for thm in isl.theorems:
         if thm in checks:
             lines.append(f"- `{thm}`: probe {checks[thm].probe}, fingerprint {checks[thm].fingerprint}")
+    if toolchain_status:
+        lines.append(f"- toolchain {toolchain_status}: the probe and fingerprint ran on a trusted env below the "
+                     "floor, let in by the island's entry in the reviewed exceptions file")
     if commands:
         lines += ["", "Commands (in the clone; wall time, and the largest child RSS so far):"]
         lines += [f"- `{cmd}`: exit {r.rc}, wall {r.wall_s:.1f} s, peak {r.peak_kb} kB" for cmd, r in commands]
@@ -2229,7 +2256,8 @@ def record_replay(root: Path, name: str, *, log, probe_jsons: Sequence = (), fin
     return _conclude(root, isl, v.problems, v.checks, how="island record-replay", date=date, tag=comparator_tag,
                      nanoda_rev=pinned, log_bytes=log_bytes, fp_raw=None if fp is None else fp[0],
                      probes=[(doc.get("theorem"), raw) for raw, doc in probes if isinstance(doc, dict)],
-                     raw_log=raw_log if scratch_prefix is not None else None, scratch_hits=hits)
+                     raw_log=raw_log if scratch_prefix is not None else None, scratch_hits=hits,
+                     toolchain_status=_toolchain_status([*(doc for _, doc in probes), None if fp is None else fp[1]]))
 
 
 def _md5_file(path: Path) -> str:
@@ -2442,7 +2470,8 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
         extra = [x for d in _package_olean_dirs(src) for x in ("--olean-dir", str(d))]
         for thm in isl.theorems:
             r = step([*lock, *py, "probe-negation", "--project", str(src), "--module", isl.challenge_module,
-                      "--theorem", thm, "--file", str(src / rel), *extra, "--json"], lock_env, check_timeout)
+                      "--theorem", thm, "--file", str(src / rel), *extra, *_island_flag(isl.name, isl.toolchain),
+                      "--json"], lock_env, check_timeout)
             doc, raw = _json_output(r.output)
             if doc is None:
                 run_probs.append(f"probe-negation of {thm!r} printed no JSON object (exit {r.rc})")
@@ -2451,7 +2480,8 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
                 probes.append((doc.get("theorem"), raw))
         targets = [x for t in isl.theorems for x in ("--target", t)]
         r = step([*lock, *py, "fingerprint", "--project", str(src), "--import", isl.challenge_module, *targets,
-                  "--file", str(src / rel), *extra, "--json"], lock_env, check_timeout)
+                  "--file", str(src / rel), *extra, *_island_flag(isl.name, isl.toolchain), "--json"], lock_env,
+                 check_timeout)
         fp_doc, fp_raw = _json_output(r.output)
         if fp_doc is None:
             run_probs.append(f"fingerprint printed no JSON object (exit {r.rc})")
@@ -2462,4 +2492,5 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
                         nanoda_rev=pinned, comparator_tag=tag, config_sha256=_config_sha256(root, name))
     problems = run_probs + list(v.problems)
     return _conclude(root, isl, problems, v.checks, how="island replay", date=date, tag=tag, nanoda_rev=pinned,
-                     log_bytes=log_bytes, probes=probes, fp_raw=fp_raw, commands=commands)
+                     log_bytes=log_bytes, probes=probes, fp_raw=fp_raw, commands=commands,
+                     toolchain_status=_toolchain_status([*probe_docs, fp_doc]))

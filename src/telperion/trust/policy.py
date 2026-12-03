@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import tomllib
 from dataclasses import dataclass
 from typing import Iterable
 
@@ -47,6 +48,33 @@ def parse_toolchain(s: str) -> tuple[int, int, int, int, int]:
 
 def below_floor(toolchain: str) -> bool:
     return parse_toolchain(toolchain) < parse_toolchain(TOOLCHAIN_FLOOR)
+
+
+# The exceptions file's parser, moved VERBATIM from missions/kernel_policy_scan (K-0b C7), so that pinned_env (L1)
+# reads the same entries the kernel-policy scan checks.
+def parse_exceptions_text(text: str, source: str) -> dict[str, dict]:
+    """Shared by load_exceptions and shrink_problems: parse exceptions TOML *text*
+    (not yet read from a path — a base-ref blob has no path of its own), reporting
+    problems against *source* (a path, or a ref-qualified label for a base blob)."""
+    try:
+        doc = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        raise ValueError(f"exceptions file {source}: not valid TOML: {e}") from e
+    result: dict[str, dict] = {}
+    for i, e in enumerate(doc.get("exception", [])):
+        for key in ("project", "toolchain", "reason"):
+            if key not in e:
+                raise ValueError(f"exceptions file {source}: entry {i} is missing '{key}'")
+        name = e["project"]
+        if name in result:
+            raise ValueError(f"exceptions file {source}: duplicate project '{name}'")
+        result[name] = {"toolchain": e["toolchain"], "reason": e["reason"]}
+    return result
+
+
+def excepted_label(project: str) -> str:
+    """What every result made on a below-floor env under `project`'s exception carries (K-0b C7, bb condition 2)."""
+    return f"BELOW_FLOOR(excepted: {project})"
 
 
 

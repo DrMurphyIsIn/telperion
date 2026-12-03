@@ -1,0 +1,8 @@
+# K-0b C7 (bb condition 4): the rc2 test envs' exception, a TEST FIXTURE passed to pinned_env through
+# ExceptedFor(..., exceptions_path=<this file>). It is not the reviewed kernel_policy_exceptions.toml, which
+# names no test env.
+
+[[exception]]
+project = "tests/rc2-env"
+toolchain = "leanprover/lean4:v4.34.0-rc2"
+reason = "tests/test_rc2_compile.py: the replay, probe, fingerprint and closure-audit callbacks on an rc2 env"

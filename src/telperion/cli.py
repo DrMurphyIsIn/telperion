@@ -2356,6 +2356,15 @@ def cmd_mission_checks_record(args) -> int:
         return refuse(f"the closure audit's axioms for {target!r} ({c_ax!r}) are not among the "
                       f"replay's {sorted(p_ax)}")
 
+    # K-0b C7: a result made on a below-floor env under an exception says so; all three must say the same, and the
+    # record carries it.
+    marks = {name: doc.get("toolchain_status") for name, doc in (("probe", probe), ("fingerprint", fp),
+                                                                 ("closure", closure))}
+    if len(set(marks.values())) != 1:
+        return refuse(f"the JSONs' toolchain_status values differ ({marks}); run all three checks on one trusted "
+                      "env with the same --island")
+    toolchain_status = marks["probe"] or ""
+
     closure_verdict = "PASS" if closure["verdict"] == "PASS" and closure["ok"] is True else "FAIL"
     try:
         rec = ChecksRecord(
@@ -2363,7 +2372,7 @@ def cmd_mission_checks_record(args) -> int:
             olean_sha256=str(p_olean).lower(), probe_verdict=verdict,
             closure_verdict=closure_verdict,
             statement_fingerprint=str(fps[target]).lower(), theorem=target, note=note,
-            axioms=tuple(sorted(p_ax)), closure_isolated=c_isolated)
+            axioms=tuple(sorted(p_ax)), closure_isolated=c_isolated, toolchain_status=toolchain_status)
     except SchemaError as exc:
         return refuse(str(exc))
     new = _dc.replace(node, checks=rec, updated=rec.date)
@@ -2374,7 +2383,7 @@ def cmd_mission_checks_record(args) -> int:
         return 1
     print(f"CHECKS PASS {slug}: probe {rec.probe_verdict}, closure {rec.closure_verdict}, "
           f"fingerprint {rec.statement_fingerprint[:12]}... artifact {rec.artifact_sha256[:12]}... "
-          f"olean {rec.olean_sha256[:12]}...")
+          f"olean {rec.olean_sha256[:12]}..." + (f" [{rec.toolchain_status}]" if rec.toolchain_status else ""))
     return 0
 
 
@@ -3296,9 +3305,29 @@ def cmd_island_record_replay(args) -> int:
         return 1
 
 
+def _add_island_arg(p) -> None:
+    """K-0b C7: `--island NAME` SELECTS the reviewed exceptions file's entry islands/NAME (it never creates one), so
+    that a trusted env below the toolchain floor is accepted when that entry names its toolchain exactly; the result
+    is marked BELOW_FLOOR(excepted: islands/NAME). No default, no environment variable, no other file."""
+    p.add_argument("--island", default=None, metavar="NAME",
+                   help="for a trusted env BELOW the toolchain floor: the island whose entry in the reviewed "
+                        "exceptions file (kernel_policy_exceptions.toml) lets it in; the result is marked "
+                        "BELOW_FLOOR(excepted: islands/NAME). An unknown name, or an entry naming another "
+                        "toolchain, is refused")
+
+
+def _island_kwargs(args) -> dict:
+    """allow_excepted / excepted_for for `pinned_env`, set only when --island was given (K-0b C7)."""
+    if getattr(args, "island", None) is None:
+        return {}
+    from .checks.lean_replay import ExceptedFor
+    return {"allow_excepted": True, "excepted_for": ExceptedFor(f"islands/{args.island}")}
+
+
 def _trust_kwargs(args) -> dict:
-    """The --trusted-env / --trusted-manifest / --olean-dir options that were given, as keyword arguments."""
-    kw = {}
+    """The --trusted-env / --trusted-manifest / --olean-dir options that were given, as keyword arguments (and
+    --island's selector, `_island_kwargs`)."""
+    kw = dict(_island_kwargs(args))
     if getattr(args, "trusted_env", None):
         kw["trusted_env"] = Path(args.trusted_env)
     if getattr(args, "trusted_manifest", None):
@@ -3357,6 +3386,7 @@ def cmd_probe_negation(args) -> int:
 
     from .checks import negation_probe as np_
     from .checks.negation_probe import ProbeResult, ProbeSpec, TACTIC_IMPORTS
+    from .trust.policy import excepted_label
 
     theorem = args.theorem
     stale = _staleness(args, args.module)
@@ -3380,7 +3410,8 @@ def cmd_probe_negation(args) -> int:
         out.update(module=args.module, theorem=theorem, source_sha256=_source_sha256(args.file), **stale)
         print(_json.dumps(out))
     else:
-        print(f"probe-negation {args.theorem}: {res.verdict} -- {res.detail}")
+        mark = f" [{excepted_label(res.excepted)}]" if getattr(res, "excepted", None) is not None else ""
+        print(f"probe-negation {args.theorem}: {res.verdict}{mark} -- {res.detail}")
     return {"PROBE_ONLY": 0, "WITNESSED": 0, "VACUOUS": 1, "REFUTED": 1}.get(res.verdict, 2)
 
 
@@ -3400,6 +3431,7 @@ def cmd_fingerprint(args) -> int:
     import shlex
 
     from .checks import fingerprint
+    from .trust.policy import excepted_label
 
     stale = _staleness(args, args.imports[0] if len(args.imports) == 1 else None)
     try:
@@ -3424,10 +3456,14 @@ def cmd_fingerprint(args) -> int:
                            "theorem": args.targets[0] if len(args.targets) == 1 else None,
                            "source_sha256": _source_sha256(args.file),
                            "axioms": getattr(fps, "axioms", None), "mode": args.mode,
-                           "trusted_env_sha256": getattr(fps, "trusted_env_sha256", None), **stale}))
+                           "trusted_env_sha256": getattr(fps, "trusted_env_sha256", None), **stale,
+                           **({"toolchain_status": excepted_label(fps.excepted)}
+                              if getattr(fps, "excepted", None) is not None else {})}))
         return 0
     for t in args.targets:
         print(f"{t} {fps[t]}")
+    if getattr(fps, "excepted", None) is not None:
+        print(excepted_label(fps.excepted))
     return 0
 
 
@@ -3435,16 +3471,19 @@ def cmd_trusted_manifest(args) -> int:
     """`trusted-manifest build`: write the sha256 manifest of the pinned env's trusted files (checks/lean_replay.py)
     to --out (default: outside the env, see lean_replay.default_manifest_path). `verify`: check it. Exit 0 or 2."""
     from .checks import lean_replay
+    from .trust.policy import excepted_label
 
     try:
+        kw = _island_kwargs(args)
+        pinned = lean_replay.pinned_env(args.env, **kw)
+        mark = f" [{excepted_label(pinned.excepted)}]" if pinned.excepted is not None else ""
         if args.trusted_manifest_cmd == "build":
-            path = lean_replay.build_trusted_manifest(args.env, args.out, force=args.force)
-            print(f"trusted manifest written: {path}")
+            path = lean_replay.build_trusted_manifest(args.env, args.out, force=args.force, **kw)
+            print(f"trusted manifest written: {path}{mark}")
         else:
-            pinned = lean_replay.pinned_env(args.env)
             path = Path(args.out) if args.out else lean_replay.default_manifest_path(pinned.root)
             lean_replay.verify_trusted_manifest(pinned, path)
-            print(f"trusted manifest OK: {path}")
+            print(f"trusted manifest OK: {path}{mark}")
     except (OSError, ValueError) as exc:
         print(f"trusted-manifest: {exc}")
         return 2
@@ -3727,6 +3766,7 @@ def main(argv=None) -> int:
                    help="write the rendered Lean (the replay callback; the import script with --legacy-import) "
                         "and exit without running it")
     p.add_argument("--json", default=None, help="write the AuditResult as JSON here")
+    _add_island_arg(p)
     p.set_defaults(fn=cmd_audit_closure)
 
     def _manifest_common(q):
@@ -4263,6 +4303,7 @@ def main(argv=None) -> int:
     p.add_argument("--json", action="store_true",
                    help='print {"verdict": ..., "detail": ..., "module": ..., "theorem": ..., "source_sha256": ..., '
                         '"olean_sha256": ..., "olean_closure": ...} only')
+    _add_island_arg(p)
     p.set_defaults(fn=cmd_probe_negation)
 
     p = sub.add_parser("fingerprint",
@@ -4302,6 +4343,7 @@ def main(argv=None) -> int:
     p.add_argument("--json", action="store_true",
                    help='print {"fingerprints": {...}, "olean_sha256": ..., "olean_closure": [...], "module": ..., '
                         '"theorem": ..., "source_sha256": ...} (or {"error": ...}) only')
+    _add_island_arg(p)
     p.set_defaults(fn=cmd_fingerprint)
 
     p = sub.add_parser("trusted-manifest",
@@ -4315,6 +4357,7 @@ def main(argv=None) -> int:
                        help="the manifest path (default: ~/telperion-tools/trusted-manifests/<hash>.json)")
         if name == "build":
             q.add_argument("--force", action="store_true", help="overwrite an existing manifest")
+        _add_island_arg(q)
         q.set_defaults(fn=cmd_trusted_manifest)
 
     args = ap.parse_args(argv)

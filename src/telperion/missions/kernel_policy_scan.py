@@ -5,10 +5,10 @@ which keeps thin aliases for one release; the floor and the toolchain parser are
 from __future__ import annotations
 
 import subprocess
-import tomllib
 from pathlib import Path
 
 from ..trust.policy import TOOLCHAIN_FLOOR as FLOOR, below_floor, parse_toolchain
+from ..trust.policy import parse_exceptions_text as _parse_exceptions_text   # moved VERBATIM (K-0b C7)
 
 
 def _tracked_paths(root: Path) -> list[str]:
@@ -78,26 +78,6 @@ def _projects(root: Path) -> tuple[dict[str, str], set[str], list[str]]:
 def find_projects(root: Path) -> list[tuple[str, str]]:
     projects, _known, _problems = _projects(root)
     return list(projects.items())
-
-
-def _parse_exceptions_text(text: str, source: str) -> dict[str, dict]:
-    """Shared by load_exceptions and shrink_problems: parse exceptions TOML *text*
-    (not yet read from a path — a base-ref blob has no path of its own), reporting
-    problems against *source* (a path, or a ref-qualified label for a base blob)."""
-    try:
-        doc = tomllib.loads(text)
-    except tomllib.TOMLDecodeError as e:
-        raise ValueError(f"exceptions file {source}: not valid TOML: {e}") from e
-    result: dict[str, dict] = {}
-    for i, e in enumerate(doc.get("exception", [])):
-        for key in ("project", "toolchain", "reason"):
-            if key not in e:
-                raise ValueError(f"exceptions file {source}: entry {i} is missing '{key}'")
-        name = e["project"]
-        if name in result:
-            raise ValueError(f"exceptions file {source}: duplicate project '{name}'")
-        result[name] = {"toolchain": e["toolchain"], "reason": e["reason"]}
-    return result
 
 
 def load_exceptions(path: Path) -> dict[str, dict]:

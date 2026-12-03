@@ -122,7 +122,7 @@ from typing import Iterable, Sequence
 from .comparator import CLEAN_AXIOMS
 
 #: Root modules that count as "library": their constants are tallied, not listed.
-from .trust.policy import LIBRARY_ROOTS as DEFAULT_LIBRARY_ROOTS  # noqa: E402  (O1: one TrustPolicy)
+from .trust.policy import LIBRARY_ROOTS as DEFAULT_LIBRARY_ROOTS, excepted_label  # noqa: E402  (O1: one TrustPolicy)
 from .checks.lean_text import _IDENT_COMPONENT, lean_name_literal, lean_string_literal  # noqa: E402,F401  (O3-a: re-exported)
 
 #: Constants that must never be in a real closure.
@@ -737,6 +737,8 @@ class AuditResult:
     #: same binding the probe and the fingerprint report (None / [] when nothing was replayed, and on the legacy path).
     olean_sha256: str | None = None
     olean_closure: list = field(default_factory=list)
+    #: Run on a below-floor env under this exceptions-file project (K-0b C7), else None.
+    excepted: str | None = None
 
     @property
     def ok(self) -> bool:
@@ -745,6 +747,9 @@ class AuditResult:
     def to_dict(self) -> dict:
         d = asdict(self)
         d["ok"] = self.ok
+        excepted = d.pop("excepted")
+        if excepted is not None:
+            d["toolchain_status"] = excepted_label(excepted)
         return d
 
     def to_json(self, **kw) -> str:
@@ -753,7 +758,8 @@ class AuditResult:
     def render(self) -> str:
         """A short human summary (the JSON is the record)."""
         lines = [f"closure audit: {self.verdict or 'NO VERDICT'}"
-                 f" (lean {self.lean_version or '?'}, recursors={'on' if self.include_recursors else 'off'})"]
+                 + (f" [{excepted_label(self.excepted)}]" if self.excepted is not None else "")
+                 + f" (lean {self.lean_version or '?'}, recursors={'on' if self.include_recursors else 'off'})"]
         if self.isolated:
             lines.append(f"  isolation: kernel replay, olean_sha256 {(self.olean_sha256 or 'none')[:16]}")
         else:
@@ -1012,6 +1018,8 @@ def run_closure_audit_replayed(
     untrusted_paths=(),
     elan_home=None,
     heartbeats: int = 200000,
+    allow_excepted: bool = False,
+    excepted_for=None,
 ) -> AuditResult:
     """Run the audit as a kernel-replay callback (checks/lean_replay.py): the submission is never imported.
 
@@ -1028,7 +1036,8 @@ def run_closure_audit_replayed(
 
     nonce = secrets.token_hex(16)
     try:
-        pinned = lean_replay.pinned_env(trusted_env, elan_home)
+        pinned = lean_replay.pinned_env(trusted_env, elan_home, allow_excepted=allow_excepted,
+                                        excepted_for=excepted_for)
         # a project that IS the pinned env adds no submission dir: its own build dir is a trusted prefix
         proj = None if project is None or os.path.realpath(project) == pinned.root else project
         untrusted = lean_replay.submission_paths(proj, untrusted_paths)
@@ -1048,5 +1057,7 @@ def run_closure_audit_replayed(
     r = lean_replay.run_replay(replayed, callback, project=None, untrusted_paths=untrusted, trusted_imports=trusted,
                                trusted_env=pinned.root, manifest=manifest, elan_home=elan_home, wrapper=wrapper,
                                timeout=timeout, heartbeats=heartbeats, allow_sorry=True, callback_takes_closure=True,
-                               **kw)
-    return replayed_audit_result(r, nonce)
+                               allow_excepted=allow_excepted, excepted_for=excepted_for, **kw)
+    res = replayed_audit_result(r, nonce)
+    res.excepted = pinned.excepted
+    return res

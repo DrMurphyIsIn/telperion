@@ -110,7 +110,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..trust.policy import LIBRARY_ROOTS as DEFAULT_LIBRARY_ROOTS
+from ..trust.policy import LIBRARY_ROOTS as DEFAULT_LIBRARY_ROOTS, excepted_label
 from .lean_text import lean_name_literal
 from ..comparator import CLEAN_AXIOMS
 from . import lean_replay
@@ -143,6 +143,7 @@ class ProbeResult:
     olean_sha256: str | None = None   # lean_replay.closure_digest of the whole replayed untrusted closure
     olean_closure: list | None = None  # its sorted [module, part, sha256] list
     axioms: list | None = None         # the replay's collectAxioms over the target module's constants
+    excepted: str | None = None        # run on a below-floor env under this project's exception (K-0b C7)
 
     def to_json(self) -> dict:
         out = {"verdict": self.verdict, "detail": self.detail}
@@ -150,6 +151,8 @@ class ProbeResult:
             out["olean_sha256"] = self.olean_sha256
             out["olean_closure"] = self.olean_closure
             out["axioms"] = self.axioms
+        if self.excepted is not None:
+            out["toolchain_status"] = excepted_label(self.excepted)
         return out
 
 
@@ -672,7 +675,8 @@ def classify_replay(r: ReplayResult, spec: ProbeSpec) -> ProbeResult:
 
 def run_probe(spec: ProbeSpec, project: Path | None = None, wrapper: list[str] | None = None, timeout: int = 1800, *,
               untrusted_paths=(), trusted_env=None, manifest=None, elan_home=None,
-              memory_mb: int | None = lean_replay.DEFAULT_MEMORY_MB) -> ProbeResult:
+              memory_mb: int | None = lean_replay.DEFAULT_MEMORY_MB, allow_excepted: bool = False,
+              excepted_for: lean_replay.ExceptedFor | None = None) -> ProbeResult:
     """Replay `spec.module` (built in `project`'s ``.lake/build/lib/lean`` or in one of `untrusted_paths`) into the
     pinned `trusted_env` (default ``$TELPERION_LEAN_ENV``, checked against its trusted `manifest`) and run the probes
     as a callback; see the module docstring."""
@@ -683,8 +687,10 @@ def run_probe(spec: ProbeSpec, project: Path | None = None, wrapper: list[str] |
     r = lean_replay.run_replay(spec.module, callback, project=project, untrusted_paths=untrusted_paths,
                                trusted_imports=spec.imports, trusted_env=trusted_env, manifest=manifest,
                                elan_home=elan_home, wrapper=wrapper, timeout=timeout, allow_sorry=True,
-                               memory_mb=memory_mb)
-    return classify_replay(r, spec)
+                               memory_mb=memory_mb, allow_excepted=allow_excepted, excepted_for=excepted_for)
+    res = classify_replay(r, spec)
+    res.excepted = r.excepted
+    return res
 
 
 def qualify(module_text: str, theorem: str) -> str:

@@ -98,6 +98,8 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .. import paths
+from ..trust.policy import TOOLCHAIN_FLOOR, below_floor, parse_exceptions_text
 from .lean_text import lean_name_literal
 from .lean_run import run_lean
 
@@ -124,6 +126,7 @@ class ReplayResult:
     olean_sha256: str | None = None    # OK only: closure_digest of the replayed untrusted closure
     olean_closure: list[list[str]] = field(default_factory=list)  # OK only: its [module, part, sha256] list
     trusted_env_sha256: str | None = None  # OK only: `trusted_env_digest` of the verified trusted manifest
+    excepted: str | None = None        # the exceptions-file project whose entry let a below-floor env in (K-0b C7)
 
 
 @dataclass(frozen=True)
@@ -134,6 +137,7 @@ class PinnedEnv:
     lean: str                          # the absolute lean binary
     libdir: str                        # its lib/lean (Init, Std, Lean, Lake; lean adds it to every search path)
     entries: tuple[str, ...]           # the trusted LEAN_PATH: package build dirs, then the env's own build dir
+    excepted: str | None = None        # below the floor, let in by this project's exceptions-file entry (K-0b C7)
 
     @property
     def prefixes(self) -> tuple[str, ...]:
@@ -180,9 +184,48 @@ def _elan_home(elan_home) -> Path:
     return Path(elan_home or os.environ.get("ELAN_HOME") or os.path.expanduser("~/.elan"))
 
 
-def pinned_env(trusted_env=None, elan_home=None) -> PinnedEnv:
+#: The reviewed exceptions file (spec 5.1), at its fixed path: the only source of a below-floor exception.
+EXCEPTIONS_FILE = paths.project_root() / "kernel_policy_exceptions.toml"
+
+
+@dataclass(frozen=True)
+class ExceptedFor:
+    """Selects an existing entry of the exceptions file (K-0b C7; bb's --island ruling): `project` is the entry's
+    project key (``islands/<name>`` from the CLI). It never creates or widens an exception. `exceptions_path` is for
+    tests only (a fixture file); every caller in the package leaves it None, the reviewed `EXCEPTIONS_FILE`."""
+    project: str
+    exceptions_path: Path | None = None
+
+
+def _excepted(sel: ExceptedFor, toolchain: str, below: bool) -> str | None:
+    """The project that lets this env in (None on an env at or above the floor), or ValueError."""
+    path = Path(sel.exceptions_path) if sel.exceptions_path is not None else EXCEPTIONS_FILE
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"cannot read the exceptions file {path}: {exc}") from None
+    entry = parse_exceptions_text(text, str(path)).get(sel.project)
+    if entry is None:
+        raise ValueError(f"the exceptions file {path.name} has no entry for {sel.project!r}; refusing")
+    if not below:
+        return None                    # a compliant env needs no exception: accepted, and not marked
+    if entry["toolchain"] != toolchain:
+        raise ValueError(f"the exception for {sel.project!r} names toolchain {entry['toolchain']}, the env has "
+                         f"{toolchain}; refusing")
+    return sel.project
+
+
+def pinned_env(trusted_env=None, elan_home=None, *, allow_excepted: bool = False,
+               excepted_for: ExceptedFor | None = None) -> PinnedEnv:
     """The trust anchors of `trusted_env` (default ``$TELPERION_LEAN_ENV``). The toolchain is the one its
-    ``lean-toolchain`` names, found under `elan_home` (``$ELAN_HOME``, else ``~/.elan``) as elan lays it out."""
+    ``lean-toolchain`` names, found under `elan_home` (``$ELAN_HOME``, else ``~/.elan``) as elan lays it out.
+
+    K-0b C7: a toolchain below TOOLCHAIN_FLOOR (or one the floor cannot be compared with) is refused, unless
+    `allow_excepted` is set and `excepted_for` selects an exceptions-file entry whose toolchain is exactly the
+    env's; the result is then marked (``excepted``). A selector is always checked: an unknown project is refused
+    even on a compliant env. Only the CLI's --island sets `allow_excepted`; nothing under telperion/kernel/ does."""
+    if excepted_for is not None and not allow_excepted:
+        raise ValueError("an exception was selected but allow_excepted is False; refusing")
     env = trusted_env if trusted_env is not None else os.environ.get("TELPERION_LEAN_ENV")
     if not env:
         raise ValueError("no trusted env: pass trusted_env or set TELPERION_LEAN_ENV to the pinned Lean env")
@@ -193,6 +236,10 @@ def pinned_env(trusted_env=None, elan_home=None) -> PinnedEnv:
         raise ValueError(f"trusted env {root} has no readable lean-toolchain: {exc}") from None
     if not _TOOLCHAIN_RE.fullmatch(toolchain):
         raise ValueError(f"trusted env {root}: unexpected lean-toolchain {toolchain!r} (want origin/repo:version)")
+    below = below_floor(toolchain)
+    excepted = _excepted(excepted_for, toolchain, below) if excepted_for is not None else None
+    if below and excepted is None:
+        raise ValueError(f"trusted env toolchain {toolchain} below floor {TOOLCHAIN_FLOOR}")
     tdir = _elan_home(elan_home) / "toolchains" / toolchain.replace("/", "--").replace(":", "---")
     lean, libdir = tdir / "bin" / "lean", tdir / "lib" / "lean"
     if not os.access(lean, os.X_OK) or not libdir.is_dir():
@@ -201,7 +248,7 @@ def pinned_env(trusted_env=None, elan_home=None) -> PinnedEnv:
     own = root / ".lake" / "build" / "lib" / "lean"
     if own.is_dir():
         entries.append(_realpath(own))
-    return PinnedEnv(str(root), toolchain, _realpath(lean), _realpath(libdir), tuple(entries))
+    return PinnedEnv(str(root), toolchain, _realpath(lean), _realpath(libdir), tuple(entries), excepted)
 
 
 def _trusted_files(pinned: PinnedEnv) -> list[str]:
@@ -226,11 +273,12 @@ def _hash_all(files: list[str]) -> dict[str, str]:
         return dict(zip(files, pool.map(_sha256, files)))
 
 
-def build_trusted_manifest(trusted_env=None, path=None, elan_home=None, force: bool = False) -> Path:
+def build_trusted_manifest(trusted_env=None, path=None, elan_home=None, force: bool = False, *,
+                           allow_excepted: bool = False, excepted_for: ExceptedFor | None = None) -> Path:
     """Write the sha256 manifest of the pinned env's trusted files to `path` (default `default_manifest_path`) and
     return its path. Run it once, by the owner, on the env as pinned. The manifest must be stored where no submission
-    build can write, like the trusted files themselves."""
-    pinned = pinned_env(trusted_env, elan_home)
+    build can write, like the trusted files themselves. A below-floor env needs its exception (`pinned_env`)."""
+    pinned = pinned_env(trusted_env, elan_home, allow_excepted=allow_excepted, excepted_for=excepted_for)
     out = Path(path) if path is not None else default_manifest_path(pinned.root)
     if out.exists() and not force:
         raise ValueError(f"trusted manifest {out} already exists; refusing to overwrite it without force (--force)")
@@ -936,7 +984,8 @@ def run_replay(target_module, callback_src: str, *, project=None, untrusted_path
                wrapper: list[str] | None = None, timeout: int = 1800, heartbeats: int = 200000,
                allow_axioms: bool = False, allow_sorry: bool = False, expect_oleans=None,
                prefixes_override=None, memory_mb: int | None = DEFAULT_MEMORY_MB,
-               callback_takes_closure: bool = False) -> ReplayResult:
+               callback_takes_closure: bool = False, allow_excepted: bool = False,
+               excepted_for: ExceptedFor | None = None) -> ReplayResult:
     """Replay `target_module` (a name, or a list of names) from the submission's olean dirs (see `submission_paths`)
     into a process that imports only `trusted_imports` from the pinned `trusted_env`, then run `callback_src` (see
     render_replay_script).
@@ -958,11 +1007,13 @@ def run_replay(target_module, callback_src: str, *, project=None, untrusted_path
     a trusted module that is not imported, it is added and the replay run is repeated once. `expect_oleans` and
     `prefixes_override` replace the expected target oleans and the trusted prefixes given to the replay script
     (tests only). `callback_takes_closure` is passed to render_replay_script for the replay run. `allow_axioms` is
-    for tests of the replay itself only: no check passes it (Ruling 10, untrusted axioms are refused)."""
+    for tests of the replay itself only: no check passes it (Ruling 10, untrusted axioms are refused).
+    `allow_excepted`/`excepted_for` go to `pinned_env`; every result after a set-up under an exception carries
+    ``excepted`` (K-0b C7)."""
     prefix = default_wrapper() if wrapper is None else list(wrapper)
     targets = _targets(target_module)
     try:
-        pinned = pinned_env(trusted_env, elan_home)
+        pinned = pinned_env(trusted_env, elan_home, allow_excepted=allow_excepted, excepted_for=excepted_for)
         # a project that IS the pinned env adds no submission dir: its own build dir is a trusted prefix
         proj = None if project is not None and _realpath(project) == pinned.root else project
         untrusted = submission_paths(proj, untrusted_paths)
@@ -976,6 +1027,9 @@ def run_replay(target_module, callback_src: str, *, project=None, untrusted_path
             _module(m)
     except (OSError, ValueError) as exc:
         return ReplayResult("ERROR", f"cannot set up the replay: {exc}")
+
+    def _R(*a, **k) -> ReplayResult:                    # every result from here on names the exception it ran under
+        return ReplayResult(*a, **k, excepted=pinned.excepted)
     prefixes = pinned.prefixes if prefixes_override is None else tuple(prefixes_override)
     env = {k: v for k, v in os.environ.items() if not k.startswith("LEAN")}
     rdir = Path(_realpath(tempfile.mkdtemp(prefix="telperion_replay_")))     # 0700, outside any project
@@ -1000,22 +1054,22 @@ def run_replay(target_module, callback_src: str, *, project=None, untrusted_path
                                            allow_axioms=allow_axioms)
                 rc, out = run(src)
             except ValueError as exc:
-                return ReplayResult("ERROR", str(exc))
+                return _R("ERROR", str(exc))
             except (OSError, subprocess.TimeoutExpired) as exc:
-                return ReplayResult("ERROR", f"replay did not finish (list run): {exc}")
+                return _R("ERROR", f"replay did not finish (list run): {exc}")
             status, detail, lines, _ = parse_replay_output(out, nonce, rc)
             if status != "LISTED":
-                return ReplayResult(status if status == "FAILED" else "ERROR",
+                return _R(status if status == "FAILED" else "ERROR",
                                     detail if status == "FAILED" else f"list run: {detail}", [], out)
             for ln in lines:
                 mod, sep, f = ln[len("CLOSURE "):].partition("\t")
                 if not sep:
-                    return ReplayResult("ERROR", f"malformed CLOSURE line {ln!r}", [], out)
+                    return _R("ERROR", f"malformed CLOSURE line {ln!r}", [], out)
                 closure.append((mod, f))
         # 2. copy every listed file into the private run dir, keeping its path below its submission dir
         problem = copy_space_problem([f for _, f in closure], rdir)
         if problem:
-            return ReplayResult("ERROR", problem, [], "")
+            return _R("ERROR", problem, [], "")
         warning = copy_space_warning(rdir)
         if warning:
             print(warning, file=sys.stderr)
@@ -1025,10 +1079,10 @@ def run_replay(target_module, callback_src: str, *, project=None, untrusted_path
             for mod, f in closure:
                 base = next((u for u in untrusted if under_prefix(f, [u])), None)
                 if base is None:
-                    return ReplayResult("ERROR", f"listed file {f} is in no submission dir", [], "")
+                    return _R("ERROR", f"listed file {f} is in no submission dir", [], "")
                 dst = copies_dir / os.path.relpath(f, base)
                 if dst.exists():
-                    return ReplayResult("ERROR", f"two listed files map to the copy {dst}", [], "")
+                    return _R("ERROR", f"two listed files map to the copy {dst}", [], "")
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(f, dst)
                 copies[str(dst)] = (mod, _part(str(dst)))
@@ -1036,10 +1090,10 @@ def run_replay(target_module, callback_src: str, *, project=None, untrusted_path
                     main_copy[mod] = str(dst)
             entries = sorted((mod, part, _sha256(c)) for c, (mod, part) in copies.items())
         except OSError as exc:      # e.g. a listed file vanished or changed type between the list run and the copy
-            return ReplayResult("ERROR", f"cannot copy or hash a listed untrusted file into the run dir: {exc}", [], "")
+            return _R("ERROR", f"cannot copy or hash a listed untrusted file into the run dir: {exc}", [], "")
         missing = [m for m in targets if m not in main_copy]
         if missing:
-            return ReplayResult("ERROR", f"the list run did not list the target olean of {missing}", [], "")
+            return _R("ERROR", f"the list run did not list the target olean of {missing}", [], "")
         # 3. replay from the copies only
         search = [*pinned.entries, pinned.libdir, str(copies_dir)]
         expect = dict(expect_oleans) if expect_oleans is not None else {m: main_copy.get(m, "") for m in targets}
@@ -1052,30 +1106,30 @@ def run_replay(target_module, callback_src: str, *, project=None, untrusted_path
                                            callback_takes_closure=callback_takes_closure)
                 rc, out = run(src)
             except ValueError as exc:
-                return ReplayResult("ERROR", str(exc))
+                return _R("ERROR", str(exc))
             except (OSError, subprocess.TimeoutExpired) as exc:
-                return ReplayResult("ERROR", f"replay did not finish: {exc}")
+                return _R("ERROR", f"replay did not finish: {exc}")
             status, detail, lines, needs = parse_replay_output(out, nonce, rc)
             if status == "NEEDS":
                 if any(n in imports for n in needs):
-                    return ReplayResult("ERROR", f"replay still needs {needs} after importing them", [], out)
+                    return _R("ERROR", f"replay still needs {needs} after importing them", [], out)
                 imports += needs
                 continue
             if status == "LISTED":
-                return ReplayResult("ERROR", "a list result from the replay run", [], out)
-            res = ReplayResult(status, detail, lines, out, parse_axioms(detail) if status == "OK" else None)
+                return _R("ERROR", "a list result from the replay run", [], out)
+            res = _R(status, detail, lines, out, parse_axioms(detail) if status == "OK" else None)
             if status == "OK":
                 read = set(pre_lines(out, nonce, "READ"))
                 if read != set(copies):
-                    return ReplayResult("ERROR", f"the replay read {sorted(read - set(copies))[:3]} beyond the copies "
+                    return _R("ERROR", f"the replay read {sorted(read - set(copies))[:3]} beyond the copies "
                                         f"or missed {sorted(set(copies) - read)[:3]}", lines, out)
                 if sorted((mod, part, _sha256(c)) for c, (mod, part) in copies.items()) != entries:
-                    return ReplayResult("ERROR", "a copied olean changed during the run", lines, out)
+                    return _R("ERROR", "a copied olean changed during the run", lines, out)
                 res.declared = parse_declared(detail)
                 res.olean_closure = [list(e) for e in entries]
                 res.olean_sha256 = closure_digest(entries)
                 res.trusted_env_sha256 = env_sha
             return res
-        return ReplayResult("ERROR", f"replay needs more trusted modules after one retry: {detail}", [], out)
+        return _R("ERROR", f"replay needs more trusted modules after one retry: {detail}", [], out)
     finally:
         shutil.rmtree(rdir, ignore_errors=True)
