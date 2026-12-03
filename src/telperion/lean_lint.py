@@ -31,6 +31,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from .trust.scan import declarations
+
 
 @dataclass(frozen=True)
 class LeanLintIssue:
@@ -115,7 +117,7 @@ def _strip_comments_and_strings(text: str) -> str:
 
 # --- declaration scanning ---------------------------------------------------
 
-_DECL = re.compile(r"^(?:noncomputable\s+)?(?:theorem|lemma)\s+([A-Za-z0-9_'.]+)", re.M)
+_DECL_KINDS = ("theorem", "lemma")      # the declarations checked (K-0b C6: trust.scan finds them)
 _TRIVIAL_STMT = re.compile(r":\s*(?:True|Prop)\s*(?::=|$)")
 _TRIVIAL_BODY = re.compile(r":=\s*(?:by\s+)?(?:trivial|True\.intro|rfl)\s*$")
 
@@ -130,9 +132,11 @@ def _declaration_spans(stripped: str):
     A declaration runs from its keyword to the start of the next top-level
     declaration keyword (theorem/lemma/def/axiom/namespace/end) or EOF.
     """
+    decls = declarations(stripped)
+    # a declaration starts at the start of its keyword's line, as before (K-0b C6)
     starts = [
-        (m.start(), m.group(1))
-        for m in _DECL.finditer(stripped)
+        (stripped.rfind("\n", 0, d.pos) + 1, d.name)
+        for d in decls if d.kind in _DECL_KINDS
     ]
     # boundaries: any of these keywords at line start ends the previous decl
     bounds = [
@@ -143,6 +147,7 @@ def _declaration_spans(stripped: str):
             re.M,
         )
     ]
+    bounds += [stripped.rfind("\n", 0, d.pos) + 1 for d in decls]   # every declaration trust.scan sees ends one
     bounds.append(len(stripped))
     bounds = sorted(set(bounds))
     for start, name in starts:

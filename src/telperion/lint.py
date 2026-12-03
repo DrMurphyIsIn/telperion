@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import re
 
-_NAME = re.compile(r"^(?:noncomputable )?(?:theorem|def|lemma) ([A-Za-z0-9_'.]+)", re.M)
+from .trust.scan import declarations
+
+_NAME_KINDS = ("theorem", "lemma", "def")      # the duplicate check's kinds (K-0b C6: trust.scan finds them)
 _PAIRS = {"(": ")", "[": "]", "{": "}", "⟨": "⟩"}
 _CLOSER = {v: k for k, v in _PAIRS.items()}
 
@@ -62,8 +64,7 @@ def lint_files(files: dict[str, str]) -> None:
     seen: dict[str, str] = {}
     for fname, text in files.items():
         problems.extend(lint_text(fname, text))
-        for m in _NAME.finditer(text):
-            name = m.group(1)
+        for name in (d.name for d in declarations(text) if d.kind in _NAME_KINDS):
             if name in seen:
                 problems.append(
                     f"{fname}: duplicate declaration {name!r} (also in {seen[name]})"
