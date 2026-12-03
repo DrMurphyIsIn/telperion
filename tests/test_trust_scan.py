@@ -125,12 +125,16 @@ def test_refusals_names_each_kind():
     assert all(r.reason for r in refusals(text))
 
 
-def test_scan_is_not_wired_into_any_gate():
+def test_scan_is_wired_into_kernel_validate_only():
+    """K-0b C6 wired nothing; K-2 K2-3 (sheet v0.3 section 5) keeps its promise: kernel/validate refuses on a
+    non-empty unmatched_keywords. It is the only gate; refusals() is still wired into none."""
     import re
     users = sorted(f.relative_to(ROOT).as_posix() for f in (ROOT / "src").rglob("*.py")
                    if re.search(r"unmatched_keywords|scan import[^\n]*refusals|scan\.refusals",
                                 f.read_text(encoding="utf-8")))
-    assert users == ["src/telperion/trust/scan.py"]
+    assert users == ["src/telperion/kernel/validate.py", "src/telperion/trust/scan.py"]
+    validate = (ROOT / "src/telperion/kernel/validate.py").read_text(encoding="utf-8")
+    assert not re.search(r"\brefusals\b", validate)
 
 
 # ---------------------------------------------------------------- the five delegations, and each listed difference
