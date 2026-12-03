@@ -13,6 +13,7 @@ M-A's corpus (tests/fixtures/k0b_c9_ma_corpus.json, 65 goals, 101 certify refusa
 never reaches the emit path (bb's limit on M-A's zero), so the planted tests below are what exercise it."""
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 from pathlib import Path
@@ -218,10 +219,15 @@ def test_prove_exit_codes_text_and_json(capsys, monkeypatch, verdict, rc):
     assert _prove_cli(capsys, "--json")[0] == rc
 
 
+def mcp_tool_docstrings(path=ROOT / "src" / "telperion" / "mcp_server.py") -> dict:
+    """name -> docstring of each top-level function in mcp_server.py, read from its SOURCE with ast: importing it
+    needs the optional `mcp` extra, which CI does not install (K-0b CI fix)."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return {n.name: ast.get_docstring(n) or "" for n in tree.body if isinstance(n, ast.FunctionDef)}
+
+
 def test_mcp_tool_docstrings_name_gate_error():
-    from telperion import mcp_server
+    docs = mcp_tool_docstrings()
     for tool in ("prove_goal", "discharge_goal"):
-        fn = getattr(mcp_server, tool)
-        doc = getattr(fn, "__doc__", None) or getattr(fn, "description", "") or getattr(getattr(fn, "fn", None),
-                                                                                     "__doc__", "")
-        assert "GATE_ERROR" in doc, tool
+        assert tool in docs, tool
+        assert "GATE_ERROR" in docs[tool], tool
