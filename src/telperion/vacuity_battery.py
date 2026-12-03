@@ -31,6 +31,7 @@ from typing import Iterable, NamedTuple
 
 from . import emitter_sensitivity as es
 from .nonvacuity import _is_reflexive, _iter_theorem_statements
+from .trust.scan import declarations
 
 LIMITS_TEXT = (
     "Telperion excludes named classes of vacuity mechanically and says where the classes end. It cannot show that "
@@ -271,8 +272,7 @@ def _structural_v2(emitter: str | None) -> str | None:
     return v2 if v2.startswith("NOT_APPLICABLE(") else None       # never an OPEN[...] value
 
 
-_HEADER = re.compile(r"^(?:@\[[^\]]*\]\s*)*(?:private |protected |noncomputable )*(?:theorem|lemma)\s+(\S+)(.*?):=",
-                     re.M | re.S)
+_HEADER_KINDS = ("theorem", "lemma")      # the statements read (K-0b C6: trust.scan finds them)
 _EMPTY = re.compile(r"\bFin\s+0\b|\bFinset\.range\s+0\b|∈\s*\(?∅|\bEmpty\b")
 # Any bounded or finite binder at all: membership, Fin, Finset, Fintype/Finite, Set, subtypes. Text cannot settle
 # their emptiness (Fin (k - k), Finset.Icc 5 3, {n // n < 0}), so their presence gives UNCHECKED, never PASS (B-2).
@@ -281,7 +281,12 @@ _STUB = re.compile(r"^(?:noncomputable )?(?:def|abbrev)\s+(\S+)[^:=\n]*(?::\s*Pr
 
 
 def _headers(text: str) -> dict[str, str]:
-    return {m.group(1): m.group(2) for m in _HEADER.finditer(text)}
+    """name -> the text between the name and the first `:=` after it, for each theorem/lemma."""
+    out = {}
+    for d in declarations(text):
+        if d.kind in _HEADER_KINDS and (assign := text.find(":=", d.end)) != -1:
+            out[d.name] = text[d.end:assign]
+    return out
 
 
 def v5_text(text: str) -> dict[str, str]:

@@ -20,7 +20,7 @@ from typing import Sequence
 
 import sympy as sp
 
-from .certify import certify
+from .certify import CertificationError, certify
 from .diagnose import diagnose_expr
 from .emit import DirectPolyaEmitter
 from .family import GridSpec, InequalityFamily
@@ -36,7 +36,13 @@ class ProofResult:
     when you build it, nothing here compiles it), FALSE
     (rational ``counterexample``), NOT_POLYA_IN_THIS_FORM (remedy ``hints``),
     or CERTIFIABLE (the goal is true and in-shape but no wired emitter closed
-    it — a coverage gap, not a soundness event).
+    it — a coverage gap, not a soundness event), or GATE_ERROR (no rung closed
+    and at least one failed inside Telperion's own certify or emit step: a
+    Telperion bug, not a verdict on the goal; K-0b C9).
+
+    ``refusals`` lists each rung certify refused, as (rung, exception type);
+    ``gate_errors`` each rung that hit a gate error, as (rung, stage, exception
+    type, message), stage "certify" or "emit". A rung is named by its emitter.
     """
 
     proved: bool
@@ -46,6 +52,8 @@ class ProofResult:
     detail: str = ""
     counterexample: dict | None = None
     hints: tuple[str, ...] = ()
+    refusals: tuple[tuple[str, str], ...] = ()
+    gate_errors: tuple[tuple[str, str, str, str], ...] = ()
 
     def render(self) -> str:
         if self.proved:
@@ -148,7 +156,8 @@ def prove_goal(
     """
     syms = tuple(symbols)
     profile = LeanProfile(namespace=namespace or (name,))
-    green = ValidationReport(checks=(("prove_goal", True),))
+    # a one-instance family has no family validation to run; the record says so (K-0b C9)
+    green = ValidationReport(checks=(("single-goal: no family validation", True),))
 
     if emitters is not None:
         rungs = [
@@ -157,27 +166,50 @@ def prove_goal(
     else:
         rungs = _DEFAULT_RUNGS
 
+    # Classified by STAGE, not by type (K-0b C9, bb J-1): inside certify a
+    # CertificationError or ValueError is the rung refusing; any other type there,
+    # and any exception inside emit (LintError etc. are ValueErrors too), is a
+    # gate error. Either way the next rung is tried.
+    refusals: list[tuple[str, str]] = []
+    gate_errors: list[tuple[str, str, str, str]] = []
     for rung in rungs:
         built = rung(target, syms, name)
         if built is None:
             continue
         fam, emitter = built
+        rname = type(emitter).__name__
         try:
             certified = certify(fam)
+        except (CertificationError, ValueError) as exc:
+            refusals.append((rname, type(exc).__name__))
+            continue
+        except Exception as exc:
+            gate_errors.append((rname, "certify", type(exc).__name__, str(exc)))
+            continue
+        try:
             result = emit(certified, profile, [emitter], green)
-        except Exception:
-            # Certification refused or this rung couldn't render — try the next;
-            # if none closes, we fall through to the triage below.
+        except Exception as exc:
+            gate_errors.append((rname, "emit", type(exc).__name__, str(exc)))
             continue
         lean = next(iter(result.files.values()))
         return ProofResult(
             proved=True,
             verdict="PROVED",
             lean=lean,
-            emitter=type(emitter).__name__,
-            detail=f"certified and emitted via {type(emitter).__name__}",
+            emitter=rname,
+            detail=f"certified and emitted via {rname}",
+            refusals=tuple(refusals),
+            gate_errors=tuple(gate_errors),
         )
 
+    if gate_errors:
+        return ProofResult(
+            proved=False,
+            verdict="GATE_ERROR",
+            detail="; ".join(f"{r} {st} step raised {ty}: {msg}" for r, st, ty, msg in gate_errors),
+            refusals=tuple(refusals),
+            gate_errors=tuple(gate_errors),
+        )
     diag = diagnose_expr(target, syms, trials=trials)
     return ProofResult(
         proved=False,
@@ -185,4 +217,5 @@ def prove_goal(
         detail=diag.detail,
         counterexample=diag.counterexample,
         hints=diag.hints,
+        refusals=tuple(refusals),
     )

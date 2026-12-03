@@ -104,7 +104,9 @@ def test_T3_json_v1_keys_and_new_keys(capsys, g):
     assert resp["kernel_checked"] is False
     assert resp["kernel_stage"] == "not_run"
     assert resp["label"] == ("CERTIFICATE_EMITTED" if proved else gold["verdict"])
-    assert set(resp) == set(V1_KEYS) | {"certificate_emitted", "kernel_checked", "kernel_stage", "label"}
+    assert set(resp) == set(V1_KEYS) | {"certificate_emitted", "kernel_checked", "kernel_stage", "label",
+                                        "refusals", "gate_errors"}          # K-0b C9 added the last two
+    assert resp["gate_errors"] == []
     assert json.loads(json.dumps(resp)) == resp
     assert "CERTIFICATE_EMITTED via" not in err                    # the stderr line is for the text form only
 
@@ -147,9 +149,9 @@ def test_T4_certifiable_exits_4(capsys, monkeypatch):
 
 def test_T5_claims_has_exactly_one_status_in_k0a():
     from telperion.trust.claims import SENTENCE, Status
-    assert list(Status) == [Status.CERTIFICATE_EMITTED]
+    assert list(Status) == [Status.CERTIFICATE_EMITTED, Status.GATE_ERROR]   # K-0b C9 added GATE_ERROR
     assert Status.CERTIFICATE_EMITTED.value == "CERTIFICATE_EMITTED"
-    assert set(SENTENCE) == {Status.CERTIFICATE_EMITTED}
+    assert set(SENTENCE) == set(Status)
     s = SENTENCE[Status.CERTIFICATE_EMITTED]
     assert "NOT kernel-checked" in s and s.isascii()
 

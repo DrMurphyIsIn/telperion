@@ -23,13 +23,12 @@ import hashlib
 import re
 
 from .normalize import canonical_statement
+from .trust.scan import declarations
 
-# A theorem/lemma header: `theorem <name>` or `lemma <name>` at line start (allowing
-# a leading `@[...]` attribute or `private`/`noncomputable` etc. is out of scope — the
-# emitted certificate blocks start plainly with the keyword).
-# Unicode-aware: Lean names contain Greek letters (e.g. `isSubaction_ρwit`), primes,
-# dots.  `\w` matches Unicode word chars in Py3; an ASCII class truncates the name.
-_THM_HEADER = re.compile(r"^(theorem|lemma)\s+((?![0-9])[\w'.]+)")
+# A theorem/lemma header is the line of a `theorem`/`lemma` keyword that
+# trust.scan.declarations finds in code (K-0b C6): indented, prefixed, attributed or
+# with modifiers (`private lemma ...`) included; comments and strings never.
+_THM_KINDS = ("theorem", "lemma")      # the blocks parsed (K-0b C6: trust.scan finds their header lines)
 
 # Lines that terminate a block WITHOUT being part of it (top-level structural lines).
 _STRUCTURAL = re.compile(r"^(namespace|open|import|end|#)")
@@ -53,15 +52,16 @@ def parse_theorems(content: str) -> list:
     """
     lines = content.splitlines()
     n = len(lines)
+    # header line index -> name, for each theorem/lemma trust.scan finds (its keyword's line)
+    headers = {d.line - 1: d.name for d in declarations(content) if d.kind in _THM_KINDS}
     blocks = []
     i = 0
     while i < n:
-        m = _THM_HEADER.match(lines[i])
-        if not m:
+        if i not in headers:
             i += 1
             continue
 
-        name = m.group(2)
+        name = headers[i]
         header_idx = i
 
         # Absorb a contiguous run of doc-comment lines IMMEDIATELY above the header.
@@ -76,7 +76,7 @@ def parse_theorems(content: str) -> list:
         # be indented; we only break on column-0 matches, which the keywords are.)
         k = header_idx + 1
         while k < n:
-            if _THM_HEADER.match(lines[k]) or _STRUCTURAL.match(lines[k]):
+            if k in headers or _STRUCTURAL.match(lines[k]):
                 break
             k += 1
 

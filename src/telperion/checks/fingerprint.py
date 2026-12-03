@@ -129,7 +129,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from ..closure_audit import DEFAULT_LIBRARY_ROOTS, lean_name_literal, lean_string_literal
+from ..trust.policy import LIBRARY_ROOTS as DEFAULT_LIBRARY_ROOTS
+from .lean_text import lean_name_literal, lean_string_literal
 from . import lean_replay
 from .lean_replay import default_wrapper, pinned_env, resolve_olean, submission_paths, under_prefix
 from .lean_run import run_lean
@@ -631,27 +632,25 @@ class Fingerprints(dict):
         self.olean_sha256: str | None = olean_sha256
         self.olean_closure: list = [list(e) for e in olean_closure]
         self.axioms: list | None = list(axioms) if axioms is not None else None
+        #: Run on a below-floor env under this exceptions-file project (K-0b C7), else None.
+        self.excepted: str | None = None
 
 
 def _compile_body(body: str, module: str, cdir: Path, search: list[str], prefix: list[str], lean: str,
                   timeout: int, memory_mb: int | None) -> Path:
-    """Compile `body` as `module` into `cdir/build` with the pinned lean (no lake); return the olean."""
-    (cdir / "src").mkdir()
-    (cdir / "build").mkdir()
-    src = cdir / "src" / f"{module}.lean"
-    src.write_text(body, encoding="utf-8")
-    olean = cdir / "build" / f"{module}.olean"
-    env = {k: v for k, v in os.environ.items() if not k.startswith("LEAN")}
+    """Compile `body` as `module` into `cdir/build` with the pinned lean (no lake); return the olean.
+    K-0b C8: the build itself is build_module (checks/build.py since C11; the same command); the errors here are as
+    before."""
+    from .build import build_module
     try:
-        mem = [f"--memory={int(memory_mb)}"] if memory_mb else []
-        rc, out = run_lean([*prefix, "env", f"LEAN_PATH={os.pathsep.join(search)}", lean, *mem, "-R",
-                            str(cdir / "src"), "-o", str(olean), str(src)], cdir, timeout, env=env)
+        res = build_module(body, module, workdir=cdir, search=search, prefix=prefix, lean=lean, timeout=timeout,
+                           memory_mb=memory_mb, runner=run_lean)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ValueError(f"body compile did not finish: {exc}") from None
-    if rc != 0 or not olean.is_file():
-        raise ValueError(f"body did not compile (exit {rc}{'' if olean.is_file() else ', no olean written'}):"
-                         f"\n{out[-4000:]}")
-    return olean
+    if not res.ok:
+        raise ValueError(f"body did not compile (exit {res.rc}{'' if res.olean.is_file() else ', no olean written'}):"
+                         f"\n{res.output[-4000:]}")
+    return res.olean
 
 
 # Fix round 2 (Ruling 19): the declaration ranges a compiled module RECORDS for its constants (`Lean.declRangeExt`),
@@ -710,7 +709,8 @@ def _fingerprint(project: Path, imports: list[str], targets: list[str], wrapper:
                  body: str | None = None, trusted: list[str] | None = None, trusted_env: Path | None = None,
                  expect_body_olean: str | None = None, manifest=None, untrusted_paths=(),
                  elan_home=None, memory_mb: int | None = lean_replay.DEFAULT_MEMORY_MB,
-                 mode: str = "type", list_declared: bool = False) -> Fingerprints:
+                 mode: str = "type", list_declared: bool = False, allow_excepted: bool = False,
+                 excepted_for: "lean_replay.ExceptedFor | None" = None) -> Fingerprints:
     """Compile ``body`` (if given) as a randomly named module in a private temp dir, then replay the untrusted
     imports (or the body) and fingerprint ``targets`` in the replay callback, in ``mode`` (``MODES``). ``trusted``
     and ``expect_body_olean`` override the trusted prefixes given to the script and the expected body olean (tests
@@ -718,7 +718,7 @@ def _fingerprint(project: Path, imports: list[str], targets: list[str], wrapper:
     _check_mode(mode)
     project = Path(project)
     _precheck(project, LIBRARY_ROOTS)
-    pinned = pinned_env(trusted_env, elan_home)
+    pinned = pinned_env(trusted_env, elan_home, allow_excepted=allow_excepted, excepted_for=excepted_for)
     prefix = default_wrapper() if wrapper is None else list(wrapper)
     # a project that IS the pinned env adds no submission dir: its own build dir is a trusted prefix
     proj = None if os.path.realpath(project) == pinned.root else project
@@ -749,7 +749,8 @@ def _fingerprint(project: Path, imports: list[str], targets: list[str], wrapper:
                                    trusted_env=pinned.root, manifest=manifest, elan_home=elan_home, wrapper=prefix,
                                    timeout=timeout, allow_sorry=True, expect_oleans=expect,
                                    prefixes_override=trusted, memory_mb=memory_mb,
-                                   callback_takes_closure=list_declared)
+                                   callback_takes_closure=list_declared, allow_excepted=allow_excepted,
+                                   excepted_for=excepted_for)
     finally:
         if cdir is not None:
             shutil.rmtree(cdir, ignore_errors=True)
@@ -776,6 +777,7 @@ def _fingerprint(project: Path, imports: list[str], targets: list[str], wrapper:
                        getattr(r, "trusted_env_sha256", None),
                        parse_declared(r.output, nonce) if list_declared else None)
     out.ranges = ranges
+    out.excepted = r.excepted
     return out
 
 
@@ -790,19 +792,22 @@ def _escaped(target: str) -> str:
 def run_fingerprint(project: Path, imports: list[str], targets: list[str], wrapper: list[str] | None = None,
                     timeout: int = 1800, trusted_env: Path | None = None, manifest=None,
                     untrusted_paths=(), memory_mb: int | None = lean_replay.DEFAULT_MEMORY_MB,
-                    mode: str = "type") -> Fingerprints:
+                    mode: str = "type", allow_excepted: bool = False,
+                    excepted_for: "lean_replay.ExceptedFor | None" = None) -> Fingerprints:
     """Fingerprint ``targets`` declared in ``imports`` (modules built in ``project``'s ``.lake/build/lib/lean`` or in
     ``untrusted_paths``; an import that resolves to a trusted .olean is imported instead), trusting only the pinned
     ``trusted_env`` (default ``$TELPERION_LEAN_ENV``). ``mode`` is ``"type"`` (a theorem's statement) or ``"value"``
     (a ``def … : Prop``'s value; anything else is refused)."""
     return _fingerprint(project, imports, targets, wrapper, timeout, trusted_env=trusted_env, manifest=manifest,
-                        untrusted_paths=untrusted_paths, memory_mb=memory_mb, mode=mode)
+                        untrusted_paths=untrusted_paths, memory_mb=memory_mb, mode=mode,
+                        allow_excepted=allow_excepted, excepted_for=excepted_for)
 
 
 def run_statement_fingerprint(project: Path, text: str, target: str, *, mode: str, wrapper: list[str] | None = None,
                               timeout: int = 1800, trusted_env: Path | None = None, manifest=None,
                               memory_mb: int | None = lean_replay.DEFAULT_MEMORY_MB,
-                              untrusted_paths=()) -> Fingerprints:
+                              untrusted_paths=(), allow_excepted: bool = False,
+                              excepted_for: "lean_replay.ExceptedFor | None" = None) -> Fingerprints:
     """`run_fingerprint_on_text` for a STATEMENT file (step 5 Task 6, `mission freeze --fingerprints`): the whole
     `Fingerprints` (``trusted_env_sha256`` included) and, in ``declared``, the statement module's own theorems and
     ``Prop`` definitions as the replay sees them, so the caller can require the target to be its only one.
@@ -810,16 +815,18 @@ def run_statement_fingerprint(project: Path, text: str, target: str, *, mode: st
     NOT A SANDBOX: compiling ``text`` runs its code with the caller's permissions (see the module docstring)."""
     return _fingerprint(project, [], [target], wrapper, timeout, body=text, trusted_env=trusted_env,
                         manifest=manifest, memory_mb=memory_mb, mode=mode, untrusted_paths=untrusted_paths,
-                        list_declared=True)
+                        list_declared=True, allow_excepted=allow_excepted, excepted_for=excepted_for)
 
 
 def run_fingerprint_on_text(project: Path, text: str, target: str, wrapper: list[str] | None = None,
                             timeout: int = 1800, trusted_env: Path | None = None, manifest=None,
                             memory_mb: int | None = lean_replay.DEFAULT_MEMORY_MB, mode: str = "type",
-                            untrusted_paths=()) -> str:
+                            untrusted_paths=(), allow_excepted: bool = False,
+                            excepted_for: "lean_replay.ExceptedFor | None" = None) -> str:
     """Fingerprint ``target`` as declared in the Lean source ``text``, compiled as its own module and then replayed,
     in ``mode`` (see ``run_fingerprint``). ``untrusted_paths`` are olean dirs the text may import from (replayed).
 
     NOT A SANDBOX: compiling ``text`` runs its code with the caller's permissions (see the module docstring)."""
     return _fingerprint(project, [], [target], wrapper, timeout, body=text, trusted_env=trusted_env,
-                        manifest=manifest, memory_mb=memory_mb, mode=mode, untrusted_paths=untrusted_paths)[target]
+                        manifest=manifest, memory_mb=memory_mb, mode=mode, untrusted_paths=untrusted_paths,
+                        allow_excepted=allow_excepted, excepted_for=excepted_for)[target]

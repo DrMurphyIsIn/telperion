@@ -141,13 +141,17 @@ _CLOSE = ")]}⦄⟩"
 
 def _iter_theorem_statements(text: str):
     """Yield (name, statement_text) for each `theorem <name> : <stmt> :=` in a
-    Lean body.  Statements may span multiple lines (joined)."""
-    import re
+    Lean body.  Statements may span multiple lines (joined).  The theorems are the
+    ones trust.scan.declarations finds in code (K-0b C6): a `theorem` word in a
+    comment or string is not one."""
+    from .trust.scan import declarations
 
-    # match `theorem NAME ... : STMT :=`  (STMT is up to the first top-level `:=`)
-    for m in re.finditer(r"\btheorem\s+(\S+)", text):
-        name = m.group(1)
-        rest = text[m.end():]
+    # `theorem NAME ... : STMT :=`  (STMT is up to the first top-level `:=`)
+    for d in declarations(text):
+        if d.kind != "theorem":
+            continue
+        name = d.name
+        rest = text[d.end:]
         # the `:` that starts the type is the first one at bracket depth 0, so a binder's own `:` (`(x : ℕ)`,
         # `{α : Type}`, `[inst : C α]`, `⦃x : ℕ⦄`, a default `(n : ℕ := 3)`) is skipped; the statement runs to
         # the first `:=` at depth 0 after it (bb F-1, review of f35060c)

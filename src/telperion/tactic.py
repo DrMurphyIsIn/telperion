@@ -12,7 +12,7 @@ Contract (JSON-serializable both ways, so it crosses a process/tool boundary):
     request  = {"target": "<sympy expr>", "symbols": "u,v", "aux_name": "..."}
     response = {
         "proved": bool,            # a certificate was emitted (see below)
-        "verdict": "PROVED" | "FALSE" | "NOT_POLYA_IN_THIS_FORM" | "CERTIFIABLE",
+        "verdict": "PROVED" | "FALSE" | "NOT_POLYA_IN_THIS_FORM" | "CERTIFIABLE" | "GATE_ERROR",
         "aux_lemma": "<complete Lean theorem>" | None,
         "emitter": "DirectPolyaEmitter" | "SOSEmitter" | None,
         "over_all_reals": bool,   # SOS lemma is `∀ x:ℝ,…`; Pólya carries `0≤x` binders
@@ -24,7 +24,14 @@ Contract (JSON-serializable both ways, so it crosses a process/tool boundary):
         "kernel_checked": false,              # always false: nothing here compiles the Lean
         "kernel_stage": "not_run",
         "label": "CERTIFICATE_EMITTED" | <the verdict>,
+        # K-0b C9: how each rung failed, classified by stage
+        "refusals": [{"rung", "type"}, ...],                        # certify refused this rung
+        "gate_errors": [{"rung", "stage", "type", "message"}, ...],  # Telperion's own step failed
     }
+
+`verdict: "GATE_ERROR"` means no rung closed and at least one failed inside Telperion's own certify or emit step (a
+Telperion bug, not a verdict on the goal); no Lean is emitted. The FALSE / NOT_POLYA triage is then not run, so a goal
+that is false AND hits a Telperion bug reports only the bug.
 
 `proved: true` and `verdict: "PROVED"` both mean that a certificate was emitted as Lean, not that the Lean kernel
 has checked it.
@@ -90,6 +97,9 @@ def discharge(
         "kernel_checked": False,
         "kernel_stage": "not_run",
         "label": Status.CERTIFICATE_EMITTED.value if res.proved else res.verdict,
+        # K-0b C9: every rung's failure, by stage
+        "refusals": [{"rung": r, "type": t} for r, t in res.refusals],
+        "gate_errors": [{"rung": r, "stage": st, "type": t, "message": m} for r, st, t, m in res.gate_errors],
     }
 
 
