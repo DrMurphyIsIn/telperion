@@ -25,6 +25,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
+
 SRC = Path(__file__).resolve().parents[1] / "src" / "telperion"
 
 #: (importing module, imported module, the item that removes the edge). bb N-3: the length is pinned below.
@@ -144,3 +146,54 @@ def test_the_vacuity_glue_stays_above_checks_and_kernel(tmp_path):
     (pkg / "checks" / "c.py").write_text("def g():\n    import telperion.vacuity_battery\n")
     assert violations(pkg) == {("telperion.kernel.k", "telperion.vacuity_probes"),
                                ("telperion.checks.c", "telperion.vacuity_battery")}
+
+
+# ---------------------------------------------------------------- K-2 K2-2: R2's import allowlist (K2_SHEET v0.3 §3)
+#: kernel.render_ref may import ONLY these (the whole list), so R2 shares nothing with the emitters but the parser's
+#: sympy object. The forbidden names are also checked by name, so a widened allowlist cannot let one in silently.
+RENDER_REF_ALLOWED = {"sympy.core", "telperion.trust.names"}
+RENDER_REF_FORBIDDEN = ("telperion.expr", "telperion.emit", "telperion.certify", "telperion.lean", "telperion.family",
+                        "telperion.prove", "telperion.routing", "telperion.parsing")
+
+
+def all_imports(f: Path, root: Path) -> set[str]:
+    """Every module `f` imports, stdlib and third-party included, relative imports resolved to absolute names."""
+    mod = module_name(f, root)
+    pkg = mod if f.name == "__init__.py" else mod.rsplit(".", 1)[0]
+    out = set()
+    for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.ImportFrom):
+            if node.level:
+                base = pkg.split(".")[: len(pkg.split(".")) - (node.level - 1)]
+                out.add(".".join(base + ([node.module] if node.module else [])))
+            else:
+                out.add(node.module or "")
+        elif isinstance(node, ast.Import):
+            out.update(a.name for a in node.names)
+    return out
+
+
+def render_ref_problems(root: Path = SRC) -> list[str]:
+    got = all_imports(root / "kernel" / "render_ref.py", root)
+    bad = sorted(m for m in got if m not in RENDER_REF_ALLOWED)
+    bad += sorted(m for m in got for p in RENDER_REF_FORBIDDEN if m == p or m.startswith(p))
+    return bad
+
+
+def test_render_ref_imports_only_its_allowlist():
+    assert render_ref_problems() == []
+    assert all_imports(SRC / "kernel" / "render_ref.py", SRC) == RENDER_REF_ALLOWED
+
+
+@pytest.mark.parametrize("line", ["from ..expr import x\n", "from ..emit_sos import SOSEmitter\n",
+                                  "import sympy\n", "from sympy import Symbol\n", "import json\n",
+                                  "def f():\n    from telperion.lean import LeanProfile\n",
+                                  "from ..parsing import safe_parse_expr\n"])
+def test_a_forbidden_render_ref_import_is_caught(tmp_path, line):
+    pkg = tmp_path / "telperion"
+    (pkg / "kernel").mkdir(parents=True)
+    for d in (pkg, pkg / "kernel"):
+        (d / "__init__.py").write_text("")
+    (pkg / "kernel" / "render_ref.py").write_text("from sympy.core import Add\nfrom ..trust.names import check_name\n"
+                                                  + line)
+    assert render_ref_problems(pkg) != []
