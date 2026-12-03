@@ -7,7 +7,8 @@ offsets kept), so a token in a comment or a string is not code and is never refu
 
 Tokens (m-3) are maximal runs of identifier characters (letters, digits, `_`, `'`, `!`, `?`, `.`) in the blanked code,
 so `infer_instance` is one token and is not matched by `instance`. A dotted token is matched as a whole AND by each
-component, so `Foo.sorry` is refused like `sorry`. `#` and `@[` are matched as characters. Command keywords are
+component, so `Foo.sorry` is refused like `sorry`, except a name in CORPUS_LIBRARY_NAMES (data, bb w-2; empty
+today), matched only whole. `#` and `@[` are matched as characters. Command keywords are
 refused ANYWHERE, not only at a line start (T-2: Lean commands are not indentation-sensitive).
 
 Limit, stated (T-2): this is a DENY LIST over tokens, not a parser. Soundness is carried by the kernel, the axioms
@@ -39,6 +40,9 @@ K1A_TOKENS: tuple[str, ...] = (
     "macro_rules", "elab", "elab_rules", "syntax", "declare_syntax_cat", "notation", "infix", "prefix", "postfix",
     "initialize", "run_cmd", "run_elab", "debug.skipKernelTC", "axiom", "sorry", "admit", "attribute",
 )
+#: m-3's exception (bb w-2): dotted library names a corpus text uses that the component match would refuse, each
+#: (name, the corpus text that needs it). Matched only as a whole token. Empty: the section 9 corpus needs none.
+CORPUS_LIBRARY_NAMES: tuple[tuple[str, str], ...] = ()
 #: the only options a module may set, each with its ceiling
 SET_OPTION_LIMITS: dict[str, int] = {"maxHeartbeats": 400000, "maxRecDepth": 8192}
 
@@ -100,9 +104,10 @@ def _imports(code: str, kind: str, want: list[str]) -> None:
 
 def _tokens(code: str, kind: str) -> None:
     allowed = {"def"} if kind == "stmt" else set()
+    library = {name for name, _needed_by in CORPUS_LIBRARY_NAMES}
     for m in _TOKEN.finditer(code):
         tok = m.group(0)
-        for c in {tok, *(p for p in tok.split(".") if p)}:
+        for c in ({tok} if tok in library else {tok, *(p for p in tok.split(".") if p)}):
             if (c in COMMAND_KEYWORDS and c not in allowed) or c.startswith(COMMAND_PREFIXES):
                 raise ModuleRefused(f"{kind}: command keyword {c!r} (in {tok!r})")
             if c in K1A_TOKENS:
