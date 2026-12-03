@@ -636,23 +636,18 @@ class Fingerprints(dict):
 
 def _compile_body(body: str, module: str, cdir: Path, search: list[str], prefix: list[str], lean: str,
                   timeout: int, memory_mb: int | None) -> Path:
-    """Compile `body` as `module` into `cdir/build` with the pinned lean (no lake); return the olean."""
-    (cdir / "src").mkdir()
-    (cdir / "build").mkdir()
-    src = cdir / "src" / f"{module}.lean"
-    src.write_text(body, encoding="utf-8")
-    olean = cdir / "build" / f"{module}.olean"
-    env = {k: v for k, v in os.environ.items() if not k.startswith("LEAN")}
+    """Compile `body` as `module` into `cdir/build` with the pinned lean (no lake); return the olean.
+    K-0b C8: the build itself is kernel.build.build_module (the same command); the errors here are as before."""
+    from ..kernel.build import build_module      # lazy: an L1 -> L2 edge K-1 removes (KERNEL_BRIDGE_ARCH v0.3)
     try:
-        mem = [f"--memory={int(memory_mb)}"] if memory_mb else []
-        rc, out = run_lean([*prefix, "env", f"LEAN_PATH={os.pathsep.join(search)}", lean, *mem, "-R",
-                            str(cdir / "src"), "-o", str(olean), str(src)], cdir, timeout, env=env)
+        res = build_module(body, module, workdir=cdir, search=search, prefix=prefix, lean=lean, timeout=timeout,
+                           memory_mb=memory_mb, runner=run_lean)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ValueError(f"body compile did not finish: {exc}") from None
-    if rc != 0 or not olean.is_file():
-        raise ValueError(f"body did not compile (exit {rc}{'' if olean.is_file() else ', no olean written'}):"
-                         f"\n{out[-4000:]}")
-    return olean
+    if not res.ok:
+        raise ValueError(f"body did not compile (exit {res.rc}{'' if res.olean.is_file() else ', no olean written'}):"
+                         f"\n{res.output[-4000:]}")
+    return res.olean
 
 
 # Fix round 2 (Ruling 19): the declaration ranges a compiled module RECORDS for its constants (`Lean.declRangeExt`),
