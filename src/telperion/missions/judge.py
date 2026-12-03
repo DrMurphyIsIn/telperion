@@ -149,7 +149,13 @@ def _guard_anchors():
     spec = importlib.util.spec_from_file_location("guard_anchors", path)
     mod = importlib.util.module_from_spec(spec)
     sys.modules["guard_anchors"] = mod
-    spec.loader.exec_module(mod)
+    try:
+        spec.loader.exec_module(mod)
+    except BaseException:
+        # K-0b C5: a failed load (e.g. guard_anchors refusing because trust/lexer.py cannot be loaded) must not leave a
+        # half-initialised module behind for the next call to return
+        sys.modules.pop("guard_anchors", None)
+        raise
     return mod
 
 

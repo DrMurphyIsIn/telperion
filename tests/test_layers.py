@@ -23,7 +23,8 @@ ALLOWLIST = (
     ("telperion.checks.kernel_policy", "telperion.missions",
      "K-0b C3's thin aliases for one release (O3-b); removed with the aliases"),
     ("telperion.checks.negation_probe", "telperion.missions",
-     "negation_probe.qualify borrows missions.judge's guard_anchors lexer (O2-a, K-0b C5: trust/lexer)"),
+     "negation_probe.qualify gets guard_anchors through missions.judge for the namespace resolver (_namespace_at), "
+     "which is not part of the lexer K-0b C5 moved; removed when the resolver moves to trust (O2)"),
 )
 ALLOWLIST_LEN = 2
 
