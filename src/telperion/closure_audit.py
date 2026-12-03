@@ -123,6 +123,7 @@ from .comparator import CLEAN_AXIOMS
 
 #: Root modules that count as "library": their constants are tallied, not listed.
 from .trust.policy import LIBRARY_ROOTS as DEFAULT_LIBRARY_ROOTS  # noqa: E402  (O1: one TrustPolicy)
+from .checks.lean_text import _IDENT_COMPONENT, lean_name_literal, lean_string_literal  # noqa: E402,F401  (O3-a: re-exported)
 
 #: Constants that must never be in a real closure.
 DEFAULT_ABSENT_CONSTANTS: tuple[str, ...] = ("sorryAx",)
@@ -131,7 +132,6 @@ DEFAULT_ABSENT_CONSTANTS: tuple[str, ...] = ("sorryAx",)
 PROTOCOL_PREFIX = "@@"
 PROTOCOL_VERSION = "telperion-closure-audit/1"
 
-_IDENT_COMPONENT = re.compile(r"^[A-Za-z_Ͱ-Ͽἀ-῿℀-⅏][\w'!?Ͱ-Ͽἀ-῿℀-⅏₀-₉ₐ-ₜᵢ-ᵪ]*$")
 
 
 class ClosureAuditError(Exception):
@@ -173,28 +173,6 @@ class AuditSpec:
             if not pat.strip():
                 raise ValueError("empty scan pattern in AuditSpec")
         object.__setattr__(self, "scan_patterns", tuple(p.lower() for p in self.scan_patterns))
-
-
-def lean_name_literal(name: str) -> str:
-    """A backtick ``Name`` literal for a dotted Lean name, guillemet-quoting any component
-    that is not a plain identifier (``\\`Foo.«bar baz».qux``).  Single backtick: the name
-    need not exist at elaboration time, so a missing target is REPORTED, not a Lean error."""
-    parts = name.split(".")
-    if any(p == "" for p in parts):
-        raise ValueError(f"malformed Lean name {name!r}")
-    out = []
-    for p in parts:
-        if _IDENT_COMPONENT.match(p) and not p[0].isdigit():
-            out.append(p)
-        else:
-            if "»" in p:
-                raise ValueError(f"cannot quote Lean name component {p!r}")
-            out.append(f"«{p}»")
-    return "`" + ".".join(out)
-
-
-def lean_string_literal(s: str) -> str:
-    return json.dumps(s, ensure_ascii=False)
 
 
 def _name_list(names: Iterable[str]) -> str:

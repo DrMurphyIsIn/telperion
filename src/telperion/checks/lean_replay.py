@@ -98,7 +98,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..closure_audit import lean_name_literal
+from .lean_text import lean_name_literal
 from .lean_run import run_lean
 
 STATUSES = ("OK", "FAILED", "ERROR")

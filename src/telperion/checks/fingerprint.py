@@ -129,7 +129,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from ..closure_audit import DEFAULT_LIBRARY_ROOTS, lean_name_literal, lean_string_literal
+from ..trust.policy import LIBRARY_ROOTS as DEFAULT_LIBRARY_ROOTS
+from .lean_text import lean_name_literal, lean_string_literal
 from . import lean_replay
 from .lean_replay import default_wrapper, pinned_env, resolve_olean, submission_paths, under_prefix
 from .lean_run import run_lean

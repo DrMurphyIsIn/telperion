@@ -110,7 +110,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..closure_audit import DEFAULT_LIBRARY_ROOTS, lean_name_literal
+from ..trust.policy import LIBRARY_ROOTS as DEFAULT_LIBRARY_ROOTS
+from .lean_text import lean_name_literal
 from ..comparator import CLEAN_AXIOMS
 from . import lean_replay
 from .lean_replay import ReplayResult, default_wrapper  # noqa: F401  (default_wrapper: shared by the checks)
