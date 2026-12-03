@@ -104,3 +104,116 @@ def test_f3_any_skip_fails_a_shard_but_deselected_tests_are_not_skips():
         assert skipped.search(summary), summary
     for summary in ("45 passed, 46 deselected in 3000.12s", "91 passed in 4630.39s", "1 failed, 124 passed in 1.0s"):
         assert not skipped.search(summary), summary
+
+
+# F-4: the triggers. Both path lists (push, pull_request) are the same list; cli.py is no longer in it (CLI edits are
+# covered by the Python suite; this REDUCES coverage until the weekly run, said in the push question); and every
+# module the sharded test files import from telperion.checks, kernel and trust (followed through the import graph,
+# the arch's O10) is covered, as are the shard files themselves and their helpers.
+HELPERS = ["tests/lean_env.py", "tests/fake_lean_cli.py", "scripts/guard_anchors.py",
+           ".github/workflows/lean-checks.yml"]
+PACKAGES = ("telperion.checks", "telperion.kernel", "telperion.trust")
+
+
+def _path_lists() -> tuple[list[str], list[str]]:
+    wf = _workflow()
+    on = wf.get("on", wf.get(True))                 # YAML 1.1 reads the key `on` as True
+    return on["push"]["paths"], on["pull_request"]["paths"]
+
+
+def _glob_re(pattern: str) -> re.Pattern:
+    """A GitHub paths filter pattern as a regex: `**` any characters, `*` any but `/`."""
+    out, i = "", 0
+    while i < len(pattern):
+        if pattern.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif pattern[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        else:
+            out, i = out + re.escape(pattern[i]), i + 1
+    return re.compile(out)
+
+
+def _covered(path: str, patterns: list[str]) -> bool:
+    return any(_glob_re(p).fullmatch(path) for p in patterns)
+
+
+def _module_file(mod: str) -> Path | None:
+    base = ROOT / "src" / Path(*mod.split("."))
+    for f in (base.with_suffix(".py"), base / "__init__.py"):
+        if f.is_file():
+            return f
+    return None
+
+
+def _imports(f: Path, mod: str | None) -> set[str]:
+    """The telperion modules (and tests/ helper modules, as `tests:<name>`) that file `f` imports anywhere in it;
+    `mod` is its module name (None for a test file)."""
+    import ast
+    out = set()
+    pkg = (mod.split(".") if f.name == "__init__.py" else mod.split(".")[:-1]) if mod else []
+    for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                base = ".".join(pkg[:len(pkg) - node.level + 1] + ([base] if base else []))
+            names = [base] + [f"{base}.{a.name}" for a in node.names]
+        else:
+            continue
+        for n in names:
+            if n.startswith("telperion") and _module_file(n):
+                out.add(n)
+            elif "." not in n and (ROOT / "tests" / f"{n}.py").is_file():
+                out.add(f"tests:{n}")
+    return out
+
+
+def _import_closure(files: list[str]) -> set[str]:
+    todo = [(ROOT / f, None) for f in files]
+    seen: set[str] = set()
+    while todo:
+        f, mod = todo.pop()
+        for m in _imports(f, mod):
+            parts = m.split(".")
+            for k in range(1, len(parts) + 1):                 # importing a.b.c runs a/__init__ and a/b/__init__
+                sub = ".".join(parts[:k])
+                if sub in seen or (k < len(parts) and not _module_file(sub)):
+                    continue
+                seen.add(sub)
+                if sub.startswith("tests:"):
+                    todo.append((ROOT / "tests" / f"{sub[6:]}.py", None))
+                elif _module_file(sub):
+                    todo.append((_module_file(sub), sub))
+    return seen
+
+
+def test_f4_the_two_path_lists_are_one_list():
+    push, pr = _path_lists()
+    assert push == pr and len(push) == len(set(push))
+
+
+def test_f4_cli_out_kernel_trust_and_vacuity_in():
+    push, _ = _path_lists()
+    assert "src/telperion/cli.py" not in push
+    for p in ("src/telperion/checks/**", "src/telperion/kernel/**", "src/telperion/trust/**",
+              "src/telperion/vacuity_*.py", "src/telperion/missions/**"):
+        assert p in push, p
+    assert _covered("src/telperion/vacuity_probes.py", push) and _covered("src/telperion/vacuity_battery.py", push)
+    assert not _covered("src/telperion/cli.py", push)
+
+
+def test_f4_the_path_list_covers_the_shards_and_their_imports():
+    push, _ = _path_lists()
+    files = sorted({f for _, fs in SHARDS for f in fs})
+    for f in files + HELPERS:
+        assert _covered(f, push), f
+    closure = _import_closure(files)
+    mods = sorted(m for m in closure if any(m == p or m.startswith(p + ".") for p in PACKAGES))
+    # at 6d749d9 the graph reaches checks and trust (through the tests' imports of cli, the checks and lean_env);
+    # nothing the shards import reaches kernel/, which is in the list on the sheet's word (K-1's composite)
+    assert {".".join(m.split(".")[:2]) for m in mods} == {"telperion.checks", "telperion.trust"}
+    assert "telperion.checks.negation_probe" in mods and "telperion.trust.policy" in mods
+    missing = [m for m in mods if not _covered(_module_file(m).relative_to(ROOT).as_posix(), push)]
+    assert missing == []

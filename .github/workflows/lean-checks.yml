@@ -2,8 +2,9 @@ name: telperion-lean-checks
 # The step 4 checks' Lean tests, and step 5's statement tie, in their own workflow, so that a path filter can apply to them alone: a full run builds
 # the Mathlib env and takes on the order of an hour or two, which every push and pull request should not pay (Ruling 14).
 # It runs on demand, once a week (the backstop for the path filter: Lean, Mathlib or a runner image can break the
-# controls with no change here), and on a push or pull request that touches the checks, the missions gate, these tests,
-# the helpers they import, or this file.
+# controls with no change here), and on a push or pull request that touches the checks, the modules they import, the
+# missions gate, these tests, the helpers they import, or this file (tests/test_lean_checks_workflow.py checks the
+# list against the shards' import graph).
 on:
   workflow_dispatch:
   schedule:
@@ -12,12 +13,18 @@ on:
   push:
     paths:
       - "src/telperion/checks/**"
+      # The trust policy and lexer the checks import (DEFAULT_HEARTBEATS, LIBRARY_ROOTS, the Lean lexer), K-1's
+      # composite replay, and the vacuity code whose S3 callback is the probe's (CI fix sheet F-4).
+      - "src/telperion/trust/**"
+      - "src/telperion/kernel/**"
+      - "src/telperion/vacuity_*.py"
       - "src/telperion/missions/**"
       # Imported by the checks (lean_name_literal, DEFAULT_LIBRARY_ROOTS, CLEAN_AXIOMS).
       - "src/telperion/closure_audit.py"
       - "src/telperion/comparator.py"
-      # The checks' CLI (checks-record's isolation, fingerprint and env refusals, freeze --fingerprints).
-      - "src/telperion/cli.py"
+      # Not src/telperion/cli.py (F-4): CLI edits are covered by the Python suite (ci.yml). This reduces coverage: a
+      # cli.py change that breaks a Lean-reaching CLI path (checks-record's isolation, the fingerprint refusals) is
+      # caught here only by the weekly run.
       - "tests/test_negation_probe.py"
       - "tests/test_fingerprint.py"
       - "tests/test_lean_replay.py"
@@ -34,12 +41,18 @@ on:
     # The same list as push (written out twice rather than as a YAML anchor, for older tooling that reads workflows).
     paths:
       - "src/telperion/checks/**"
+      # The trust policy and lexer the checks import (DEFAULT_HEARTBEATS, LIBRARY_ROOTS, the Lean lexer), K-1's
+      # composite replay, and the vacuity code whose S3 callback is the probe's (CI fix sheet F-4).
+      - "src/telperion/trust/**"
+      - "src/telperion/kernel/**"
+      - "src/telperion/vacuity_*.py"
       - "src/telperion/missions/**"
       # Imported by the checks (lean_name_literal, DEFAULT_LIBRARY_ROOTS, CLEAN_AXIOMS).
       - "src/telperion/closure_audit.py"
       - "src/telperion/comparator.py"
-      # The checks' CLI (checks-record's isolation, fingerprint and env refusals, freeze --fingerprints).
-      - "src/telperion/cli.py"
+      # Not src/telperion/cli.py (F-4): CLI edits are covered by the Python suite (ci.yml). This reduces coverage: a
+      # cli.py change that breaks a Lean-reaching CLI path (checks-record's isolation, the fingerprint refusals) is
+      # caught here only by the weekly run.
       - "tests/test_negation_probe.py"
       - "tests/test_fingerprint.py"
       - "tests/test_lean_replay.py"
