@@ -149,7 +149,8 @@ def test_T4_certifiable_exits_4(capsys, monkeypatch):
 
 def test_T5_claims_has_exactly_one_status_in_k0a():
     from telperion.trust.claims import SENTENCE, Status
-    assert list(Status) == [Status.CERTIFICATE_EMITTED, Status.GATE_ERROR]   # K-0b C9 added GATE_ERROR
+    assert list(Status)[:2] == [Status.CERTIFICATE_EMITTED, Status.GATE_ERROR]   # K-0b C9 added GATE_ERROR
+    assert len(Status) == 8                    # K-2 K2-1 added the six --kernel statuses (tests/test_k2_claims.py)
     assert Status.CERTIFICATE_EMITTED.value == "CERTIFICATE_EMITTED"
     assert set(SENTENCE) == set(Status)
     s = SENTENCE[Status.CERTIFICATE_EMITTED]
