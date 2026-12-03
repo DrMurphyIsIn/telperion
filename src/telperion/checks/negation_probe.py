@@ -95,10 +95,17 @@ counterexample value). Everything else is PROBE_ONLY: the battery failing to der
 find a counterexample say nothing about truth. ERROR means a probe failed for a reason other than its purpose (an
 unbuilt module, an unknown constant, a witness that does not elaborate, a refused replay), so no verdict could be read.
 A maxHeartbeats timeout in any probe is not an ERROR: that probe is inconclusive, and the verdict falls through to
-PROBE_ONLY with a note. Exceeding Lean's ``--memory`` bound (lean_replay, default 8192 MB) inside a probe is caught by
-that probe's budget like any other exception that escapes it: ``FALSE FAILED`` or ``NEGATION UNAVAILABLE`` (PROBE_ONLY
-with a note), ``WITNESS FAILED`` (ERROR) or ``REDUCED FAILED`` (PROBE_ONLY), never VACUOUS, REFUTED or WITNESSED;
-exceeding it in the replay itself is ERROR. An axiom declared anywhere in the module's untrusted closure is refused by
+PROBE_ONLY with a note. Exceeding Lean's ``--memory`` bound (lean_replay, default 8192 MB) inside a probe was not
+caught by the probe's own budget where it has been seen: on the hosted CI runner (lean-checks run 46967517648,
+2026-12-02), during the timeout control (test_lean_c2r_reduction_timeout_is_probe_only), Lean raised
+``lean::memory_exception`` ("excessive memory consumption detected at 'interpreter'"), which the budget's
+``tryCatchRuntimeEx`` did not catch; it terminated the whole Lean process (lean exited -6), and the probe's result was
+ERROR ("probe did not run"). Whether the same happens on macOS is to be measured (CI fix sheet v0.2 F-2), not assumed.
+What follows: a process ended that way (a signal: rc < 0, or 128 + N through a shell wrapper) is ERROR, fail closed,
+never PROBE_ONLY, VACUOUS, REFUTED or WITNESSED; in a composite replay (K-1, kernel/pipeline) the WHOLE replay ends, so
+EVERY section is ERROR; and under ``prove --kernel`` (K-2's row 3b) a build ended by a signal is INFRA (9), even when
+the cause is the emitted text. Exceeding it in the replay itself is ERROR too. An axiom declared anywhere in the
+module's untrusted closure is refused by
 the replay (Ruling 10: no untrusted axiom ever enters an environment that tactics run in), which is ERROR naming the
 axiom.
 

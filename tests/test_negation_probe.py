@@ -632,6 +632,27 @@ def test_f1_not_reachable_from_the_cli_or_probespec(tmp_path, monkeypatch, capsy
     assert set(test_rc2_compile.RC2_EXC) == {"allow_excepted", "excepted_for"}
 
 
+# CI fix sheet v0.2 F-2 (bb C-2, t-2): the docstrings said a probe that exceeds Lean's --memory bound is caught by its
+# budget. On the hosted runner it was not (run 46967517648: lean exited -6, ERROR). The corrected text says what is
+# known, leaves macOS to be measured, and states the consequences. The two copies the sheet found (grep over src/,
+# docs/ and README.md) are the only ones.
+def test_f2_docstrings_say_a_memory_abort_ends_the_process():
+    from telperion.checks import lean_replay, negation_probe
+    root = Path(__file__).resolve().parents[1]
+    docs = {m.__name__: " ".join(m.__doc__.split()) for m in (negation_probe, lean_replay)}
+    assert "is caught by that probe's budget" not in docs["telperion.checks.negation_probe"]
+    assert "is that callback's business" not in docs["telperion.checks.lean_replay"]
+    for name, doc in docs.items():
+        for said in ("46967517648", "lean exited -6", "memory_exception", "not caught", "to be measured",
+                     "ERROR, fail closed", "EVERY section is ERROR", "INFRA (9)"):
+            assert said in doc, (name, said)
+    old = ("caught by that probe's budget", "that callback's business")
+    files = [*(root / "src").rglob("*.py"), *(root / "docs").rglob("*.md"), root / "README.md"]
+    hits = [(f.relative_to(root).as_posix(), o) for f in files for o in old
+            if o in " ".join(f.read_text(encoding="utf-8").split())]
+    assert hits == []
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Lean tests: modules are compiled into their own dirs `<env>/.tp_mod_<hex>/` and replayed from there (an untrusted
 # path); the trusted manifest of the env is built once per process in a temp dir.

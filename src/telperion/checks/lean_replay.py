@@ -18,10 +18,14 @@ the copies. The result's ``olean_sha256`` (the digest of the sorted ``olean_clos
 sha256]) binds the check to every untrusted byte it replayed. A same-user writer can still reach the copies while the
 run lasts; only a sandbox closes that. The submission's own dirs (``<project>/.lake/build/lib/lean`` and any
 ``untrusted_paths``) must lie under no trusted prefix. Lean runs with ``--memory`` (default 8192 MB), its own
-best-effort allocation bound until there is a sandbox. Exceeding it inside a callback's own budget is that callback's
-business (the negation probe reports it as a probe failure, PROBE_ONLY with a note, never a verdict); exceeding it in
-the list run or the replay itself gives a broken or refused replay, which every check reads as ERROR. No ``lake``
-runs, and the script and the process's cwd are in a private 0700 temp dir.
+best-effort allocation bound until there is a sandbox. Exceeding it was not caught inside a callback's own budget
+where it has been seen: on the hosted CI runner (lean-checks run 46967517648) Lean's ``memory_exception`` escaped the
+negation probe's ``tryCatchRuntimeEx`` budget and terminated the process (lean exited -6); whether the same happens on
+macOS is to be measured (CI fix sheet v0.2 F-2). A process ended that way is a nonzero exit, so the run is ERROR, fail
+closed, never a verdict, and every callback's lines are lost with it: in a composite replay (K-1) EVERY section is
+ERROR, and under ``prove --kernel`` (K-2's row 3b) a build ended by a signal is INFRA (9), even when the cause is the
+emitted text. Exceeding it in the list run or the replay itself gives a broken or refused replay, which every
+check reads as ERROR. No ``lake`` runs, and the script and the process's cwd are in a private 0700 temp dir.
 
 HOW (the Comparator / lean4checker approach). The generated script imports TRUSTED modules only and runs as the pinned
 ``lean`` with a LEAN_PATH of trusted entries only, so no ``import`` can reach an untrusted ``.olean``. Inside one
