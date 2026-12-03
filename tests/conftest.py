@@ -152,7 +152,9 @@ def _real_ledgers() -> set[str]:
 def _kernel_ledger_guard(monkeypatch, tmp_path_factory):
     """K2_SHEET v0.3 m-2: every test runs with TELPERION_HOME in pytest's temp dir, and opening the default ledger
     path (~/.telperion/kernel_ledger.jsonl, under the real HOME or the sandbox's) through os.open or open() raises, so
-    a test that forgets TELPERION_HOME fails instead of writing the user's ledger."""
+    a test that forgets TELPERION_HOME fails instead of writing the user's ledger. Limit (bb q-2): only os.open and
+    builtins.open are guarded; a write through pathlib (Path.write_text, Path.open) or io.open is not caught. The
+    ledger writer (kernel/verdict.append_ledger) uses os.open, so today's only writer is covered."""
     import builtins
     monkeypatch.setenv("TELPERION_HOME", str(tmp_path_factory.getbasetemp() / "telperion_home"))
     real = _real_ledgers()

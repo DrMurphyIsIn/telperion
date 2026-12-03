@@ -7,7 +7,7 @@ is never searched), first matching row wins; exit codes; JSON; and the local led
 | 2 | emit-stage exception (K-0b) | GATE_ERROR | 11 |
 | 3 | validate_module refused the Cert, Stmt or Tie text | GATE_ERROR | 11 |
 | 3t | no tie tactic for the emitter class (section 7, stated in JSON) | NOT_TIED | 6 |
-| 3b | a build raised TimeoutExpired or OSError or ended rc < 0; the replay timed out, was killed, hit an OSError, or its set-up failed (env, manifest, floor) | INFRA | 9 |
+| 3b | the pipeline's set-up failed (env, manifest, floor: K2-8, before any rung); a build raised TimeoutExpired or OSError or ended rc < 0; the replay timed out, was killed, hit an OSError, or its set-up failed | INFRA | 9 |
 | 4 | Stmt build failed: rc > 0, or rc == 0 with no olean | GATE_ERROR | 11 |
 | 5 | Cert build failed | KERNEL_REJECTED | 5 |
 | 6 | Tie build failed (Cert built) | NOT_TIED | 6 |
@@ -66,6 +66,7 @@ class RungFacts:
     emit_error: str | None = None
     validate_refused: str | None = None
     no_tie_tactic: bool = False
+    setup_error: str | None = None                      # the pipeline's own set-up (pinned env, manifest)
     builds: dict = field(default_factory=dict)          # stage -> BuildResult | TimeoutExpired | OSError
     replay: ReplayResult | None = None
     protocol: str | None = None
@@ -138,6 +139,8 @@ def judge(f: RungFacts) -> RungVerdict:
         return v("3", Status.GATE_ERROR, "validate", f.validate_refused)
     if f.no_tie_tactic:
         return v("3t", Status.NOT_TIED, "tie_tactic", f"no tie tactic for {f.emitter}")
+    if f.setup_error is not None:
+        return v("3b", Status.INFRA, "setup", f.setup_error)
     for stage in BUILD_STAGES:
         b = f.builds.get(stage)
         if b is not None and not isinstance(b, (BuildResult, subprocess.TimeoutExpired, OSError)):
