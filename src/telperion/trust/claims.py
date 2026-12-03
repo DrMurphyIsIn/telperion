@@ -47,6 +47,10 @@ KERNEL_EXIT: dict[Status, int] = {
 }
 RESERVED_EXIT: dict[int, str] = {8: "K-3"}
 
+#: The stages a GATE_ERROR line may name: K-0b's certify and emit, and the --kernel stages of kernel/verdict (K2-9).
+GATE_STAGES: tuple[str, ...] = ("certify", "emit", "validate", "build_stmt", "build_cert", "build_tie", "replay", "tie",
+                                "axioms", "audit", "fingerprint")
+
 # The format fields each sentence needs; a status line refuses a missing one and one the sentence does not take.
 _FIELDS: dict[Status, tuple[str, ...]] = {
     Status.KERNEL_CHECKED: ("digest",), Status.AXIOMS_UNCLEAN: ("names",), Status.INFRA: ("why",),
@@ -66,8 +70,8 @@ def status_line(status: Status, *, emitter: str | None = None, stage: str | None
     if set(fields) != set(_FIELDS.get(status, ())):
         raise ValueError(f"{status.value} takes the fields {_FIELDS.get(status, ())}, not {tuple(sorted(fields))}")
     if status is Status.GATE_ERROR:
-        if stage not in ("certify", "emit"):
-            raise ValueError(f"GATE_ERROR needs stage 'certify' or 'emit', not {stage!r}")
+        if stage not in GATE_STAGES:
+            raise ValueError(f"GATE_ERROR needs a stage in {GATE_STAGES}, not {stage!r}")
         return f"telperion: {status.value} at {stage} - {SENTENCE[status].format(stage=stage)}"
     via = " via the tie tactic; the certificate was not used" if not attributed else f" via {emitter}" if emitter else ""
     return f"telperion: {status.value}{via} - {SENTENCE[status].format(**fields)}"

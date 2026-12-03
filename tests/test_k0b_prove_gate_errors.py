@@ -164,7 +164,8 @@ def test_json_refusals_listed():
 
 def test_exit_table_states_once_that_0_is_not_kernel_checked():
     doc = " ".join(cli.cmd_prove.__doc__.split())
-    assert doc.count("0 = certificate emitted (not kernel-checked) - there is no --kernel option yet") == 1
+    # K-2 K2-9: --kernel now exists; the sentence still says 0 is not kernel-checked WITHOUT it, exactly once
+    assert doc.count("0 = certificate emitted (not kernel-checked) without --kernel") == 1
     assert "11 = GATE_ERROR" in doc and "10 = GATE_ERROR" not in doc
 
 

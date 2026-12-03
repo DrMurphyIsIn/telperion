@@ -152,6 +152,7 @@ class ProveOutcome:
     statement_fingerprint: str | None = None
     timings: list = field(default_factory=list)
     ledger_errors: list = field(default_factory=list)
+    toolchain: str | None = None
 
 
 class KernelPipeline:
@@ -273,6 +274,7 @@ def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, 
     except (OSError, ValueError) as exc:
         out.final = judge(RungFacts(emitter="", setup_error=f"cannot set up the trusted env: {exc}"))
         return out
+    out.toolchain = pinned.toolchain
     ns = f"TelperionK.{unit.name}"
     env = dict(pinned=pinned, prefix=default_wrapper() if wrapper is None else list(wrapper),
                trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper, timeout=timeout,
