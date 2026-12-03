@@ -3,7 +3,7 @@
 `prove_goal(target, symbols)` is the primitive an external prover loop, a
 benchmark harness, or an autoformalization front-door calls: one scalar
 inequality goal ``0 <= target`` (symbols assumed ``>= 0``) in, a self-contained
-kernel-checkable Lean theorem out — or, on refusal, the same FALSE /
+Lean theorem out as emitted Lean, which the Lean kernel checks when you build it — or, on refusal, the same FALSE /
 NOT_POLYA / CERTIFIABLE triage `diagnose` gives, so the caller learns *why* and
 (for FALSE) gets an exact rational counterexample.
 
@@ -32,7 +32,8 @@ from .workflow import ValidationReport, emit
 class ProofResult:
     """Outcome of a single-goal proof attempt.
 
-    ``verdict`` is one of PROVED (Lean in ``lean``, emitter named), FALSE
+    ``verdict`` is one of PROVED (a certificate emitted as Lean in ``lean``, emitter named; the Lean kernel checks it
+    when you build it, nothing here compiles it), FALSE
     (rational ``counterexample``), NOT_POLYA_IN_THIS_FORM (remedy ``hints``),
     or CERTIFIABLE (the goal is true and in-shape but no wired emitter closed
     it — a coverage gap, not a soundness event).

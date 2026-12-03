@@ -1,0 +1,200 @@
+"""K-0a (sheet K0A_SHEET v0.2, user decision D-1): Door A says what it did. `telperion prove` emits Lean and never
+compiles it, so it reports CERTIFICATE_EMITTED, never "kernel-checked". What Door A DOES is unchanged: the same
+stdout, the same exit codes, the same ProofResult and v1 wire keys.
+
+T-1 stdout byte-identical against a golden made at ce2402e9 BEFORE any change (tests/fixtures/k0a_prove_golden.json).
+T-2 the stderr status line. T-3 --json v1 keys, the new keys and the wire-doc sentence. T-4 exit codes.
+T-5 trust.claims. T-6 the docs-claim test over the edited surfaces. (T-7, the planted failures, is in the report.)
+"""
+from __future__ import annotations
+
+import ast
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+from telperion import tactic
+from telperion.cli import main
+from telperion.prove import ProofResult
+
+ROOT = Path(__file__).resolve().parents[1]
+GOLDEN = json.loads((ROOT / "tests" / "fixtures" / "k0a_prove_golden.json").read_text(encoding="utf-8"))
+GOALS = GOLDEN["goals"]
+IDS = [g["id"] for g in GOALS]
+LINE = ("telperion: CERTIFICATE_EMITTED via {} - Lean text emitted, NOT kernel-checked "
+        "(compile it with Lean to check it)")
+V1_KEYS = ("proved", "verdict", "aux_lemma", "emitter", "over_all_reals", "counterexample", "hints", "detail")
+
+
+def run(capsys, argv):
+    rc = main(argv)
+    out, err = capsys.readouterr()
+    return rc, out, err
+
+
+def prove_argv(g, *extra):
+    return ["prove", g["expression"], "--symbols", g["symbols"], *extra]
+
+
+# ---------------------------------------------------------------- T-1 stdout byte-identical
+
+def test_golden_was_made_at_ce2402e9():
+    assert GOLDEN["generated_at_commit"] == "ce2402e9ded59414a2ae73fe039909c1a51f3544"
+    assert len(GOALS) == 7 and {g["prove"]["verdict"] for g in GOALS} == {"PROVED", "FALSE", "NOT_POLYA_IN_THIS_FORM"}
+
+
+@pytest.mark.parametrize("g", GOALS, ids=IDS)
+def test_T1_stdout_byte_identical(capsys, g):
+    _, out, _ = run(capsys, prove_argv(g))
+    assert out.encode("utf-8") == g["cli_stdout"].encode("utf-8")
+
+
+@pytest.mark.parametrize("g", GOALS, ids=IDS)
+def test_T1_prove_goal_result_unchanged(g):
+    import sympy as sp
+
+    from telperion.parsing import safe_parse_expr
+    from telperion.prove import prove_goal
+    syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in g["symbols"].split(","))
+    r = prove_goal(safe_parse_expr(g["expression"], syms), syms, name="Goal", namespace=None, trials=400)
+    want = g["prove"]
+    assert (r.proved, r.verdict, r.lean, r.emitter, r.detail, list(r.hints)) == \
+        (want["proved"], want["verdict"], want["lean"], want["emitter"], want["detail"], want["hints"])
+    cx = None if r.counterexample is None else {k: str(v) for k, v in r.counterexample.items()}
+    assert cx == want["counterexample"]
+
+
+# ---------------------------------------------------------------- T-2 the stderr status line
+
+@pytest.mark.parametrize("g", GOALS, ids=IDS)
+def test_T2_status_line_on_success_only(capsys, g):
+    _, out, err = run(capsys, prove_argv(g))
+    lines = err.splitlines()
+    if g["prove"]["proved"]:
+        want = LINE.format(g["prove"]["emitter"])
+        assert lines.count(want) == 1, err
+        assert want.isascii()
+        assert "CERTIFICATE_EMITTED" not in out
+    else:
+        assert not any("CERTIFICATE_EMITTED" in ln for ln in lines), err
+        assert g["cli_stderr_render"] in err                      # the refusal render, unchanged
+
+
+def test_T2_status_line_text_exactly():
+    from telperion.trust.claims import Status, status_line
+    assert status_line(Status.CERTIFICATE_EMITTED, emitter="DirectPolyaEmitter") == (
+        "telperion: CERTIFICATE_EMITTED via DirectPolyaEmitter - Lean text emitted, NOT kernel-checked "
+        "(compile it with Lean to check it)")
+
+
+# ---------------------------------------------------------------- T-3 --json
+
+@pytest.mark.parametrize("g", GOALS, ids=IDS)
+def test_T3_json_v1_keys_and_new_keys(capsys, g):
+    _, out, err = run(capsys, prove_argv(g, "--json"))
+    resp = json.loads(out)
+    gold = g["discharge_v1"]
+    for k in V1_KEYS:
+        assert resp[k] == gold[k], k                              # verdict "PROVED" included
+    proved = gold["proved"]
+    assert resp["certificate_emitted"] is proved
+    assert resp["kernel_checked"] is False
+    assert resp["kernel_stage"] == "not_run"
+    assert resp["label"] == ("CERTIFICATE_EMITTED" if proved else gold["verdict"])
+    assert set(resp) == set(V1_KEYS) | {"certificate_emitted", "kernel_checked", "kernel_stage", "label"}
+    assert json.loads(json.dumps(resp)) == resp
+    assert "CERTIFICATE_EMITTED via" not in err                    # the stderr line is for the text form only
+
+
+def test_T3_discharge_json_round_trip_carries_the_new_keys():
+    resp = json.loads(tactic.discharge_json(json.dumps({"target": "1 + u", "symbols": "u", "aux_name": "a"})))
+    assert (resp["proved"], resp["verdict"], resp["certificate_emitted"], resp["kernel_checked"],
+            resp["kernel_stage"], resp["label"]) == (True, "PROVED", True, False, "not_run", "CERTIFICATE_EMITTED")
+
+
+WIRE_SENTENCE = ('`proved: true` and `verdict: "PROVED"` both mean that a certificate was emitted as Lean, not that '
+                 'the Lean kernel has checked it.')
+
+
+def test_T3_wire_doc_sentence_is_pinned():
+    assert " ".join(tactic.__doc__.split()).count(WIRE_SENTENCE) == 1
+
+
+# ---------------------------------------------------------------- T-4 exit codes
+
+@pytest.mark.parametrize("g", GOALS, ids=IDS)
+def test_T4_exit_codes_unchanged(capsys, g):
+    assert run(capsys, prove_argv(g))[0] == g["exit_code"]
+    assert run(capsys, prove_argv(g, "--json"))[0] == g["exit_code"]
+
+
+def test_T4_certifiable_exits_4(capsys, monkeypatch):
+    import telperion.prove as prove
+    cert = ProofResult(proved=False, verdict="CERTIFIABLE", detail="no wired emitter closed it")
+    monkeypatch.setattr(prove, "prove_goal", lambda *a, **k: cert)
+    monkeypatch.setattr(tactic, "prove_goal", lambda *a, **k: cert)        # tactic binds it at import
+    rc, out, err = run(capsys, ["prove", "1 + u"])
+    assert rc == 4 and out == "" and "CERTIFICATE_EMITTED" not in err
+    rc, out, _ = run(capsys, ["prove", "1 + u", "--json"])
+    resp = json.loads(out)
+    assert rc == 4 and resp["label"] == "CERTIFIABLE" and resp["certificate_emitted"] is False
+
+
+# ---------------------------------------------------------------- T-5 trust.claims
+
+def test_T5_claims_has_exactly_one_status_in_k0a():
+    from telperion.trust.claims import SENTENCE, Status
+    assert list(Status) == [Status.CERTIFICATE_EMITTED]
+    assert Status.CERTIFICATE_EMITTED.value == "CERTIFICATE_EMITTED"
+    assert set(SENTENCE) == {Status.CERTIFICATE_EMITTED}
+    s = SENTENCE[Status.CERTIFICATE_EMITTED]
+    assert "NOT kernel-checked" in s and s.isascii()
+
+
+def test_T5_trust_is_stdlib_only():
+    for f in (ROOT / "src" / "telperion" / "trust").glob("*.py"):
+        for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                mods = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                mods = [] if node.level else [node.module or ""]
+            else:
+                continue
+            for m in mods:
+                assert m.split(".")[0] in sys.stdlib_module_names or m == "__future__", (f.name, m)
+
+
+# ---------------------------------------------------------------- T-6 the docs-claim test (scoped)
+
+CLAIM = re.compile(r"kernel-check(?:ed|able)", re.IGNORECASE)
+SURFACES = ("README.md", "docs/METHODOLOGY.md", "src/telperion/__init__.py", "src/telperion/cli.py",
+            "pyproject.toml", "src/telperion/prove.py", "src/telperion/tactic.py", "src/telperion/mcp_server.py")
+# (file, text the line must contain, reason with its evidence). Each entry must match exactly one line.
+ALLOWED = (
+    ("README.md", "3. **Kernel-checked Lean 4.** Only a family that certified",
+     "the build sentence: it goes on to say the kernel re-proves every theorem when you run `lake build` (sheet C-4)"),
+    ("README.md", "union by a kernel-checked `le_or_gt` chain",
+     "a dogfooded example whose Lean is built in a Lean project: examples/mobius_tangent_cell/lean/ (a lake project "
+     "with MobiusTangentCell.lean; tests/test_emit_mobius_tangent_cell.py: 'The kernel run is the dogfood lake build')"),
+    ("src/telperion/cli.py", "0 = certificate emitted (not kernel-checked)",
+     "a negation: cmd_prove's exit-code doc says the check did NOT happen (sheet C-4)"),
+)
+
+
+def _occurrences():
+    for rel in SURFACES:
+        for i, line in enumerate((ROOT / rel).read_text(encoding="utf-8").splitlines(), 1):
+            if CLAIM.search(line):
+                yield rel, i, line
+
+
+def test_T6_kernel_check_words_only_in_allowed_contexts():
+    hits = list(_occurrences())
+    stray = [(rel, i, line.strip()[:120]) for rel, i, line in hits
+             if not any(rel == f and s in line for f, s, _ in ALLOWED)]
+    assert stray == [], stray
+    for f, s, _reason in ALLOWED:                                   # no stale entry, none matching twice
+        assert sum(1 for rel, _i, line in hits if rel == f and s in line) == 1, (f, s)

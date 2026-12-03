@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased -- K-0a: Door A says what it did (user decision D-1, 2026-12-03)
+
+- `telperion prove` now prints one status line on stderr after the Lean text on success:
+  `telperion: CERTIFICATE_EMITTED via <Emitter> - Lean text emitted, NOT kernel-checked (compile it with Lean to check
+  it)`; stdout, exit codes and every existing `--json` / `discharge` key are unchanged, and the JSON gains
+  `certificate_emitted`, `kernel_checked` (false), `kernel_stage` ("not_run") and `label`. The package description, the
+  README, the MCP tool texts and the docstrings no longer call the emitted Lean "kernel-checked" (`telperion.trust.claims`).
+
 ## Unreleased -- standalone-repo follow-up cleanup (2026-10-29)
 
 Small fixes to the 0.2.0.dev0 extraction, found during review:

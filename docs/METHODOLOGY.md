@@ -5,8 +5,8 @@ The discipline behind Telperion. It is general — it governs how the tool prove
 
 ## 1. The trust model
 
-Every theorem this tool emits is re-proved from first principles by the Lean
-kernel against Mathlib. The generator therefore needs no verification: a bug in
+Every theorem this tool emits is emitted Lean, which the Lean kernel checks when
+you build it: it is then re-proved from first principles against Mathlib. The generator therefore needs no verification: a bug in
 sympy, in the certifier, or in the templates produces a file that **fails to
 compile** — never a false theorem. The self-checks (decomposition identity,
 all-nonneg numerators, positive-factored denominators) exist to catch errors in

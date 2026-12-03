@@ -1,0 +1,210 @@
+{
+ "generated_at_commit": "ce2402e9ded59414a2ae73fe039909c1a51f3544",
+ "goals": [
+  {
+   "cli_stderr_render": "",
+   "cli_stdout": "/- telperion 0.1.6 | family Goal | input-hash ba2ae8ba8737f1b0\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ (1 + u) / ((2 + u)) := by\n  have hd1 : (2 + u : ℝ) ≠ 0 := by positivity\n  have hkey : (1 + u) / ((2 + u))\n      = (1 + u)\n        / ((2 + u)) := by\n    field_simp\n    try ring\n  rw [hkey]\n  positivity\n\nend Goal\n\n",
+   "discharge_v1": {
+    "aux_lemma": "/- telperion 0.1.6 | family Goal | input-hash ba2ae8ba8737f1b0\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ (1 + u) / ((2 + u)) := by\n  have hd1 : (2 + u : ℝ) ≠ 0 := by positivity\n  have hkey : (1 + u) / ((2 + u))\n      = (1 + u)\n        / ((2 + u)) := by\n    field_simp\n    try ring\n  rw [hkey]\n  positivity\n\nend Goal\n",
+    "counterexample": null,
+    "detail": "certified and emitted via DirectPolyaEmitter",
+    "emitter": "DirectPolyaEmitter",
+    "hints": [],
+    "over_all_reals": false,
+    "proved": true,
+    "verdict": "PROVED"
+   },
+   "exit_code": 0,
+   "expression": "(1 + u)/(u + 1) - 1/(u + 2)",
+   "id": "polya_rational",
+   "prove": {
+    "counterexample": null,
+    "detail": "certified and emitted via DirectPolyaEmitter",
+    "emitter": "DirectPolyaEmitter",
+    "hints": [],
+    "lean": "/- telperion 0.1.6 | family Goal | input-hash ba2ae8ba8737f1b0\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ (1 + u) / ((2 + u)) := by\n  have hd1 : (2 + u : ℝ) ≠ 0 := by positivity\n  have hkey : (1 + u) / ((2 + u))\n      = (1 + u)\n        / ((2 + u)) := by\n    field_simp\n    try ring\n  rw [hkey]\n  positivity\n\nend Goal\n",
+    "proved": true,
+    "verdict": "PROVED"
+   },
+   "symbols": "u"
+  },
+  {
+   "cli_stderr_render": "FALSE: the claim itself is false — no certificate shape can work\n  witness: u = 1/2\n",
+   "cli_stdout": "",
+   "discharge_v1": {
+    "aux_lemma": null,
+    "counterexample": {
+     "u": "1/2"
+    },
+    "detail": "the claim itself is false — no certificate shape can work",
+    "emitter": null,
+    "hints": [],
+    "over_all_reals": false,
+    "proved": false,
+    "verdict": "FALSE"
+   },
+   "exit_code": 2,
+   "expression": "u - 1",
+   "id": "false_u_minus_1",
+   "prove": {
+    "counterexample": {
+     "u": "1/2"
+    },
+    "detail": "the claim itself is false — no certificate shape can work",
+    "emitter": null,
+    "hints": [],
+    "lean": null,
+    "proved": false,
+    "verdict": "FALSE"
+   },
+   "symbols": "u"
+  },
+  {
+   "cli_stderr_render": "",
+   "cli_stdout": "/- telperion 0.1.6 | family Goal | input-hash 2282b49e36a1bc48\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\n-- goal: SDP-SOS certificate (PSD Gram, off-diagonal coupling).\n-- Tight variety (0 ≤ p is tight iff): 1 - u = 0\ntheorem goal : ∀ u : ℝ, (0:ℝ) ≤ 1 + u ^ 2 - 2 * u := by\n  intro u\n  have hsos : (1 + u ^ 2 - 2 * u : ℝ) = 1 * (1 - u)^2 := by ring\n  rw [hsos]; positivity\n\nend Goal\n\n",
+   "discharge_v1": {
+    "aux_lemma": "/- telperion 0.1.6 | family Goal | input-hash 2282b49e36a1bc48\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\n-- goal: SDP-SOS certificate (PSD Gram, off-diagonal coupling).\n-- Tight variety (0 ≤ p is tight iff): 1 - u = 0\ntheorem goal : ∀ u : ℝ, (0:ℝ) ≤ 1 + u ^ 2 - 2 * u := by\n  intro u\n  have hsos : (1 + u ^ 2 - 2 * u : ℝ) = 1 * (1 - u)^2 := by ring\n  rw [hsos]; positivity\n\nend Goal\n",
+    "counterexample": null,
+    "detail": "certified and emitted via SOSEmitter",
+    "emitter": "SOSEmitter",
+    "hints": [],
+    "over_all_reals": true,
+    "proved": true,
+    "verdict": "PROVED"
+   },
+   "exit_code": 0,
+   "expression": "(u - 1)**2",
+   "id": "sos_square",
+   "prove": {
+    "counterexample": null,
+    "detail": "certified and emitted via SOSEmitter",
+    "emitter": "SOSEmitter",
+    "hints": [],
+    "lean": "/- telperion 0.1.6 | family Goal | input-hash 2282b49e36a1bc48\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\n-- goal: SDP-SOS certificate (PSD Gram, off-diagonal coupling).\n-- Tight variety (0 ≤ p is tight iff): 1 - u = 0\ntheorem goal : ∀ u : ℝ, (0:ℝ) ≤ 1 + u ^ 2 - 2 * u := by\n  intro u\n  have hsos : (1 + u ^ 2 - 2 * u : ℝ) = 1 * (1 - u)^2 := by ring\n  rw [hsos]; positivity\n\nend Goal\n",
+    "proved": true,
+    "verdict": "PROVED"
+   },
+   "symbols": "u"
+  },
+  {
+   "cli_stderr_render": "NOT_POLYA_IN_THIS_FORM: numerator not all-nonneg-integer: [((1,), -2)]\n  hint: exact SOS certificate exists: numerator = 1*(u - 1)^2 — an interior-tie claim certifiable by squares (SOS emitter: named-open; use a custom skeleton meanwhile)\n  hint: Pólya lifting does not converge by N=8 — the claim touches an equality case; ties at u = 1. Lifting certifies strict positivity only; subdivide to isolate the tie region (auto_subdivide / force_subdivide)\n  hint: 1 negative numerator coefficient(s), at monomial(s): u\n  hint: numerator is an even power — certifiable via a squared spelling\n  hint: if the claim lives on a box: tightening/subdividing the box moves the corners — a corner failing here can pass on a half-box (bisect the axis)\n",
+   "cli_stdout": "",
+   "discharge_v1": {
+    "aux_lemma": null,
+    "counterexample": null,
+    "detail": "numerator not all-nonneg-integer: [((1,), -2)]",
+    "emitter": null,
+    "hints": [
+     "exact SOS certificate exists: numerator = 1*(u - 1)^2 — an interior-tie claim certifiable by squares (SOS emitter: named-open; use a custom skeleton meanwhile)",
+     "Pólya lifting does not converge by N=8 — the claim touches an equality case; ties at u = 1. Lifting certifies strict positivity only; subdivide to isolate the tie region (auto_subdivide / force_subdivide)",
+     "1 negative numerator coefficient(s), at monomial(s): u",
+     "numerator is an even power — certifiable via a squared spelling",
+     "if the claim lives on a box: tightening/subdividing the box moves the corners — a corner failing here can pass on a half-box (bisect the axis)"
+    ],
+    "over_all_reals": false,
+    "proved": false,
+    "verdict": "NOT_POLYA_IN_THIS_FORM"
+   },
+   "exit_code": 3,
+   "expression": "(u - 1)**2/(u + 1)",
+   "id": "not_polya_rational_tie",
+   "prove": {
+    "counterexample": null,
+    "detail": "numerator not all-nonneg-integer: [((1,), -2)]",
+    "emitter": null,
+    "hints": [
+     "exact SOS certificate exists: numerator = 1*(u - 1)^2 — an interior-tie claim certifiable by squares (SOS emitter: named-open; use a custom skeleton meanwhile)",
+     "Pólya lifting does not converge by N=8 — the claim touches an equality case; ties at u = 1. Lifting certifies strict positivity only; subdivide to isolate the tie region (auto_subdivide / force_subdivide)",
+     "1 negative numerator coefficient(s), at monomial(s): u",
+     "numerator is an even power — certifiable via a squared spelling",
+     "if the claim lives on a box: tightening/subdividing the box moves the corners — a corner failing here can pass on a half-box (bisect the axis)"
+    ],
+    "lean": null,
+    "proved": false,
+    "verdict": "NOT_POLYA_IN_THIS_FORM"
+   },
+   "symbols": "u"
+  },
+  {
+   "cli_stderr_render": "",
+   "cli_stdout": "/- telperion 0.1.6 | family Goal | input-hash cb0f71b20ab5a370\n   1 theorems, 5 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\n-- goal: rational-SOS (Artin denominator) — 0 ≤ p via q·p = Σ dᵢℓᵢ² with q = x**2*y**2 + x**2 + y**2 + 1 > 0 (reaches nonneg-but-not-SOS p).\ntheorem goal : ∀ x y : ℝ, (0:ℝ) ≤ 1 + x ^ 4 * y ^ 2 + x ^ 2 * y ^ 4 - 3 * x ^ 2 * y ^ 2 := by\n  intro x y\n  have hq : (0:ℝ) < 1 + x ^ 2 + y ^ 2 + x ^ 2 * y ^ 2 := by positivity\n  have hqp : (0:ℝ) ≤ 1 + x ^ 2 + y ^ 2 + x ^ 6 * y ^ 2 + x ^ 2 * y ^ 6 + x ^ 6 * y ^ 4 + x ^ 4 * y ^ 6 - 2 * x ^ 2 * y ^ 2 - 2 * x ^ 4 * y ^ 2 - 2 * x ^ 2 * y ^ 4 - x ^ 4 * y ^ 4 := by\n    have h : (1 + x ^ 2 + y ^ 2 + x ^ 6 * y ^ 2 + x ^ 2 * y ^ 6 + x ^ 6 * y ^ 4 + x ^ 4 * y ^ 6 - 2 * x ^ 2 * y ^ 2 - 2 * x ^ 4 * y ^ 2 - 2 * x ^ 2 * y ^ 4 - x ^ 4 * y ^ 4 : ℝ) = 1 * (1 + (-1) * x ^ 2 * y ^ 2)^2 + 1 * (x + (-1) * x ^ 3 * y ^ 2)^2 + 1 * (y + (-1) * x ^ 2 * y ^ 3)^2 + 1 * (y * x ^ 3 + (-1) * x * y ^ 3)^2 := by ring\n    rw [h]; positivity\n  by_contra hlt\n  push_neg at hlt\n  nlinarith [hqp, mul_pos hq (by linarith : (0:ℝ) < -(1 + x ^ 4 * y ^ 2 + x ^ 2 * y ^ 4 - 3 * x ^ 2 * y ^ 2))]\n\nend Goal\n\n",
+   "discharge_v1": {
+    "aux_lemma": "/- telperion 0.1.6 | family Goal | input-hash cb0f71b20ab5a370\n   1 theorems, 5 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\n-- goal: rational-SOS (Artin denominator) — 0 ≤ p via q·p = Σ dᵢℓᵢ² with q = x**2*y**2 + x**2 + y**2 + 1 > 0 (reaches nonneg-but-not-SOS p).\ntheorem goal : ∀ x y : ℝ, (0:ℝ) ≤ 1 + x ^ 4 * y ^ 2 + x ^ 2 * y ^ 4 - 3 * x ^ 2 * y ^ 2 := by\n  intro x y\n  have hq : (0:ℝ) < 1 + x ^ 2 + y ^ 2 + x ^ 2 * y ^ 2 := by positivity\n  have hqp : (0:ℝ) ≤ 1 + x ^ 2 + y ^ 2 + x ^ 6 * y ^ 2 + x ^ 2 * y ^ 6 + x ^ 6 * y ^ 4 + x ^ 4 * y ^ 6 - 2 * x ^ 2 * y ^ 2 - 2 * x ^ 4 * y ^ 2 - 2 * x ^ 2 * y ^ 4 - x ^ 4 * y ^ 4 := by\n    have h : (1 + x ^ 2 + y ^ 2 + x ^ 6 * y ^ 2 + x ^ 2 * y ^ 6 + x ^ 6 * y ^ 4 + x ^ 4 * y ^ 6 - 2 * x ^ 2 * y ^ 2 - 2 * x ^ 4 * y ^ 2 - 2 * x ^ 2 * y ^ 4 - x ^ 4 * y ^ 4 : ℝ) = 1 * (1 + (-1) * x ^ 2 * y ^ 2)^2 + 1 * (x + (-1) * x ^ 3 * y ^ 2)^2 + 1 * (y + (-1) * x ^ 2 * y ^ 3)^2 + 1 * (y * x ^ 3 + (-1) * x * y ^ 3)^2 := by ring\n    rw [h]; positivity\n  by_contra hlt\n  push_neg at hlt\n  nlinarith [hqp, mul_pos hq (by linarith : (0:ℝ) < -(1 + x ^ 4 * y ^ 2 + x ^ 2 * y ^ 4 - 3 * x ^ 2 * y ^ 2))]\n\nend Goal\n",
+    "counterexample": null,
+    "detail": "certified and emitted via RationalSOSEmitter",
+    "emitter": "RationalSOSEmitter",
+    "hints": [],
+    "over_all_reals": true,
+    "proved": true,
+    "verdict": "PROVED"
+   },
+   "exit_code": 0,
+   "expression": "x**4*y**2 + x**2*y**4 + 1 - 3*x**2*y**2",
+   "id": "rational_sos_motzkin",
+   "prove": {
+    "counterexample": null,
+    "detail": "certified and emitted via RationalSOSEmitter",
+    "emitter": "RationalSOSEmitter",
+    "hints": [],
+    "lean": "/- telperion 0.1.6 | family Goal | input-hash cb0f71b20ab5a370\n   1 theorems, 5 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\n-- goal: rational-SOS (Artin denominator) — 0 ≤ p via q·p = Σ dᵢℓᵢ² with q = x**2*y**2 + x**2 + y**2 + 1 > 0 (reaches nonneg-but-not-SOS p).\ntheorem goal : ∀ x y : ℝ, (0:ℝ) ≤ 1 + x ^ 4 * y ^ 2 + x ^ 2 * y ^ 4 - 3 * x ^ 2 * y ^ 2 := by\n  intro x y\n  have hq : (0:ℝ) < 1 + x ^ 2 + y ^ 2 + x ^ 2 * y ^ 2 := by positivity\n  have hqp : (0:ℝ) ≤ 1 + x ^ 2 + y ^ 2 + x ^ 6 * y ^ 2 + x ^ 2 * y ^ 6 + x ^ 6 * y ^ 4 + x ^ 4 * y ^ 6 - 2 * x ^ 2 * y ^ 2 - 2 * x ^ 4 * y ^ 2 - 2 * x ^ 2 * y ^ 4 - x ^ 4 * y ^ 4 := by\n    have h : (1 + x ^ 2 + y ^ 2 + x ^ 6 * y ^ 2 + x ^ 2 * y ^ 6 + x ^ 6 * y ^ 4 + x ^ 4 * y ^ 6 - 2 * x ^ 2 * y ^ 2 - 2 * x ^ 4 * y ^ 2 - 2 * x ^ 2 * y ^ 4 - x ^ 4 * y ^ 4 : ℝ) = 1 * (1 + (-1) * x ^ 2 * y ^ 2)^2 + 1 * (x + (-1) * x ^ 3 * y ^ 2)^2 + 1 * (y + (-1) * x ^ 2 * y ^ 3)^2 + 1 * (y * x ^ 3 + (-1) * x * y ^ 3)^2 := by ring\n    rw [h]; positivity\n  by_contra hlt\n  push_neg at hlt\n  nlinarith [hqp, mul_pos hq (by linarith : (0:ℝ) < -(1 + x ^ 4 * y ^ 2 + x ^ 2 * y ^ 4 - 3 * x ^ 2 * y ^ 2))]\n\nend Goal\n",
+    "proved": true,
+    "verdict": "PROVED"
+   },
+   "symbols": "x,y"
+  },
+  {
+   "cli_stderr_render": "",
+   "cli_stdout": "/- telperion 0.1.6 | family Goal | input-hash 113cb9887959565d\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\n-- goal: SDP-SOS certificate (PSD Gram, off-diagonal coupling).\n-- Tight variety (0 ≤ p is tight iff): 1 - (1 / 2) * x = 0 ∧ x = 0\ntheorem goal : ∀ x : ℝ, (0:ℝ) ≤ 1 + x ^ 2 - x := by\n  intro x\n  have hsos : (1 + x ^ 2 - x : ℝ) = 1 * (1 - (1 / 2) * x)^2 + (3 / 4) * (x)^2 := by ring\n  rw [hsos]; positivity\n\nend Goal\n\n",
+   "discharge_v1": {
+    "aux_lemma": "/- telperion 0.1.6 | family Goal | input-hash 113cb9887959565d\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\n-- goal: SDP-SOS certificate (PSD Gram, off-diagonal coupling).\n-- Tight variety (0 ≤ p is tight iff): 1 - (1 / 2) * x = 0 ∧ x = 0\ntheorem goal : ∀ x : ℝ, (0:ℝ) ≤ 1 + x ^ 2 - x := by\n  intro x\n  have hsos : (1 + x ^ 2 - x : ℝ) = 1 * (1 - (1 / 2) * x)^2 + (3 / 4) * (x)^2 := by ring\n  rw [hsos]; positivity\n\nend Goal\n",
+    "counterexample": null,
+    "detail": "certified and emitted via SOSEmitter",
+    "emitter": "SOSEmitter",
+    "hints": [],
+    "over_all_reals": true,
+    "proved": true,
+    "verdict": "PROVED"
+   },
+   "exit_code": 0,
+   "expression": "x**2 - x + 1",
+   "id": "sheet_x2_minus_x_plus_1",
+   "prove": {
+    "counterexample": null,
+    "detail": "certified and emitted via SOSEmitter",
+    "emitter": "SOSEmitter",
+    "hints": [],
+    "lean": "/- telperion 0.1.6 | family Goal | input-hash 113cb9887959565d\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\n-- goal: SDP-SOS certificate (PSD Gram, off-diagonal coupling).\n-- Tight variety (0 ≤ p is tight iff): 1 - (1 / 2) * x = 0 ∧ x = 0\ntheorem goal : ∀ x : ℝ, (0:ℝ) ≤ 1 + x ^ 2 - x := by\n  intro x\n  have hsos : (1 + x ^ 2 - x : ℝ) = 1 * (1 - (1 / 2) * x)^2 + (3 / 4) * (x)^2 := by ring\n  rw [hsos]; positivity\n\nend Goal\n",
+    "proved": true,
+    "verdict": "PROVED"
+   },
+   "symbols": "x"
+  },
+  {
+   "cli_stderr_render": "",
+   "cli_stdout": "/- telperion 0.1.6 | family Goal | input-hash d9a2d07a0b92e9ad\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ 1 + u := by\n  have hkey : 1 + u = 1 + u := by\n    ring\n  rw [hkey]\n  positivity\n\nend Goal\n\n",
+   "discharge_v1": {
+    "aux_lemma": "/- telperion 0.1.6 | family Goal | input-hash d9a2d07a0b92e9ad\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ 1 + u := by\n  have hkey : 1 + u = 1 + u := by\n    ring\n  rw [hkey]\n  positivity\n\nend Goal\n",
+    "counterexample": null,
+    "detail": "certified and emitted via DirectPolyaEmitter",
+    "emitter": "DirectPolyaEmitter",
+    "hints": [],
+    "over_all_reals": false,
+    "proved": true,
+    "verdict": "PROVED"
+   },
+   "exit_code": 0,
+   "expression": "1 + u",
+   "id": "sheet_1_plus_u",
+   "prove": {
+    "counterexample": null,
+    "detail": "certified and emitted via DirectPolyaEmitter",
+    "emitter": "DirectPolyaEmitter",
+    "hints": [],
+    "lean": "/- telperion 0.1.6 | family Goal | input-hash d9a2d07a0b92e9ad\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ 1 + u := by\n  have hkey : 1 + u = 1 + u := by\n    ring\n  rw [hkey]\n  positivity\n\nend Goal\n",
+    "proved": true,
+    "verdict": "PROVED"
+   },
+   "symbols": "u"
+  }
+ ]
+}

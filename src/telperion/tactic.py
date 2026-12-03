@@ -4,14 +4,14 @@ calls to discharge a certificate-shaped subgoal.
 An LLM/RL prover (Goedel-Prover-V2, Seed-Prover, ...) runs a Lean-verifier loop.
 When its search hits a goal of the shape ``0 <= <expr>`` — a polynomial or
 rational inequality — it can hand that goal to Telperion instead of sampling a
-tactic proof: `discharge` returns a spliceable, kernel-checkable auxiliary lemma
-(sound by construction, deterministic, CPU-seconds) or an exact triage.
+tactic proof: `discharge` returns a spliceable auxiliary lemma as emitted Lean, which the Lean kernel checks
+when you build it (sound by construction, deterministic, CPU-seconds), or an exact triage.
 
 Contract (JSON-serializable both ways, so it crosses a process/tool boundary):
 
     request  = {"target": "<sympy expr>", "symbols": "u,v", "aux_name": "..."}
     response = {
-        "proved": bool,
+        "proved": bool,            # a certificate was emitted (see below)
         "verdict": "PROVED" | "FALSE" | "NOT_POLYA_IN_THIS_FORM" | "CERTIFIABLE",
         "aux_lemma": "<complete Lean theorem>" | None,
         "emitter": "DirectPolyaEmitter" | "SOSEmitter" | None,
@@ -19,7 +19,15 @@ Contract (JSON-serializable both ways, so it crosses a process/tool boundary):
         "counterexample": {sym: value} | None,
         "hints": [str, ...],
         "detail": str,
+        # K-0a (user decision D-1): what was done, stated plainly
+        "certificate_emitted": bool,          # equal to "proved"
+        "kernel_checked": false,              # always false: nothing here compiles the Lean
+        "kernel_stage": "not_run",
+        "label": "CERTIFICATE_EMITTED" | <the verdict>,
     }
+
+`proved: true` and `verdict: "PROVED"` both mean that a certificate was emitted as Lean, not that the Lean kernel
+has checked it.
 
 The Lean tactic that extracts the goal into a request and splices ``aux_lemma``
 above the caller's goal (applying it with or without the nonnegativity
@@ -36,6 +44,7 @@ import sympy as sp
 
 from .parsing import safe_parse_expr
 from .prove import prove_goal
+from .trust.claims import Status
 
 # Emitters whose emitted theorem quantifies over ALL reals (no `0 ≤ x` binder).
 _OVER_ALL_REALS_EMITTERS = {"SOSEmitter", "RationalSOSEmitter"}
@@ -76,6 +85,11 @@ def discharge(
         "counterexample": counterexample,
         "hints": list(res.hints),
         "detail": res.detail,
+        # K-0a (D-1): the honest status; every v1 key above is unchanged
+        "certificate_emitted": res.proved,
+        "kernel_checked": False,
+        "kernel_stage": "not_run",
+        "label": Status.CERTIFICATE_EMITTED.value if res.proved else res.verdict,
     }
 
 
