@@ -7,7 +7,7 @@ is never searched), first matching row wins; exit codes; JSON; and the local led
 | 2 | emit-stage exception (K-0b) | GATE_ERROR | 11 |
 | 3 | validate_module refused the Cert, Stmt or Tie text | GATE_ERROR | 11 |
 | 3t | no tie tactic for the emitter class (section 7, stated in JSON) | NOT_TIED | 6 |
-| 3b | the pipeline's set-up failed (env, manifest, floor: K2-8, before any rung); a build raised TimeoutExpired or OSError or ended rc < 0; the replay timed out, was killed, hit an OSError, or its set-up failed | INFRA | 9 |
+| 3b | the pipeline's set-up failed (env, manifest, floor: K2-8, before any rung); a build raised TimeoutExpired or OSError or ended killed by a signal (rc < 0, or rc >= 128 through the leanlock wrapper's `exit $?`: K2-9d, bb X-1); the replay timed out, was killed (the same two forms), hit an OSError, or its set-up failed | INFRA | 9 |
 | 4 | Stmt build failed: rc > 0, or rc == 0 with no olean | GATE_ERROR | 11 |
 | 5 | Cert build failed | KERNEL_REJECTED | 5 |
 | 6 | Tie build failed (Cert built) | NOT_TIED | 6 |
@@ -20,6 +20,7 @@ is never searched), first matching row wins; exit codes; JSON; and the local led
 | 12 | AUDIT verdict not PASS, or main missing from it | GATE_ERROR | 11 |
 | 13 | no fingerprint for stmt | GATE_ERROR | 11 |
 | 14 | everything passed | KERNEL_CHECKED | 0 |
+| 14r | (kernel/pipeline, K2-9d bb X-4) checked, but the re-assembly cannot be shown | GATE_ERROR | 11 |
 
 Row 3t is section 7's "an emitter class with no entry cannot be tied: NOT_TIED (6)", placed where it is decided
 (before any build). Row 3b's replay cases are read from ReplayResult.detail as run_replay words them (the set-up
@@ -51,7 +52,7 @@ from .sections import TieResult
 
 BUILD_STAGES = ("stmt", "cert", "tie")
 _REPLAY_INFRA = tuple(re.compile(p) for p in (r"cannot set up the replay", r"replay did not finish",
-                                               r"(?:list run: )?lean exited -\d+",
+                                               r"(?:list run: )?lean exited (?:-\d+|12[89]|1[3-9]\d|2\d\d)\b",
                                                r"cannot copy or hash a listed untrusted file"))
 _BUILD_FAIL = {"stmt": ("4", Status.GATE_ERROR), "cert": ("5", Status.KERNEL_REJECTED), "tie": ("6", Status.NOT_TIED)}
 
@@ -116,8 +117,9 @@ def exit_code(status: Status) -> int:
 def _build_infra(b) -> str | None:
     if isinstance(b, (subprocess.TimeoutExpired, OSError)):
         return f"{type(b).__name__}: {b}"
-    if isinstance(b, BuildResult) and b.rc < 0:
-        return f"killed by signal {-b.rc}"
+    if isinstance(b, BuildResult) and (b.rc < 0 or b.rc >= 128):
+        sig = -b.rc if b.rc < 0 else b.rc - 128
+        return f"killed by signal {sig} (exit {b.rc})"
     return None
 
 

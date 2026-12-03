@@ -36,8 +36,9 @@ def test_four_patterns_each_used():
         assert any(p.match(d) for _l, d in PHRASES), p.pattern
 
 
-@pytest.mark.parametrize("detail", ["lean exited 1: 'x'", "lean exited 137: ''", "list run: lean exited 2: ''",
+@pytest.mark.parametrize("detail", ["lean exited 1: 'x'", "lean exited 127: ''", "list run: lean exited 2: ''",
                                     "the callback failed: x", "protocol broken (no single final DONE ...)"])
 def test_positive_exits_and_other_errors_are_not_infra(detail):
-    """bb q-4: a positive exit (e.g. Lean's memory bound) is not matched; it falls to row 9 (11)."""
+    """bb q-4: a positive exit below 128 (e.g. Lean's memory bound) is not matched; it falls to row 9 (11). Since
+    K2-9d (bb X-1) an exit of 128 or more IS matched (a signal through the leanlock wrapper): test_k2_9d."""
     assert not any(p.match(detail) for p in V._REPLAY_INFRA)

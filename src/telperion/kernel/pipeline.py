@@ -374,7 +374,12 @@ def _prove_rung(e: RungEvent, stmt, ns: str, *, pinned, prefix, trusted_env, man
     v = judge(RungFacts(emitter=e.emitter, rand=m.rand, cert_theorem=full, builds=builds, **facts))
     if v.status is Status.KERNEL_CHECKED:
         r = facts["replay"]
-        info.update(reassembly=_assemble.reassemble(m, olean_sha256=r.olean_sha256), olean_sha256=r.olean_sha256,
-                    trusted_env_sha256=r.trusted_env_sha256,
-                    statement_fingerprint=facts["fps"].get(f"TpK_{m.rand}.stmt"))
+        try:
+            info.update(reassembly=_assemble.reassemble(m, olean_sha256=r.olean_sha256), olean_sha256=r.olean_sha256,
+                        trusted_env_sha256=r.trusted_env_sha256,
+                        statement_fingerprint=facts["fps"].get(f"TpK_{m.rand}.stmt"))
+        except Exception as exc:                        # bb X-4: checked, but it cannot be shown; never a traceback
+            v = RungVerdict(Status.GATE_ERROR, "14r", "reassemble",
+                            f"checked, but the re-assembly cannot be shown: {type(exc).__name__}: {exc}"[:1500],
+                            e.emitter)
     return v, info

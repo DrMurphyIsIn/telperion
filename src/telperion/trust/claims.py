@@ -49,7 +49,7 @@ RESERVED_EXIT: dict[int, str] = {8: "K-3"}
 
 #: The stages a GATE_ERROR line may name: K-0b's certify and emit, and the --kernel stages of kernel/verdict (K2-9).
 GATE_STAGES: tuple[str, ...] = ("certify", "emit", "validate", "build_stmt", "build_cert", "build_tie", "replay", "tie",
-                                "axioms", "audit", "fingerprint")
+                                "axioms", "audit", "fingerprint", "reassemble")
 
 # The format fields each sentence needs; a status line refuses a missing one and one the sentence does not take.
 _FIELDS: dict[Status, tuple[str, ...]] = {
