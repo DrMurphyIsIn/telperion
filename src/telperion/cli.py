@@ -557,7 +557,8 @@ def cmd_prove(args) -> int:
     the triage goes to stderr.  Exit code:
     0 = certificate emitted (not kernel-checked) - there is no --kernel option yet,
     2 = FALSE (rational counterexample), 3 = NOT_POLYA (hints), 4 = CERTIFIABLE-but-unemitted (coverage gap),
-    10 = GATE_ERROR (Telperion's own certify or emit step failed and no rung closed; no Lean emitted).
+    11 = GATE_ERROR (Telperion's own certify or emit step failed and no rung closed; no Lean emitted).
+    The table is fixed for every milestone (sheet v0.2, bb A-5); 5-10 are reserved.
     """
     import sympy as sp
 
@@ -596,7 +597,10 @@ def cmd_prove(args) -> int:
     return _PROVE_EXIT.get(res.verdict, 4)
 
 
-_PROVE_EXIT = {"FALSE": 2, "NOT_POLYA_IN_THIS_FORM": 3, "GATE_ERROR": 10}
+# The fixed exit table (K-0b sheet v0.2, bb A-5): 0 CERTIFICATE_EMITTED / KERNEL_CHECKED, 2 FALSE, 3 NOT_POLYA,
+# 4 CERTIFIABLE (the default below), 11 GATE_ERROR. Reserved: 5 KERNEL_REJECTED, 6 NOT_TIED, 7 AXIOMS_UNCLEAN,
+# 8 VACUITY_OPEN, 9 INFRA, 10 INPUT_REFUSED.
+_PROVE_EXIT = {"FALSE": 2, "NOT_POLYA_IN_THIS_FORM": 3, "GATE_ERROR": 11}
 
 
 def cmd_sonc(args) -> int:

@@ -6,7 +6,8 @@
   - inside certify(), CertificationError or ValueError is a REFUSAL: recorded (rung, type) in `refusals`, next rung;
   - inside certify(), any other type, and inside emit(), ANY exception (LintError, a ValueError subclass, included)
     is a GATE ERROR: recorded (rung, stage, type, message) in `gate_errors`; later rungs are still tried;
-  - no rung closes and at least one gate error: verdict GATE_ERROR (exit 10), with the H-1 status line;
+  - no rung closes and at least one gate error: verdict GATE_ERROR (exit 11, sheet v0.2's fixed table), with the H-1 status
+    line;
   - a later rung closes after a gate error: PROVED, and the CERTIFICATE_EMITTED line gets the H-2 suffix.
 M-A's corpus (tests/fixtures/k0b_c9_ma_corpus.json, 65 goals, 101 certify refusals) changes 0 verdicts. That corpus
 never reaches the emit path (bb's limit on M-A's zero), so the planted tests below are what exercise it."""
@@ -16,6 +17,7 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
 import sympy as sp
 
 from telperion import cli, prove
@@ -116,10 +118,10 @@ def _prove_cli(capsys, *extra):
     return rc, out, err
 
 
-def test_cli_gate_error_exit_10_and_the_H1_line(capsys, monkeypatch):
+def test_cli_gate_error_exit_11_and_the_H1_line(capsys, monkeypatch):
     monkeypatch.setattr(prove, "emit", _emit_raising(LintError("planted lint failure")))
     rc, out, err = _prove_cli(capsys)
-    assert rc == 10 and out == ""
+    assert rc == 11 and out == ""
     lines = err.splitlines()
     assert H1.format(stage="emit") in lines
     assert lines[0] == H1.format(stage="emit")
@@ -144,7 +146,7 @@ def test_json_gate_error(capsys, monkeypatch):
     monkeypatch.setattr(prove, "emit", _emit_raising(LintError("planted lint failure")))
     rc, out, err = _prove_cli(capsys, "--json")
     resp = json.loads(out)
-    assert rc == 10
+    assert rc == 11
     assert (resp["proved"], resp["verdict"], resp["label"], resp["certificate_emitted"], resp["aux_lemma"]) == \
         (False, "GATE_ERROR", "GATE_ERROR", False, None)
     assert resp["refusals"] == []
@@ -162,7 +164,7 @@ def test_json_refusals_listed():
 def test_exit_table_states_once_that_0_is_not_kernel_checked():
     doc = " ".join(cli.cmd_prove.__doc__.split())
     assert doc.count("0 = certificate emitted (not kernel-checked) - there is no --kernel option yet") == 1
-    assert "10 = GATE_ERROR" in doc
+    assert "11 = GATE_ERROR" in doc and "10 = GATE_ERROR" not in doc
 
 
 # ---------------------------------------------------------------- claims
@@ -184,3 +186,42 @@ def test_ma_corpus_changes_no_verdict():
         if (res.verdict, [list(x) for x in res.refusals], res.gate_errors) != (r["verdict"], r["refusals"], ()):
             changed.append((r["goal"], res.verdict, res.refusals, res.gate_errors))
     assert changed == []
+
+
+# ---------------------------------------------------------------- the fixed exit table (sheet v0.2, bb A-5)
+# 0 CERTIFICATE_EMITTED / KERNEL_CHECKED; 2 FALSE; 3 NOT_POLYA; 4 CERTIFIABLE; 11 GATE_ERROR are in use now.
+# Reserved for later milestones, never to be reused: 5 KERNEL_REJECTED, 6 NOT_TIED, 7 AXIOMS_UNCLEAN,
+# 8 VACUITY_OPEN (if D-4), 9 INFRA, 10 INPUT_REFUSED.
+FIXED_EXITS = {"FALSE": 2, "NOT_POLYA_IN_THIS_FORM": 3, "GATE_ERROR": 11}
+RESERVED = {5, 6, 7, 8, 9, 10}
+
+
+def test_prove_exit_table_is_the_fixed_one():
+    assert cli._PROVE_EXIT == FIXED_EXITS
+    assert not RESERVED & set(cli._PROVE_EXIT.values())
+    doc = " ".join(cli.cmd_prove.__doc__.split())
+    for line in ("0 = certificate emitted", "2 = FALSE", "3 = NOT_POLYA", "4 = CERTIFIABLE", "11 = GATE_ERROR"):
+        assert line in doc, line
+    assert not any(f"{n} = " in doc for n in RESERVED)
+
+
+@pytest.mark.parametrize("verdict,rc", [("FALSE", 2), ("NOT_POLYA_IN_THIS_FORM", 3), ("CERTIFIABLE", 4),
+                                        ("GATE_ERROR", 11)])
+def test_prove_exit_codes_text_and_json(capsys, monkeypatch, verdict, rc):
+    from telperion import tactic
+    from telperion.prove import ProofResult
+    gate = (("DirectPolyaEmitter", "emit", "LintError", "x"),) if verdict == "GATE_ERROR" else ()
+    res = ProofResult(proved=False, verdict=verdict, detail="planted", gate_errors=gate)
+    monkeypatch.setattr(prove, "prove_goal", lambda *a, **k: res)
+    monkeypatch.setattr(tactic, "prove_goal", lambda *a, **k: res)
+    assert _prove_cli(capsys)[0] == rc
+    assert _prove_cli(capsys, "--json")[0] == rc
+
+
+def test_mcp_tool_docstrings_name_gate_error():
+    from telperion import mcp_server
+    for tool in ("prove_goal", "discharge_goal"):
+        fn = getattr(mcp_server, tool)
+        doc = getattr(fn, "__doc__", None) or getattr(fn, "description", "") or getattr(getattr(fn, "fn", None),
+                                                                                     "__doc__", "")
+        assert "GATE_ERROR" in doc, tool
