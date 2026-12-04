@@ -1,6 +1,6 @@
 """CI lean-checks fix sheet v0.2 F-3: the shape of .github/workflows/lean-checks.yml, checked without Lean.
 
-F-3: five jobs (a matrix), one per test file group, each with `timeout-minutes: 60` and its own env built by the same
+F-3: five jobs (a matrix), one per test file group, each with its own job limit and its own env built by the same
 pinned steps. The probe file alone took 77 minutes in run 46967517648, so it is split across two jobs by a pytest -k
 partition; a test here asserts that the two halves cover every probe test exactly once. Every job keeps the "any skip
 counts as failure" rule, and tests the partition leaves to the other half are DESELECTED, not skipped (bb t-1).
@@ -9,6 +9,10 @@ F-A (CI_FA_SHEET v0.2): tests/test_fingerprint.py did not fit its 60 minutes eit
 too, inside its closure group by explicit names, balanced by estimated time: six shards. The halves test runs on the
 REAL collected ids of every split file (pytest's -k matches by substring, so a name list alone proves nothing), and
 every shard prints its progress as it runs (the collection order first, then -v, -rs and --durations=0, unbuffered).
+
+F-B (CI_FB_SHEET v0.1): hosted runners differ by about a factor of two (run 47263644279: the replay shard 2.07 times
+slower than the run before), so every shard's limit is 120 minutes: one literal job-level value that every shard
+inherits, with no per-shard override. The rebalance rule reads on the median of pytest time over several runs.
 """
 import os
 import re
@@ -74,9 +78,12 @@ def _collect(files: list[str], k: str | None, m: str | None = None) -> list[str]
     return [ln for ln in p.stdout.splitlines() if "::" in ln]
 
 
-def test_f3_shards_of_sixty_minutes():
+def test_f3_shards_and_their_limit():
     job = _job()
-    assert job["timeout-minutes"] == 60 and job["runs-on"] == "ubuntu-latest"
+    # F-B: a literal int 120 at job level (not an expression), and no matrix entry with a timeout of its own
+    assert type(job["timeout-minutes"]) is int and job["timeout-minutes"] == 120
+    assert all(not any("timeout" in key for key in e) for e in _matrix())
+    assert job["runs-on"] == "ubuntu-latest"
     assert job["strategy"]["fail-fast"] is False           # one red shard must not cancel the others
     assert [(e["shard"], e["files"].split()) for e in _matrix()] == SHARDS
     # each shard builds its own env with the same pinned steps, then runs ONE test step
@@ -115,6 +122,15 @@ def test_fa_every_split_file_is_covered_exactly_once_by_its_shards():
         assert sorted(seen) == sorted(every)
         for k in ks:
             assert _collect(list(files), k, "skipif"), (files, k)             # each shard holds Lean tests
+
+
+def test_fb_the_rebalance_rule_reads_the_median_of_pytest_time():
+    # pins the comment's wording only (bb h-2); the limit itself is pinned in test_f3_shards_and_their_limit
+    text = WORKFLOW.read_text(encoding="utf-8")
+    block = text[text.index("  lean-checks:"):text.index("    strategy:")]
+    said = " ".join(ln.strip().lstrip("#").strip() for ln in block.splitlines() if ln.strip().startswith("#"))
+    assert "median" in said and "pytest time" in said and "1800 s" in said
+    assert "a half above 45 minutes is rebalanced" not in said
 
 
 def test_fa_every_shard_prints_its_progress():
