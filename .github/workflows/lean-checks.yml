@@ -93,10 +93,17 @@ jobs:
     # exactly once). The second half holds the reducing-check (c2r) controls and the C1/C2/N3/evil-module controls.
     # CI fix F-A (CI_FA_SHEET v0.2): the fingerprint file did not fit its 60 minutes either (40.5 min on 2026-11-02,
     # 66 min on 2026-11-30, cancelled at 60 on 2026-12-04), so it is split too, inside its closure group by explicit
-    # names, balanced by estimated time (about 33 minutes each at the 2026-11-30 rate; an estimate from two timestamps,
-    # the first run's durations are the measurement; a half above 45 minutes is rebalanced by a new sheet line).
-    # Six shards. The same test checks that every split file's halves cover each collected test exactly once.
-    timeout-minutes: 60
+    # names, balanced by estimated time (about 33 minutes each at the 2026-11-30 rate; an estimate from two timestamps;
+    # the runs' durations are the measurement). Six shards. The same test checks that every split file's halves cover
+    # each collected test exactly once.
+    # CI fix F-B (CI_FB_SHEET v0.1): hosted runners differ by about a factor of two (run 47263644279: the replay shard
+    # 2.07 times slower than the run before, on the same tests), so a 45-minute shard can need 90. The limit is 120
+    # minutes for every shard (this one job-level value; no per-shard override): a safety net against a hang, not a
+    # time budget. It is the outer net: each Lean call already has its own bound (the replay's timeout, 1800 s by
+    # default). A hung shard now holds its runner up to 2 hours before it is cancelled. Rebalance rule: a shard is
+    # rebalanced, by a new sheet line, when its pytest time (the "N passed in S s" line) is above 45 minutes in the
+    # median of its last runs (at least three), never on one job's wall time.
+    timeout-minutes: 120
     strategy:
       # one red shard must not cancel the others (it would hide their results)
       fail-fast: false
