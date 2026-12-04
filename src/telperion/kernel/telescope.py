@@ -60,6 +60,16 @@ def kind {α : Type} (k tgt : String) (x : TermElabM α) : TermElabM (Option α)
         TelperionReplay.line s!"TELE {k} {tgt} {st}"
         return none
 
+/-- K3-3c (bb's method): V5 on one binder type `t`. IsEmpty first, then Nonempty, as TelperionS3.domain. On IsEmpty,
+the positions among `owners` (the outer binders whose type is a Prop or a class) that the instance term, its
+metavariables instantiated, mentions: none means the type is empty by itself. -/
+def emptiness (t : Expr) (owners : Array (Nat × Expr)) : TermElabM (Nat × Array Nat) := do
+  if let some inst ← synthInstance? (← mkAppM ``IsEmpty #[t]) then
+    let inst ← instantiateMVars inst
+    return (0, owners.filterMap fun (j, o) => if inst.containsFVar o.fvarId! then some j else none)
+  if (← synthInstance? (← mkAppM ``Nonempty #[t])).isSome then return (1, #[])
+  return (2, #[])
+
 end TelperionTele
 
 """
@@ -117,12 +127,49 @@ def TelperionReplay.callback : TermElabM Unit := do
       match hit with
       | some j => TelperionReplay.line s!"TELE TRIV {{tgt}} FLAG {{j}}"
       | none => TelperionReplay.line s!"TELE TRIV {{tgt}} NONE"
+  let _ ← TelperionTele.kind "V5" tgt do
+    let (own, hyp, unknown, skipped) ← forallTelescope ty fun xs _ => do
+      let mut owners : Array (Nat × Expr) := #[]
+      let mut j := 0
+      for x in xs do
+        let d ← x.fvarId!.getDecl
+        if (← isProp d.type) || (← isClass? d.type).isSome then
+          owners := owners.push (j, x)
+        j := j + 1
+      let mut own : Array String := #[]
+      let mut hyp : Array String := #[]
+      let mut unknown : Array String := #[]
+      let mut skipped : Array String := #[]
+      let mut i := 0
+      for x in xs do
+        let pos := i
+        i := i + 1
+        let d ← x.fvarId!.getDecl
+        if ← isProp d.type then continue
+        if d.binderInfo.isInstImplicit || (← whnfR d.type).isSort then
+          skipped := skipped.push (toString pos)
+          continue
+        match ← TelperionS3.attempt (TelperionTele.emptiness d.type owners) with
+        | some (0, src) =>
+          if src.isEmpty then own := own.push (toString pos)
+          else hyp := hyp.push s!"{{pos}}:{{"+".intercalate (src.toList.map toString)}}"
+        | some (1, _) => pure ()
+        | _ => unknown := unknown.push (toString pos)
+      return (own, hyp, unknown, skipped)
+    TelperionReplay.line (s!"TELE V5 {{tgt}} DONE self={{",".intercalate own.toList}} " ++
+      s!"hyp={{",".intercalate hyp.toList}} unknown={{",".intercalate unknown.toList}} " ++
+      s!"skipped={{",".intercalate skipped.toList}}")
 """
 _NAT = r"(0|[1-9][0-9]*)"
 _COUNTS_RE = re.compile(rf"TELE COUNTS (\S+) {_NAT} {_NAT} {_NAT} {_NAT}")
 _ALONE_RE = re.compile(rf"TELE (?:({'|'.join(REFUSALS)}) (\S+)|COUNTS (\S+) ({'|'.join(FAILS)}))")
 _FALSE_RE = re.compile(rf"TELE FALSE (\S+) ({'|'.join(FALSE_STATUSES)})")
 _TRIV_RE = re.compile(rf"TELE TRIV (\S+) (FLAG {_NAT}|NONE|NA nohyp|NA depends|{'|'.join(FAILS)})")
+_N = r"(?:0|[1-9][0-9]*)"
+_LIST = rf"(?:{_N}(?:,{_N})*)?"
+_HYP = rf"(?:{_N}:{_N}(?:\+{_N})*(?:,{_N}:{_N}(?:\+{_N})*)*)?"
+_V5_RE = re.compile(rf"TELE V5 (\S+) (DONE self=({_LIST}) hyp=({_HYP}) unknown=({_LIST}) skipped=({_LIST})|"
+                    rf"{'|'.join(FAILS)})")
 
 
 def render_tele_callback(theorem: str) -> str:
@@ -153,6 +200,7 @@ class TeleResult:
     m: int | None = None
     false: str | None = None       # FALSE's status (COUNTS only)
     triv: str | None = None        # TRIV's status (COUNTS only)
+    v5: str | None = None          # V5's status (COUNTS only; K3-3c)
     detail: str = ""
 
 
@@ -171,28 +219,58 @@ def parse_tele(view: ReplayResult, subject: str) -> TeleResult:
         if not m:
             if _COUNTS_RE.fullmatch(lines[0]):
                 return _err("COUNTS without FALSE and TRIV")
-            if _FALSE_RE.fullmatch(lines[0]) or _TRIV_RE.fullmatch(lines[0]):
+            if _FALSE_RE.fullmatch(lines[0]) or _TRIV_RE.fullmatch(lines[0]) or _V5_RE.fullmatch(lines[0]):
                 return _err(f"a {lines[0].split()[1]} line cannot stand alone")
             return _err(f"malformed TELE line {lines[0][:120]!r}")
         name = m.group(2) if m.group(1) else m.group(3)
         if name != subject:
             return _err(f"the TELE line names {name[:120]!r}, not {subject!r}")
         return TeleResult(m.group(1) or f"COUNTS {m.group(4)}")
-    if len(lines) != 3:
-        return _err(f"the TELE slice holds {len(lines)} tagged lines, not one or three")
-    kinds = (_COUNTS_RE, _FALSE_RE, _TRIV_RE, _ALONE_RE)
+    if len(lines) != 4:
+        return _err(f"the TELE slice holds {len(lines)} tagged lines, not one or four")
+    kinds = (_COUNTS_RE, _FALSE_RE, _TRIV_RE, _V5_RE, _ALONE_RE)
     for ln in lines:
         if not any(r.fullmatch(ln) for r in kinds):
             return _err(f"malformed TELE line {ln[:120]!r}")
-    c, f, t = _COUNTS_RE.fullmatch(lines[0]), _FALSE_RE.fullmatch(lines[1]), _TRIV_RE.fullmatch(lines[2])
-    if not (c and f and t):
-        return _err("the three TELE lines are out of order (want COUNTS, FALSE, TRIV)")
-    names = {c.group(1), f.group(1), t.group(1)}
+    c, f, t, v = (_COUNTS_RE.fullmatch(lines[0]), _FALSE_RE.fullmatch(lines[1]), _TRIV_RE.fullmatch(lines[2]),
+                  _V5_RE.fullmatch(lines[3]))
+    if not (c and f and t and v):
+        return _err("the four TELE lines are out of order (want COUNTS, FALSE, TRIV, V5)")
+    names = {c.group(1), f.group(1), t.group(1), v.group(1)}
     if names != {subject}:
         return _err(f"the TELE lines name {sorted(names)!r}, not {subject!r}")
     if t.group(3) is not None and int(t.group(3)) >= len(TRIV_BATTERY):
         return _err(f"TRIV FLAG battery index {t.group(3)} out of range")
-    return TeleResult("COUNTS", *(int(c.group(i)) for i in range(2, 6)), f.group(2), t.group(2))
+    m = int(c.group(5))
+    if v.group(2).startswith("DONE"):
+        why = _v5_positions_problem(_v5_lists(v.group(2)), m)
+        if why:
+            return _err(why)
+    return TeleResult("COUNTS", *(int(c.group(i)) for i in range(2, 6)), f.group(2), t.group(2), v.group(2))
+
+
+def _ints(field: str) -> list[int]:
+    return [int(x) for x in field.split(",")] if field else []
+
+
+def _v5_lists(st: str):
+    """(self, hyp as [(binder, [sources])], unknown, skipped) from a well-formed `DONE ...` V5 status."""
+    m = re.fullmatch(rf"DONE self=({_LIST}) hyp=({_HYP}) unknown=({_LIST}) skipped=({_LIST})", st)
+    hyp = [(int(e.split(":")[0]), [int(x) for x in e.split(":")[1].split("+")]) for e in m.group(2).split(",")
+           if e]
+    return _ints(m.group(1)), hyp, _ints(m.group(3)), _ints(m.group(4))
+
+
+def _v5_positions_problem(lists, m: int) -> str | None:
+    """K3-3c: every listed binder is distinct and below m; a hyp binder's sources are below m and not itself."""
+    own, hyp, unknown, skipped = lists
+    targets = own + [b for b, _ in hyp] + unknown + skipped
+    if len(set(targets)) != len(targets) or any(b >= m for b in targets):
+        return f"V5 positions {targets} are not distinct binders below m={m}"
+    for b, srcs in hyp:
+        if any(s >= m or s == b for s in srcs):
+            return f"V5 position {b}'s sources {srcs} are not other binders below m={m}"
+    return None
 
 
 def _nat(x) -> bool:
@@ -246,6 +324,8 @@ class FullColumns:
     V3FULL_probe: str              # V3FULL[probe]: the refutation route only (B1 (ii)), else "-"
     examined_full: str             # examined[full]: n/n or N/A(no hypotheses), by construction
     V6FULL: str
+    V5FULL: str                    # K3-3c: V5 from TELE (by itself VACUOUS[elab]; by hypothesis EMPTY_BY_HYPOTHESIS)
+    V5_note: str = ""              # K3-3c: the by-hypothesis note, or ""
 
 
 def _false_value(st: str) -> str:
@@ -289,16 +369,73 @@ def full_columns(tele: TeleResult | None, s3) -> FullColumns:
     """V3FULL, V3FULL[probe], examined[full] and V6FULL for one theorem. Every column is examined_of's ERROR when the
     tie fails (a-2) or S3's HEAD was not read (h-4), and FULL_NONCOMPOSITE on a non-composite run."""
     if tele is None:
-        return FullColumns(*(FULL_NONCOMPOSITE,) * 4)
+        return FullColumns(*(FULL_NONCOMPOSITE,) * 5)
     ex = examined_of(tele, s3)
     if ex.startswith("ERROR("):
-        return FullColumns(*(ex,) * 4)
+        return FullColumns(*(ex,) * 5)
     if not _head_read(s3):
-        return FullColumns(*(_error("S3 HEAD not read"),) * 4)
+        return FullColumns(*(_error("S3 HEAD not read"),) * 5)
+    v5 = _v5_column(tele, s3)
+    if isinstance(v5, str):                                     # a failed V5 tie (k-6): every column ERROR
+        return FullColumns(*(v5,) * 5)
     probe = _false_value(tele.false)
     v3full, v3probe = (REFUTATION, probe) if _refutation(s3) else (probe, "-")
     full = NO_HYPOTHESES if tele.n == 0 else f"{tele.n}/{tele.n}"
-    return FullColumns(v3full, v3probe, full, _triv_value(tele.triv))
+    return FullColumns(v3full, v3probe, full, _triv_value(tele.triv), *v5)
+
+
+_S3_EMPTY_NOTE = "V5[elab] empty binder(s): "                  # vacuity_sections._v5's note, fixed text
+
+
+def _binders(js: list[int], m: int | None = None) -> str:
+    """1-based binder positions for the reader (the line is 0-based, k-6)."""
+    word = "binder" if len(js) == 1 else "binders"
+    return f"{word} {', '.join(str(j + 1) for j in js)}" + (f" of {m}" if m is not None else "")
+
+
+def _v5_column(tele: TeleResult, s3) -> tuple[str, str] | str:
+    """(V5FULL, note), or the ERROR text of a failed tie with S3's V5 (note v0.2 section 3; bb k-3: S3's own V5elab
+    and notes, never the Row's combined V5). Neither side makes a VACUOUS without the other."""
+    s3v5 = getattr(s3, "V5elab", "")
+    st = tele.v5
+    if st is None or st in FAILS:
+        if s3v5 == "VACUOUS[elab]":
+            return _error(f"TELE V5 did not finish ({st}) while S3 V5 is VACUOUS[elab]")
+        return f"UNCHECKED[elab](V5 check did not finish: {st})", ""
+    own, hyp, unknown, _ = _v5_lists(st)
+    if s3v5.startswith("UNCHECKED[elab](V5 check did not finish"):
+        return s3v5, ""
+    s3_empty = s3v5 == "VACUOUS[elab]"
+    if s3_empty != bool(own or hyp):
+        return _error(f"S3 V5 {s3v5} against TELE V5 self={own} hyp={[b for b, _ in hyp]}")
+    if s3_empty:
+        notes = [n for n in getattr(s3, "notes", []) if n.startswith(_S3_EMPTY_NOTE)]
+        if len(notes) != 1:
+            return _error("S3 V5 VACUOUS[elab] without its empty-binder note")
+        count = len(notes[0][len(_S3_EMPTY_NOTE):].split(", "))
+        if count != len(own) + len(hyp):
+            return _error(f"S3 V5 lists {count} empty binder(s), TELE {len(own) + len(hyp)}: the count differs")
+    elif s3v5.startswith("UNCHECKED[elab](") and s3v5.endswith(")"):
+        count = len(s3v5[len("UNCHECKED[elab]("):-1].split(", "))
+        if count != len(unknown):
+            return _error(f"S3 V5 lists {count} unknown binder(s), TELE {len(unknown)}: the count differs")
+    elif s3v5 != "PASS[elab]" or unknown:
+        return _error(f"S3 V5 {s3v5} against TELE V5 unknown={unknown}: the count differs")
+    m = tele.m
+    note = ""
+    if hyp:
+        srcs = sorted({s for _, ss in hyp for s in ss})
+        verb = "is" if len(hyp) == 1 else "are"
+        note = (f"note: {_binders([b for b, _ in hyp], m)} {verb} empty only under the statement's own hypothesis (an "
+                f"instance from {_binders(srcs)}); not marked vacuous by "
+                f"{'that binder' if len(srcs) == 1 else 'those binders'}")
+    if own:
+        return "VACUOUS[elab]", note
+    if hyp:
+        return f"EMPTY_BY_HYPOTHESIS[elab]({_binders([b for b, _ in hyp], m)})", note
+    if unknown:
+        return f"UNCHECKED[elab]({_binders(unknown, m)})", ""
+    return "PASS[elab]", ""
 
 
 _BUDGET = "budget"

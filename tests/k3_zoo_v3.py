@@ -40,6 +40,14 @@ NEW_ROWS = (
     ZooRow("t_not_contra",
            "theorem t_not_contra : ∀ x : ℤ, x < 0 → 0 < x → ¬ (x = 7) := by intro x h1 h2; omega"),
     ZooRow("t_not_sat", "theorem t_not_sat : ∀ x : ℤ, 0 < x → ¬ (x = 0) := by intro x h; omega"),
+    # K3-3c (note v0.2; the user's c-Q4-1 ruling): an empty domain, by itself or by the statement's own hypothesis
+    ZooRow("t_fin0_after",
+           "theorem t_fin0_after : ∀ x : ℕ, 0 < x → ∀ i : Fin 0, (i : ℕ) = x := fun _ _ i => i.elim0"),
+    ZooRow("t_isempty_inst", "theorem t_isempty_inst (α : Type) [IsEmpty α] (x y : α) : x = y := isEmptyElim x"),
+    ZooRow("t_isempty_hyp",
+           "theorem t_isempty_hyp (α : Type) (h : IsEmpty α) (x y : α) : x = y := (h.false x).elim"),
+    ZooRow("t_empty_mixed",
+           "theorem t_empty_mixed (α : Type) [IsEmpty α] (x : α) (i : Fin 0) : (i : ℕ) = 7 := i.elim0"),
 )
 
 ZOO_V3 = ZOO + NEW_ROWS
@@ -113,7 +121,44 @@ REG = {
                             "V4": "PROBE_ONLY"},
                   "expected": {"pkm": (1, 0, 1, 2), "V3FULL": "PROBE_ONLY", "V3FULL[probe]": "-", "examined": "1/1",
                                "V6FULL": "-", "V3[premises]": "PROBE_ONLY"}},
+    # K3-3c (note v0.2 section 6). "V5" (today) is S3's V5[elab] with the local instances in scope, "V5raw" TELE's
+    # V5 line (0-based positions), "V5FULL" its column (1-based). PREDICTED (bb k-2, n-f): V3 and V3FULL PROBE_ONLY
+    # on the three IsEmpty rows (their premises are contradictory in the literal sense: a VACUOUS there is a STOP to
+    # bb and a question for the user), the hyp readings (t_isempty_hyp's explicit bracket above all), t_fin0_after's
+    # V3FULL, and every F.
+    "t_fin0_after": {"route": "ordinary",
+                     "today": {"V3": "PROBE_ONLY", "examined": "UNEXAMINED(0 of 1)", "V6": NH, "F": UNS,
+                               "V4": "PROBE_ONLY", "HEAD": "Eq", "V5": "VACUOUS[elab]"},
+                     "expected": {"pkm": (1, 0, 1, 3), "V3FULL": "PROBE_ONLY", "V3FULL[probe]": "-", "examined": "1/1",
+                                  "V6FULL": "-", "V5raw": "DONE self=2 hyp= unknown= skipped=",
+                                  "V5FULL": "VACUOUS[elab]", "predicted": ("F", "V3FULL")}},
+    "t_isempty_inst": {"route": "ordinary",
+                       "today": {"V3": "PROBE_ONLY", "examined": "1/1", "V6": "-", "F": UNS, "V4": "PROBE_ONLY",
+                                 "HEAD": "Eq", "V5": "VACUOUS[elab]"},
+                       "expected": {"pkm": (4, 1, 1, 4), "V3FULL": "PROBE_ONLY", "V3FULL[probe]": "-",
+                                    "examined": "1/1", "V6FULL": "-",
+                                    "V5raw": "DONE self= hyp=2:1,3:1 unknown= skipped=0",
+                                    "V5FULL": "EMPTY_BY_HYPOTHESIS[elab](binders 3, 4 of 4)",
+                                    "predicted": ("F", "V3", "V3FULL", "V5raw")}},
+    "t_isempty_hyp": {"route": "ordinary",
+                      "today": {"V3": "PROBE_ONLY", "examined": "1/1", "V6": "-", "F": UNS, "V4": "PROBE_ONLY",
+                                "HEAD": "Eq", "V5": "VACUOUS[elab]"},
+                      "expected": {"pkm": (4, 1, 1, 4), "V3FULL": "PROBE_ONLY", "V3FULL[probe]": "-",
+                                   "examined": "1/1", "V6FULL": "-",
+                                   "V5raw": "DONE self= hyp=2:1,3:1 unknown= skipped=0",
+                                   "V5FULL": "EMPTY_BY_HYPOTHESIS[elab](binders 3, 4 of 4)",
+                                   "predicted": ("F", "V3", "V3FULL", "V5raw", "V5")}},
+    "t_empty_mixed": {"route": "ordinary",
+                      "today": {"V3": "PROBE_ONLY", "examined": "1/1", "V6": "-", "F": UNS, "V4": "PROBE_ONLY",
+                                "HEAD": "Eq", "V5": "VACUOUS[elab]"},
+                      "expected": {"pkm": (4, 1, 1, 4), "V3FULL": "PROBE_ONLY", "V3FULL[probe]": "-",
+                                   "examined": "1/1", "V6FULL": "-", "V5raw": "DONE self=3 hyp=2:1 unknown= skipped=0",
+                                   "V5FULL": "VACUOUS[elab]", "predicted": ("F", "V3", "V3FULL", "V5raw")}},
 }
+# K3-3c: the 11 earlier zoo v3 rows have no empty or unknown binder: TELE's V5 reads PASS[elab] there
+for _n in ("t_contra_arrow", "t_neg_arrow", "t_v6_arrow", "t_ne_arrow", "t_false_arrow", "t_partial", "t_after_arrow",
+           "t_r2", "t_inst", "t_not_contra", "t_not_sat"):
+    REG[_n]["expected"]["V5FULL"] = "PASS[elab]"
 
 # ---------------------------------------------------------------- K3-3: label v3, registered before RED (bb h-3)
 # The reads the label strings below assume for the values section 5 left MEASURED (the block measures them; a
@@ -129,6 +174,9 @@ S3B_PKNM = {"t_refl": (1, 0, 0, 1), "t_addzero": (1, 0, 0, 1), "t_closed": (0, 0
             "t_hidden_stub": (1, 0, 1, 2), "t_list": (1, 0, 0, 1), "t_notform": (0, 0, 0, 0),
             "t_false_form": (1, 1, 1, 1), "t_fin0": (1, 0, 0, 1), "t_fin_n": (2, 0, 0, 2), "t_rare_w": (2, 1, 1, 2)}
 S3B_FULL_P_LT_M = {"t_hidden_stub": ("PROBE_ONLY", "FLAG(conclusion provable without hypotheses: trivial)")}
+# K3-3c (bb k-1): TELE's V5 column on the S3b rows where it differs from S3's V5[elab] (positions, not names; Fin 0 by
+# itself). Every other S3b row reads its own V5[elab].
+S3B_V5FULL = {"t_fin0": "VACUOUS[elab]", "t_fin_n": "UNCHECKED[elab](binder 2 of 2)"}
 
 _NA2 = "V2=NOT_APPLICABLE(no certificate)"
 _OPEN_V4 = f"kernel-checked; open: V4=PROBE_ONLY | UNCONDITIONAL | {_NA2}"
@@ -136,6 +184,9 @@ _OPEN_V4_UNS = f"kernel-checked; open: V4=PROBE_ONLY | F: {UNS} | UNCONDITIONAL 
 _VAC_HYP = "VACUOUS | hypotheses contradictory (kernel-checked): "
 _VAC_V1 = "VACUOUS | conclusion trivially true by its text: V1=VACUOUS[text] | UNCONDITIONAL"
 _VAC_V8 = "VACUOUS | statement literally True or False after unfolding: V8=VACUOUS[elab] | UNCONDITIONAL"
+_VAC_V5 = "VACUOUS | a binder's type is empty by itself: V5=VACUOUS[elab] | UNCONDITIONAL"
+_NOTE = ("note: {b} of 4 {v} empty only under the statement's own hypothesis (an instance from binder 2); not marked "
+         "vacuous by that binder")
 LABEL_V3 = {
     # the 19 S3b zoo rows
     "t_refl": _VAC_V1,
@@ -156,10 +207,9 @@ LABEL_V3 = {
                   f"only] | V3[probe]=PROBE_ONLY | V3[premises]=N/A(no premises) | flags: V6={NH}"),
     "t_false_form": (f"kernel-checked; open: F={GAVE}, V3=OPEN(no kernel record) | UNCONDITIONAL | shape={RS} | "
                      "V3[probe]=VACUOUS | V3FULL[probe]=VACUOUS"),
-    "t_fin0": (f"kernel-checked; open: V5=VACUOUS[elab], V4=PROBE_ONLY | F: {UNS} | UNCONDITIONAL | {_NA2} | "
-               f"flags: V6={NH} | V3=PROBE_ONLY examined {NH}"),
-    "t_fin_n": (f"kernel-checked; open: V5=UNCHECKED[elab](i), V4=PROBE_ONLY | F: {UNS} | UNCONDITIONAL | {_NA2} | "
-                f"flags: V6={NH} | V3=PROBE_ONLY examined {NH}"),
+    "t_fin0": _VAC_V5,                                                           # K3-3c: changed (k-1)
+    "t_fin_n": (f"kernel-checked; open: V5=UNCHECKED[elab](binder 2 of 2), V4=PROBE_ONLY | F: {UNS} | UNCONDITIONAL "
+                f"| {_NA2} | flags: V6={NH} | V3=PROBE_ONLY examined {NH}"),               # K3-3c: changed (k-1)
     "t_rare_w": f"kernel-checked; open: F={GAVE} | UNCONDITIONAL | {_NA2} | V3=PROBE_ONLY examined 1/1",
     "t_def": "ERROR | ERROR(TELE NOTTHEOREM) | UNCONDITIONAL",
     # the 11 rows of zoo v3
@@ -178,4 +228,17 @@ LABEL_V3 = {
     "t_not_contra": _VAC_HYP + "V3[premises]=VACUOUS | UNCONDITIONAL",
     "t_not_sat": (f"kernel-checked; open: V3=OPEN(no kernel record) | UNCONDITIONAL | shape={NS} | "
                   "V3[probe]=PROBE_ONLY | V3[premises]=PROBE_ONLY"),
+    # K3-3c (note v0.2 section 6): an empty domain
+    "t_fin0_after": _VAC_V5,
+    "t_isempty_inst": ("kernel-checked; open: V5=EMPTY_BY_HYPOTHESIS[elab](binders 3, 4 of 4), V4=PROBE_ONLY | "
+                       f"F: {UNS} | UNCONDITIONAL | {_NA2} | V3=PROBE_ONLY examined 1/1 | "
+                       + _NOTE.format(b="binders 3, 4", v="are")),
+    "t_isempty_hyp": ("kernel-checked; open: V5=EMPTY_BY_HYPOTHESIS[elab](binders 3, 4 of 4), V4=PROBE_ONLY | "
+                      f"F: {UNS} | UNCONDITIONAL | {_NA2} | V3=PROBE_ONLY examined 1/1 | "
+                      + _NOTE.format(b="binders 3, 4", v="are")),
+    "t_empty_mixed": _VAC_V5 + " | " + _NOTE.format(b="binder 3", v="is"),
 }
+# the note each K3-3c row's V5 column carries (telescope.full_columns' V5_note)
+REG["t_isempty_inst"]["expected"]["V5note"] = _NOTE.format(b="binders 3, 4", v="are")
+REG["t_isempty_hyp"]["expected"]["V5note"] = _NOTE.format(b="binders 3, 4", v="are")
+REG["t_empty_mixed"]["expected"]["V5note"] = _NOTE.format(b="binder 3", v="is")

@@ -38,8 +38,8 @@ NA2 = "NOT_APPLICABLE(no certificate)"
 UNS = "UNSEARCHED(no Testable instance)"
 
 
-def _full(v3full="PROBE_ONLY", probe="-", ex="1/1", v6="-"):
-    return T.FullColumns(v3full, probe, ex, v6)
+def _full(v3full="PROBE_ONLY", probe="-", ex="1/1", v6="-", v5="PASS[elab]", note=""):
+    return T.FullColumns(v3full, probe, ex, v6, v5, note)
 
 
 def _row(**kw):
@@ -330,7 +330,7 @@ def _s3b_input(name):
     ex = T.examined_of(T.TeleResult("COUNTS", p, k, n, m, "FAILED", "NONE"), c)
     v3full, v6full = z3.S3B_FULL_P_LT_M.get(name, (V3, V6))
     full = T.FullColumns("N/A(refutation)" if head == "False" else v3full, V3 if head == "False" else "-",
-                         NH if n == 0 else f"{n}/{n}", v6full)
+                         NH if n == 0 else f"{n}/{n}", v6full, z3.S3B_V5FULL.get(name, V5e), "")
     return vb.LabelV3Input(row=row, examined=ex, full=full, same=None, head=head, author=None)
 
 
@@ -339,10 +339,12 @@ def _new_input(name):
     lean = next(r.lean for r in z3.ZOO_V3 if r.name == name)
     v6 = z3.LABEL_READS.get((name, "V6"), today["V6"])
     c = vp.S3Columns(F=today["F"], V3=today.get("V3[probe]", today["V3"]), V4=today["V4"], V1elab="N/A", V6=v6,
-                     HEAD=today["HEAD"], PREMISES=exp["pkm"][0], V5elab="PASS[elab]", V8elab="PASS[elab]")
+                     HEAD=today["HEAD"], PREMISES=exp["pkm"][0], V5elab=today.get("V5", "PASS[elab]"),
+                     V8elab="PASS[elab]")
     row = vp.battery_row(name, c, lean + "\n", V2=NA2, V9="UNCONDITIONAL")
     v6full = z3.LABEL_READS.get((name, "V6FULL"), exp["V6FULL"])
-    full = T.FullColumns(exp["V3FULL"], exp["V3FULL[probe]"], exp["examined"], v6full)
+    full = T.FullColumns(exp["V3FULL"], exp["V3FULL[probe]"], exp["examined"], v6full, exp["V5FULL"],
+                         exp.get("V5note", ""))
     return vb.LabelV3Input(row=row, examined=today["examined"], full=full, same=None, head=today["HEAD"],
                            author=None)
 
@@ -358,7 +360,7 @@ def _input(name):
 
 
 def test_every_zoo_row_has_a_registered_v3_label():
-    assert set(z3.LABEL_V3) == {r.name for r in z3.ZOO_V3} and len(z3.LABEL_V3) == 30
+    assert set(z3.LABEL_V3) == {r.name for r in z3.ZOO_V3} and len(z3.LABEL_V3) == 34
 
 
 @pytest.mark.parametrize("name", [r.name for r in z3.ZOO_V3])
@@ -384,20 +386,24 @@ def test_sosref_v3_label(thm, probe):
                shape="refutation(False-form)", V3p="PROBE_ONLY", emitter="SOSRefutationEmitter")
     n = 1 if thm.endswith("x2_plus_1") else 2
     x = vb.LabelV3Input(row=r, examined=f"UNEXAMINED(0 of {n})", full=T.FullColumns("N/A(refutation)", probe,
-                        f"{n}/{n}", "-"), same=None, head="False", author=None)
+                        f"{n}/{n}", "-", "PASS[elab]", ""), same=None, head="False", author=None)
     assert vb.label_v3(x) == SOSREF_LABEL + SOSREF_V3[(thm, probe)]
 
 
 # ---------------------------------------------------------------- h-3 / Q-3: the equivalence pin
 def _forced(x: vb.LabelV3Input) -> vb.LabelV3Input:
-    """Full columns forced to the row's own V3 and V6 (examined[full] to its own n), same None."""
+    """Full columns forced to the row's own V3, V6 and (K3-3c, bb k-1) V5 (examined[full] to its own n), no note,
+    same None."""
     r = x.row
-    return replace(x, full=T.FullColumns(r.V3, "-", x.full.examined_full, r.V6), same=None)
+    return replace(x, full=T.FullColumns(r.V3, "-", x.full.examined_full, r.V6, r.V5, ""), same=None)
 
 
 def _reaches_5_or_6(name):
+    """A registered outcome 5 or 6 whose own V5 is not VACUOUS[elab] (forced to it, kind 4 would fire: the IsEmpty
+    rows, which v2 holds open on that V5)."""
     lab = z3.LABEL_V3[name]
-    return lab.startswith(("verified", "kernel-checked")) and "shape=" not in lab
+    own_v5 = reg.R[name][9] if name in reg.R else z3.REG.get(name, {}).get("today", {}).get("V5", "PASS[elab]")
+    return lab.startswith(("verified", "kernel-checked")) and "shape=" not in lab and own_v5 != "VACUOUS[elab]"
 
 
 PIN_ROWS = [r.name for r in z3.ZOO_V3 if _reaches_5_or_6(r.name)]
@@ -472,7 +478,7 @@ def _registered_rows():
 
 
 def test_g2_covers_every_registered_row():
-    assert len(CORPUS_SHAPES) == 35 and len(_registered_rows()) == 35 + 18 + 11
+    assert len(CORPUS_SHAPES) == 35 and len(_registered_rows()) == 35 + 18 + 15
 
 
 @pytest.mark.parametrize("thm,emitter,head", _registered_rows())
@@ -486,3 +492,61 @@ def test_g2_full_columns_and_decide_shape_route_alike(thm, emitter, head):
 @pytest.mark.parametrize("thm,emitter,head,shape", CORPUS_SHAPES)
 def test_g2_corpus_shapes_as_s3b_printed_them(thm, emitter, head, shape):
     assert vb.decide_shape(head, emitter, thm) == shape
+
+
+# ---------------------------------------------------------------- K3-3c: kind 4, an empty domain (bb k-1..k-6)
+_KIND4 = "VACUOUS | a binder's type is empty by itself: V5=VACUOUS[elab] | UNCONDITIONAL"
+_NOTE1 = ("note: binder 3 of 4 is empty only under the statement's own hypothesis (an instance from binder 2); not "
+          "marked vacuous by that binder")
+
+
+def test_kind_4_fires_on_v5full_vacuous_elab():
+    assert vb.label_v3(_in(full=_full(v5="VACUOUS[elab]"))) == _KIND4
+
+
+def test_kind_4_never_fires_on_vacuous_text():
+    """c-Q4-2: the row's V5 VACUOUS[text] (and a V5FULL of VACUOUS[text]) never fires it."""
+    assert not vb.label_v3(_in(row=_row(V5="VACUOUS[text]"))).startswith("VACUOUS")
+    assert not vb.label_v3(_in(full=_full(v5="VACUOUS[text]"))).startswith("VACUOUS")
+
+
+def test_kind_4_never_fires_by_hypothesis():
+    got = vb.label_v3(_in(full=_full(v5="EMPTY_BY_HYPOTHESIS[elab](binder 3 of 4)", note=_NOTE1)))
+    assert got.startswith("kernel-checked; open: V5=EMPTY_BY_HYPOTHESIS[elab](binder 3 of 4) |")
+    assert got.endswith(" | " + _NOTE1)
+
+
+def test_kind_4_with_the_note_on_a_mixed_row():
+    assert vb.label_v3(_in(full=_full(v5="VACUOUS[elab]", note=_NOTE1))) == f"{_KIND4} | {_NOTE1}"
+
+
+def test_the_row_v5_does_not_gate_v3():
+    """V5 under v3 is V5FULL: the row's S3 V5 (names, or VACUOUS[elab] by hypothesis) is not read."""
+    assert vb.label_v3(_in(row=_row(V5="VACUOUS[elab]"), full=_full(v5="PASS[elab]"))).startswith("verified")
+
+
+@pytest.mark.parametrize("shape,head", [("refutation(False-form)[elab only]", "False"),
+                                        ("refutation(Not-form)[elab only]", "Not")])
+def test_kind_4_comes_before_the_refutation_route(shape, head):
+    """k-4: an empty domain on a refutation shape (e.g. (i : Fin 0) → False) reads VACUOUS (bb n-e)."""
+    r = _row(shape=shape, V3="OPEN(no kernel record)", V3p="PROBE_ONLY", V4="N/A(refutation)")
+    full = _full("N/A(refutation)" if head == "False" else "PROBE_ONLY", v5="VACUOUS[elab]")
+    assert vb.label_v3(_in(row=r, full=full, head=head)) == _KIND4
+
+
+def test_the_refutation_route_passes_v5full():
+    """k-4: _label_refutation reads the row's V5, so route 5 hands it V5FULL."""
+    r = _row(shape="refutation(False-form)[elab only]", V3="OPEN(no kernel record)", V3p="PROBE_ONLY",
+             V4="N/A(refutation)", V5="PASS[elab]")
+    got = vb.label_v3(_in(row=r, full=_full("N/A(refutation)", v5="UNCHECKED[elab](binder 1 of 1)"), head="False"))
+    assert got.startswith("kernel-checked; open: V5=UNCHECKED[elab](binder 1 of 1), V3=OPEN(no kernel record)")
+
+
+def test_a_failed_tie_is_outcome_1():
+    """k-6: a failed V5 tie makes every full column ERROR, so label v3 gives ERROR."""
+    s3 = vacuity_sections.columns(["PREMISES 2", "FALSE FAILED x", "NEGATION SUCCESS", "ELAB PASS", "TRIV NONE",
+                                   "HEAD OK Eq", "V8 PASS", "V5 DONE empty=i unknown= skipped="], False)
+    full = T.full_columns(T.TeleResult("COUNTS", 2, 0, 0, 2, "FAILED", "NONE", "DONE self= hyp= unknown= skipped="),
+                          s3)
+    got = vb.label_v3(_in(full=full, examined="N/A(no hypotheses)", head="Eq"))
+    assert got.startswith("ERROR | ERROR(") and "S3 V5" in got

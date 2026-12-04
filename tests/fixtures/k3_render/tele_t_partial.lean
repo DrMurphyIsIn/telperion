@@ -338,6 +338,16 @@ def kind {α : Type} (k tgt : String) (x : TermElabM α) : TermElabM (Option α)
         TelperionReplay.line s!"TELE {k} {tgt} {st}"
         return none
 
+/-- K3-3c (bb's method): V5 on one binder type `t`. IsEmpty first, then Nonempty, as TelperionS3.domain. On IsEmpty,
+the positions among `owners` (the outer binders whose type is a Prop or a class) that the instance term, its
+metavariables instantiated, mentions: none means the type is empty by itself. -/
+def emptiness (t : Expr) (owners : Array (Nat × Expr)) : TermElabM (Nat × Array Nat) := do
+  if let some inst ← synthInstance? (← mkAppM ``IsEmpty #[t]) then
+    let inst ← instantiateMVars inst
+    return (0, owners.filterMap fun (j, o) => if inst.containsFVar o.fvarId! then some j else none)
+  if (← synthInstance? (← mkAppM ``Nonempty #[t])).isSome then return (1, #[])
+  return (2, #[])
+
 end TelperionTele
 
 def TelperionProbe.target : Lean.Name := ((["S3Zoo_t_partial", "t_partial"] : List String).foldl Lean.Name.mkStr Lean.Name.anonymous)
@@ -396,5 +406,37 @@ def run : TermElabM Unit := do
       match hit with
       | some j => TelperionReplay.line s!"TELE TRIV {tgt} FLAG {j}"
       | none => TelperionReplay.line s!"TELE TRIV {tgt} NONE"
+  let _ ← TelperionTele.kind "V5" tgt do
+    let (own, hyp, unknown, skipped) ← forallTelescope ty fun xs _ => do
+      let mut owners : Array (Nat × Expr) := #[]
+      let mut j := 0
+      for x in xs do
+        let d ← x.fvarId!.getDecl
+        if (← isProp d.type) || (← isClass? d.type).isSome then
+          owners := owners.push (j, x)
+        j := j + 1
+      let mut own : Array String := #[]
+      let mut hyp : Array String := #[]
+      let mut unknown : Array String := #[]
+      let mut skipped : Array String := #[]
+      let mut i := 0
+      for x in xs do
+        let pos := i
+        i := i + 1
+        let d ← x.fvarId!.getDecl
+        if ← isProp d.type then continue
+        if d.binderInfo.isInstImplicit || (← whnfR d.type).isSort then
+          skipped := skipped.push (toString pos)
+          continue
+        match ← TelperionS3.attempt (TelperionTele.emptiness d.type owners) with
+        | some (0, src) =>
+          if src.isEmpty then own := own.push (toString pos)
+          else hyp := hyp.push s!"{pos}:{"+".intercalate (src.toList.map toString)}"
+        | some (1, _) => pure ()
+        | _ => unknown := unknown.push (toString pos)
+      return (own, hyp, unknown, skipped)
+    TelperionReplay.line (s!"TELE V5 {tgt} DONE self={",".intercalate own.toList} " ++
+      s!"hyp={",".intercalate hyp.toList} unknown={",".intercalate unknown.toList} " ++
+      s!"skipped={",".intercalate skipped.toList}")
 
 end TelperionK.Tele_1

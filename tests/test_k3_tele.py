@@ -41,7 +41,7 @@ from telperion.kernel.sections import AuditSection, FingerprintSection, ProbeSec
 
 FIX = Path(__file__).parent / "fixtures" / "k3_render"
 MANIFEST = FIX / "MANIFEST.json"
-MANIFEST_MD5 = "8ec4c33e17bdfe9cdb5acbb4da092f86"     # re-written in K3-2 (Q-B); STOP rule from K3-2 on
+MANIFEST_MD5 = "8fe55412139b372897c53fb5b7ae7b05"   # K3-3c re-write (bb lifted the STOP rule for the V5 line)
 CASES = {"tele_t_partial": lambda: T.render_tele_section("S3Zoo_t_partial.t_partial", "Tele_1")}
 
 TAG = "TR0123456789abcdef0123456789abcdef"
@@ -57,21 +57,25 @@ def _view(lines, status="OK"):
     return ReplayResult(status, "d", list(lines), "", ["propext"], [], "d" * 64, CLOSURE, "e" * 64)
 
 
-def _s3_lines(premises=2, false="FALSE FAILED linarith failed", triv="TRIV NONE", head="HEAD OK Eq"):
-    return [f"PREMISES {premises}", false, "NEGATION SUCCESS", "ELAB PASS", triv, head, "V8 PASS",
-            "V5 DONE empty= unknown= skipped="]
+def _s3_lines(premises=2, false="FALSE FAILED linarith failed", triv="TRIV NONE", head="HEAD OK Eq",
+              v5="V5 DONE empty= unknown= skipped="):
+    return [f"PREMISES {premises}", false, "NEGATION SUCCESS", "ELAB PASS", triv, head, "V8 PASS", v5]
 
 
 def _s3(premises=2, **kw):
     return vacuity_sections.columns(_s3_lines(premises, **kw), False)
 
 
-def _tele(p, k, n, m, false="FAILED", triv="NONE", name="TpK.t"):
-    return [f"TELE COUNTS {name} {p} {k} {n} {m}", f"TELE FALSE {name} {false}", f"TELE TRIV {name} {triv}"]
+V5_NONE = "DONE self= hyp= unknown= skipped="
 
 
-def _counts(p, k, n, m, false="FAILED", triv="NONE"):
-    return T.TeleResult("COUNTS", p, k, n, m, false, triv)
+def _tele(p, k, n, m, false="FAILED", triv="NONE", name="TpK.t", v5=V5_NONE):
+    return [f"TELE COUNTS {name} {p} {k} {n} {m}", f"TELE FALSE {name} {false}", f"TELE TRIV {name} {triv}",
+            f"TELE V5 {name} {v5}"]
+
+
+def _counts(p, k, n, m, false="FAILED", triv="NONE", v5=V5_NONE):
+    return T.TeleResult("COUNTS", p, k, n, m, false, triv, v5)
 
 
 # ---------------------------------------------------------------- render (a-1; Q-C; conditions 2 and 3)
@@ -112,10 +116,11 @@ def test_render_callback_prints_no_module_text():
     cb = _callback_part(T.render_tele_section("TpK.t", "Tele_1"))
     assert "TelperionProbe.budget" not in cb and "toMessageData" not in cb and "{msg}" not in cb
     assert "axs.toList" not in cb and "{axs}" not in cb                  # FALSE prints CLEAN/UNCLEAN, never names
-    printed = re.findall(r'TelperionReplay\.line\s+(s!"[^"\n]*"|\S+)', T.render_tele_section("TpK.t", "Tele_1"))
+    printed = re.findall(r'TelperionReplay\.line\s+\(?(s!"[^"\n]*"|\S+)', T.render_tele_section("TpK.t", "Tele_1"))
     tele = [p for p in printed if "TELE" in p]
     assert tele and all(p.startswith('s!"TELE ') for p in tele), tele
-    assert "forallBoundedTelescope ty (some p)" in cb and cb.count("forallTelescope ty") == 2
+    assert "forallBoundedTelescope ty (some p)" in cb and cb.count("forallTelescope ty") == 3   # COUNTS, FALSE, V5
+    assert "userName" not in cb                                         # K3-3c: V5 prints positions, never names
     assert cb.count("isProp (← inferType x)") == 1
 
 
@@ -124,7 +129,7 @@ def test_render_each_kind_has_its_own_budget():
     sig = "def kind {α : Type} (k tgt : String)"              # TelperionTele.kind (TelperionProbe.kind is another)
     assert src.count(sig) == 1 and "maxHeartbeats := " in src.split(sig, 1)[1].split("\n\n", 1)[0]
     cb = _callback_part(src)
-    assert [m.group(1) for m in re.finditer(r'TelperionTele\.kind "(\w+)"', cb)] == ["COUNTS", "FALSE", "TRIV"]
+    assert [m.group(1) for m in re.finditer(r'TelperionTele\.kind "(\w+)"', cb)] == ["COUNTS", "FALSE", "TRIV", "V5"]
 
 
 @pytest.mark.parametrize("bad", ["", "TpK..t", "TpK.t x", "TpK.«t»", "TpK.def", "1t", "TpK.t\nend"])
@@ -151,9 +156,11 @@ def test_render_is_byte_identical_to_the_fixture():
 
 
 # ---------------------------------------------------------------- parse (the TIE pattern; e-2)
-def test_parse_three_lines():
-    r = T.parse_tele(_view(_tele(2, 1, 2, 3, "PROVED CLEAN", "FLAG 3")), "TpK.t")
-    assert (r.status, r.p, r.k, r.n, r.m, r.false, r.triv) == ("COUNTS", 2, 1, 2, 3, "PROVED CLEAN", "FLAG 3")
+def test_parse_four_lines():
+    r = T.parse_tele(_view(_tele(2, 1, 2, 3, "PROVED CLEAN", "FLAG 3", v5="DONE self=2 hyp= unknown= skipped=")),
+                     "TpK.t")
+    assert (r.status, r.p, r.k, r.n, r.m, r.false, r.triv, r.v5) == \
+        ("COUNTS", 2, 1, 2, 3, "PROVED CLEAN", "FLAG 3", "DONE self=2 hyp= unknown= skipped=")
 
 
 @pytest.mark.parametrize("false", ["PROVED CLEAN", "PROVED UNCLEAN", "INCOMPLETE", "FAILED", "TIMEOUT", "RUNTIME"])
@@ -185,11 +192,15 @@ def test_parse_each_line_alone(line, status):
     ([], "0 tagged lines"),
     (["TELE COUNTS TpK.t 2 1 2 3"], "COUNTS without FALSE and TRIV"),
     (_tele(2, 1, 2, 3)[:2], "2 tagged lines"),
-    (_tele(2, 1, 2, 3) + ["TELE TRIV TpK.t NONE"], "4 tagged lines"),
-    ([_tele(2, 1, 2, 3)[i] for i in (1, 0, 2)], "out of order"),
-    ([_tele(2, 1, 2, 3)[i] for i in (0, 2, 1)], "out of order"),
-    (["TELE COUNTS TpK.t FAILED", "TELE FALSE TpK.t FAILED", "TELE TRIV TpK.t NONE"], "out of order"),
-    (["TELE MISSING TpK.t", "TELE FALSE TpK.t FAILED", "TELE TRIV TpK.t NONE"], "out of order"),
+    (_tele(2, 1, 2, 3)[:3], "3 tagged lines"),                         # K3-3c: COUNTS, FALSE, TRIV and V5
+    (_tele(2, 1, 2, 3) + ["TELE TRIV TpK.t NONE"], "5 tagged lines"),
+    ([_tele(2, 1, 2, 3)[i] for i in (1, 0, 2, 3)], "out of order"),
+    ([_tele(2, 1, 2, 3)[i] for i in (0, 2, 1, 3)], "out of order"),
+    ([_tele(2, 1, 2, 3)[i] for i in (0, 1, 3, 2)], "out of order"),
+    (["TELE COUNTS TpK.t FAILED", "TELE FALSE TpK.t FAILED", "TELE TRIV TpK.t NONE", f"TELE V5 TpK.t {V5_NONE}"],
+     "out of order"),
+    (["TELE MISSING TpK.t", "TELE FALSE TpK.t FAILED", "TELE TRIV TpK.t NONE", f"TELE V5 TpK.t {V5_NONE}"],
+     "out of order"),
     (["TELE MISSING TpK.t", "TELE MISSING TpK.t"], "2 tagged lines"),
     (["TELE FALSE TpK.t FAILED"], "cannot stand alone"),
     (["TELE TRIV TpK.t NONE"], "cannot stand alone"),
@@ -206,7 +217,20 @@ def test_parse_each_line_alone(line, status):
     (["TELE COUNTS TpK.t TIMEOUT x"], "malformed"),
     (["TELE SOMETHING TpK.t"], "malformed"),
     (_tele(2, 1, 2, 3, name="TpK.u"), "name"),
-    ([_tele(2, 1, 2, 3)[0], "TELE FALSE TpK.u FAILED", _tele(2, 1, 2, 3)[2]], "name"),
+    ([_tele(2, 1, 2, 3)[0], "TELE FALSE TpK.u FAILED", *_tele(2, 1, 2, 3)[2:]], "name"),
+    (_tele(2, 1, 2, 3)[:3] + ["TELE V5 TpK.u FAILED"], "name"),
+    (["TELE V5 TpK.t FAILED"], "cannot stand alone"),
+    (_tele(2, 1, 2, 3, v5="DONE self=1"), "malformed"),
+    (_tele(2, 1, 2, 3, v5="DONE self=x hyp= unknown= skipped="), "malformed"),
+    (_tele(2, 1, 2, 3, v5="DONE self= hyp=2 unknown= skipped="), "malformed"),          # a hyp entry names its source
+    (_tele(2, 1, 2, 3, v5="DONE self= hyp=2: unknown= skipped="), "malformed"),
+    (_tele(2, 1, 2, 3, v5="DONE self=01 hyp= unknown= skipped="), "malformed"),
+    (_tele(2, 1, 2, 3, v5="FAILED x"), "malformed"),
+    (_tele(2, 1, 2, 3, v5="DONE self=3 hyp= unknown= skipped="), "position"),          # 3 is not below m = 3
+    (_tele(2, 1, 2, 3, v5="DONE self= hyp=1:3 unknown= skipped="), "position"),
+    (_tele(2, 1, 2, 3, v5="DONE self=1 hyp=1:0 unknown= skipped="), "position"),       # 1 listed twice
+    (_tele(2, 1, 2, 3, v5="DONE self=1,1 hyp= unknown= skipped="), "position"),
+    (_tele(2, 1, 2, 3, v5="DONE self= hyp=2:2 unknown= skipped="), "position"),        # its own source
     (["TELE COUNTS TpK.u FAILED"], "name"),
 ])
 def test_parse_errors(lines, why):
@@ -358,12 +382,12 @@ def test_any_error_makes_every_full_column_that_error(tele, s3):
     s = {"ok": _s3(2), "premises 1": _s3(1), None: None}[s3]
     c = T.full_columns(t, s)
     e = T.examined_of(t, s)
-    assert e.startswith("ERROR(") and c.V3FULL == c.V3FULL_probe == c.examined_full == c.V6FULL == e
+    assert e.startswith("ERROR(") and c.V3FULL == c.V3FULL_probe == c.examined_full == c.V6FULL == c.V5FULL == e
 
 
 def test_full_columns_non_composite():
     c = T.full_columns(None, _s3(2))
-    assert c.V3FULL == c.V3FULL_probe == c.examined_full == c.V6FULL == T.FULL_NONCOMPOSITE
+    assert c.V3FULL == c.V3FULL_probe == c.examined_full == c.V6FULL == c.V5FULL == T.FULL_NONCOMPOSITE
     assert T.FULL_NONCOMPOSITE == "not available (non-composite run)"
 
 
@@ -389,7 +413,7 @@ def test_an_unread_s3_head_makes_every_full_column_error(head_line):
     else:
         s3.PREMISES = 1                                                   # isolate the HEAD rule from the tie
     c = T.full_columns(_counts(1, 0, 2, 3, false="PROVED CLEAN"), s3)
-    assert c.V3FULL == c.V3FULL_probe == c.examined_full == c.V6FULL == "ERROR(S3 HEAD not read)"
+    assert c.V3FULL == c.V3FULL_probe == c.examined_full == c.V6FULL == c.V5FULL == "ERROR(S3 HEAD not read)"
 
 
 # ---------------------------------------------------------------- section 4: p = m, the same telescope
@@ -641,7 +665,17 @@ ZOO_RAW = {
     "t_inst": ("FAILED", None, "LE.le"),
     "t_not_contra": ("PROVED CLEAN", "NONE", "Not"),
     "t_not_sat": ("FAILED", "NONE", "Not"),
+    # K3-3c: the empty-domain rows (their V5 lines below; FALSE FAILED is the k-2 prediction)
+    "t_fin0_after": ("FAILED", "NONE", "Eq"),
+    "t_isempty_inst": ("FAILED", "NONE", "Eq"),
+    "t_isempty_hyp": ("FAILED", "NONE", "Eq"),
+    "t_empty_mixed": ("FAILED", "NONE", "Eq"),
 }
+# S3's V5 line on the K3-3c rows (names, local instances in scope); every other row reads no empty binder
+ZOO_S3V5 = {"t_fin0_after": "V5 DONE empty=i unknown= skipped=",
+            "t_isempty_inst": "V5 DONE empty=x;y unknown= skipped=α",
+            "t_isempty_hyp": "V5 DONE empty=x;y unknown= skipped=α",
+            "t_empty_mixed": "V5 DONE empty=x;i unknown= skipped=α"}
 
 
 @pytest.mark.parametrize("row", sorted(ZOO_RAW))
@@ -649,8 +683,10 @@ def test_zoo_v3_rows_through_the_column_rule(row):
     exp = z3.REG[row]["expected"]
     p, k, n, m = exp["pkm"]
     false, triv, head = ZOO_RAW[row]
-    c = T.full_columns(_counts(p, k, n, m, false=false, triv=triv or "NONE"), _s3(p, head=f"HEAD OK {head}"))
+    s3 = _s3(p, head=f"HEAD OK {head}", v5=ZOO_S3V5.get(row, "V5 DONE empty= unknown= skipped="))
+    c = T.full_columns(_counts(p, k, n, m, false=false, triv=triv or "NONE", v5=exp.get("V5raw", V5_NONE)), s3)
     assert (c.V3FULL, c.V3FULL_probe, c.examined_full) == (exp["V3FULL"], exp["V3FULL[probe]"], exp["examined"])
+    assert c.V5FULL == exp["V5FULL"] and c.V5_note == exp.get("V5note", "")
     if triv is not None:
         assert c.V6FULL == exp["V6FULL"]
     assert T.examined_of(_counts(p, k, n, m), _s3(p)) == z3.REG[row]["today"]["examined"]
@@ -741,3 +777,98 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--write"]:
         write()
         print(_md5(MANIFEST.read_bytes()))
+
+
+# ---------------------------------------------------------------- K3-3c: the V5 line, the tie and V5FULL
+# (note v0.2 sections 2-4; bb REVIEW_K3_3c_NOTE_v0.2 k-1..k-6)
+@pytest.mark.parametrize("v5", ["DONE self= hyp= unknown= skipped=", "DONE self=0,2 hyp=1:0+3 unknown=4 skipped=5",
+                                "FAILED", "TIMEOUT", "RUNTIME"])
+def test_parse_each_v5_status(v5):
+    assert T.parse_tele(_view(_tele(0, 0, 0, 6, v5=v5)), "TpK.t").v5 == v5
+
+
+def _v5s3(empty="", unknown="", skipped=""):
+    return f"V5 DONE empty={empty} unknown={unknown} skipped={skipped}"
+
+
+@pytest.mark.parametrize("v5,s3v5,want", [
+    ("DONE self= hyp= unknown= skipped=", _v5s3(), "PASS[elab]"),
+    ("DONE self=0 hyp= unknown= skipped=", _v5s3("i"), "VACUOUS[elab]"),
+    ("DONE self= hyp=2:1,3:1 unknown= skipped=0", _v5s3("x;y", "", "α"),
+     "EMPTY_BY_HYPOTHESIS[elab](binders 3, 4 of 4)"),
+    ("DONE self= hyp=2:1 unknown= skipped=0", _v5s3("x", "", "α"), "EMPTY_BY_HYPOTHESIS[elab](binder 3 of 4)"),
+    ("DONE self=3 hyp=2:1 unknown= skipped=0", _v5s3("x;i", "", "α"), "VACUOUS[elab]"),
+    ("DONE self= hyp= unknown=1 skipped=", _v5s3("", "i"), "UNCHECKED[elab](binder 2 of 4)"),
+    ("FAILED", _v5s3(), "UNCHECKED[elab](V5 check did not finish: FAILED)"),
+    ("TIMEOUT", _v5s3(), "UNCHECKED[elab](V5 check did not finish: TIMEOUT)"),
+])
+def test_v5full_mapping(v5, s3v5, want):
+    c = T.full_columns(_counts(4, 1, 1, 4, v5=v5), _s3(4, v5=s3v5))
+    assert c.V5FULL == want
+
+
+def test_the_note_names_binder_and_source_one_based():
+    """k-6: the line's 0-based positions print 1-based in the note (the mixed row: x at 2 from the instance at 1)."""
+    c = T.full_columns(_counts(4, 1, 1, 4, v5="DONE self=3 hyp=2:1 unknown= skipped=0"), _s3(4, v5=_v5s3("x;i", "",
+                                                                                                           "α")))
+    assert c.V5FULL == "VACUOUS[elab]"
+    assert c.V5_note == ("note: binder 3 of 4 is empty only under the statement's own hypothesis (an instance from "
+                         "binder 2); not marked vacuous by that binder")
+
+
+def test_the_note_plural_sources():
+    c = T.full_columns(_counts(5, 2, 2, 5, v5="DONE self= hyp=3:1+2,4:2 unknown= skipped=0"),
+                       _s3(5, v5=_v5s3("x;y", "", "α")))
+    assert c.V5_note == ("note: binders 4, 5 of 5 are empty only under the statement's own hypothesis (an instance "
+                         "from binders 2, 3); not marked vacuous by those binders")
+
+
+def test_no_note_without_hyp():
+    assert T.full_columns(_counts(1, 0, 0, 1, v5="DONE self=0 hyp= unknown= skipped="), _s3(1, v5=_v5s3("i"))
+                          ).V5_note == ""
+
+
+@pytest.mark.parametrize("v5,s3v5,why", [
+    ("DONE self= hyp= unknown= skipped=", _v5s3("i"), "S3 V5"),                   # S3 empty, TELE none
+    ("DONE self=0 hyp= unknown= skipped=", _v5s3(), "S3 V5"),                     # TELE empty, S3 none
+    ("DONE self=0 hyp= unknown= skipped=", _v5s3("i;j"), "count"),                # 2 names, 1 position
+    ("DONE self= hyp= unknown=0,1 skipped=", _v5s3("", "i"), "count"),            # k-3: UNCHECKED names vs unknown
+    ("FAILED", _v5s3("i"), "did not finish"),                                     # failed while S3 says VACUOUS
+    ("TIMEOUT", _v5s3("i"), "did not finish"),
+])
+def test_a_failed_tie_makes_every_full_column_error(v5, s3v5, why):
+    """k-3, k-6: the tie reads S3's own V5elab and notes; any failure is ERROR in every full column, V5FULL too."""
+    c = T.full_columns(_counts(2, 0, 0, 2, v5=v5), _s3(2, v5=s3v5))
+    assert c.V5FULL.startswith("ERROR(") and why in c.V5FULL, c.V5FULL
+    assert c.V3FULL == c.V3FULL_probe == c.examined_full == c.V6FULL == c.V5FULL and c.V5_note == ""
+
+
+def test_the_tie_reads_s3s_notes_not_the_row():
+    """k-3: an S3 VACUOUS[elab] whose note is missing cannot be counted: ERROR."""
+    s3 = _s3(2, v5=_v5s3("i"))
+    s3.notes = [n for n in s3.notes if not n.startswith("V5[elab] empty binder(s): ")]
+    c = T.full_columns(_counts(2, 0, 0, 2, v5="DONE self=1 hyp= unknown= skipped="), s3)
+    assert c.V5FULL.startswith("ERROR(") and "note" in c.V5FULL
+
+
+def test_s3_v5_not_finished_keeps_s3s_value():
+    """Note v0.2 section 3: neither side makes a VACUOUS without the other; S3 unfinished keeps the label open."""
+    c = T.full_columns(_counts(2, 0, 0, 2, v5="DONE self=1 hyp= unknown= skipped="), _s3(2, v5="V5 TIMEOUT x"))
+    assert c.V5FULL == "UNCHECKED[elab](V5 check did not finish: TIMEOUT)"
+
+
+def test_render_v5_helper_sits_in_teles_block_and_s3s_are_unchanged():
+    """k-5: the instance-term helper is TELE's own; S3's helper block is included unchanged; both search IsEmpty
+    before Nonempty with the same text."""
+    src = T.render_tele_section("TpK.t", "Tele_1")
+    assert src.count(vacuity_sections._HELPERS) == 1
+    tele_block = src.split("namespace TelperionTele", 1)[1].split("end TelperionTele", 1)[0]
+    s3_block = vacuity_sections._HELPERS
+    for block in (tele_block, s3_block):
+        a = block.index("synthInstance? (← mkAppM ``IsEmpty #[t])")
+        b = block.index("synthInstance? (← mkAppM ``Nonempty #[t])")
+        assert a < b
+    assert "def emptiness" in tele_block and "instantiateMVars" in tele_block and "containsFVar" in tele_block
+    assert "def emptiness" not in s3_block
+    cb = _callback_part(src)
+    assert "TelperionTele.emptiness" in cb and "isClass?" in cb and "TelperionS3.domain" not in cb

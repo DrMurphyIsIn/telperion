@@ -462,6 +462,7 @@ LABEL_V3_PENDING_EXIT = {"ERROR": (11, "vacuity"), "REFUTED": (11, "refuted")}
 _VACUOUS_HYPOTHESES = "hypotheses contradictory (kernel-checked)"
 _VACUOUS_V1 = "conclusion trivially true by its text"
 _VACUOUS_V8 = "statement literally True or False after unfolding"
+_VACUOUS_V5 = "a binder's type is empty by itself"           # K3-3c (Q-4, c-Q4-1)
 _INCONSISTENT = "the statement is False after unfolding and proved without sorryAx"
 
 
@@ -491,7 +492,7 @@ def _v3_error(x: LabelV3Input) -> str | None:
     """Outcome 1's reason, or None: a failed tie (h-4 included), two readings of one telescope (e-3), or author R2
     on a row that is not R2's template (h-5)."""
     f = x.full
-    for v in (x.examined, f.V3FULL, f.V3FULL_probe, f.examined_full, f.V6FULL):
+    for v in (x.examined, f.V3FULL, f.V3FULL_probe, f.examined_full, f.V6FULL, f.V5FULL):
         if v.startswith("ERROR("):
             return v
     if x.same is not None:
@@ -529,6 +530,8 @@ def _vacuous_kind(x: LabelV3Input) -> str | None:
         return f"{_VACUOUS_V1}: V1={r.V1}"
     if r.V8.startswith("VACUOUS"):
         return f"{_VACUOUS_V8}: V8={r.V8}"
+    if x.full.V5FULL == "VACUOUS[elab]":                       # c-Q4-2: the [elab] reading by itself only
+        return f"{_VACUOUS_V5}: V5=VACUOUS[elab]"
     return None
 
 
@@ -554,23 +557,24 @@ def label_v3(x: LabelV3Input) -> str:
     if r.V8.startswith("INCONSISTENT"):
         return f"INCONSISTENT | {_INCONSISTENT}: V8={r.V8} | {v9}"
     # 4. VACUOUS, by kind, on any shape, before the refutation route (h-2)
+    note = f" | {x.full.V5_note}" if x.full.V5_note else ""      # K3-3c: emptiness by the statement's hypothesis
     kind = _vacuous_kind(x)
     if kind is not None:
-        return f"VACUOUS | {kind} | {v9}"
+        return f"VACUOUS | {kind} | {v9}{note}"
     # 5. the refutation shapes: _label_refutation, with V6FULL and (Not-form) V3[premises] from V3FULL
     if r.shape.startswith("refutation") or r.shape.startswith("DISCREPANCY"):
-        r5 = replace(r, V6=x.full.V6FULL)
+        r5 = replace(r, V6=x.full.V6FULL, V5=x.full.V5FULL)          # k-4: V5 from TELE, as V6
         if _form_of(r.shape) == NOT_FORM:
             r5 = replace(r5, V3prem=_v3prem_v3(x))
         probe = f" | V3FULL[probe]={x.full.V3FULL_probe}" if x.full.V3FULL_probe != "-" else ""
-        return _label_refutation(r5) + probe + _v6_split(x)
+        return _label_refutation(r5) + probe + _v6_split(x) + note
     # 6. the ordinary rule of v2, with V3FULL in place of V3 (F-2 (2)), V2 and V9 from the author's table (c-1)
     open_cols = []
     if f == "block":
         open_cols.append(f"F={r.F}")
-    for c in ("V1", "V5", "V8"):
-        if not getattr(r, c).startswith("PASS"):
-            open_cols.append(f"{c}={getattr(r, c)}")
+    for c, v in (("V1", r.V1), ("V5", x.full.V5FULL), ("V8", r.V8)):       # V5 from TELE (K3-3c)
+        if not v.startswith("PASS"):
+            open_cols.append(f"{c}={v}")
     if x.full.V3FULL != "PROBE_ONLY":
         open_cols.append(f"V3FULL={x.full.V3FULL}")
     if not (r.V4 == "WITNESSED" or (r.V4.startswith("N/A") and r.V4 != "N/A(refutation)")):
@@ -594,7 +598,7 @@ def label_v3(x: LabelV3Input) -> str:
         (f" | flags: {', '.join(flags)}" if flags else "") + \
         (f" | shape={r.shape}" if r.shape != ORDINARY else "")      # as v2 (bb i-1)
     f_text = f" | F: {r.F}" if f == "unsearched" else ""
-    suffix = f" | V3={r.V3} examined {x.examined}" + _v6_split(x)
+    suffix = f" | V3={r.V3} examined {x.examined}" + _v6_split(x) + note
     if open_cols:
         return f"kernel-checked; open: {', '.join(open_cols)}{f_text} | {v9}{extra}{suffix}"
     names = _conditional_names(v9)

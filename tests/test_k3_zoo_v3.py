@@ -18,7 +18,8 @@ from telperion import vacuity_probes
 from telperion.trust import scan
 
 NEW = ("t_contra_arrow", "t_neg_arrow", "t_v6_arrow", "t_ne_arrow", "t_false_arrow", "t_partial", "t_after_arrow",
-       "t_r2", "t_inst", "t_not_contra", "t_not_sat")          # K3-3 (Q-A): the Not-form pair
+       "t_r2", "t_inst", "t_not_contra", "t_not_sat",          # K3-3 (Q-A): the Not-form pair
+       "t_fin0_after", "t_isempty_inst", "t_isempty_hyp", "t_empty_mixed")   # K3-3c: an empty domain
 EXAMINED = re.compile(r"\d+/\d+|UNEXAMINED\(0 of \d+\)|PARTIAL\(\d+ of \d+\)|N/A\(no hypotheses\)")
 
 
@@ -29,7 +30,7 @@ def test_s3b_zoo_is_reused_unchanged():
 
 def test_the_new_rows_in_order_and_unique():
     assert tuple(r.name for r in z3.ZOO_V3[19:]) == NEW
-    assert len(z3.ZOO_V3) == 30                           # 19 + 9 (K3-1) + 2 (K3-3, Q-A); 31 statements
+    assert len(z3.ZOO_V3) == 34                           # 19 + 9 (K3-1) + 2 (K3-3) + 4 (K3-3c); 35 statements
     names = [r.name for r in z3.ZOO_V3]
     assert len(set(names)) == len(names) and len({r.module for r in z3.ZOO_V3}) == len(names)
 
@@ -50,6 +51,12 @@ TEXTS = {
     "t_inst": "theorem t_inst (p : ℕ) [Fact p.Prime] : 2 ≤ p := (Fact.out : p.Prime).two_le",
     "t_not_contra": "theorem t_not_contra : ∀ x : ℤ, x < 0 → 0 < x → ¬ (x = 7) := by intro x h1 h2; omega",
     "t_not_sat": "theorem t_not_sat : ∀ x : ℤ, 0 < x → ¬ (x = 0) := by intro x h; omega",
+    "t_fin0_after": ("theorem t_fin0_after : ∀ x : ℕ, 0 < x → ∀ i : Fin 0, (i : ℕ) = x := "
+                     "fun _ _ i => i.elim0"),
+    "t_isempty_inst": "theorem t_isempty_inst (α : Type) [IsEmpty α] (x y : α) : x = y := isEmptyElim x",
+    "t_isempty_hyp": "theorem t_isempty_hyp (α : Type) (h : IsEmpty α) (x y : α) : x = y := (h.false x).elim",
+    "t_empty_mixed": ("theorem t_empty_mixed (α : Type) [IsEmpty α] (x : α) (i : Fin 0) : (i : ℕ) = 7 := "
+                      "i.elim0"),
 }
 
 
@@ -145,6 +152,11 @@ SECTION5 = {
     # K3-3 (sheet v0.5 section 3; bb: p/k/n/m and HEAD Not right): V3FULL is computed, not routed, on the Not-form
     "t_not_contra": ((1, 0, 2, 3), "VACUOUS", "-", "2/2", "-"),
     "t_not_sat": ((1, 0, 1, 2), "PROBE_ONLY", "-", "1/1", "-"),
+    # K3-3c (note v0.2 section 6); V3FULL PROBE_ONLY on these is a prediction (bb k-2)
+    "t_fin0_after": ((1, 0, 1, 3), "PROBE_ONLY", "-", "1/1", "-"),
+    "t_isempty_inst": ((4, 1, 1, 4), "PROBE_ONLY", "-", "1/1", "-"),
+    "t_isempty_hyp": ((4, 1, 1, 4), "PROBE_ONLY", "-", "1/1", "-"),
+    "t_empty_mixed": ((4, 1, 1, 4), "PROBE_ONLY", "-", "1/1", "-"),
 }
 
 
@@ -204,3 +216,23 @@ def test_every_new_row_registers_its_label_inputs():
     for name in NEW:
         today = z3.REG[name]["today"]
         assert {"F", "V3", "V4", "V6", "HEAD"} <= set(today), name
+
+
+@pytest.mark.parametrize("name,v5full", [("t_fin0_after", "VACUOUS[elab]"),
+                                         ("t_isempty_inst", "EMPTY_BY_HYPOTHESIS[elab](binders 3, 4 of 4)"),
+                                         ("t_isempty_hyp", "EMPTY_BY_HYPOTHESIS[elab](binders 3, 4 of 4)"),
+                                         ("t_empty_mixed", "VACUOUS[elab]")])
+def test_the_empty_domain_rows(name, v5full):
+    """K3-3c (the user's c-Q4-1 ruling; bb k-2): S3's V5 reads VACUOUS[elab] on all four (the local instance is in
+    scope there); TELE's V5 tells by itself from by hypothesis. The IsEmpty rows' V3/V3FULL and hyp readings are
+    predictions, marked."""
+    reg = z3.REG[name]
+    assert reg["today"]["V5"] == "VACUOUS[elab]" and reg["expected"]["V5FULL"] == v5full
+    if name != "t_fin0_after":
+        assert {"V3", "V3FULL", "V5raw"} <= set(reg["expected"]["predicted"])
+    assert ("V5" in reg["expected"]["predicted"]) is (name == "t_isempty_hyp")      # bb n-f: the explicit bracket
+
+
+def test_every_earlier_new_row_reads_v5_pass():
+    for name in NEW[:11]:
+        assert z3.REG[name]["expected"]["V5FULL"] == "PASS[elab]", name
