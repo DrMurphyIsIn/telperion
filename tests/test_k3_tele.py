@@ -400,6 +400,63 @@ def test_same_telescope_names_a_budget_difference():
     assert got.startswith("DISCREPANCY(p = m: V3FULL inconclusive, S3 V3 PROBE_ONLY") and "budget" in got
 
 
+# K3-2b (bb g-1 on bcda42f): compare by status class. S3's values carry axiom names and messages that TELE's never
+# carry, so the same status must agree; the budget note is added only when a side is in the budget class.
+V3_CLASSES = {                       # class: (S3 FALSE line, TELE FALSE status)
+    "vacuous": ("FALSE PROVED axioms=[propext]", "PROVED CLEAN"),
+    "probe_only": ("FALSE FAILED linarith failed", "FAILED"),
+    "budget": ("FALSE TIMEOUT (deterministic) timeout at whnf", "TIMEOUT"),
+    "unclean": ("FALSE PROVED axioms=[propext, Foo.ax]", "PROVED UNCLEAN"),
+}
+V3_OTHER = {"vacuous": "FAILED", "probe_only": "PROVED CLEAN", "budget": "FAILED", "unclean": "PROVED CLEAN"}
+V6_CLASSES = {                       # class: (S3 TRIV line, TELE TRIV status)
+    "flag omega": ("TRIV FLAG 3 axioms=[propext]", "FLAG 3"),
+    "none": ("TRIV NONE", "NONE"),
+    "na nohyp": ("TRIV NA nohyp", "NA nohyp"),
+    "na depends": ("TRIV NA depends", "NA depends"),
+    "budget timeout": ("TRIV TIMEOUT (deterministic) timeout at isDefEq", "TIMEOUT"),
+    "budget runtime": ("TRIV RUNTIME maximum recursion depth has been reached", "RUNTIME"),
+    "did not run": ("TRIV FAILED unknown constant", "FAILED"),
+}
+V6_OTHER = {"flag omega": "FLAG 4", "none": "FLAG 3", "na nohyp": "NA depends", "na depends": "NA nohyp",
+            "budget timeout": "NONE", "budget runtime": "NONE", "did not run": "NONE"}
+
+
+@pytest.mark.parametrize("cls", sorted(V3_CLASSES))
+def test_same_telescope_v3_class_agrees(cls):
+    s3_line, tele = V3_CLASSES[cls]
+    assert T.same_telescope(_counts(2, 1, 1, 2, false=tele), _s3(2, false=s3_line)) is None
+
+
+@pytest.mark.parametrize("cls", sorted(V3_CLASSES))
+def test_same_telescope_v3_class_disagrees(cls):
+    s3_line, _ = V3_CLASSES[cls]
+    got = T.same_telescope(_counts(2, 1, 1, 2, false=V3_OTHER[cls]), _s3(2, false=s3_line))
+    assert got is not None and got.startswith("DISCREPANCY(p = m: V3FULL ")
+    assert ("budget difference" in got) == (cls == "budget"), got
+
+
+@pytest.mark.parametrize("cls", sorted(V6_CLASSES))
+def test_same_telescope_v6_class_agrees(cls):
+    s3_line, tele = V6_CLASSES[cls]
+    assert T.same_telescope(_counts(2, 1, 1, 2, triv=tele), _s3(2, triv=s3_line)) is None
+
+
+@pytest.mark.parametrize("cls", sorted(V6_CLASSES))
+def test_same_telescope_v6_class_disagrees(cls):
+    s3_line, _ = V6_CLASSES[cls]
+    got = T.same_telescope(_counts(2, 1, 1, 2, triv=V6_OTHER[cls]), _s3(2, triv=s3_line))
+    assert got is not None and got.startswith("DISCREPANCY(p = m: V6FULL ")
+    assert ("budget difference" in got) == cls.startswith("budget"), got
+
+
+def test_same_telescope_an_unclean_s3_flag_is_its_own_class():
+    """S3 FLAG with unclean axioms reads N/A(battery inconclusive: <axiom problem>): not a budget class, and TELE (whose
+    trivOne keeps clean hits only) can never print it, so any TELE value disagrees without the budget note."""
+    got = T.same_telescope(_counts(2, 1, 1, 2, triv="NONE"), _s3(2, triv="TRIV FLAG 3 axioms=[Foo.ax]"))
+    assert got is not None and got.startswith("DISCREPANCY(p = m: V6FULL -") and "budget" not in got
+
+
 def test_same_telescope_only_when_p_equals_m():
     s3 = _s3(2, false="FALSE FAILED x")
     assert T.same_telescope(_counts(2, 1, 2, 3, false="PROVED CLEAN"), s3) is None

@@ -291,20 +291,52 @@ def full_columns(tele: TeleResult | None, s3) -> FullColumns:
     return FullColumns(v3full, v3probe, full, _triv_value(tele.triv))
 
 
+_BUDGET = "budget"
+
+
+def _v3_class(v: str) -> str:
+    """A V3 value's status class (bb g-1): S3's carries axiom names that TELE's never does, so values compare by
+    class."""
+    if v in ("VACUOUS", "PROBE_ONLY"):
+        return v
+    if v == "inconclusive":
+        return _BUDGET
+    if v.startswith("inconclusive(False proved with unclean axioms"):
+        return "unclean"
+    return f"other {v}"
+
+
+def _v6_class(v: str) -> str:
+    """A V6 value's status class (bb g-1): a FLAG with its tactic, "-", each N/A reason, budget (TIMEOUT, RUNTIME), did
+    not run. S3's budget and did-not-run values carry a message, and an S3 FLAG with unclean axioms reads N/A(battery
+    inconclusive: <axiom problem>), its own class, which TELE never prints."""
+    if v.startswith("FLAG(") or v == "-" or v in V6_NA.values():
+        return v
+    if v.startswith(("N/A(battery inconclusive: TIMEOUT", "N/A(battery inconclusive: RUNTIME")):
+        return _BUDGET
+    if v.startswith("N/A(battery did not run"):
+        return "did not run"
+    if v.startswith("N/A(battery inconclusive"):
+        return "unclean flag"
+    return f"other {v}"
+
+
 def same_telescope(tele: TeleResult | None, s3) -> str | None:
     """Sheet v0.4 section 4: when p = m, S3's split and TELE's telescope are one, so V3FULL (V3FULL[probe] on a
-    refutation) must equal S3's V3 and V6FULL S3's V6. None when they agree or p != m; else the DISCREPANCY text,
-    which names a TIMEOUT or RUNTIME side as a budget difference (e-3). Never a choice between the two sides."""
+    refutation) must equal S3's V3 and V6FULL S3's V6, compared by status class (bb g-1). None when they agree or
+    p != m; else the DISCREPANCY text, which names a side in the budget class (TIMEOUT, RUNTIME) as a budget difference
+    (e-3). Never a choice between the two sides."""
     if tele is None or tele.status != "COUNTS" or tele.p != tele.m:
         return None
     c = full_columns(tele, s3)
     if c.V3FULL.startswith("ERROR("):
         return None
-    pairs = [("V3FULL[probe]" if _refutation(s3) else "V3FULL", c.V3FULL_probe if _refutation(s3) else c.V3FULL,
-              "S3 V3", s3.V3), ("V6FULL", c.V6FULL, "S3 V6", s3.V6)]
-    for name, mine, theirs_name, theirs in pairs:
-        if mine != theirs:
-            budget = any(v.startswith(("inconclusive", "N/A(battery inconclusive")) for v in (mine, theirs))
+    ref = _refutation(s3)
+    pairs = [("V3FULL[probe]" if ref else "V3FULL", c.V3FULL_probe if ref else c.V3FULL, "S3 V3", s3.V3, _v3_class),
+             ("V6FULL", c.V6FULL, "S3 V6", s3.V6, _v6_class)]
+    for name, mine, theirs_name, theirs, cls in pairs:
+        if cls(mine) != cls(theirs):
+            budget = _BUDGET in (cls(mine), cls(theirs))
             why = "; a TIMEOUT or RUNTIME side: a budget difference, not a logic one" if budget else ""
             return f"DISCREPANCY(p = m: {name} {mine}, {theirs_name} {theirs}{why})"
     return None
