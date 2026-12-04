@@ -3,8 +3,8 @@ KERNEL_BRIDGE_ARCH v0.3 L2).
 
 `render_composite(sections)` returns the callback source for ONE `lean_replay.run_replay(...,
 callback_takes_closure=True)`: every section's text (K1-3), the wrapper `TelperionK.runSection`, and
-`TelperionReplay.callback (c)` running the sections in order. The order is fixed: AUDIT, FP, then the witness-free
-probes (PROBE or S3, one per theorem). A later section can only add lines after an earlier section's END, which the
+`TelperionReplay.callback (c)` running the sections in order. The order is fixed: AUDIT, TIE (K-2, `prove --kernel`
+only), FP, then the witness-free probes (PROBE or S3, one per theorem). A later section can only add lines after an earlier section's END, which the
 wrapper flushes before the next BEGIN, so a section's result cannot be changed by anything a later section runs; at
 worst it is spoiled (PROTOCOL, every section ERROR).
 
@@ -32,7 +32,7 @@ from ..checks.lean_replay import ReplayResult
 from ..trust.policy import DEFAULT_HEARTBEATS
 from .sections import KEYS, Section, Slice, view_of
 
-_ORDER = {"AUDIT": 0, "FP": 1, "PROBE": 2, "S3": 2}
+_ORDER = {"AUDIT": 0, "TIE": 1, "FP": 2, "PROBE": 3, "S3": 3}
 _MARK = re.compile(r"SEC (\S+) (\S+) (BEGIN|END|RAISED)(?: (.*))?")
 
 _WRAPPER = """namespace TelperionK
@@ -62,7 +62,7 @@ end TelperionK
 
 
 def _ns(section: Section, i: int) -> str:
-    return {"AUDIT": "Audit", "FP": "Fingerprint", "PROBE": f"Probe{i}", "S3": f"S3_{i}"}[section.key]
+    return {"AUDIT": "Audit", "TIE": "Tie", "FP": "Fingerprint", "PROBE": f"Probe{i}", "S3": f"S3_{i}"}[section.key]
 
 
 def _check(sections: Sequence[Section]) -> None:
@@ -71,8 +71,10 @@ def _check(sections: Sequence[Section]) -> None:
     keys = [s.key for s in sections]
     if any(k not in KEYS for k in keys):
         raise ValueError(f"unknown section key in {keys}")
-    if [_ORDER[k] for k in keys] != sorted(_ORDER[k] for k in keys) or keys.count("AUDIT") > 1 or keys.count("FP") > 1:
-        raise ValueError(f"section order must be AUDIT, FP, then probes (each of the first two at most once): {keys}")
+    if [_ORDER[k] for k in keys] != sorted(_ORDER[k] for k in keys) or any(keys.count(k) > 1 for k in ("AUDIT", "TIE",
+                                                                                                     "FP")):
+        raise ValueError(f"section order must be AUDIT, TIE, FP, then probes (each of the first three at most once): "
+                         f"{keys}")
     seen = [(s.key, s.subject) for s in sections]
     dup = sorted({x for x in seen if seen.count(x) > 1})
     if dup:

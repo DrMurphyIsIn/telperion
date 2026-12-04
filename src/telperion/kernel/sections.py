@@ -9,6 +9,7 @@ SAME function its separate run uses, from a view of the replay that carries only
 | FP | FingerprintSection(targets, mode) | checks.fingerprint.fingerprints_from_replay (raises ValueError) |
 | PROBE | ProbeSection(spec) | checks.negation_probe.classify_replay |
 | S3 | S3Section(spec) | checks.vacuity_sections.columns_from_replay |
+| TIE | TieSection(rand) | parse_tie (K-2 K2-6, below) |
 
 A probe or S3 section takes NO witness (Q-1 d): a witnessed probe stays a separate replay. `view_of` builds the
 per-section view: the whole replay result when the replay itself did not run OK (so each section maps a refusal
@@ -16,15 +17,18 @@ exactly as its separate run does), an ERROR view when the composite is PROTOCOL,
 holds another section's protocol (Q-9), and otherwise the replay's facts with only the slice's lines and raw output."""
 from __future__ import annotations
 
+import json
+import re
 import secrets
 from dataclasses import dataclass, replace
 
 from ..checks import fingerprint, negation_probe, vacuity_sections
 from ..checks.audit import AuditSpec, render_audit_section, replayed_audit_result
-from ..checks.lean_replay import ReplayResult
+from ..checks.lean_replay import ReplayResult, as_section
 from ..checks.negation_probe import ProbeSpec
+from ..trust.names import check_name
 
-KEYS = ("AUDIT", "FP", "PROBE", "S3")
+KEYS = ("AUDIT", "TIE", "FP", "PROBE", "S3")
 
 
 @dataclass(frozen=True)
@@ -65,6 +69,10 @@ def _audit_line(line: str, tagged: bool) -> bool:
 
 def _fp_line(line: str, tagged: bool) -> bool:
     return not tagged and line.startswith("FP-")
+
+
+def _tie_line(line: str, tagged: bool) -> bool:
+    return tagged and line.startswith("TIE ")
 
 
 class AuditSection(Section):
@@ -110,7 +118,7 @@ class _ProbeLike(Section):
         self.subject = spec.theorem
 
     def foreign(self, line: str, tagged: bool) -> bool:
-        return _audit_line(line, tagged) or _fp_line(line, tagged)
+        return _audit_line(line, tagged) or _fp_line(line, tagged) or _tie_line(line, tagged)   # K-2 U-5: TIE too
 
 
 class ProbeSection(_ProbeLike):
@@ -131,6 +139,102 @@ class S3Section(_ProbeLike):
 
     def parse(self, view: ReplayResult):
         return vacuity_sections.columns_from_replay(view, self.spec)
+
+
+# ---------------------------------------------------------------- K-2 K2-6: the TIE section (sheet v0.3 §7, n-8, U-5)
+_TIE_CALLBACK = """open Lean Meta Elab Term
+
+def tpName (xs : List String) : Name := xs.foldl Name.mkStr Name.anonymous
+
+/-- K-2 TIE: one tagged line. MATCH iff main is a theorem from the Tie module, stmt a definition of type Prop from
+the Stmt module, and main's type is syntactically the constant stmt (not defeq). -/
+def TelperionReplay.callback (c : TelperionReplay.Closure) : TermElabM Unit := do
+  let env ← getEnv
+  let mainN := tpName __MAIN__
+  let stmtN := tpName __STMT__
+  let tieMod := tpName __TIE_MOD__
+  let stmtMod := tpName __STMT_MOD__
+  match env.find? mainN, env.find? stmtN with
+  | none, _ => TelperionReplay.line "TIE MISSING main"
+  | some _, none => TelperionReplay.line "TIE MISSING stmt"
+  | some mi, some si =>
+    let mut bad : Array String := #[]
+    match mi with
+    | .thmInfo _ => pure ()
+    | _ => bad := bad.push "main is not a theorem"
+    if c.moduleOf.get? mainN != some tieMod then
+      bad := bad.push s!"main's module is {c.moduleOf.get? mainN}"
+    match si with
+    | .defnInfo _ => pure ()
+    | _ => bad := bad.push "stmt is not a definition"
+    if si.type != Expr.sort Level.zero then
+      bad := bad.push s!"stmt's type is not Prop: {si.type}"
+    if c.moduleOf.get? stmtN != some stmtMod then
+      bad := bad.push s!"stmt's module is {c.moduleOf.get? stmtN}"
+    if mi.type != Expr.const stmtN [] then
+      bad := bad.push s!"main's type is not the constant stmt: {mi.type}"
+    if bad.isEmpty then
+      TelperionReplay.line "TIE MATCH"
+    else
+      TelperionReplay.line s!"TIE MISMATCH {(String.intercalate "; " bad.toList).take 500}"
+"""
+_TIE_RE = re.compile(r"TIE (?:(MATCH)|MISMATCH (\S.*)|MISSING (main|stmt))")
+
+
+@dataclass(frozen=True)
+class TieResult:
+    status: str                    # MATCH | MISMATCH | MISSING | ERROR
+    detail: str = ""
+
+
+def _name_data(name: str) -> str:
+    """A dotted name's components as a Lean `List String` literal: data, never syntax."""
+    return "[" + ", ".join(json.dumps(c) for c in check_name(name)) + "]"
+
+
+def render_tie_callback(rand: str) -> str:
+    """The TIE callback for the modules TpK_<rand>_Stmt/_Tie and the constants TpK_<rand>.main/.stmt."""
+    if not re.fullmatch(r"[0-9a-f]{16}", rand or ""):
+        raise ValueError(f"rand must be 16 lowercase hex characters, not {rand!r}")
+    ns = f"TpK_{rand}"
+    repl = {"__MAIN__": _name_data(f"{ns}.main"), "__STMT__": _name_data(f"{ns}.stmt"),
+            "__TIE_MOD__": _name_data(f"{ns}_Tie"), "__STMT_MOD__": _name_data(f"{ns}_Stmt")}
+    return re.sub(r"__[A-Z_]+__", lambda m: repl[m.group(0)], _TIE_CALLBACK)
+
+
+def parse_tie(view: ReplayResult) -> TieResult:
+    """The TIE verdict, read ONLY from the TIE slice: exactly one tagged line, and it is a well-formed TIE line."""
+    if view.status != "OK":
+        return TieResult("ERROR", f"replay {view.status}: {view.detail}")
+    if len(view.lines) != 1:
+        return TieResult("ERROR", f"the TIE slice holds {len(view.lines)} tagged lines, not exactly one")
+    m = _TIE_RE.fullmatch(view.lines[0])
+    if not m:
+        return TieResult("ERROR", f"malformed TIE line {view.lines[0][:120]!r}")
+    if m.group(1):
+        return TieResult("MATCH", "")
+    if m.group(2):
+        return TieResult("MISMATCH", m.group(2))
+    return TieResult("MISSING", m.group(3))
+
+
+class TieSection(Section):
+    key, takes_closure = "TIE", True
+
+    def __init__(self, rand: str):
+        self.src = render_tie_callback(rand)
+        self.rand = rand
+        self.subject = f"TpK_{rand}"
+
+    def render(self, ns: str) -> str:
+        return as_section(self.src, ns)
+
+    def parse(self, view: ReplayResult) -> TieResult:
+        return parse_tie(view)
+
+    def foreign(self, line: str, tagged: bool) -> bool:
+        """U-5: any tagged `@@` line, any untagged `FP-` line, and any tagged line not beginning `TIE `."""
+        return _audit_line(line, tagged) or _fp_line(line, tagged) or (tagged and not line.startswith("TIE "))
 
 
 def view_of(r: ReplayResult, sl: Slice | None, protocol: str | None) -> ReplayResult:

@@ -253,9 +253,10 @@ def test_f4_the_path_list_covers_the_shards_and_their_imports():
         assert _covered(f, push), f
     closure = _import_closure(files)
     mods = sorted(m for m in closure if any(m == p or m.startswith(p + ".") for p in PACKAGES))
-    # at 6d749d9 the graph reaches checks and trust (through the tests' imports of cli, the checks and lean_env);
-    # nothing the shards import reaches kernel/, which is in the list on the sheet's word (K-1's composite)
-    assert {".".join(m.split(".")[:2]) for m in mods} == {"telperion.checks", "telperion.trust"}
+    # the graph reaches checks and trust (through the tests' imports of cli, the checks and lean_env) and, since K-2,
+    # kernel: cli._cmd_prove_kernel imports kernel.pipeline and kernel.verdict, and prove.kernel_rungs imports
+    # kernel.pipeline (both inside functions, which the helper counts); kernel/** is in the list (K2-11)
+    assert {".".join(m.split(".")[:2]) for m in mods} == {"telperion.checks", "telperion.kernel", "telperion.trust"}
     assert "telperion.checks.negation_probe" in mods and "telperion.trust.policy" in mods
     missing = [m for m in mods if not _covered(_module_file(m).relative_to(ROOT).as_posix(), push)]
     assert missing == []

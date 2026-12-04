@@ -30,19 +30,56 @@ Per theorem, the first matching row (Q-10, S-4):
 | 12 | probe WITNESSED from a separate run bound to the composite: all three digests PRESENT (not None, closure not empty) on both sides and equal | WITNESSED | yes |
 | 13 | anything not matched above | ERROR | no |
 `passing` is data for K-5 (the same terms as missions.provenance.checks_problem for a WITNESSED probe).
-An empty theorem list, or a theorem named twice, is refused with ValueError before any replay runs (bb P-4)."""
+An empty theorem list, or a theorem named twice, is refused with ValueError before any replay runs (bb P-4).
+
+K-2 K2-8 adds `KernelPipeline.prove(unit)`, `prove --kernel` for one goal (K2_SHEET v0.3 section 2):
+1. the input: kernel/validate's validate_input (the name, each symbol, no user --namespace) and R2 (render_stmt);
+   a refusal is INPUT_REFUSED (10) and nothing else runs;
+2. the set-up: the pinned env (no exceptions-file selector) and its trusted manifest; a failure is INFRA (9) before
+   any rung;
+3. the rungs, from `unit.rungs`, a LAZY source the caller supplies (kernel/ does not import prove), called with the
+   forced namespace ("TelperionK.<name>",). For each rung that emitted text:
+   - the tie tactic for its emitter class (none: NOT_TIED, row 3t, after the Cert text is validated);
+   - assemble, which draws `<rand>` now, after the text is final;
+   - validate_module on the Stmt, Cert and Tie texts and require_cert_theorem, all before any build (row 3);
+   - the three builds in order, each in its own temporary folder, the Tie seeing the other two; a build that fails
+     or raises stops them;
+   - one composite replay of the three modules: AUDIT on main, TIE, FP of stmt (kernel/prove_plan), with sorry let
+     through to the audit (T-3) and no exceptions-file selector;
+   - kernel/verdict.judge on the fields, and a ledger line for KERNEL_REJECTED and NOT_TIED (a ledger write error is
+     recorded and changes no verdict).
+   A certify refusal is recorded, not an attempt; an emit-stage gate error is an attempt (row 2, 11).
+4. the rungs' rule (T-7, m-1): the first KERNEL_CHECKED wins and stops the ladder; INFRA stops it at once and is the
+   verdict; otherwise every rung is tried and the verdict is the FIRST rung's that reached the kernel stages (else
+   the first emit gate error). With no attempt at all, `final` is None and the caller triages as K-0b does.
+There is no parameter, environment variable or attribute that turns validation off (T-4)."""
 from __future__ import annotations
 
+import subprocess
+import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Callable
 
 from ..checks import lean_replay, negation_probe
 from ..checks.audit import AuditResult, AuditSpec
 from ..checks.fingerprint import Fingerprints
 from ..checks.negation_probe import ProbeResult, ProbeSpec, TACTIC_IMPORTS
+from ..checks.build import build_module
+from ..checks.lean_replay import (default_manifest_path, default_wrapper, pinned_env, run_replay,
+                                  verify_trusted_manifest)
+from ..trust.claims import Status
 from ..trust.policy import DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB, classify_axioms
+from . import assemble as _assemble
 from .composite import render_composite, section_results, split_sections, plan_of
+from .prove_plan import prove_sections
+from .render_ref import render_stmt
 from .sections import AuditSection, FingerprintSection, ProbeSection
+from .tie_tactics import tie_tactic
+from .validate import require_cert_theorem, validate_input, validate_module
+from .verdict import (LEDGER_STATUSES, RungFacts, RungVerdict, append_ledger, composite_facts, judge,
+                      ledger_entry)
 
 _SETUP = "cannot set up the replay"
 
@@ -75,6 +112,47 @@ def _same_binding(a, b) -> bool:
     present = all(x.olean_sha256 and x.olean_closure and x.trusted_env_sha256 for x in (a, b))
     return present and (a.olean_sha256, a.olean_closure, a.trusted_env_sha256) == \
         (b.olean_sha256, b.olean_closure, b.trusted_env_sha256)
+
+
+@dataclass(frozen=True)
+class RungEvent:
+    """One rung from the caller's source: its emitter text and theorem (short name), or a certify refusal (not an
+    attempt), or an emit-stage gate error (stage, exception type, message)."""
+    emitter: str
+    lean: str | None = None
+    theorem: str | None = None
+    refused: str | None = None
+    stage_error: tuple | None = None
+
+
+@dataclass(frozen=True)
+class ProveUnit:
+    """One `prove --kernel` goal: the theorem name, the user's expression text (for the ledger), the parsed sympy
+    expression and symbols, the user's --namespace (refused when given), and the lazy rung source."""
+    name: str
+    expression: str
+    expr: object
+    symbols: tuple
+    namespace: str | None
+    rungs: Callable
+
+
+@dataclass
+class ProveOutcome:
+    final: RungVerdict | None
+    attempts: list = field(default_factory=list)
+    statement_text: str | None = None
+    division_total: bool = False
+    refusals: list = field(default_factory=list)
+    rand: str | None = None
+    checked_modules: list = field(default_factory=list)
+    reassembly: tuple | None = None                   # (stdout text, lean_block) for KERNEL_CHECKED
+    olean_sha256: str | None = None
+    trusted_env_sha256: str | None = None
+    statement_fingerprint: str | None = None
+    timings: list = field(default_factory=list)
+    ledger_errors: list = field(default_factory=list)
+    toolchain: str | None = None
 
 
 class KernelPipeline:
@@ -178,3 +256,130 @@ def _verdict(t: str, r, protocol, audit, fps, probe, witnessed, sections, plain)
                                        "differs from the composite's")
         return v("WITNESSED", probe.detail, passing=True)                                    # 12
     return v("ERROR", f"unmatched: probe {probe.verdict}")                                   # 13
+
+
+def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
+           timeout: int = 1800, memory_mb: int | None = DEFAULT_MEMORY_MB) -> ProveOutcome:
+    out = ProveOutcome(final=None)
+    try:
+        validate_input(unit.name, [getattr(x, "name", x) for x in unit.symbols], unit.namespace)
+        stmt = render_stmt(unit.expr, unit.symbols)
+    except ValueError as exc:
+        out.final = judge(RungFacts(emitter="", input_refused=str(exc)))
+        return out
+    out.statement_text, out.division_total = stmt.prop, stmt.division_total
+    try:
+        pinned = pinned_env(trusted_env, elan_home)
+        verify_trusted_manifest(pinned, Path(manifest) if manifest is not None else default_manifest_path(pinned.root))
+    except (OSError, ValueError) as exc:
+        out.final = judge(RungFacts(emitter="", setup_error=f"cannot set up the trusted env: {exc}"))
+        return out
+    out.toolchain = pinned.toolchain
+    ns = f"TelperionK.{unit.name}"
+    env = dict(pinned=pinned, prefix=default_wrapper() if wrapper is None else list(wrapper),
+               trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper, timeout=timeout,
+               memory_mb=memory_mb)
+    infos = []
+    for e in unit.rungs((ns,)):
+        if e.refused is not None:
+            out.refusals.append((e.emitter, e.refused))
+            continue
+        if e.stage_error is not None:
+            stage, kind, msg = e.stage_error
+            v, info = judge(RungFacts(emitter=e.emitter, emit_error=f"{stage} step raised {kind}: {msg}")), {}
+        else:
+            v, info = _prove_rung(e, stmt, ns, **env)
+        out.attempts.append(v)
+        infos.append(info)
+        if v.status in LEDGER_STATUSES:
+            try:
+                append_ledger(ledger_entry(expression=unit.expression,
+                                           symbols=[getattr(x, "name", x) for x in unit.symbols], name=unit.name,
+                                           emitter=e.emitter, checked_modules=info.get("checked_modules", []),
+                                           status=v.status))
+            except OSError as exc:
+                out.ledger_errors.append(f"{type(exc).__name__}: {exc}")
+        if v.status in (Status.KERNEL_CHECKED, Status.INFRA):
+            out.final = v
+            break
+    pairs = list(zip(out.attempts, infos))              # bb s-2: each verdict with its own rung's facts
+    final_info = next((i for a, i in pairs if a is out.final), None)
+    if out.final is None and pairs:
+        out.final, final_info = next(((a, i) for a, i in pairs if a.row != "2"), pairs[0])
+    if final_info is not None:
+        info = final_info
+        for k in ("rand", "checked_modules", "reassembly", "olean_sha256", "trusted_env_sha256",
+                  "statement_fingerprint"):
+            if k in info:
+                setattr(out, k, info[k])
+    out.timings = [i.get("timings", {}) for i in infos]
+    return out
+
+
+KernelPipeline.prove = staticmethod(_prove)
+
+
+def _prove_rung(e: RungEvent, stmt, ns: str, *, pinned, prefix, trusted_env, manifest, elan_home, wrapper, timeout,
+                memory_mb) -> tuple[RungVerdict, dict]:
+    """One rung's kernel stages (module docstring, step 3)."""
+    full = f"{ns}.{e.theorem}"
+    try:
+        tactic = tie_tactic(e.emitter, full)
+    except ValueError as exc:
+        return judge(RungFacts(emitter=e.emitter, validate_refused=f"the certificate's theorem name: {exc}")), {}
+    if tactic is None:
+        try:
+            validate_module(e.lean, "cert", rand=_assemble.draw_rand(), namespace=ns)
+        except ValueError as exc:
+            return judge(RungFacts(emitter=e.emitter, validate_refused=str(exc))), {}
+        return judge(RungFacts(emitter=e.emitter, no_tie_tactic=True)), {}
+    try:
+        m = _assemble.assemble(stmt.prop, e.lean, tactic)
+        for kind, text in (("stmt", m.stmt_text), ("cert", m.cert_text), ("tie", m.tie_text)):
+            validate_module(text, kind, rand=m.rand, **({"namespace": ns} if kind == "cert" else {}))
+        require_cert_theorem(m.cert_text, full, namespace=ns)
+    except ValueError as exc:
+        return judge(RungFacts(emitter=e.emitter, validate_refused=str(exc))), {}
+    info: dict = {"rand": m.rand, "checked_modules": m.checked_modules(), "timings": {}}
+    builds: dict = {}
+    facts: dict = {}
+    with tempfile.TemporaryDirectory(prefix="telperion_kernel_") as root:
+        dirs: dict = {}
+        for kind, module in (("stmt", m.stmt_module), ("cert", m.cert_module), ("tie", m.tie_module)):
+            wd = Path(root) / module
+            wd.mkdir()
+            search = list(pinned.entries) + ([str(dirs["stmt"]), str(dirs["cert"])] if kind == "tie" else [])
+            t0 = time.monotonic()
+            try:
+                b = build_module(m.texts()[module], module, workdir=wd, search=search, prefix=prefix, lean=pinned.lean,
+                                 timeout=timeout, memory_mb=memory_mb)
+            except (subprocess.TimeoutExpired, OSError) as exc:
+                builds[kind] = exc
+                break
+            finally:
+                info["timings"][f"build_{kind}"] = round(time.monotonic() - t0, 3)
+            builds[kind], dirs[kind] = b, wd / "build"
+            if not b.ok:
+                break
+        else:
+            sections = prove_sections(m.rand)
+            t0 = time.monotonic()
+            r = run_replay([m.stmt_module, m.cert_module, m.tie_module], render_composite(sections),
+                           untrusted_paths=[str(dirs[k]) for k in ("stmt", "cert", "tie")], trusted_imports=["Mathlib"],
+                           trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper,
+                           timeout=timeout, heartbeats=DEFAULT_HEARTBEATS * len(sections), memory_mb=memory_mb,
+                           callback_takes_closure=True, allow_sorry=True)
+            info["timings"]["replay"] = round(time.monotonic() - t0, 3)
+            facts = composite_facts(sections, r)
+    v = judge(RungFacts(emitter=e.emitter, rand=m.rand, cert_theorem=full, builds=builds, **facts))
+    if v.status is Status.KERNEL_CHECKED:
+        r = facts["replay"]
+        try:
+            info.update(reassembly=_assemble.reassemble(m, olean_sha256=r.olean_sha256), olean_sha256=r.olean_sha256,
+                        trusted_env_sha256=r.trusted_env_sha256,
+                        statement_fingerprint=facts["fps"].get(f"TpK_{m.rand}.stmt"))
+        except Exception as exc:                        # bb X-4: checked, but it cannot be shown; never a traceback
+            v = RungVerdict(Status.GATE_ERROR, "14r", "reassemble",
+                            f"checked, but the re-assembly cannot be shown: {type(exc).__name__}: {exc}"[:1500],
+                            e.emitter)
+    return v, info

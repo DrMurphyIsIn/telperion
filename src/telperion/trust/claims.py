@@ -3,8 +3,9 @@
 This module is the only source of the sentences that describe a result's trust status. In K-0a there is ONE status,
 CERTIFICATE_EMITTED: `telperion prove` certified a goal and emitted Lean text, which the Lean kernel checks only when
 someone builds it. K-0b C9 adds GATE_ERROR: Telperion's own certify or emit step failed (not a refusal of the goal),
-so no Lean was emitted. Every other status (KERNEL_CHECKED, KERNEL_REJECTED, NOT_TIED, ...) is added at the milestone
-that first produces it, with its sentence reviewed there, so no claim text ships before its check exists (bb F-3).
+so no Lean was emitted. Every other status is added at the milestone that first produces it, with its sentence
+reviewed there, so no claim text ships before its check exists (bb F-3). K-2 (K2_SHEET v0.3 section 8) adds the six
+`prove --kernel` statuses, KERNEL_CHECKED .. INPUT_REFUSED, and KERNEL_EXIT, their exit codes.
 Every sentence is ASCII only, so a status line prints the same under any locale (bb F-2).
 """
 from __future__ import annotations
@@ -15,22 +16,65 @@ from enum import Enum
 class Status(str, Enum):
     CERTIFICATE_EMITTED = "CERTIFICATE_EMITTED"
     GATE_ERROR = "GATE_ERROR"
+    KERNEL_CHECKED = "KERNEL_CHECKED"
+    KERNEL_REJECTED = "KERNEL_REJECTED"
+    NOT_TIED = "NOT_TIED"
+    AXIOMS_UNCLEAN = "AXIOMS_UNCLEAN"
+    INFRA = "INFRA"
+    INPUT_REFUSED = "INPUT_REFUSED"
 
 
 SENTENCE: dict[Status, str] = {
     Status.CERTIFICATE_EMITTED: "Lean text emitted, NOT kernel-checked (compile it with Lean to check it)",
     Status.GATE_ERROR: ("Telperion failed inside its own {stage} step (a Telperion bug, please report it); "
                         "no Lean emitted"),
+    Status.KERNEL_CHECKED: ("the Lean kernel checked a proof of the statement rendered from your input, under clean "
+                            "axioms; the Lean shown is a re-assembly of the checked modules (olean digest {digest}), "
+                            "not the checked bytes"),
+    Status.KERNEL_REJECTED: ("the emitted certificate did not pass the Lean kernel (a Telperion bug, please report "
+                             "it); nothing is proved"),
+    Status.NOT_TIED: ("the certificate was checked, but it could not be connected to your statement; nothing about "
+                      "your statement is proved"),
+    Status.AXIOMS_UNCLEAN: "the proof uses an axiom outside the clean set ({names}); it is not accepted as a proof",
+    Status.INFRA: "the trusted Lean environment could not be used ({why}); nothing was checked",
+    Status.INPUT_REFUSED: "the input was refused before anything ran ({why})",
+}
+
+#: `prove --kernel` exit codes (section 8). 2, 3 and 4 stay prove's (cli._PROVE_EXIT); 8 is reserved for K-3.
+KERNEL_EXIT: dict[Status, int] = {
+    Status.KERNEL_CHECKED: 0, Status.KERNEL_REJECTED: 5, Status.NOT_TIED: 6, Status.AXIOMS_UNCLEAN: 7,
+    Status.INFRA: 9, Status.INPUT_REFUSED: 10, Status.GATE_ERROR: 11,
+}
+RESERVED_EXIT: dict[int, str] = {8: "K-3"}
+
+#: The stages a GATE_ERROR line may name: K-0b's certify and emit, and the --kernel stages of kernel/verdict (K2-9).
+GATE_STAGES: tuple[str, ...] = ("certify", "emit", "validate", "build_stmt", "build_cert", "build_tie", "replay", "tie",
+                                "axioms", "audit", "fingerprint", "reassemble")
+
+# The format fields each sentence needs; a status line refuses a missing one and one the sentence does not take.
+_FIELDS: dict[Status, tuple[str, ...]] = {
+    Status.KERNEL_CHECKED: ("digest",), Status.AXIOMS_UNCLEAN: ("names",), Status.INFRA: ("why",),
+    Status.INPUT_REFUSED: ("why",),
 }
 
 
-def status_line(status: Status, *, emitter: str | None = None, stage: str | None = None) -> str:
+def status_line(status: Status, *, emitter: str | None = None, stage: str | None = None, attributed: bool = True,
+                **fields: str) -> str:
     """The one-line status a front door prints on stderr, e.g. `telperion: CERTIFICATE_EMITTED via DirectPolyaEmitter -
     Lean text emitted, NOT kernel-checked (compile it with Lean to check it)`. GATE_ERROR names its `stage` (certify
-    or emit): `telperion: GATE_ERROR at emit - Telperion failed inside its own emit step (...); no Lean emitted`."""
+    or emit): `telperion: GATE_ERROR at emit - Telperion failed inside its own emit step (...); no Lean emitted`.
+    A --kernel status takes its sentence's fields (`digest`, `names`, `why`) as keywords; KERNEL_CHECKED with
+    `attributed=False` says "via the tie tactic; the certificate was not used" in place of the emitter."""
+    if not attributed and status is not Status.KERNEL_CHECKED:
+        raise ValueError(f"attributed=False is only for KERNEL_CHECKED, not {status.value}")
+    if set(fields) != set(_FIELDS.get(status, ())):
+        raise ValueError(f"{status.value} takes the fields {_FIELDS.get(status, ())}, not {tuple(sorted(fields))}")
     if status is Status.GATE_ERROR:
-        if stage not in ("certify", "emit"):
-            raise ValueError(f"GATE_ERROR needs stage 'certify' or 'emit', not {stage!r}")
-        return f"telperion: {status.value} at {stage} - {SENTENCE[status].format(stage=stage)}"
-    via = f" via {emitter}" if emitter else ""
-    return f"telperion: {status.value}{via} - {SENTENCE[status]}"
+        if stage not in GATE_STAGES:
+            raise ValueError(f"GATE_ERROR needs a stage in {GATE_STAGES}, not {stage!r}")
+        text = SENTENCE[status].format(stage=stage)
+        if stage not in ("certify", "emit"):            # bb s-3: at a kernel stage Lean was emitted, then not shown
+            text = text.replace("no Lean emitted", "no Lean shown")
+        return f"telperion: {status.value} at {stage} - {text}"
+    via = " via the tie tactic; the certificate was not used" if not attributed else f" via {emitter}" if emitter else ""
+    return f"telperion: {status.value}{via} - {SENTENCE[status].format(**fields)}"

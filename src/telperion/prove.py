@@ -156,22 +156,45 @@ def prove_goal(
     """
     syms = tuple(symbols)
     profile = LeanProfile(namespace=namespace or (name,))
-    # a one-instance family has no family validation to run; the record says so (K-0b C9)
-    green = ValidationReport(checks=(("single-goal: no family validation", True),))
+    refusals: list[tuple[str, str]] = []
+    gate_errors: list[tuple[str, str, str, str]] = []
+    for ev in _rung_attempts(target, syms, name, profile, _select_rungs(emitters)):
+        if ev[0] == "refused":
+            refusals.append(ev[1:])
+        elif ev[0] == "gate":
+            gate_errors.append(ev[1:])
+        else:
+            rname, lean = ev[1], ev[2]
+            return ProofResult(
+                proved=True,
+                verdict="PROVED",
+                lean=lean,
+                emitter=rname,
+                detail=f"certified and emitted via {rname}",
+                refusals=tuple(refusals),
+                gate_errors=tuple(gate_errors),
+            )
+    return _triage(target, syms, trials, refusals, gate_errors)
 
+
+def _select_rungs(emitters):
     if emitters is not None:
-        rungs = [
+        return [
             (lambda t, s, n, e=e: (_base_family(t, s, n), e)) for e in emitters
         ]
-    else:
-        rungs = _DEFAULT_RUNGS
+    return _DEFAULT_RUNGS
+
+
+def _rung_attempts(target, syms: tuple, name: str, profile: LeanProfile, rungs):
+    """Each rung in order, lazily: ("refused", rung, exception type), ("gate", rung, stage, exception type, message)
+    or ("emitted", rung, lean). prove_goal stops at the first emitted; kernel_rungs hands each to the kernel."""
+    # a one-instance family has no family validation to run; the record says so (K-0b C9)
+    green = ValidationReport(checks=(("single-goal: no family validation", True),))
 
     # Classified by STAGE, not by type (K-0b C9, bb J-1): inside certify a
     # CertificationError or ValueError is the rung refusing; any other type there,
     # and any exception inside emit (LintError etc. are ValueErrors too), is a
     # gate error. Either way the next rung is tried.
-    refusals: list[tuple[str, str]] = []
-    gate_errors: list[tuple[str, str, str, str]] = []
     for rung in rungs:
         built = rung(target, syms, name)
         if built is None:
@@ -181,27 +204,43 @@ def prove_goal(
         try:
             certified = certify(fam)
         except (CertificationError, ValueError) as exc:
-            refusals.append((rname, type(exc).__name__))
+            yield ("refused", rname, type(exc).__name__)
             continue
         except Exception as exc:
-            gate_errors.append((rname, "certify", type(exc).__name__, str(exc)))
+            yield ("gate", rname, "certify", type(exc).__name__, str(exc))
             continue
         try:
             result = emit(certified, profile, [emitter], green)
         except Exception as exc:
-            gate_errors.append((rname, "emit", type(exc).__name__, str(exc)))
+            yield ("gate", rname, "emit", type(exc).__name__, str(exc))
             continue
-        lean = next(iter(result.files.values()))
-        return ProofResult(
-            proved=True,
-            verdict="PROVED",
-            lean=lean,
-            emitter=rname,
-            detail=f"certified and emitted via {rname}",
-            refusals=tuple(refusals),
-            gate_errors=tuple(gate_errors),
-        )
+        yield ("emitted", rname, next(iter(result.files.values())))
 
+
+def kernel_rungs(target: sp.Expr, symbols: Sequence[sp.Symbol], *, name: str = "Goal",
+                 emitters: Sequence[object] | None = None):
+    """The rung source `prove --kernel` hands kernel/pipeline (K-2 K2-9): called with the namespace the pipeline
+    forces (("TelperionK.<name>",)), it yields one kernel.pipeline.RungEvent per rung, lazily, so a rung is
+    certified and emitted only when the pipeline asks for it. The emitter's theorem is `name.lower()`, as every rung's
+    family names it."""
+    syms = tuple(symbols)
+
+    def source(namespace: tuple[str, ...]):
+        from .kernel.pipeline import RungEvent
+        profile = LeanProfile(namespace=tuple(namespace))
+        for ev in _rung_attempts(target, syms, name, profile, _select_rungs(emitters)):
+            if ev[0] == "refused":
+                yield RungEvent(emitter=ev[1], refused=ev[2])
+            elif ev[0] == "gate":
+                yield RungEvent(emitter=ev[1], stage_error=tuple(ev[2:]))
+            else:
+                yield RungEvent(emitter=ev[1], lean=ev[2], theorem=name.lower())
+    return source
+
+
+def _triage(target, syms: tuple, trials: int, refusals, gate_errors=()) -> ProofResult:
+    """No rung emitted: GATE_ERROR when one failed inside Telperion, else diagnose's FALSE / NOT_POLYA / CERTIFIABLE."""
+    refusals, gate_errors = list(refusals), list(gate_errors)
     if gate_errors:
         return ProofResult(
             proved=False,

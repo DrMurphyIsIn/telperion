@@ -555,11 +555,14 @@ def cmd_prove(args) -> int:
 
     Lean goes to stdout on success, with one status line on stderr (K-0a, D-1: the Lean is emitted, not compiled);
     the triage goes to stderr.  Exit code:
-    0 = certificate emitted (not kernel-checked) - there is no --kernel option yet,
+    0 = certificate emitted (not kernel-checked) without --kernel (with it: _cmd_prove_kernel),
     2 = FALSE (rational counterexample), 3 = NOT_POLYA (hints), 4 = CERTIFIABLE-but-unemitted (coverage gap),
     11 = GATE_ERROR (Telperion's own certify or emit step failed and no rung closed; no Lean emitted).
     The table is fixed for every milestone (sheet v0.2, bb A-5); 5-10 are reserved.
     """
+    if getattr(args, "kernel", False):
+        return _cmd_prove_kernel(args)
+
     import sympy as sp
 
     from .parsing import safe_parse_expr
@@ -595,6 +598,113 @@ def cmd_prove(args) -> int:
         print(status_line(Status.GATE_ERROR, stage=res.gate_errors[0][1]), file=sys.stderr)
     print(res.render(), file=sys.stderr)
     return _PROVE_EXIT.get(res.verdict, 4)
+
+
+def _cmd_prove_kernel(args) -> int:
+    """`prove --kernel` (K-2, K2_SHEET v0.3): the Lean kernel checks the certificate against the statement R2 renders
+    from the input, in three modules and one composite replay (kernel/pipeline). Exit codes: 0, 2, 3, 4 as without
+    the flag; then trust.claims.KERNEL_EXIT: 5 KERNEL_REJECTED, 6 NOT_TIED, 7 AXIOMS_UNCLEAN, 9 INFRA,
+    10 INPUT_REFUSED, 11 GATE_ERROR (8 is reserved for K-3). stdout is the single-file re-assembly on KERNEL_CHECKED
+    and empty otherwise; stderr is one status line from trust.claims (and, on a refusal, a detail line); --json is
+    the `telperion.prove/2` object. With no rung that emitted Lean, the triage is K-0b's, as without the flag."""
+    import json as _json
+
+    import sympy as sp
+
+    from .kernel.pipeline import KernelPipeline, ProveOutcome, ProveUnit
+    from .kernel.verdict import RungFacts, judge
+    from .parsing import safe_parse_expr
+    from .prove import _triage, kernel_rungs
+
+    syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in args.symbols.split(","))
+    expr = None
+    try:
+        expr = safe_parse_expr(args.expression, syms)
+    except (ValueError, SyntaxError, TypeError) as exc:
+        out = ProveOutcome(final=judge(RungFacts(emitter="", input_refused=f"the expression: {exc}")))
+    else:
+        out = KernelPipeline.prove(ProveUnit(name=args.name, expression=args.expression, expr=expr, symbols=syms,
+                                             namespace=args.namespace or None,
+                                             rungs=kernel_rungs(expr, syms, name=args.name)))
+    v = out.final
+    res = _triage(expr, syms, args.trials, out.refusals) if v is None else None
+    if getattr(args, "json", False):
+        print(_json.dumps(_kernel_json(out, res)))
+    elif v is None:
+        print(res.render(), file=sys.stderr)
+    else:
+        if v.status.value == "KERNEL_CHECKED":
+            sys.stdout.write(out.reassembly[0])
+        print(_kernel_status_line(out), file=sys.stderr)
+        if v.status.value != "KERNEL_CHECKED":
+            print(f"telperion: detail: {v.detail}", file=sys.stderr)
+    if out.ledger_errors and not getattr(args, "json", False):           # bb r-3: never dropped
+        print(f"telperion: ledger: could not record the attempt ({'; '.join(out.ledger_errors)}); the verdict is "
+              "unchanged", file=sys.stderr)
+    return _PROVE_EXIT.get(res.verdict, 4) if v is None else v.exit_code
+
+
+def _gate_stage(v) -> str:
+    """The stage a GATE_ERROR line names: an emit-stage attempt (row 2) carries certify or emit in its detail."""
+    return v.detail.split(" ", 1)[0] if v.row == "2" else v.stage
+
+
+def _kernel_status_line(out) -> str:
+    from .trust.claims import Status, status_line
+    v = out.final
+    if v.status is Status.KERNEL_CHECKED:
+        line = status_line(v.status, emitter=v.emitter, digest=out.olean_sha256, attributed=bool(v.attributed))
+        if out.division_total:
+            line += " - note: Lean's `/` is total (x/0 = 0)"
+        earlier = len(out.attempts) - 1
+        if earlier > 0:
+            line += f" (earlier rung(s) failed: {earlier}; see --json attempts)"
+        return line
+    if v.status is Status.GATE_ERROR:
+        return status_line(v.status, stage=_gate_stage(v))
+    if v.status is Status.AXIOMS_UNCLEAN:
+        return status_line(v.status, emitter=v.emitter or None, names=", ".join(v.axioms or ()))
+    if v.status in (Status.INFRA, Status.INPUT_REFUSED):
+        return status_line(v.status, emitter=v.emitter or None, why=v.detail)
+    return status_line(v.status, emitter=v.emitter or None)
+
+
+def _kernel_json(out, res) -> dict:
+    """The `telperion.prove/2` object: every v1 key, K-0a's and K-0b's, plus schema, lean_block and kernel{}.
+    `over_all_reals` is always false under --kernel (bb s-1): the checked claim is R2's statement on the nonnegative
+    domain, kernel.statement_text, whatever the emitter's certificate states."""
+    from .trust.policy import policy_digest
+    v = out.final
+    checked = v is not None and v.status.value == "KERNEL_CHECKED"
+    block = out.reassembly[1] if checked else None
+    attempts = list(out.attempts)
+    if v is None:
+        v1 = {"proved": False, "verdict": res.verdict, "aux_lemma": None, "emitter": None, "over_all_reals": False,
+              "counterexample": ({k: str(x) for k, x in res.counterexample.items()}
+                                 if res.counterexample is not None else None),
+              "hints": list(res.hints), "detail": res.detail}
+        k0 = {"certificate_emitted": False, "kernel_checked": False, "kernel_stage": "not_run", "label": res.verdict}
+    else:
+        v1 = {"proved": checked, "verdict": v.status.value, "aux_lemma": block, "emitter": v.emitter or None,
+              "over_all_reals": False, "counterexample": None, "hints": [],
+              "detail": v.detail}
+        k0 = {"certificate_emitted": any(a.row not in ("1", "2") and a.stage != "setup" for a in attempts),
+              "kernel_checked": checked, "kernel_stage": v.stage, "label": v.label}
+    k0["refusals"] = [{"rung": r, "type": t} for r, t in out.refusals]
+    k0["gate_errors"] = [{"rung": a.emitter, "stage": _gate_stage(a), "detail": a.detail} for a in attempts
+                         if a.row == "2"]
+    failure = None
+    if v is not None and not checked:
+        failure = {"cls": v.status.value, "stage": v.stage, "detail": v.detail, "telperion_bug": v.telperion_bug,
+                   "row": v.row}
+    kernel = {"toolchain": out.toolchain, "env_digest": out.trusted_env_sha256, "policy_digest": policy_digest(),
+              "statement_text": out.statement_text, "statement_fingerprint": out.statement_fingerprint,
+              "tie": "MATCH" if checked else None, "attributed": v.attributed if v is not None else None,
+              "division_total": out.division_total,
+              "axioms": list(v.axioms) if v is not None and v.axioms is not None else None, "failure": failure,
+              "attempts": [a.to_json() for a in attempts], "timings": out.timings, "olean_sha256": out.olean_sha256,
+              "checked_modules": out.checked_modules, "ledger_errors": list(out.ledger_errors)}
+    return {**v1, **k0, "schema": "telperion.prove/2", "lean_block": block, "kernel": kernel}
 
 
 # The fixed exit table (K-0b sheet v0.2, bb A-5): 0 CERTIFICATE_EMITTED / KERNEL_CHECKED, 2 FALSE, 3 NOT_POLYA,
@@ -3690,6 +3800,13 @@ def main(argv=None) -> int:
                    help="counterexample search budget on refusal")
     p.add_argument("--json", action="store_true",
                    help="emit the backend-bridge JSON contract (for a Lean tactic / prover tool call)")
+    p.add_argument("--kernel", action="store_true",
+                   help="opt in: have the Lean kernel check the certificate against the statement rendered from "
+                        "your input (needs TELPERION_LEAN_ENV, the pinned trusted env; exits 5-11 on refusal; "
+                        "--json gives telperion.prove/2). The namespace is fixed to TelperionK.<name>. Attempts the "
+                        "kernel rejects or cannot tie, with your input, are appended to "
+                        "$TELPERION_HOME/kernel_ledger.jsonl (default ~/.telperion); the ledger stays on this "
+                        "machine and nothing sends it anywhere; TELPERION_KERNEL_LEDGER=off turns it off")
     p.set_defaults(fn=cmd_prove)
 
     p = sub.add_parser("lint-lean",

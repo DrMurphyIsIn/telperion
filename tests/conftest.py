@@ -140,3 +140,36 @@ def pytest_unconfigure(config):
     if _sandbox is not None:
         shutil.rmtree(_sandbox, ignore_errors=True)
     GUARD_ACTIVE = False
+
+
+# ---------------------------------------------------------------- K-2 m-2: the kernel ledger never under the real home
+def _real_ledgers() -> set[str]:
+    return {os.path.abspath(os.path.join(h, ".telperion", "kernel_ledger.jsonl"))
+            for h in (REAL_HOME, os.path.expanduser("~")) if h}
+
+
+@pytest.fixture(autouse=True)
+def _kernel_ledger_guard(monkeypatch, tmp_path_factory):
+    """K2_SHEET v0.3 m-2: every test runs with TELPERION_HOME in pytest's temp dir, and opening the default ledger
+    path (~/.telperion/kernel_ledger.jsonl, under the real HOME or the sandbox's) through os.open or open() raises, so
+    a test that forgets TELPERION_HOME fails instead of writing the user's ledger. Limit (bb q-2): only os.open and
+    builtins.open are guarded; a write through pathlib (Path.write_text, Path.open) or io.open is not caught. The
+    ledger writer (kernel/verdict.append_ledger) uses os.open, so today's only writer is covered."""
+    import builtins
+    monkeypatch.setenv("TELPERION_HOME", str(tmp_path_factory.getbasetemp() / "telperion_home"))
+    real = _real_ledgers()
+    os_open, b_open = os.open, builtins.open
+
+    def check(path):
+        if isinstance(path, (str, bytes, os.PathLike)) and os.path.abspath(os.fsdecode(os.fspath(path))) in real:
+            raise RuntimeError(f"a test opened the real kernel ledger {os.fsdecode(os.fspath(path))} (K-2 m-2)")
+
+    def guarded_os_open(path, *a, **k):
+        check(path)
+        return os_open(path, *a, **k)
+
+    def guarded_open(file, *a, **k):
+        check(file)
+        return b_open(file, *a, **k)
+    monkeypatch.setattr(os, "open", guarded_os_open)
+    monkeypatch.setattr(builtins, "open", guarded_open)
