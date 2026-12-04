@@ -7,7 +7,7 @@ tests/test_k1_moves.py and the registry is a verbatim, md5-pinned copy of S3b's,
 REG registers each new row twice: `today` is what the probe as it stands should give (old split; examined is the
 K3-0 field, derived by the sheet's n rule where the sheet's "today" column is blank), `expected` is what V3FULL (B1)
 should give. t_r2's V4 and F are registered on both sides, as neither depends on V3FULL (K3-1 review n-1). The
-refutation rows (literal False) are routed only; their fields are registered at K3-2 (c-6)."""
+refutation rows (literal False) are registered field by field at K3-2 (c-6; B1 (ii))."""
 from __future__ import annotations
 
 from telperion.vacuity_probes import ZOO, ZooRow
@@ -40,32 +40,48 @@ NEW_ROWS = (
 
 ZOO_V3 = ZOO + NEW_ROWS
 
+RS = "refutation(False-form)[elab only]"          # no emitter is named for a zoo row
+
+# K3-2 (sheet v0.4 section 5; bb's B1 ruling f3e86a7b): `expected` gains pkm (TELE's p/k/n/m), V3FULL, V3FULL[probe],
+# examined (= examined[full]) and V6FULL; "MEASURED" means recorded by the block, not registered. `same_telescope`
+# marks p = m (section 4: V3FULL must equal V3, V6FULL must equal V6).
 REG = {
     "t_contra_arrow": {"route": "ordinary",
                        "today": {"V3": "PROBE_ONLY", "examined": "UNEXAMINED(0 of 2)", "V6": NH},
-                       "expected": {"V3FULL": "VACUOUS", "examined": "2/2"}},
+                       "expected": {"pkm": (1, 0, 2, 3), "V3FULL": "VACUOUS", "V3FULL[probe]": "-", "examined": "2/2",
+                                    "V6FULL": "-"}},
     "t_neg_arrow": {"route": "refutation",
-                    "today": {"HEAD": "False"},
-                    "expected": {"pending": "c-6 at K3-2"}},
+                    "today": {"HEAD": "False", "shape": RS, "V3": "OPEN(no kernel record)", "V3[probe]": "PROBE_ONLY",
+                              "examined": "UNEXAMINED(0 of 2)", "V6": NH},
+                    "expected": {"pkm": (1, 0, 2, 3), "V3FULL": "N/A(refutation)", "V3FULL[probe]": "VACUOUS",
+                                 "examined": "2/2", "V6FULL": "-"}},
     "t_v6_arrow": {"route": "ordinary",
                    "today": {"examined": "UNEXAMINED(0 of 1)", "V6": NH},
-                   "expected": {"V3FULL": "PROBE_ONLY", "examined": "1/1", "V6": "FLAG"}},
+                   "expected": {"pkm": (1, 0, 1, 2), "V3FULL": "PROBE_ONLY", "V3FULL[probe]": "-", "examined": "1/1",
+                                "V6": "FLAG", "V6FULL": "FLAG"}},
     "t_ne_arrow": {"route": "ordinary",
                    "today": {"examined": "UNEXAMINED(0 of 1)"},
-                   "expected": {"V3FULL": "PROBE_ONLY", "examined": "1/1"}},
+                   "expected": {"pkm": (1, 0, 1, 2), "V3FULL": "PROBE_ONLY", "V3FULL[probe]": "-", "examined": "1/1",
+                                "V6FULL": "-"}},
     "t_false_arrow": {"route": "refutation",
-                      "today": {"HEAD": "False"},
-                      "expected": {"pending": "c-6 at K3-2"}},
+                      "today": {"HEAD": "False", "shape": RS, "V3": "OPEN(no kernel record)",
+                                "V3[probe]": "PROBE_ONLY", "examined": "PARTIAL(2 of 4)", "V6": "MEASURED"},
+                      "expected": {"pkm": (4, 2, 4, 6), "V3FULL": "N/A(refutation)", "V3FULL[probe]": "PROBE_ONLY",
+                                   "examined": "4/4", "V6FULL": "-"}},
     "t_partial": {"route": "ordinary",
-                  "today": {"V3": "PROBE_ONLY", "examined": "PARTIAL(1 of 2)"},
-                  "expected": {"V3FULL": "VACUOUS", "examined": "2/2"}},
+                  "today": {"V3": "PROBE_ONLY", "examined": "PARTIAL(1 of 2)", "V6": "-"},
+                  "expected": {"pkm": (2, 1, 2, 3), "V3FULL": "VACUOUS", "V3FULL[probe]": "-", "examined": "2/2",
+                               "V6FULL": "-"}},
     "t_after_arrow": {"route": "ordinary",
-                      "today": {"examined": "UNEXAMINED(0 of 3)"},
-                      "expected": {"V3FULL": "VACUOUS", "examined": "3/3"}},
+                      "today": {"examined": "UNEXAMINED(0 of 3)", "V6": NH},
+                      "expected": {"pkm": (1, 0, 3, 5), "V3FULL": "VACUOUS", "V3FULL[probe]": "-", "examined": "3/3",
+                                   "V6FULL": "-"}},
     "t_r2": {"route": "ordinary",
-             "today": {"V3": "PROBE_ONLY", "examined": "UNEXAMINED(0 of 2)", "V4": "WITNESSED", "F": UNS},
-             "expected": {"V3FULL": "PROBE_ONLY", "examined": "2/2", "V4": "WITNESSED", "F": UNS}},
+             "today": {"V3": "PROBE_ONLY", "examined": "UNEXAMINED(0 of 2)", "V4": "WITNESSED", "F": UNS, "V6": NH},
+             "expected": {"pkm": (2, 0, 2, 4), "V3FULL": "PROBE_ONLY", "V3FULL[probe]": "-", "examined": "2/2",
+                          "V4": "WITNESSED", "F": UNS, "V6FULL": "-"}},
     "t_inst": {"route": "ordinary",
-               "today": {"examined": "1/1"},
-               "expected": {"V3FULL": "PROBE_ONLY", "examined": "1/1"}},
+               "today": {"examined": "1/1", "V6": "MEASURED"},
+               "expected": {"pkm": (2, 1, 1, 2), "V3FULL": "PROBE_ONLY", "V3FULL[probe]": "-", "examined": "1/1",
+                            "V6FULL": "MEASURED", "same_telescope": True}},
 }

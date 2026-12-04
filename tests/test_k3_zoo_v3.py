@@ -125,9 +125,55 @@ def test_the_v6_and_witness_rows():
         assert z3.REG["t_r2"][side]["F"] == "UNSEARCHED(no Testable instance)", side
 
 
+# ---------------------------------------------------------------- K3-2 (sheet v0.4 section 5; bb's B1 ruling f3e86a7b)
+REFUTATION_SHAPE = "refutation(False-form)[elab only]"          # no emitter is named for a zoo row
+FULL = ("pkm", "V3FULL", "V3FULL[probe]", "examined", "V6FULL")
+# p/k/n/m, V3FULL, V3FULL[probe], examined[full], V6FULL: sheet v0.4 section 5, derived by the rule, not measured
+# ("MEASURED" = recorded by the block, not registered)
+SECTION5 = {
+    "t_contra_arrow": ((1, 0, 2, 3), "VACUOUS", "-", "2/2", "-"),
+    "t_neg_arrow": ((1, 0, 2, 3), "N/A(refutation)", "VACUOUS", "2/2", "-"),
+    "t_v6_arrow": ((1, 0, 1, 2), "PROBE_ONLY", "-", "1/1", "FLAG"),
+    "t_ne_arrow": ((1, 0, 1, 2), "PROBE_ONLY", "-", "1/1", "-"),
+    "t_false_arrow": ((4, 2, 4, 6), "N/A(refutation)", "PROBE_ONLY", "4/4", "-"),
+    "t_partial": ((2, 1, 2, 3), "VACUOUS", "-", "2/2", "-"),
+    "t_after_arrow": ((1, 0, 3, 5), "VACUOUS", "-", "3/3", "-"),
+    "t_r2": ((2, 0, 2, 4), "PROBE_ONLY", "-", "2/2", "-"),
+    "t_inst": ((2, 1, 1, 2), "PROBE_ONLY", "-", "1/1", "MEASURED"),
+}
+
+
+@pytest.mark.parametrize("name", NEW)
+def test_section5_full_columns(name):
+    exp = z3.REG[name]["expected"]
+    assert tuple(exp[f] for f in FULL) == SECTION5[name]
+    assert "pending" not in exp
+
+
 @pytest.mark.parametrize("name", ["t_neg_arrow", "t_false_arrow"])
-def test_the_refutation_rows_are_routed_not_field_registered_yet(name):
-    """c-6: the field-by-field registration of the refutation route comes at the B1 ruling (K3-2)."""
+def test_the_refutation_rows_field_by_field(name):
+    """c-6 at K3-2: the refutation route (B1 (ii)). V3 from the kernel record (none in the block), the old probe as
+    V3[probe], V3FULL N/A(refutation), the full probe as V3FULL[probe]; a FLAG on V6FULL is a DISCREPANCY for these
+    registered rows (e-1)."""
     reg = z3.REG[name]
     assert reg["route"] == "refutation"
-    assert "V3FULL" not in reg["expected"] and reg["expected"].get("pending") == "c-6 at K3-2"
+    assert reg["today"]["HEAD"] == "False" and reg["today"]["shape"] == REFUTATION_SHAPE
+    assert reg["today"]["V3"] == "OPEN(no kernel record)" and reg["today"]["V3[probe]"] == "PROBE_ONLY"
+    assert reg["expected"]["V3FULL"] == "N/A(refutation)" and reg["expected"]["V6FULL"] == "-"
+
+
+def test_the_refutation_rows_old_examined():
+    assert z3.REG["t_neg_arrow"]["today"]["examined"] == "UNEXAMINED(0 of 2)"
+    assert z3.REG["t_false_arrow"]["today"]["examined"] == "PARTIAL(2 of 4)"
+
+
+def test_v6_expected_agrees_with_v6full():
+    """t_v6_arrow's K3-1 `V6` (expected) is the full-premise V6, the same thing as V6FULL."""
+    assert z3.REG["t_v6_arrow"]["expected"]["V6"] == z3.REG["t_v6_arrow"]["expected"]["V6FULL"] == "FLAG"
+
+
+def test_t_inst_is_p_equals_m():
+    """Sheet v0.4 section 4: p = m, so V3FULL must equal V3 and V6FULL must equal V6 (both measured in one replay)."""
+    p, _, _, m = z3.REG["t_inst"]["expected"]["pkm"]
+    assert p == m and z3.REG["t_inst"]["expected"]["same_telescope"] is True
+    assert all(z3.REG[n]["expected"].get("same_telescope", False) is False for n in NEW if n != "t_inst")
