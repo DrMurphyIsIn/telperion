@@ -20,8 +20,9 @@ WHAT THE JUDGE THEN ESTABLISHES, on a machine and in a program the author did no
      proof term is the artifact constant; the Lean kernel and nanoda accept that term only if
      the artifact's type is definitionally the registered statement. A weaker theorem
      (`P ∨ True`), a different constant, or a wrong vocabulary does not type-check;
-  2. axiom whitelist -- checked on the export, so `sorryAx`, `ofReduceBool` (native_decide)
-     and a smuggled `axiom` anywhere in the proof's closure are refused;
+  2. axiom whitelist -- checked on the export, so `sorryAx`, native_decide's axiom (a generated
+     `_native.native_decide.ax_*` on current toolchains, `Lean.ofReduceBool` on older ones) and a
+     smuggled `axiom` anywhere in the proof's closure are refused;
   3. two kernels -- the export is replayed through Lean's kernel AND nanoda (Rust).
 What it does NOT do: read the title. Whether the formal statement says what its title claims
 is still the read-back's job. And it resolves the statement's names in the ARTIFACT'S

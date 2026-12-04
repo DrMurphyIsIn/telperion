@@ -153,9 +153,10 @@ _ASSUMPTION_KEYWORD_RE = re.compile(r"(?<![\w'.])(axiom|unsafe)(?![\w'!?])")
 #:   implemented_by      -- `@[implemented_by f]`: compiled code substituted for the def
 #:   extern              -- `@[extern "c_fn"]`: compiled code is foreign C
 #:   debug.skipKernelTC  -- `set_option debug.skipKernelTC true`: kernel type-check OFF
-#:   ofReduceBool / ofReduceNat -- the axioms compiler reflection rests on (`native_decide`
-#:                          elaborates to `Lean.ofReduceBool`); spelt directly they bypass
-#:                          the `native_decide` token check above
+#:   ofReduceBool / ofReduceNat -- the axioms compiler reflection rests on (on older toolchains
+#:                          `native_decide` elaborates to `Lean.ofReduceBool`; on current ones it
+#:                          declares a generated `_native.native_decide.ax_*` axiom instead);
+#:                          spelt directly they bypass the `native_decide` token check above
 #:   sorryAx             -- the term `sorry` elaborates to; spelt directly it bypasses the
 #:                          `sorry` token check (closure-run finding C1: the scan returned
 #:                          `[]` for it)

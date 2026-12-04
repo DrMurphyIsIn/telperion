@@ -341,8 +341,9 @@ a **solution** (Telperion's emitted proof) — and it exports both with
   drifted or hollowed emission is caught by a type mismatch.
 - **An axiom whitelist.** A per-theorem, machine-checked `#print axioms` — it
   admits only the axioms you list (the clean `[propext, Quot.sound,
-  Classical.choice]`) and rejects anything else, including `native_decide`'s
-  `ofReduceBool`, not merely `sorryAx`.
+  Classical.choice]`) and rejects anything else, including the axiom
+  `native_decide` leaves (a generated `_native.native_decide.ax_*` on current
+  toolchains, `Lean.ofReduceBool` on older ones), not merely `sorryAx`.
 - **A second, non-Lean kernel.** With `enable_nanoda`, the exported proof is
   replayed through [nanoda](https://github.com/ammkrn/nanoda_lib) — a kernel
   written from scratch in Rust — *in addition to* Lean's own. A soundness bug
