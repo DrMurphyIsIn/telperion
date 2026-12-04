@@ -479,6 +479,197 @@ def test_c2r_allow_protocol_is_strict():
     assert r.verdict == "PROBE_ONLY" and "does not survive" in r.detail
 
 
+# CI lean-checks fix sheet v0.2 F-1 (bb C-1): a per-check heartbeat budget as DATA, on render_callback and run_probe
+# only. It can only LOWER the budget (a smaller budget can only move a result toward PROBE_ONLY), the default output
+# is byte-identical, and the exact list of callers that pass it is pinned below.
+# The small budget the timeout control (test_lean_c2r_reduction_timeout_is_probe_only) passes, registered by the
+# CI local Lean block (bb t-3; REVIEW_CI_BLOCK_RESULT, PASS): console_20261204T004432Z.txt 4ee2ad7b, line C6: h_min 625,
+# candidate 1250 by the registered rule (the next sweep step, which qualifies); at 1250 the peak RSS is 5910 MiB
+# (macOS ru_maxrss), 22 MiB over the h = 1 run, a local margin of 2282 MiB under the 8192 MiB bound. A local reading:
+# CI is the measurement of record.
+CONTROL_HEARTBEATS = 1250
+NO_CLAIM = ("no contradiction derived from the 2 premise(s) and no counterexample found; one-sided, not evidence the "
+            "claim is true")
+
+
+@pytest.mark.parametrize("bad", [0, -1, 200001, 10 ** 9, True, False, 1.5, 1000.0, "1000", None])
+def test_f1_heartbeats_can_only_lower_the_budget(bad):
+    from telperion.checks.negation_probe import HEARTBEATS, run_probe
+    assert HEARTBEATS == 200000
+    with pytest.raises(ValueError, match=r"heartbeats must be an int in 1\.\.200000"):
+        render_callback("Foo.t", None, heartbeats=bad)
+    with pytest.raises(ValueError, match=r"heartbeats must be an int in 1\.\.200000"):   # raised, never a verdict
+        run_probe(ProbeSpec("M", "Foo.t"), wrapper=["false"], heartbeats=bad)
+
+
+def test_f1_heartbeats_is_keyword_only():
+    with pytest.raises(TypeError):
+        render_callback("Foo.t", None, 1000)
+
+
+def test_f1_default_output_is_byte_identical():
+    from telperion.checks.negation_probe import HEARTBEATS
+    for w in (None, "trivial"):
+        assert render_callback("Foo.t", w, heartbeats=HEARTBEATS) == render_callback("Foo.t", w)
+        assert "maxHeartbeats := 200000 * 1000" in render_callback("Foo.t", w)
+    # the three timeout messages (sheet: l.554, l.573, l.631) at the default value, verbatim
+    t = "TIMEOUT (deterministic) timeout at x"
+    r = classify(NOT_FALSE + GAVE_UP + WITNESS_OK + ["REDUCED " + t], witness=True)
+    assert r.detail == ("witness does not survive reduction: the reducing check timed out at maxHeartbeats 200000 "
+                        "(inconclusive); not counted; " + NO_CLAIM)
+    r = classify(NOT_FALSE + GAVE_UP + WITNESS_OK + ["REDUCED PROVED axioms=[]", "ALLOW " + t], witness=True)
+    assert r.detail == ("allowlist check failed: it timed out at maxHeartbeats 200000 (inconclusive); not counted; "
+                        + NO_CLAIM)
+    r = classify(["FALSE " + t, "NEGATION " + t])
+    assert r.detail == ("probe 'false' timed out at maxHeartbeats 200000 (inconclusive); probe 'negation' timed out at "
+                        "maxHeartbeats 200000 (inconclusive); no contradiction derived from the premises and no "
+                        "counterexample found; one-sided, not evidence the claim is true")
+
+
+def test_f1_a_lower_budget_changes_only_the_budget():
+    for w in (None, "trivial"):
+        src = render_callback("Foo.t", w, heartbeats=1234)
+        assert "maxHeartbeats := 1234 * 1000" in src and "200000" not in src
+        assert src == render_callback("Foo.t", w).replace("200000", "1234")
+
+
+@pytest.mark.parametrize("lines,want", [
+    (NOT_FALSE + GAVE_UP + WITNESS_OK + ["REDUCED TIMEOUT x"],
+     "witness does not survive reduction: the reducing check timed out at maxHeartbeats 1234 (inconclusive)"),
+    (NOT_FALSE + GAVE_UP + WITNESS_OK + ["REDUCED PROVED axioms=[]", "ALLOW TIMEOUT x"],
+     "allowlist check failed: it timed out at maxHeartbeats 1234 (inconclusive)"),
+    (["FALSE TIMEOUT x", "NEGATION TIMEOUT x", "WITNESS TIMEOUT x"],
+     "probe 'false' timed out at maxHeartbeats 1234 (inconclusive); probe 'negation' timed out at maxHeartbeats 1234 "
+     "(inconclusive); probe 'witness' timed out at maxHeartbeats 1234 (inconclusive)")])
+def test_f1_run_probe_passes_the_budget_and_names_it(monkeypatch, lines, want):
+    from telperion.checks import lean_replay
+    from telperion.checks.negation_probe import run_probe
+    seen = {}
+
+    def fake(module, callback, **kw):
+        seen.update(callback=callback, kw=kw)
+        return ReplayResult("OK", "modules=[M] constants=1 declared=[] axioms=[]", lines, olean_sha256="ab" * 32)
+    monkeypatch.setattr(lean_replay, "run_replay", fake)
+    r = run_probe(ProbeSpec("M", "Foo.t", "trivial"), heartbeats=1234)
+    assert "maxHeartbeats := 1234 * 1000" in seen["callback"]
+    assert "heartbeats" not in seen["kw"]          # the replay's own budget is not touched
+    assert r.verdict == "PROBE_ONLY" and want in r.detail and "200000" not in r.detail, r.detail
+    r = run_probe(ProbeSpec("M", "Foo.t", "trivial"))
+    assert "maxHeartbeats := 200000 * 1000" in seen["callback"] and "1234" not in r.detail, r.detail
+
+
+# The callers that pass `heartbeats` to render_callback, run_probe or their private helpers that print it, anywhere in
+# src/, scripts/ or tests/: (file, enclosing function). A `**` forwarding call to one of them counts as passing it.
+HEARTBEATS_CALLERS = {
+    ("src/telperion/checks/negation_probe.py", "run_probe"),
+    # the public classify/classify_replay pass the default HEARTBEATS to their private helpers
+    ("src/telperion/checks/negation_probe.py", "classify"),
+    ("src/telperion/checks/negation_probe.py", "classify_replay"),
+    ("src/telperion/checks/negation_probe.py", "_classify_replay"),
+    ("src/telperion/checks/negation_probe.py", "_classify"),
+    ("tests/test_negation_probe.py", "test_f1_heartbeats_can_only_lower_the_budget"),
+    ("tests/test_negation_probe.py", "test_f1_default_output_is_byte_identical"),
+    ("tests/test_negation_probe.py", "test_f1_a_lower_budget_changes_only_the_budget"),
+    ("tests/test_negation_probe.py", "test_f1_run_probe_passes_the_budget_and_names_it"),
+    # the timeout control, at the registered CONTROL_HEARTBEATS (bb, REVIEW_CI_BLOCK_RESULT)
+    ("tests/test_negation_probe.py", "test_lean_c2r_reduction_timeout_is_probe_only"),
+}
+# The `**` calls to those names, none of which may carry `heartbeats`: the CLI's is checked by running it, and the rc2
+# test's dict by reading it (test_f1_not_reachable_from_the_cli_or_probespec).
+FORWARDING_CALLERS = {("src/telperion/cli.py", "cmd_probe_negation"),
+                      ("tests/test_rc2_compile.py", "test_rc2_env_negation_probe_callback")}
+_BUDGET_FUNCS = {"render_callback", "run_probe", "_classify", "_classify_replay", "_reduced_problem", "_allow_problem"}
+
+
+def _budget_calls():
+    import ast
+    root = Path(__file__).resolve().parents[1]
+    passing, forwarding = set(), set()
+    for top in ("src", "scripts", "tests"):
+        for f in sorted((root / top).rglob("*.py")):
+            rel = f.relative_to(root).as_posix()
+            if rel.startswith("tests/fixtures/"):
+                continue                       # frozen pre-move copies, never imported
+            tree = ast.parse(f.read_text(encoding="utf-8"))
+            for fn in ast.walk(tree):
+                if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                for node in ast.walk(fn):
+                    if not isinstance(node, ast.Call):
+                        continue
+                    name = getattr(node.func, "attr", None) or getattr(node.func, "id", None)
+                    if name not in _BUDGET_FUNCS:
+                        continue
+                    if any(k.arg == "heartbeats" for k in node.keywords):
+                        passing.add((rel, fn.name))
+                    if any(k.arg is None for k in node.keywords):
+                        forwarding.add((rel, fn.name))
+    return passing, forwarding
+
+
+def test_f1_control_heartbeats_is_the_registered_value():
+    import inspect
+    assert CONTROL_HEARTBEATS == 1250
+    src = inspect.getsource(test_lean_c2r_reduction_timeout_is_probe_only)
+    assert "heartbeats=CONTROL_HEARTBEATS" in src
+    assert '"the reducing check timed out at maxHeartbeats 1250"' in src and "200000" not in src
+
+
+def test_f1_the_callers_that_pass_heartbeats_are_pinned():
+    passing, forwarding = _budget_calls()
+    assert passing == HEARTBEATS_CALLERS
+    assert forwarding == FORWARDING_CALLERS
+
+
+def test_f1_not_reachable_from_the_cli_or_probespec(tmp_path, monkeypatch, capsys):
+    import dataclasses
+    from telperion import cli
+    from telperion.checks import negation_probe as np_
+    from telperion.checks.negation_probe import ProbeResult
+    assert "heartbeats" not in {f.name for f in dataclasses.fields(ProbeSpec)}
+    with pytest.raises(SystemExit):
+        cli.main(["probe-negation", "--help"])
+    assert "heartbeat" not in capsys.readouterr().out.lower()
+    seen = {}
+
+    def fake(spec, project, **kw):
+        seen.update(kw)
+        return ProbeResult("PROBE_ONLY", "x")
+    monkeypatch.setattr(np_, "run_probe", fake)
+    cli.main(["probe-negation", "--project", str(tmp_path), "--module", "T", "--theorem", "t", "--trusted-env",
+              str(tmp_path), "--trusted-manifest", str(tmp_path / "m.json"), "--olean-dir", str(tmp_path),
+              "--memory-mb", "100"])
+    assert "memory_mb" in seen and "heartbeats" not in seen
+    import test_rc2_compile
+    assert set(test_rc2_compile.RC2_EXC) == {"allow_excepted", "excepted_for"}
+
+
+# CI fix sheet v0.2 F-2 (bb C-2, t-2): the docstrings said a probe that exceeds Lean's --memory bound is caught by its
+# budget. On the hosted runner it was not (run 46967517648: lean exited -6, ERROR). The corrected text says what is
+# known, leaves macOS to be measured, and states the consequences. The two copies the sheet found (grep over src/,
+# docs/ and README.md) are the only ones.
+def test_f2_docstrings_say_a_memory_abort_ends_the_process():
+    from telperion.checks import lean_replay, negation_probe
+    root = Path(__file__).resolve().parents[1]
+    docs = {m.__name__: " ".join(m.__doc__.split()) for m in (negation_probe, lean_replay)}
+    assert "is caught by that probe's budget" not in docs["telperion.checks.negation_probe"]
+    assert "is that callback's business" not in docs["telperion.checks.lean_replay"]
+    for name, doc in docs.items():
+        # measured by the CI block (bb, REVIEW_CI_BLOCK_RESULT): no abort on macOS at 8192 MB, peak 7612 MiB
+        assert "to be measured" not in doc, name
+        for said in ("46967517648", "lean exited -6", "memory_exception", "not caught", "no abort on macOS",
+                     "8192 MB", "7612 MiB", "small margin",
+                     "ERROR, fail closed", "EVERY section is ERROR", "INFRA (9)",
+                     # bb X-1: through leanlock.sh (`"$@"; exit $?`) a signal arrives as 128 + N, not as rc < 0
+                     "rc < 0", "rc >= 128", "leanlock.sh"):
+            assert said in doc, (name, said)
+    old = ("caught by that probe's budget", "that callback's business")
+    files = [*(root / "src").rglob("*.py"), *(root / "docs").rglob("*.md"), root / "README.md"]
+    hits = [(f.relative_to(root).as_posix(), o) for f in files for o in old
+            if o in " ".join(f.read_text(encoding="utf-8").split())]
+    assert hits == []
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Lean tests: modules are compiled into their own dirs `<env>/.tp_mod_<hex>/` and replayed from there (an untrusted
 # path); the trusted manifest of the env is built once per process in a temp dir.
@@ -1006,10 +1197,13 @@ def test_lean_c2r_reduction_timeout_is_probe_only(c2r_module):            # MUST
     # `unfoldHeads` opens the local `R` (delta and beta only, cheap); whnf of the result then reduces the recursor's
     # major `slow 40 0` at default transparency (a matcher's major, as in `ite`, is reduced at `instances` only and
     # stays stuck): 2^40 distinct closed terms, so whnf's cache does not help. The reducing step runs out of its
-    # heartbeat budget, and the witness that closed the non-reducing closure does not count
-    r = _probe(c2r_module, "TpRed.slowv", PAD)
+    # heartbeat budget, and the witness that closed the non-reducing closure does not count. CI fix F-1: at the small
+    # registered budget CONTROL_HEARTBEATS, so the memory grown before the trip stays small (bb C-1)
+    from telperion.checks.negation_probe import run_probe
+    r = run_probe(ProbeSpec(c2r_module.name, "TpRed.slowv", PAD), untrusted_paths=[c2r_module.lib],
+                  heartbeats=CONTROL_HEARTBEATS)
     assert r.verdict == "PROBE_ONLY" and "witness does not survive reduction" in r.detail, r.detail
-    assert "the reducing check timed out at maxHeartbeats 200000" in r.detail, r.detail
+    assert "the reducing check timed out at maxHeartbeats 1250" in r.detail, r.detail
 
 
 @lean
