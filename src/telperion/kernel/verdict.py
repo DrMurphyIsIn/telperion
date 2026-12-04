@@ -22,6 +22,12 @@ is never searched), first matching row wins; exit codes; JSON; and the local led
 | 14 | everything passed | KERNEL_CHECKED | 0 |
 | 14r | (kernel/pipeline, K2-9d bb X-4) checked, but the re-assembly cannot be shown | GATE_ERROR | 11 |
 
+native_decide, as the K-2 block measured it (bb B-1): on Lean v4.35.0 a module that uses native_decide DECLARES an
+axiom of its own (`<thm>._native.native_decide.ax_1_1`), so a replay that reaches one is FAILED, row 8, KERNEL_REJECTED
+(5), before the axioms rows; it is not row 11's AXIOMS_UNCLEAN (7). Lean.ofReduceBool stays a refused name (other
+toolchains or routes may still produce it; in main's axioms it is row 11, 7). In the product path validate refuses the
+native_decide token before any build (11).
+
 Row 3t is section 7's "an emitter class with no entry cannot be tied: NOT_TIED (6)", placed where it is decided
 (before any build). Row 3b's replay cases are read from ReplayResult.detail as run_replay words them (the set-up
 failure, "replay did not finish", "lean exited -N", the copy OSError): run_replay has no other field for them.
