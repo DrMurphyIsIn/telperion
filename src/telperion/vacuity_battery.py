@@ -26,11 +26,12 @@ NOT_REFUTED[<method>]; UNSEARCHED(no Testable instance) does not block and is pr
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Iterable, NamedTuple
 
 from . import emitter_sensitivity as es
 from .nonvacuity import _is_reflexive, _iter_theorem_statements
+from .statement_authors import STATEMENT_AUTHORS
 from .trust.scan import declarations
 
 LIMITS_TEXT = (
@@ -447,3 +448,149 @@ def _label_refutation(r: Row) -> str:
     if names is not None:
         return f"verified refutation; CONDITIONAL on: {names}{f_text}{extra}"
     return f"verified refutation{f_text} | {r.V9}{extra}"
+
+
+# ---------------------------------------------------------------- label v3 (K-3 K3-3; K3_SHEET v0.5; bb h-1..h-5)
+
+#: The label rules: "v2" is `label` above (S3b's labels, every file-based caller); "v3" is `label_v3`, for
+#: `prove --kernel` only (c-5).
+LABEL_VERSIONS = ("v2", "v3")
+#: Q-1: the exit label v3's ERROR and K3-c's REFUTED will take at K3-5, GATE_ERROR (11) with different stage names.
+#: Not in trust.claims.GATE_STAGES yet: extending the public exit table is the user's word at K3-5.
+LABEL_V3_PENDING_EXIT = {"ERROR": (11, "vacuity"), "REFUTED": (11, "refuted")}
+
+_VACUOUS_HYPOTHESES = "hypotheses contradictory (kernel-checked)"
+_VACUOUS_V1 = "conclusion trivially true by its text"
+_VACUOUS_V8 = "statement literally True or False after unfolding"
+_INCONSISTENT = "the statement is False after unfolding and proved without sorryAx"
+
+
+@dataclass(frozen=True)
+class LabelV3Input:
+    """One theorem's inputs to label v3 (sheet v0.5 section 1). `full` is kernel.telescope.FullColumns (read by
+    attribute); `examined` is V3's count (telescope.examined_of); `same` is telescope.same_telescope's result; `head`
+    is S3's HEAD; `author` is "R2" on the --kernel path after TIE MATCH only, else None (c-1)."""
+    row: Row
+    examined: str
+    full: object
+    same: str | None = None
+    head: str = ""
+    author: str | None = None
+
+    def __post_init__(self):
+        if self.author is not None and self.author not in STATEMENT_AUTHORS:
+            raise ValueError(f"label v3: author must be one of {sorted(STATEMENT_AUTHORS)} or None, not "
+                             f"{self.author!r}")
+
+
+def _flag(v: str) -> bool:
+    return v.startswith("FLAG(")
+
+
+def _v3_error(x: LabelV3Input) -> str | None:
+    """Outcome 1's reason, or None: a failed tie (h-4 included), two readings of one telescope (e-3), or author R2
+    on a row that is not R2's template (h-5)."""
+    f = x.full
+    for v in (x.examined, f.V3FULL, f.V3FULL_probe, f.examined_full, f.V6FULL):
+        if v.startswith("ERROR("):
+            return v
+    if x.same is not None:
+        return f"same telescope, two readings: {x.same}"
+    r = x.row
+    if x.author is not None and (r.shape != ORDINARY or x.head != "LE.le" or r.emitter is not None):
+        return (f"author {x.author} needs an ordinary LE.le row with no emitter: shape={r.shape}, HEAD={x.head}, "
+                f"emitter={r.emitter}")
+    return None
+
+
+def _v3prem_v3(x: LabelV3Input) -> str:
+    """Q-A: on the Not-form, V3[premises] is V3FULL (the full non-reducing telescope is the premises without Q);
+    N/A(no premises) when there is no hypothesis."""
+    return "N/A(no premises)" if x.full.examined_full == "N/A(no hypotheses)" else x.full.V3FULL
+
+
+def _vacuous_kind(x: LabelV3Input) -> str | None:
+    """Outcome 4, by kind: the column that fired, or None (h-1, h-2, Q-2)."""
+    r, form = x.row, _form_of(x.row.shape)
+    if r.shape == ORDINARY:
+        if x.full.V3FULL == "VACUOUS":
+            return f"{_VACUOUS_HYPOTHESES}: V3FULL=VACUOUS"
+        if r.V3 == "VACUOUS":                                   # h-1: False from SOME of the hypotheses
+            return f"{_VACUOUS_HYPOTHESES}: V3=VACUOUS"
+    if form == NOT_FORM and "VACUOUS" in (_v3prem_v3(x), r.V3prem):
+        return f"{_VACUOUS_HYPOTHESES}: V3[premises]=VACUOUS"
+    if r.V1.startswith("VACUOUS"):
+        return f"{_VACUOUS_V1}: V1={r.V1}"
+    if r.V8.startswith("VACUOUS"):
+        return f"{_VACUOUS_V8}: V8={r.V8}"
+    return None
+
+
+def _v6_split(x: LabelV3Input) -> str:
+    """n-2: S3's own V6 printed beside when exactly one of it and V6FULL is a FLAG (neither gates)."""
+    return f" | V6[split]={x.row.V6}" if _flag(x.row.V6) != _flag(x.full.V6FULL) else ""
+
+
+def label_v3(x: LabelV3Input) -> str:
+    """Label v3 (sheet v0.5 section 2 with bb h-1..h-5, Q-2): see the outcomes in order below. `label` (v2) and
+    `_label_refutation` are not edited; the refutation shapes go through `_label_refutation` unchanged."""
+    r = x.row
+    v9 = STATEMENT_AUTHORS[x.author].v9 if x.author is not None else r.V9
+    f = _f_class(r.F)
+    # 1. ERROR: non-passing, never a choice between two readings; F printed when REFUTED (n-1)
+    why = _v3_error(x)
+    if why is not None:
+        return f"ERROR | {why}{f' | F: {r.F}' if f == 'refuted' else ''} | {v9}"
+    # 2. FALSE (refuted), exactly as v2
+    if f == "refuted":
+        return f"FALSE (refuted) | F: {r.F} | {v9}"
+    # 3. INCONSISTENT (Q-2): a proved False, its own outcome
+    if r.V8.startswith("INCONSISTENT"):
+        return f"INCONSISTENT | {_INCONSISTENT}: V8={r.V8} | {v9}"
+    # 4. VACUOUS, by kind, on any shape, before the refutation route (h-2)
+    kind = _vacuous_kind(x)
+    if kind is not None:
+        return f"VACUOUS | {kind} | {v9}"
+    # 5. the refutation shapes: _label_refutation, with V6FULL and (Not-form) V3[premises] from V3FULL
+    if r.shape.startswith("refutation") or r.shape.startswith("DISCREPANCY"):
+        r5 = replace(r, V6=x.full.V6FULL)
+        if _form_of(r.shape) == NOT_FORM:
+            r5 = replace(r5, V3prem=_v3prem_v3(x))
+        probe = f" | V3FULL[probe]={x.full.V3FULL_probe}" if x.full.V3FULL_probe != "-" else ""
+        return _label_refutation(r5) + probe + _v6_split(x)
+    # 6. the ordinary rule of v2, with V3FULL in place of V3 (F-2 (2)), V2 and V9 from the author's table (c-1)
+    open_cols = []
+    if f == "block":
+        open_cols.append(f"F={r.F}")
+    for c in ("V1", "V5", "V8"):
+        if not getattr(r, c).startswith("PASS"):
+            open_cols.append(f"{c}={getattr(r, c)}")
+    if x.full.V3FULL != "PROBE_ONLY":
+        open_cols.append(f"V3FULL={x.full.V3FULL}")
+    if not (r.V4 == "WITNESSED" or (r.V4.startswith("N/A") and r.V4 != "N/A(refutation)")):
+        open_cols.append(f"V4={r.V4}")
+    if x.author is not None:
+        v2_allowed = {STATEMENT_AUTHORS[x.author].v2}
+    elif r.emitter is None:
+        v2_allowed = {"NOT_APPLICABLE(no certificate)"}
+    else:
+        v2_allowed = {"PASS[gateB]"}
+        structural = _structural_v2(r.emitter)
+        if structural is not None:
+            v2_allowed.add(structural)
+    if r.V2 not in v2_allowed:
+        open_cols.append(f"V2={r.V2}")
+    if v9 == "UNDECLARED":
+        open_cols.append("V9=UNDECLARED")
+    flags = [f"V6={x.full.V6FULL}"] if x.full.V6FULL != "-" else []
+    flags += [f"V7={r.V7}"] if r.V7 != "-" else []
+    extra = (f" | V2={r.V2}" if r.V2.startswith("NOT_APPLICABLE") else "") + \
+        (f" | flags: {', '.join(flags)}" if flags else "")
+    f_text = f" | F: {r.F}" if f == "unsearched" else ""
+    suffix = f" | V3={r.V3} examined {x.examined}" + _v6_split(x)
+    if open_cols:
+        return f"kernel-checked; open: {', '.join(open_cols)}{f_text} | {v9}{extra}{suffix}"
+    names = _conditional_names(v9)
+    if names is not None:
+        return f"verified; non-vacuity CONDITIONAL on: {names}{f_text}{extra}{suffix}"
+    return f"verified, non-vacuous{f_text} | {v9}{extra}{suffix}"

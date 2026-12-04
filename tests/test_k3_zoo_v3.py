@@ -18,7 +18,7 @@ from telperion import vacuity_probes
 from telperion.trust import scan
 
 NEW = ("t_contra_arrow", "t_neg_arrow", "t_v6_arrow", "t_ne_arrow", "t_false_arrow", "t_partial", "t_after_arrow",
-       "t_r2", "t_inst")
+       "t_r2", "t_inst", "t_not_contra", "t_not_sat")          # K3-3 (Q-A): the Not-form pair
 EXAMINED = re.compile(r"\d+/\d+|UNEXAMINED\(0 of \d+\)|PARTIAL\(\d+ of \d+\)|N/A\(no hypotheses\)")
 
 
@@ -29,7 +29,7 @@ def test_s3b_zoo_is_reused_unchanged():
 
 def test_the_new_rows_in_order_and_unique():
     assert tuple(r.name for r in z3.ZOO_V3[19:]) == NEW
-    assert len(z3.ZOO_V3) == 28
+    assert len(z3.ZOO_V3) == 30                           # 19 + 9 (K3-1) + 2 (K3-3, Q-A); 31 statements
     names = [r.name for r in z3.ZOO_V3]
     assert len(set(names)) == len(names) and len({r.module for r in z3.ZOO_V3}) == len(names)
 
@@ -48,6 +48,8 @@ TEXTS = {
     "t_r2": ("def t_r2_stmt : Prop := ∀ (u v : ℝ), 0 ≤ u → 0 ≤ v → (0:ℝ) ≤ u * v\n"
              "theorem t_r2 : t_r2_stmt := by intro u v hu hv; exact mul_nonneg hu hv"),
     "t_inst": "theorem t_inst (p : ℕ) [Fact p.Prime] : 2 ≤ p := (Fact.out : p.Prime).two_le",
+    "t_not_contra": "theorem t_not_contra : ∀ x : ℤ, x < 0 → 0 < x → ¬ (x = 7) := by intro x h1 h2; omega",
+    "t_not_sat": "theorem t_not_sat : ∀ x : ℤ, 0 < x → ¬ (x = 0) := by intro x h; omega",
 }
 
 
@@ -140,6 +142,9 @@ SECTION5 = {
     "t_after_arrow": ((1, 0, 3, 5), "VACUOUS", "-", "3/3", "-"),
     "t_r2": ((2, 0, 2, 4), "PROBE_ONLY", "-", "2/2", "-"),
     "t_inst": ((2, 1, 1, 2), "PROBE_ONLY", "-", "1/1", "MEASURED"),
+    # K3-3 (sheet v0.5 section 3; bb: p/k/n/m and HEAD Not right): V3FULL is computed, not routed, on the Not-form
+    "t_not_contra": ((1, 0, 2, 3), "VACUOUS", "-", "2/2", "-"),
+    "t_not_sat": ((1, 0, 1, 2), "PROBE_ONLY", "-", "1/1", "-"),
 }
 
 
@@ -177,3 +182,25 @@ def test_t_inst_is_p_equals_m():
     p, _, _, m = z3.REG["t_inst"]["expected"]["pkm"]
     assert p == m and z3.REG["t_inst"]["expected"]["same_telescope"] is True
     assert all(z3.REG[n]["expected"].get("same_telescope", False) is False for n in NEW if n != "t_inst")
+
+
+NOT_FORM_SHAPE = "refutation(Not-form)[elab only]"
+
+
+@pytest.mark.parametrize("name,prem_v2,prem_v3,examined", [
+    ("t_not_contra", "PROBE_ONLY", "VACUOUS", "UNEXAMINED(0 of 2)"),
+    ("t_not_sat", "PROBE_ONLY", "PROBE_ONLY", "UNEXAMINED(0 of 1)"),
+])
+def test_the_not_form_pair(name, prem_v2, prem_v3, examined):
+    """Q-A (sheet v0.5 section 3): label v3 takes V3[premises] from V3FULL; v2 keeps the old split's."""
+    reg = z3.REG[name]
+    assert reg["route"] == "refutation" and reg["today"]["HEAD"] == "Not" and reg["today"]["shape"] == NOT_FORM_SHAPE
+    assert reg["today"]["V3[premises]"] == prem_v2 and reg["expected"]["V3[premises]"] == prem_v3
+    assert reg["today"]["examined"] == examined
+
+
+def test_every_new_row_registers_its_label_inputs():
+    """K3-3 (h-3): the raw S3 values each row's registered label v3 string is computed from."""
+    for name in NEW:
+        today = z3.REG[name]["today"]
+        assert {"F", "V3", "V4", "V6", "HEAD"} <= set(today), name

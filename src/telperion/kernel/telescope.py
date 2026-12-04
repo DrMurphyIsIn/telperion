@@ -272,19 +272,29 @@ def _triv_value(st: str) -> str:
     return f"N/A(battery did not run: {st})"
 
 
+def _head_read(s3) -> bool:
+    """h-4: S3 printed a HEAD (an all-ERROR S3 row has HEAD ERROR; a failed HEAD line reads UNREAD(...))."""
+    head = getattr(s3, "HEAD", None)
+    return bool(head) and head != "ERROR" and not head.startswith("UNREAD(")
+
+
 def _refutation(s3) -> bool:
-    """B1 (ii): a literal False conclusion, read from S3's HEAD on the same full non-reducing telescope."""
-    return getattr(s3, "HEAD", None) == "False"
+    """B1 (ii): a literal False conclusion, read from S3's HEAD on the same full non-reducing telescope. g-2: this is
+    vacuity_battery._elab_shape's False-form rule (HEAD `False`), which the kernel layer may not import
+    (tests/test_layers.py); a test shows the two route alike on every registered row."""
+    return s3.HEAD == "False"
 
 
 def full_columns(tele: TeleResult | None, s3) -> FullColumns:
     """V3FULL, V3FULL[probe], examined[full] and V6FULL for one theorem. Every column is examined_of's ERROR when the
-    tie fails (a-2), and FULL_NONCOMPOSITE on a non-composite run."""
+    tie fails (a-2) or S3's HEAD was not read (h-4), and FULL_NONCOMPOSITE on a non-composite run."""
     if tele is None:
         return FullColumns(*(FULL_NONCOMPOSITE,) * 4)
     ex = examined_of(tele, s3)
     if ex.startswith("ERROR("):
         return FullColumns(*(ex,) * 4)
+    if not _head_read(s3):
+        return FullColumns(*(_error("S3 HEAD not read"),) * 4)
     probe = _false_value(tele.false)
     v3full, v3probe = (REFUTATION, probe) if _refutation(s3) else (probe, "-")
     full = NO_HYPOTHESES if tele.n == 0 else f"{tele.n}/{tele.n}"

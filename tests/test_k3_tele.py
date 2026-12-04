@@ -367,6 +367,31 @@ def test_full_columns_non_composite():
     assert T.FULL_NONCOMPOSITE == "not available (non-composite run)"
 
 
+# ---------------------------------------------------------------- K3-3: g-2 (one source) and h-4 (HEAD not read)
+@pytest.mark.parametrize("head,route", [("False", True), ("Not", False), ("Eq", False), ("LE.le", False),
+                                        ("True", False), ("Ne", False), ("(non-constant:fvar)", False)])
+def test_the_refutation_route_reads_elab_shape(head, route):
+    """g-2: full_columns routes as vacuity_battery._elab_shape(HEAD), the function decide_shape starts from (the
+    kernel layer may not import vacuity_battery, so the two are shown alike, here and on every registered row in
+    test_k3_label_v3)."""
+    from telperion import vacuity_battery as vb
+    assert T._refutation(_s3(1, head=f"HEAD OK {head}")) is route
+    assert route == vb._elab_shape(head).startswith("refutation(False-form)")
+
+
+@pytest.mark.parametrize("head_line", [None, "HEAD FAILED x", "HEAD TIMEOUT x", "HEAD RUNTIME x"])
+def test_an_unread_s3_head_makes_every_full_column_error(head_line):
+    """h-4: S3's HEAD absent (all-ERROR columns) or not read (UNREAD(...)) makes every full column ERROR: never an
+    exception, never the ordinary route."""
+    s3 = vacuity_sections.columns(["MISSING"], False) if head_line is None else _s3(1, head=head_line)
+    if head_line is not None:
+        assert s3.HEAD.startswith("UNREAD(")
+    else:
+        s3.PREMISES = 1                                                   # isolate the HEAD rule from the tie
+    c = T.full_columns(_counts(1, 0, 2, 3, false="PROVED CLEAN"), s3)
+    assert c.V3FULL == c.V3FULL_probe == c.examined_full == c.V6FULL == "ERROR(S3 HEAD not read)"
+
+
 # ---------------------------------------------------------------- section 4: p = m, the same telescope
 def test_same_telescope_agreement_is_none():
     s3 = _s3(2, false="FALSE FAILED x", triv="TRIV NONE")
@@ -614,6 +639,8 @@ ZOO_RAW = {
     "t_after_arrow": ("PROVED CLEAN", "NONE", "Eq"),
     "t_r2": ("FAILED", "NONE", "LE.le"),
     "t_inst": ("FAILED", None, "LE.le"),
+    "t_not_contra": ("PROVED CLEAN", "NONE", "Not"),
+    "t_not_sat": ("FAILED", "NONE", "Not"),
 }
 
 
