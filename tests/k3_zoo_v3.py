@@ -6,7 +6,8 @@ tests/test_k1_moves.py and the registry is a verbatim, md5-pinned copy of S3b's,
 
 REG registers each new row twice: `today` is what the probe as it stands should give (old split; examined is the
 K3-0 field, derived by the sheet's n rule where the sheet's "today" column is blank), `expected` is what V3FULL (B1)
-should give. The refutation rows (literal False) are routed only; their fields are registered at K3-2 (c-6)."""
+should give. t_r2's V4 and F are registered on both sides, as neither depends on V3FULL (K3-1 review n-1). The
+refutation rows (literal False) are routed only; their fields are registered at K3-2 (c-6)."""
 from __future__ import annotations
 
 from telperion.vacuity_probes import ZOO, ZooRow
@@ -32,8 +33,8 @@ NEW_ROWS = (
     ZooRow("t_partial", "theorem t_partial (x : ℤ) (h : x < 0) : 0 < x → x = 7 := by intro h'; omega"),
     ZooRow("t_after_arrow", "theorem t_after_arrow : ∀ x : ℤ, x < 0 → ∀ y : ℤ, y = x → 0 < y → x = 7 := "
                             "by intro x hx y hy hy'; omega"),
-    ZooRow("t_r2", "def s : Prop := ∀ (u v : ℝ), 0 ≤ u → 0 ≤ v → (0:ℝ) ≤ u * v\n"
-                   "theorem t_r2 : s := by intro u v hu hv; exact mul_nonneg hu hv", witness=r2_witness(2)),
+    ZooRow("t_r2", "def t_r2_stmt : Prop := ∀ (u v : ℝ), 0 ≤ u → 0 ≤ v → (0:ℝ) ≤ u * v\n"
+                   "theorem t_r2 : t_r2_stmt := by intro u v hu hv; exact mul_nonneg hu hv", witness=r2_witness(2)),
     ZooRow("t_inst", "theorem t_inst (p : ℕ) [Fact p.Prime] : 2 ≤ p := (Fact.out : p.Prime).two_le"),
 )
 
@@ -62,7 +63,7 @@ REG = {
                       "today": {"examined": "UNEXAMINED(0 of 3)"},
                       "expected": {"V3FULL": "VACUOUS", "examined": "3/3"}},
     "t_r2": {"route": "ordinary",
-             "today": {"V3": "PROBE_ONLY", "examined": "UNEXAMINED(0 of 2)"},
+             "today": {"V3": "PROBE_ONLY", "examined": "UNEXAMINED(0 of 2)", "V4": "WITNESSED", "F": UNS},
              "expected": {"V3FULL": "PROBE_ONLY", "examined": "2/2", "V4": "WITNESSED", "F": UNS}},
     "t_inst": {"route": "ordinary",
                "today": {"examined": "1/1"},

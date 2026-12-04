@@ -34,7 +34,8 @@ def test_the_new_rows_in_order_and_unique():
     assert len(set(names)) == len(names) and len({r.module for r in z3.ZOO_V3}) == len(names)
 
 
-# the statements, exactly (sheet v0.2 F-4 with bb's nits: t_partial intro, t_r2 mul_nonneg)
+# the statements, exactly (sheet v0.2 F-4 with bb's nits: t_partial intro, t_r2 mul_nonneg;
+# K3-1 review n-3: t_r2's def is t_r2_stmt, not a one-letter root name)
 TEXTS = {
     "t_contra_arrow": "theorem t_contra_arrow : ∀ x : ℤ, x < 0 → 0 < x → x = 7 := by intro x; omega",
     "t_neg_arrow": "theorem t_neg_arrow : ∀ x : ℤ, x < 0 → 0 < x → False := by intro x; omega",
@@ -44,8 +45,8 @@ TEXTS = {
     "t_partial": "theorem t_partial (x : ℤ) (h : x < 0) : 0 < x → x = 7 := by intro h'; omega",
     "t_after_arrow": ("theorem t_after_arrow : ∀ x : ℤ, x < 0 → ∀ y : ℤ, y = x → 0 < y → x = 7 := "
                       "by intro x hx y hy hy'; omega"),
-    "t_r2": ("def s : Prop := ∀ (u v : ℝ), 0 ≤ u → 0 ≤ v → (0:ℝ) ≤ u * v\n"
-             "theorem t_r2 : s := by intro u v hu hv; exact mul_nonneg hu hv"),
+    "t_r2": ("def t_r2_stmt : Prop := ∀ (u v : ℝ), 0 ≤ u → 0 ≤ v → (0:ℝ) ≤ u * v\n"
+             "theorem t_r2 : t_r2_stmt := by intro u v hu hv; exact mul_nonneg hu hv"),
     "t_inst": "theorem t_inst (p : ℕ) [Fact p.Prime] : 2 ≤ p := (Fact.out : p.Prime).two_le",
 }
 
@@ -119,8 +120,9 @@ def test_the_ordinary_rows(name, today_ex, expected_ex, v3full):
 def test_the_v6_and_witness_rows():
     assert z3.REG["t_v6_arrow"]["today"]["V6"] == "N/A(no hypotheses)"
     assert z3.REG["t_v6_arrow"]["expected"]["V6"].startswith("FLAG")
-    assert z3.REG["t_r2"]["expected"]["V4"] == "WITNESSED"
-    assert z3.REG["t_r2"]["expected"]["F"] == "UNSEARCHED(no Testable instance)"
+    for side in ("today", "expected"):          # K3-1 review n-1: neither depends on V3FULL
+        assert z3.REG["t_r2"][side]["V4"] == "WITNESSED", side
+        assert z3.REG["t_r2"][side]["F"] == "UNSEARCHED(no Testable instance)", side
 
 
 @pytest.mark.parametrize("name", ["t_neg_arrow", "t_false_arrow"])
