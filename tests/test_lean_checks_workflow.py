@@ -4,6 +4,11 @@ F-3: five jobs (a matrix), one per test file group, each with `timeout-minutes: 
 pinned steps. The probe file alone took 77 minutes in run 46967517648, so it is split across two jobs by a pytest -k
 partition; a test here asserts that the two halves cover every probe test exactly once. Every job keeps the "any skip
 counts as failure" rule, and tests the partition leaves to the other half are DESELECTED, not skipped (bb t-1).
+
+F-A (CI_FA_SHEET v0.2): tests/test_fingerprint.py did not fit its 60 minutes either (run 47243215210), so it is split
+too, inside its closure group by explicit names, balanced by estimated time: six shards. The halves test runs on the
+REAL collected ids of every split file (pytest's -k matches by substring, so a name list alone proves nothing), and
+every shard prints its progress as it runs (the collection order first, then -v, -rs and --durations=0, unbuffered).
 """
 import os
 import re
@@ -16,10 +21,12 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "lean-checks.yml"
 PROBE = "tests/test_negation_probe.py"
+FINGERPRINT = "tests/test_fingerprint.py"
 SHARDS = [
     ("probe-1", [PROBE]),
     ("probe-2", [PROBE]),
-    ("fingerprint", ["tests/test_fingerprint.py"]),
+    ("fingerprint-1", [FINGERPRINT]),
+    ("fingerprint-2", [FINGERPRINT]),
     ("replay", ["tests/test_lean_replay.py", "tests/test_closure_audit_replay.py"]),
     # test_missions_checks.py was in the path filter but never run by this workflow: a failure there is NEW
     # information for bb, never fixed unread (sheet F-3)
@@ -57,16 +64,17 @@ def _test_step() -> dict:
     return steps[0]
 
 
-def _collect(files: list[str], k: str | None) -> list[str]:
-    """The test ids pytest selects from `files` with `-k k` (collection only: nothing runs)."""
+def _collect(files: list[str], k: str | None, m: str | None = None) -> list[str]:
+    """The test ids pytest selects from `files` with `-k k` (and `-m m`) (collection only: nothing runs)."""
     env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
     p = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", *files,
-                        *(["-k", k] if k else [])], cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)
+                        *(["-k", k] if k else []), *(["-m", m] if m else [])], cwd=ROOT, env=env, capture_output=True,
+                       text=True, timeout=300)
     assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
     return [ln for ln in p.stdout.splitlines() if "::" in ln]
 
 
-def test_f3_five_shards_of_sixty_minutes():
+def test_f3_shards_of_sixty_minutes():
     job = _job()
     assert job["timeout-minutes"] == 60 and job["runs-on"] == "ubuntu-latest"
     assert job["strategy"]["fail-fast"] is False           # one red shard must not cancel the others
@@ -80,17 +88,45 @@ def test_f3_five_shards_of_sixty_minutes():
         "MATHLIB_REV": "56a005855ea17e0b0958f73ec801ae140b0a1679"}
 
 
-def test_f3_probe_halves_cover_every_probe_test_exactly_once():
-    halves = [e.get("k", "") for e in _matrix() if e["files"].split() == [PROBE]]
-    assert len(halves) == 2 and all(halves)
-    every = _collect([PROBE], None)
-    a, b = (_collect([PROBE], k) for k in halves)
-    assert every and len(every) == len(set(every))
-    assert a and b and not set(a) & set(b)
-    assert sorted(a + b) == sorted(every)
-    assert any("::test_lean_" in t for t in a) and any("::test_lean_" in t for t in b)
-    # only the probe file is split
-    assert all(not e.get("k") for e in _matrix() if e["files"].split() != [PROBE])
+def test_fa_every_split_file_is_covered_exactly_once_by_its_shards():
+    """For every file that more than one shard runs: the shards' -k selections, read from the REAL collected ids, cover
+    every collected test of the file exactly once (a test in no shard, or in two, fails), and each selection is
+    non-empty and holds Lean tests (the `lean` mark is a skipif, so `-m skipif` collects them)."""
+    by_files: dict[tuple, list] = {}
+    for e in _matrix():
+        by_files.setdefault(tuple(e["files"].split()), []).append(e)
+    split = {files for files, es in by_files.items() if len(es) > 1}
+    assert split == {(PROBE,), (FINGERPRINT,)}
+    for files, es in by_files.items():
+        if files not in split:
+            assert len(es) == 1 and not es[0].get("k"), files
+            continue
+        ks = [e.get("k", "") for e in es]
+        assert all(ks), files
+        every = _collect(list(files), None)
+        assert every and len(every) == len(set(every))
+        sel = [_collect(list(files), k) for k in ks]
+        seen: dict[str, int] = {}
+        for ids in sel:
+            assert ids, (files, ks)
+            for t in ids:
+                seen[t] = seen.get(t, 0) + 1
+        assert sorted(t for t in every if seen.get(t, 0) != 1) == [], files      # in no shard, or in two
+        assert sorted(seen) == sorted(every)
+        for k in ks:
+            assert _collect(list(files), k, "skipif"), (files, k)             # each shard holds Lean tests
+
+
+def test_fa_every_shard_prints_its_progress():
+    step = _test_step()
+    assert step["env"].get("PYTHONUNBUFFERED") == "1"
+    calls = [ln.strip() for ln in step["run"].splitlines() if "-m pytest" in ln]
+    assert len(calls) == 2, calls
+    listing, run = calls
+    assert "--collect-only -q" in listing                         # the collection order, in the log, first
+    for flag in (" -v ", " -rs ", " --durations=0 ", " --lean-block"):
+        assert flag in f" {run} ", flag
+    assert " -q " not in f" {run} " and "--collect-only" not in run
 
 
 def test_f3_any_skip_fails_a_shard_but_deselected_tests_are_not_skips():
@@ -104,6 +140,12 @@ def test_f3_any_skip_fails_a_shard_but_deselected_tests_are_not_skips():
         assert skipped.search(summary), summary
     for summary in ("45 passed, 46 deselected in 3000.12s", "91 passed in 4630.39s", "1 failed, 124 passed in 1.0s"):
         assert not skipped.search(summary), summary
+    # F-A: -v's per-test word and -rs's lines are capitals; the summary's count is still read
+    for shown in ("tests/test_fingerprint.py::test_parse SKIPPED (TELPERION_LEAN_ENV not set) [ 50%]",
+                  "SKIPPED [1] tests/test_fingerprint.py:130: TELPERION_LEAN_ENV not set",
+                  "tests/test_fingerprint.py::test_parse PASSED                                     [  1%]"):
+        assert not skipped.search(shown), shown
+    assert skipped.search("1 passed, 2 skipped, 3 deselected in 4.00s")
 
 
 # F-4: the triggers. Both path lists (push, pull_request) are the same list; cli.py is no longer in it (CLI edits are
