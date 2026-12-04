@@ -2,22 +2,29 @@ name: telperion-lean-checks
 # The step 4 checks' Lean tests, and step 5's statement tie, in their own workflow, so that a path filter can apply to them alone: a full run builds
 # the Mathlib env and takes on the order of an hour or two, which every push and pull request should not pay (Ruling 14).
 # It runs on demand, once a week (the backstop for the path filter: Lean, Mathlib or a runner image can break the
-# controls with no change here), and on a push or pull request that touches the checks, the missions gate, these tests,
-# the helpers they import, or this file.
+# controls with no change here), and on a push or pull request that touches the checks, the modules they import, the
+# missions gate, these tests, the helpers they import, or this file (tests/test_lean_checks_workflow.py checks the
+# list against the shards' import graph).
 on:
   workflow_dispatch:
   schedule:
-    # Monday 06:23 UTC.
+    # Monday 06:23 UTC. It runs all five shards: the matrix below has no event condition (CI fix sheet F-5).
     - cron: "23 6 * * 1"
   push:
     paths:
       - "src/telperion/checks/**"
+      # The trust policy and lexer the checks import (DEFAULT_HEARTBEATS, LIBRARY_ROOTS, the Lean lexer), K-1's
+      # composite replay, and the vacuity code whose S3 callback is the probe's (CI fix sheet F-4).
+      - "src/telperion/trust/**"
+      - "src/telperion/kernel/**"
+      - "src/telperion/vacuity_*.py"
       - "src/telperion/missions/**"
       # Imported by the checks (lean_name_literal, DEFAULT_LIBRARY_ROOTS, CLEAN_AXIOMS).
       - "src/telperion/closure_audit.py"
       - "src/telperion/comparator.py"
-      # The checks' CLI (checks-record's isolation, fingerprint and env refusals, freeze --fingerprints).
-      - "src/telperion/cli.py"
+      # Not src/telperion/cli.py (F-4): CLI edits are covered by the Python suite (ci.yml). This reduces coverage: a
+      # cli.py change that breaks a Lean-reaching CLI path (checks-record's isolation, the fingerprint refusals) is
+      # caught here only by the weekly run.
       - "tests/test_negation_probe.py"
       - "tests/test_fingerprint.py"
       - "tests/test_lean_replay.py"
@@ -34,12 +41,18 @@ on:
     # The same list as push (written out twice rather than as a YAML anchor, for older tooling that reads workflows).
     paths:
       - "src/telperion/checks/**"
+      # The trust policy and lexer the checks import (DEFAULT_HEARTBEATS, LIBRARY_ROOTS, the Lean lexer), K-1's
+      # composite replay, and the vacuity code whose S3 callback is the probe's (CI fix sheet F-4).
+      - "src/telperion/trust/**"
+      - "src/telperion/kernel/**"
+      - "src/telperion/vacuity_*.py"
       - "src/telperion/missions/**"
       # Imported by the checks (lean_name_literal, DEFAULT_LIBRARY_ROOTS, CLEAN_AXIOMS).
       - "src/telperion/closure_audit.py"
       - "src/telperion/comparator.py"
-      # The checks' CLI (checks-record's isolation, fingerprint and env refusals, freeze --fingerprints).
-      - "src/telperion/cli.py"
+      # Not src/telperion/cli.py (F-4): CLI edits are covered by the Python suite (ci.yml). This reduces coverage: a
+      # cli.py change that breaks a Lean-reaching CLI path (checks-record's isolation, the fingerprint refusals) is
+      # caught here only by the weekly run.
       - "tests/test_negation_probe.py"
       - "tests/test_fingerprint.py"
       - "tests/test_lean_replay.py"
@@ -54,6 +67,14 @@ on:
       - ".github/workflows/lean-checks.yml"
 permissions:
   contents: read
+# NOT IN CI (CI fix sheet v0.2 F-5). These lean-marked controls run in no shard, neither on a push nor weekly:
+# - tests/test_vacuity_probes.py, test_zoo_v2 and test_zoo_v2_t_def (the S3b zoo, merged into K-1 as K1-0): they need
+#   TELPERION_S3_ZOO_LIB, the zoo modules the S3b block compiled in its own dir (the s3 dir), which nothing here
+#   builds. They join a shard only once their fixtures can be built in CI from the pinned env.
+# - K-2's lean-marked controls: not on main yet (6d749d9); the same rule applies to them when they merge.
+# - tests/test_negation_probe_memory.py (F-2's memory-abort control): local only, in an OKed Lean block that sets
+#   TELPERION_MEMORY_CONTROL=1. It plants a blow-up of Lean's memory, which can exhaust a hosted runner.
+# END NOT IN CI
 jobs:
   lean-checks:
     # The step 4 checks' Lean tests: the negation probe, the statement fingerprint, and the kernel replay both of them
@@ -65,9 +86,32 @@ jobs:
     # There is no leanlock on the Linux runner, and none is needed: lean_replay.default_wrapper() uses
     # ~/hodge-engine/leanlock.sh only when that file exists, and runs the pinned lean with no prefix otherwise.
     runs-on: ubuntu-latest
-    # The step 4 files took 21.5 minutes on the owner's machine (151 tests), and the statement-tie file about 8 more;
-    # a hosted runner is slower.
-    timeout-minutes: 180
+    # CI fix sheet v0.2 F-3: five shards, one per test file group, each in its own job with its own env (built by the
+    # same pinned steps below, the elan cache shared) and its own 60 minutes. The single job of 180 minutes ran the
+    # files one after another, and the probe file alone took 77 minutes in run 46967517648, so that file is split
+    # in two by a -k partition (tests/test_lean_checks_workflow.py checks that the halves cover every probe test
+    # exactly once). The second half holds the reducing-check (c2r) controls and the C1/C2/N3/evil-module controls.
+    timeout-minutes: 60
+    strategy:
+      # one red shard must not cancel the others (it would hide their results)
+      fail-fast: false
+      matrix:
+        include:
+          - shard: probe-1
+            files: tests/test_negation_probe.py
+            k: "not (test_lean_c2r or test_lean_c2_ or test_lean_n3 or test_lean_c1 or test_lean_evil)"
+          - shard: probe-2
+            files: tests/test_negation_probe.py
+            k: "test_lean_c2r or test_lean_c2_ or test_lean_n3 or test_lean_c1 or test_lean_evil"
+          - shard: fingerprint
+            files: tests/test_fingerprint.py
+          - shard: replay
+            files: tests/test_lean_replay.py tests/test_closure_audit_replay.py
+          # tests/test_missions_checks.py was in the path filter but never run by this workflow before F-3: a failure
+          # there is NEW information (for bb), never fixed unread.
+          - shard: tie
+            files: tests/test_statement_tie_lean.py tests/test_missions_checks.py
+    name: lean-checks (${{ matrix.shard }})
     env:
       LEAN_TOOLCHAIN: "leanprover/lean4:v4.35.0"
       MATHLIB_TAG: "v4.35.0"
@@ -162,65 +206,23 @@ jobs:
             exit 1
           fi
 
-      # One step per file, for per-file timings (Task 6 fix round 1). Each test process builds its own copy of the
-      # manifest in a temp dir (tests/lean_env.py, session_trusted_manifest), so the tests do not depend on the one
-      # built above; that step is the CLI's own check. With the env set, nothing in these files has a reason to skip,
-      # so any skip fails its step: a skipped must-fail control is a control that did not run.
-      - name: Lean controls, negation probe (tests/test_negation_probe.py)
+      # Each test process builds its own copy of the manifest in a temp dir (tests/lean_env.py,
+      # session_trusted_manifest), so the tests do not depend on the one built above; that step is the CLI's own check.
+      # With the env set, nothing in these files has a reason to skip, so any skip fails the shard: a skipped must-fail
+      # control is a control that did not run. The tests a -k partition leaves to the other probe shard are
+      # DESELECTED, not skipped: pytest counts them as "N deselected", which the skip check does not match (bb t-1).
+      - name: Lean controls, ${{ matrix.shard }} (${{ matrix.files }})
         shell: bash
         env:
           PYTHONFAULTHANDLER: "1"
+          SHARD_FILES: ${{ matrix.files }}
+          SHARD_K: ${{ matrix.k }}
         run: |
-          python -X faulthandler -m pytest tests/test_negation_probe.py -q -rs --lean-block 2>&1 | tee "$RUNNER_TEMP/test_negation_probe.out"
-          if grep -Eq '[0-9]+ skipped' "$RUNNER_TEMP/test_negation_probe.out"; then
-            echo "Lean tests in tests/test_negation_probe.py were skipped with TELPERION_LEAN_ENV set; every control must run here."
-            exit 1
-          fi
-      - name: Lean controls, statement fingerprint (tests/test_fingerprint.py)
-        # run even when an earlier file's step failed (one red file must not hide the others), but only on a good env
-        if: ${{ !cancelled() && steps.manifest.outcome == 'success' }}
-        shell: bash
-        env:
-          PYTHONFAULTHANDLER: "1"
-        run: |
-          python -X faulthandler -m pytest tests/test_fingerprint.py -q -rs --lean-block 2>&1 | tee "$RUNNER_TEMP/test_fingerprint.out"
-          if grep -Eq '[0-9]+ skipped' "$RUNNER_TEMP/test_fingerprint.out"; then
-            echo "Lean tests in tests/test_fingerprint.py were skipped with TELPERION_LEAN_ENV set; every control must run here."
-            exit 1
-          fi
-      - name: Lean controls, kernel replay (tests/test_lean_replay.py)
-        # run even when an earlier file's step failed (one red file must not hide the others), but only on a good env
-        if: ${{ !cancelled() && steps.manifest.outcome == 'success' }}
-        shell: bash
-        env:
-          PYTHONFAULTHANDLER: "1"
-        run: |
-          python -X faulthandler -m pytest tests/test_lean_replay.py -q -rs --lean-block 2>&1 | tee "$RUNNER_TEMP/test_lean_replay.out"
-          if grep -Eq '[0-9]+ skipped' "$RUNNER_TEMP/test_lean_replay.out"; then
-            echo "Lean tests in tests/test_lean_replay.py were skipped with TELPERION_LEAN_ENV set; every control must run here."
-            exit 1
-          fi
-      - name: Lean controls, replayed closure audit (tests/test_closure_audit_replay.py)
-        # run even when an earlier file's step failed (one red file must not hide the others), but only on a good env
-        if: ${{ !cancelled() && steps.manifest.outcome == 'success' }}
-        shell: bash
-        env:
-          PYTHONFAULTHANDLER: "1"
-        run: |
-          python -X faulthandler -m pytest tests/test_closure_audit_replay.py -q -rs --lean-block 2>&1 | tee "$RUNNER_TEMP/test_closure_audit_replay.out"
-          if grep -Eq '[0-9]+ skipped' "$RUNNER_TEMP/test_closure_audit_replay.out"; then
-            echo "Lean tests in tests/test_closure_audit_replay.py were skipped with TELPERION_LEAN_ENV set; every control must run here."
-            exit 1
-          fi
-      - name: Lean controls, statement tie (step 5) (tests/test_statement_tie_lean.py)
-        # run even when an earlier file's step failed (one red file must not hide the others), but only on a good env
-        if: ${{ !cancelled() && steps.manifest.outcome == 'success' }}
-        shell: bash
-        env:
-          PYTHONFAULTHANDLER: "1"
-        run: |
-          python -X faulthandler -m pytest tests/test_statement_tie_lean.py -q -rs --lean-block 2>&1 | tee "$RUNNER_TEMP/test_statement_tie_lean.out"
-          if grep -Eq '[0-9]+ skipped' "$RUNNER_TEMP/test_statement_tie_lean.out"; then
-            echo "Lean tests in tests/test_statement_tie_lean.py were skipped with TELPERION_LEAN_ENV set; every control must run here."
+          out="$RUNNER_TEMP/lean-checks-${{ matrix.shard }}.out"
+          sel=()
+          if [ -n "$SHARD_K" ]; then sel=(-k "$SHARD_K"); fi
+          python -X faulthandler -m pytest $SHARD_FILES "${sel[@]}" -q -rs --lean-block 2>&1 | tee "$out"
+          if grep -Eq '[0-9]+ skipped' "$out"; then
+            echo "Lean tests in $SHARD_FILES were skipped with TELPERION_LEAN_ENV set; every control must run here."
             exit 1
           fi

@@ -23,7 +23,8 @@ for non-library heads only: `¬`, `≠`, `⊆` and every other library head stil
 the first witness check; the second witness check, ``reduced``, reduces them, which can only take WITNESSED away).
 
 One replay run executes three probes in the callback (the witness probe in two checks), each check with its own budget
-of 200000 heartbeats:
+of 200000 heartbeats (``HEARTBEATS``; `render_callback` and `run_probe` take a keyword ``heartbeats`` that can only
+LOWER it, 1..HEARTBEATS, for the timeout control: a smaller budget can only move a result toward PROBE_ONLY):
 
 * ``false``    -- opens the (head-unfolded) type with ``forallBoundedTelescope`` over its PREMISES (below), runs a
   fixed tactic battery on a fresh goal ``False`` in that local context, kernel-checks the closed proof as an auxiliary
@@ -94,10 +95,19 @@ counterexample value). Everything else is PROBE_ONLY: the battery failing to der
 find a counterexample say nothing about truth. ERROR means a probe failed for a reason other than its purpose (an
 unbuilt module, an unknown constant, a witness that does not elaborate, a refused replay), so no verdict could be read.
 A maxHeartbeats timeout in any probe is not an ERROR: that probe is inconclusive, and the verdict falls through to
-PROBE_ONLY with a note. Exceeding Lean's ``--memory`` bound (lean_replay, default 8192 MB) inside a probe is caught by
-that probe's budget like any other exception that escapes it: ``FALSE FAILED`` or ``NEGATION UNAVAILABLE`` (PROBE_ONLY
-with a note), ``WITNESS FAILED`` (ERROR) or ``REDUCED FAILED`` (PROBE_ONLY), never VACUOUS, REFUTED or WITNESSED;
-exceeding it in the replay itself is ERROR. An axiom declared anywhere in the module's untrusted closure is refused by
+PROBE_ONLY with a note. Exceeding Lean's ``--memory`` bound (lean_replay, default 8192 MB) inside a probe was not
+caught by the probe's own budget where it has been seen: on the hosted CI runner (lean-checks run 46967517648,
+2026-12-02), during the timeout control (test_lean_c2r_reduction_timeout_is_probe_only), Lean raised
+``lean::memory_exception`` ("excessive memory consumption detected at 'interpreter'"), which the budget's
+``tryCatchRuntimeEx`` did not catch; it terminated the whole Lean process (lean exited -6), and the probe's result was
+ERROR ("probe did not run"). On macOS it was measured (the CI fix's local Lean block): no abort on macOS at 8192 MB
+at the product budget, the same control ending PROBE_ONLY at a peak of 7612 MiB, a small margin under the bound.
+What follows: a process ended that way (a signal: rc < 0 without a wrapper, or rc >= 128, i.e. 128 + N, through the
+default wrapper leanlock.sh, which ends `"$@"; exit $?`) is ERROR, fail closed,
+never PROBE_ONLY, VACUOUS, REFUTED or WITNESSED; in a composite replay (K-1, kernel/pipeline) the WHOLE replay ends, so
+EVERY section is ERROR; and under ``prove --kernel`` (K-2's row 3b) a build ended by a signal is INFRA (9), even when
+the cause is the emitted text. Exceeding it in the replay itself is ERROR too. An axiom declared anywhere in the
+module's untrusted closure is refused by
 the replay (Ruling 10: no untrusted axiom ever enters an environment that tactics run in), which is ERROR naming the
 axiom.
 
@@ -208,7 +218,7 @@ def _lean_string(s: str) -> str:
 
 # The callback's trusted helpers: the premise count (module docstring), plausible's result as a plain value, and a
 # per-probe heartbeat budget that reports a maxHeartbeats exception as TIMEOUT and any other exception as `err`.
-_HELPERS = """\
+_HELPERS_TEMPLATE = """\
 namespace TelperionProbe
 open Lean Meta Elab Term
 
@@ -402,18 +412,28 @@ def budget (kind err : String) (x : TermElabM Unit) : TermElabM Unit :=
         else TelperionReplay.line s!"{kind} {err} {msg}"
 
 end TelperionProbe
-""".replace("__HEARTBEATS__", str(HEARTBEATS)).replace(
-    "__ROOTS__", "[" + ", ".join(lean_name_literal(r) for r in DEFAULT_LIBRARY_ROOTS) + "]")
+""".replace("__ROOTS__", "[" + ", ".join(lean_name_literal(r) for r in DEFAULT_LIBRARY_ROOTS) + "]")
 
 
-def render_callback(theorem: str, witness: str | None) -> str:
+def _budget(heartbeats) -> int:
+    """`heartbeats` when it is an int in 1..HEARTBEATS (CI fix sheet F-1: it can only LOWER the per-check budget),
+    else ValueError."""
+    if type(heartbeats) is not int or not 1 <= heartbeats <= HEARTBEATS:
+        raise ValueError(f"heartbeats must be an int in 1..{HEARTBEATS} (it can only lower the budget); "
+                         f"got {heartbeats!r}")
+    return heartbeats
+
+
+def render_callback(theorem: str, witness: str | None, *, heartbeats: int = HEARTBEATS) -> str:
     """The Lean source of the replay callback (``TelperionReplay.callback``) that runs the three probes on
-    `theorem`'s constant. Trusted code: it is elaborated against the trusted imports before the replay."""
+    `theorem`'s constant, each check with a budget of `heartbeats` (only ever lowered; see `_budget`). Trusted code:
+    it is elaborated against the trusted imports before the replay."""
+    helpers = _HELPERS_TEMPLATE.replace("__HEARTBEATS__", str(_budget(heartbeats)))
     target = _lean_name_expr(theorem)
     line = "TelperionReplay.line"
     sync = "withOptions (fun o => Elab.async.set o false) do"      # kernel-check BEFORE printing PROVED
     src = (
-        f"{_HELPERS}\n"
+        f"{helpers}\n"
         f"def TelperionProbe.target : Lean.Name := {target}\n\n"
         "open Lean Meta Elab Term in\n"
         "def TelperionReplay.callback : TermElabM Unit := do\n"
@@ -540,7 +560,7 @@ def _axiom_problem(key: str, rest: str) -> str | None:
     return f"probe '{key}' used non-standard axioms {bad}; not counted" if bad else None
 
 
-def _reduced_problem(reduced: list[tuple[str, str]]) -> str | None:
+def _reduced_problem(reduced: list[tuple[str, str]], *, heartbeats: int = HEARTBEATS) -> str | None:
     """Why a witness that closed the non-reducing ∃-closure does not count after the reducing check (its `REDUCED`
     result line, at most one), or None when the same witness closed the reducing ∃-closure too, kernel-checked with
     clean axioms. Every other outcome, a missing line included, keeps it from WITNESSED (fail closed)."""
@@ -551,14 +571,14 @@ def _reduced_problem(reduced: list[tuple[str, str]]) -> str | None:
         bad = _axiom_problem("reduced", rest)
         return f"{SURVIVE}: {bad}" if bad else None
     if status == "TIMEOUT":
-        return f"{SURVIVE}: the reducing check timed out at maxHeartbeats {HEARTBEATS} (inconclusive); not counted"
+        return f"{SURVIVE}: the reducing check timed out at maxHeartbeats {heartbeats} (inconclusive); not counted"
     if status == "INCOMPLETE":
         return f"{SURVIVE}: it left metavariables or sorry against the reducing telescope ({rest}); not counted"
     return (f"{SURVIVE}: it does not close the ∃-closure over the reducing telescope, so reduction exposes an "
             f"antecedent it does not cover: {rest[:300]}; not counted")
 
 
-def _allow_problem(allow: list[tuple[str, str]]) -> str | None:
+def _allow_problem(allow: list[tuple[str, str]], *, heartbeats: int = HEARTBEATS) -> str | None:
     """Why the statement keeps a checked witness from WITNESSED on allowlist grounds (its `ALLOW` line, at most one),
     or None for `ALLOW OK`. A missing line, a failure or a timeout of the walk is no WITNESSED either (fail closed)."""
     if not allow:
@@ -570,7 +590,7 @@ def _allow_problem(allow: list[tuple[str, str]]) -> str | None:
         return (f"{ALLOWLIST}: {rest[:300]}; the witness is not counted (anything outside the allowlist needs a "
                 "sign-off)")
     if status == "TIMEOUT":
-        return f"allowlist check failed: it timed out at maxHeartbeats {HEARTBEATS} (inconclusive); not counted"
+        return f"allowlist check failed: it timed out at maxHeartbeats {heartbeats} (inconclusive); not counted"
     return f"allowlist check failed: {rest[:300]}; not counted"
 
 
@@ -588,6 +608,11 @@ def classify(lines: list[str], witness: bool = False) -> ProbeResult:
     PROBE_ONLY. A probe with a TIMEOUT line is inconclusive and its other lines are not read; otherwise it must have
     exactly one result line with a known status. The `REDUCED` line (at most one, known status) is read only to
     decide whether a WITNESSED stands; see `_reduced_problem`."""
+    return _classify(lines, witness, heartbeats=HEARTBEATS)
+
+
+def _classify(lines: list[str], witness: bool, *, heartbeats: int) -> ProbeResult:
+    """`classify`, naming `heartbeats` as the budget in its timeout notes (run_probe's, F-1)."""
     if "MISSING" in lines:
         return ProbeResult("ERROR", "the constant is not in the replayed module (unknown or private name)")
     if "UNFOLD_EXHAUSTED" in lines:
@@ -628,7 +653,7 @@ def classify(lines: list[str], witness: bool = False) -> ProbeResult:
         return ProbeResult("ERROR", f"allowlist check printed an unknown status {allow[0][0]!r}")
     if got.get("WITNESS") and got["WITNESS"][0] == "FAILED":
         return ProbeResult("ERROR", f"the witness does not check: {got['WITNESS'][1][:500]}")
-    notes = [f"probe '{key}' timed out at maxHeartbeats {HEARTBEATS} (inconclusive)" for key in timed_out]
+    notes = [f"probe '{key}' timed out at maxHeartbeats {heartbeats} (inconclusive)" for key in timed_out]
     prem = [m.group(1) for m in (re.fullmatch(r"PREMISES (\d+)", ln) for ln in lines) if m]
     premises = f"the {prem[-1]} premise(s)" if prem else "the premises"
     line = got["FALSE"]
@@ -644,7 +669,8 @@ def classify(lines: list[str], witness: bool = False) -> ProbeResult:
         return ProbeResult("REFUTED", f"plausible found a counterexample (seed {PLAUSIBLE_SEED}): {neg[1]}")
     wline = got.get("WITNESS")
     if wline and wline[0] == "PROVED":
-        bad = _axiom_problem("witness", wline[1]) or _reduced_problem(reduced) or _allow_problem(allow)
+        bad = (_axiom_problem("witness", wline[1]) or _reduced_problem(reduced, heartbeats=heartbeats)
+               or _allow_problem(allow, heartbeats=heartbeats))
         if not bad:
             return ProbeResult("WITNESSED", f"the witness proves {premises} satisfiable, over the reducing telescope "
                                "too (kernel-checked, clean axioms); no counterexample found")
@@ -666,6 +692,11 @@ def classify(lines: list[str], witness: bool = False) -> ProbeResult:
 
 def classify_replay(r: ReplayResult, spec: ProbeSpec) -> ProbeResult:
     """The verdict of a replay run of the probe callback."""
+    return _classify_replay(r, spec, heartbeats=HEARTBEATS)
+
+
+def _classify_replay(r: ReplayResult, spec: ProbeSpec, *, heartbeats: int) -> ProbeResult:
+    """`classify_replay` for a callback rendered with `heartbeats` (run_probe's, F-1)."""
     if r.status == "FAILED":
         ax = re.search(r"declares the axiom (\S+); refusing", r.detail)
         if ax:
@@ -675,7 +706,7 @@ def classify_replay(r: ReplayResult, spec: ProbeSpec) -> ProbeResult:
         return ProbeResult("ERROR", f"the replay refused the module: {r.detail[:500]}")
     if r.status != "OK":
         return ProbeResult("ERROR", f"probe did not run: {r.detail[:1500]}")
-    res = classify(r.lines, spec.witness is not None)
+    res = _classify(r.lines, spec.witness is not None, heartbeats=heartbeats)
     res.olean_sha256, res.olean_closure, res.axioms = r.olean_sha256, r.olean_closure, r.axioms
     return res
 
@@ -683,19 +714,21 @@ def classify_replay(r: ReplayResult, spec: ProbeSpec) -> ProbeResult:
 def run_probe(spec: ProbeSpec, project: Path | None = None, wrapper: list[str] | None = None, timeout: int = 1800, *,
               untrusted_paths=(), trusted_env=None, manifest=None, elan_home=None,
               memory_mb: int | None = lean_replay.DEFAULT_MEMORY_MB, allow_excepted: bool = False,
-              excepted_for: lean_replay.ExceptedFor | None = None) -> ProbeResult:
+              excepted_for: lean_replay.ExceptedFor | None = None, heartbeats: int = HEARTBEATS) -> ProbeResult:
     """Replay `spec.module` (built in `project`'s ``.lake/build/lib/lean`` or in one of `untrusted_paths`) into the
     pinned `trusted_env` (default ``$TELPERION_LEAN_ENV``, checked against its trusted `manifest`) and run the probes
-    as a callback; see the module docstring."""
+    as a callback; see the module docstring. `heartbeats` lowers each check's budget (the timeout control only; a
+    value outside 1..HEARTBEATS raises ValueError, it is never a verdict); the replay's own budget is not changed."""
+    _budget(heartbeats)
     try:
-        callback = render_callback(spec.theorem, spec.witness)
+        callback = render_callback(spec.theorem, spec.witness, heartbeats=heartbeats)
     except ValueError as exc:
         return ProbeResult("ERROR", str(exc))
     r = lean_replay.run_replay(spec.module, callback, project=project, untrusted_paths=untrusted_paths,
                                trusted_imports=spec.imports, trusted_env=trusted_env, manifest=manifest,
                                elan_home=elan_home, wrapper=wrapper, timeout=timeout, allow_sorry=True,
                                memory_mb=memory_mb, allow_excepted=allow_excepted, excepted_for=excepted_for)
-    res = classify_replay(r, spec)
+    res = _classify_replay(r, spec, heartbeats=heartbeats)
     res.excepted = r.excepted
     return res
 

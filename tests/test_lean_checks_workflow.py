@@ -1,0 +1,244 @@
+"""CI lean-checks fix sheet v0.2 F-3: the shape of .github/workflows/lean-checks.yml, checked without Lean.
+
+F-3: five jobs (a matrix), one per test file group, each with `timeout-minutes: 60` and its own env built by the same
+pinned steps. The probe file alone took 77 minutes in run 46967517648, so it is split across two jobs by a pytest -k
+partition; a test here asserts that the two halves cover every probe test exactly once. Every job keeps the "any skip
+counts as failure" rule, and tests the partition leaves to the other half are DESELECTED, not skipped (bb t-1).
+"""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW = ROOT / ".github" / "workflows" / "lean-checks.yml"
+PROBE = "tests/test_negation_probe.py"
+SHARDS = [
+    ("probe-1", [PROBE]),
+    ("probe-2", [PROBE]),
+    ("fingerprint", ["tests/test_fingerprint.py"]),
+    ("replay", ["tests/test_lean_replay.py", "tests/test_closure_audit_replay.py"]),
+    # test_missions_checks.py was in the path filter but never run by this workflow: a failure there is NEW
+    # information for bb, never fixed unread (sheet F-3)
+    ("tie", ["tests/test_statement_tie_lean.py", "tests/test_missions_checks.py"]),
+]
+ENV_STEPS = [
+    "Check free disk space (at least 10 GB)",
+    "Place the probe env and its trusted manifest outside the checkout",
+    "Write the probe env (the same lakefile as ~/telperion-tools/lean-env)",
+    "Cache elan toolchain",
+    "Install elan",
+    "Fetch Mathlib olean cache",
+    "Check the env is the pinned one, and built",
+    "Build the trusted manifest (and check that it verifies and is not overwritten without --force)",
+]
+
+
+def _workflow() -> dict:
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+
+def _job() -> dict:
+    jobs = _workflow()["jobs"]
+    assert list(jobs) == ["lean-checks"]
+    return jobs["lean-checks"]
+
+
+def _matrix() -> list[dict]:
+    return _job()["strategy"]["matrix"]["include"]
+
+
+def _test_step() -> dict:
+    steps = [s for s in _job()["steps"] if "-m pytest" in s.get("run", "")]
+    assert len(steps) == 1
+    return steps[0]
+
+
+def _collect(files: list[str], k: str | None) -> list[str]:
+    """The test ids pytest selects from `files` with `-k k` (collection only: nothing runs)."""
+    env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+    p = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", *files,
+                        *(["-k", k] if k else [])], cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)
+    assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
+    return [ln for ln in p.stdout.splitlines() if "::" in ln]
+
+
+def test_f3_five_shards_of_sixty_minutes():
+    job = _job()
+    assert job["timeout-minutes"] == 60 and job["runs-on"] == "ubuntu-latest"
+    assert job["strategy"]["fail-fast"] is False           # one red shard must not cancel the others
+    assert [(e["shard"], e["files"].split()) for e in _matrix()] == SHARDS
+    # each shard builds its own env with the same pinned steps, then runs ONE test step
+    names = [s.get("name") for s in job["steps"]]
+    assert [n for n in names if n in ENV_STEPS] == ENV_STEPS
+    assert names.index(ENV_STEPS[-1]) < names.index(_test_step()["name"])
+    assert {k: job["env"][k] for k in ("LEAN_TOOLCHAIN", "MATHLIB_TAG", "MATHLIB_REV")} == {
+        "LEAN_TOOLCHAIN": "leanprover/lean4:v4.35.0", "MATHLIB_TAG": "v4.35.0",
+        "MATHLIB_REV": "56a005855ea17e0b0958f73ec801ae140b0a1679"}
+
+
+def test_f3_probe_halves_cover_every_probe_test_exactly_once():
+    halves = [e.get("k", "") for e in _matrix() if e["files"].split() == [PROBE]]
+    assert len(halves) == 2 and all(halves)
+    every = _collect([PROBE], None)
+    a, b = (_collect([PROBE], k) for k in halves)
+    assert every and len(every) == len(set(every))
+    assert a and b and not set(a) & set(b)
+    assert sorted(a + b) == sorted(every)
+    assert any("::test_lean_" in t for t in a) and any("::test_lean_" in t for t in b)
+    # only the probe file is split
+    assert all(not e.get("k") for e in _matrix() if e["files"].split() != [PROBE])
+
+
+def test_f3_any_skip_fails_a_shard_but_deselected_tests_are_not_skips():
+    run = _test_step()["run"]
+    assert "--lean-block" in run and "-rs" in run and '"$SHARD_FILES"' not in run   # the files are word-split
+    pat = re.findall(r"grep -Eq '([^']+)'", run)
+    assert pat == ["[0-9]+ skipped"]
+    skipped = re.compile(pat[0])
+    for summary in ("1 failed, 40 passed, 2 skipped, 46 deselected in 9.10s", "3 skipped in 1.00s",
+                    "44 passed, 1 skipped in 2.00s"):
+        assert skipped.search(summary), summary
+    for summary in ("45 passed, 46 deselected in 3000.12s", "91 passed in 4630.39s", "1 failed, 124 passed in 1.0s"):
+        assert not skipped.search(summary), summary
+
+
+# F-4: the triggers. Both path lists (push, pull_request) are the same list; cli.py is no longer in it (CLI edits are
+# covered by the Python suite; this REDUCES coverage until the weekly run, said in the push question); and every
+# module the sharded test files import from telperion.checks, kernel and trust (followed through the import graph,
+# the arch's O10) is covered, as are the shard files themselves and their helpers.
+HELPERS = ["tests/lean_env.py", "tests/fake_lean_cli.py", "scripts/guard_anchors.py",
+           ".github/workflows/lean-checks.yml"]
+PACKAGES = ("telperion.checks", "telperion.kernel", "telperion.trust")
+
+
+def _path_lists() -> tuple[list[str], list[str]]:
+    wf = _workflow()
+    on = wf.get("on", wf.get(True))                 # YAML 1.1 reads the key `on` as True
+    return on["push"]["paths"], on["pull_request"]["paths"]
+
+
+def _glob_re(pattern: str) -> re.Pattern:
+    """A GitHub paths filter pattern as a regex: `**` any characters, `*` any but `/`."""
+    out, i = "", 0
+    while i < len(pattern):
+        if pattern.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif pattern[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        else:
+            out, i = out + re.escape(pattern[i]), i + 1
+    return re.compile(out)
+
+
+def _covered(path: str, patterns: list[str]) -> bool:
+    return any(_glob_re(p).fullmatch(path) for p in patterns)
+
+
+def _module_file(mod: str) -> Path | None:
+    base = ROOT / "src" / Path(*mod.split("."))
+    for f in (base.with_suffix(".py"), base / "__init__.py"):
+        if f.is_file():
+            return f
+    return None
+
+
+def _imports(f: Path, mod: str | None) -> set[str]:
+    """The telperion modules (and tests/ helper modules, as `tests:<name>`) that file `f` imports anywhere in it;
+    `mod` is its module name (None for a test file)."""
+    import ast
+    out = set()
+    pkg = (mod.split(".") if f.name == "__init__.py" else mod.split(".")[:-1]) if mod else []
+    for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                base = ".".join(pkg[:len(pkg) - node.level + 1] + ([base] if base else []))
+            names = [base] + [f"{base}.{a.name}" for a in node.names]
+        else:
+            continue
+        for n in names:
+            if n.startswith("telperion") and _module_file(n):
+                out.add(n)
+            elif "." not in n and (ROOT / "tests" / f"{n}.py").is_file():
+                out.add(f"tests:{n}")
+    return out
+
+
+def _import_closure(files: list[str]) -> set[str]:
+    todo = [(ROOT / f, None) for f in files]
+    seen: set[str] = set()
+    while todo:
+        f, mod = todo.pop()
+        for m in _imports(f, mod):
+            parts = m.split(".")
+            for k in range(1, len(parts) + 1):                 # importing a.b.c runs a/__init__ and a/b/__init__
+                sub = ".".join(parts[:k])
+                if sub in seen or (k < len(parts) and not _module_file(sub)):
+                    continue
+                seen.add(sub)
+                if sub.startswith("tests:"):
+                    todo.append((ROOT / "tests" / f"{sub[6:]}.py", None))
+                elif _module_file(sub):
+                    todo.append((_module_file(sub), sub))
+    return seen
+
+
+def test_f4_the_two_path_lists_are_one_list():
+    push, pr = _path_lists()
+    assert push == pr and len(push) == len(set(push))
+
+
+def test_f4_cli_out_kernel_trust_and_vacuity_in():
+    push, _ = _path_lists()
+    assert "src/telperion/cli.py" not in push
+    for p in ("src/telperion/checks/**", "src/telperion/kernel/**", "src/telperion/trust/**",
+              "src/telperion/vacuity_*.py", "src/telperion/missions/**"):
+        assert p in push, p
+    assert _covered("src/telperion/vacuity_probes.py", push) and _covered("src/telperion/vacuity_battery.py", push)
+    assert not _covered("src/telperion/cli.py", push)
+
+
+def test_f4_the_path_list_covers_the_shards_and_their_imports():
+    push, _ = _path_lists()
+    files = sorted({f for _, fs in SHARDS for f in fs})
+    for f in files + HELPERS:
+        assert _covered(f, push), f
+    closure = _import_closure(files)
+    mods = sorted(m for m in closure if any(m == p or m.startswith(p + ".") for p in PACKAGES))
+    # at 6d749d9 the graph reaches checks and trust (through the tests' imports of cli, the checks and lean_env);
+    # nothing the shards import reaches kernel/, which is in the list on the sheet's word (K-1's composite)
+    assert {".".join(m.split(".")[:2]) for m in mods} == {"telperion.checks", "telperion.trust"}
+    assert "telperion.checks.negation_probe" in mods and "telperion.trust.policy" in mods
+    missing = [m for m in mods if not _covered(_module_file(m).relative_to(ROOT).as_posix(), push)]
+    assert missing == []
+
+
+# F-5: the weekly controls. The Monday cron stays and runs every shard (the matrix has no event condition), and the
+# K-1/K-2 lean-marked controls that cannot run in CI yet are listed in the workflow as "not in CI", with the reason.
+def test_f5_the_weekly_run_runs_every_shard():
+    wf = _workflow()
+    on = wf.get("on", wf.get(True))
+    assert on["schedule"] == [{"cron": "23 6 * * 1"}] and "workflow_dispatch" in on
+    job = _job()
+    assert "if" not in job and len(_matrix()) == len(SHARDS)
+    assert all("github.event" not in str(s.get("if", "")) for s in job["steps"])
+
+
+def test_f5_the_controls_not_in_ci_are_listed_with_the_reason():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    block = text[text.index("# NOT IN CI"):]
+    block = " ".join(ln.strip().lstrip("#").strip() for ln in block.splitlines()
+                     if ln.strip().startswith("#")).split("END NOT IN CI")[0]
+    for said in ("tests/test_vacuity_probes.py", "test_zoo_v2", "test_zoo_v2_t_def", "TELPERION_S3_ZOO_LIB",
+                 "built in CI from the pinned env", "K-2", "tests/test_negation_probe_memory.py",
+                 "exhaust a hosted runner"):
+        assert said in block, said
+    # and none of them is in a shard
+    shard_files = {f for _, fs in SHARDS for f in fs}
+    assert not shard_files & {"tests/test_vacuity_probes.py", "tests/test_negation_probe_memory.py"}
