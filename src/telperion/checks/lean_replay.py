@@ -21,7 +21,9 @@ run lasts; only a sandbox closes that. The submission's own dirs (``<project>/.l
 best-effort allocation bound until there is a sandbox. Exceeding it was not caught inside a callback's own budget
 where it has been seen: on the hosted CI runner (lean-checks run 46967517648) Lean's ``memory_exception`` escaped the
 negation probe's ``tryCatchRuntimeEx`` budget and terminated the process (lean exited -6); whether the same happens on
-macOS is to be measured (CI fix sheet v0.2 F-2). A process ended that way is a nonzero exit, so the run is ERROR, fail
+macOS is to be measured (CI fix sheet v0.2 F-2). A process ended that way reaches Python as rc < 0 when Lean runs
+with no wrapper (the hosted runner), or as rc >= 128 (128 + N) through the default wrapper leanlock.sh, which ends
+`"$@"; exit $?` (134 for SIGABRT, 137 for SIGKILL). Either is a nonzero exit, so the run is ERROR, fail
 closed, never a verdict, and every callback's lines are lost with it: in a composite replay (K-1) EVERY section is
 ERROR, and under ``prove --kernel`` (K-2's row 3b) a build ended by a signal is INFRA (9), even when the cause is the
 emitted text. Exceeding it in the list run or the replay itself gives a broken or refused replay, which every

@@ -101,7 +101,8 @@ caught by the probe's own budget where it has been seen: on the hosted CI runner
 ``lean::memory_exception`` ("excessive memory consumption detected at 'interpreter'"), which the budget's
 ``tryCatchRuntimeEx`` did not catch; it terminated the whole Lean process (lean exited -6), and the probe's result was
 ERROR ("probe did not run"). Whether the same happens on macOS is to be measured (CI fix sheet v0.2 F-2), not assumed.
-What follows: a process ended that way (a signal: rc < 0, or 128 + N through a shell wrapper) is ERROR, fail closed,
+What follows: a process ended that way (a signal: rc < 0 without a wrapper, or rc >= 128, i.e. 128 + N, through the
+default wrapper leanlock.sh, which ends `"$@"; exit $?`) is ERROR, fail closed,
 never PROBE_ONLY, VACUOUS, REFUTED or WITNESSED; in a composite replay (K-1, kernel/pipeline) the WHOLE replay ends, so
 EVERY section is ERROR; and under ``prove --kernel`` (K-2's row 3b) a build ended by a signal is INFRA (9), even when
 the cause is the emitted text. Exceeding it in the replay itself is ERROR too. An axiom declared anywhere in the

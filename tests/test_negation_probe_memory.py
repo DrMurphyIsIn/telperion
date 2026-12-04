@@ -4,11 +4,11 @@ TELPERION_LEAN_ENV), so a plain `--lean-block` run of the whole suite does not s
 
 The blow-up is planted AFTER the import: the timeout control's statement `TpRed.slowv` (tests/test_negation_probe.py),
 whose reducing check whnf's `slow 40 0` (about 2^40 closed terms), at the full per-check budget. On the hosted runner
-that check hit Lean's --memory bound first (run 46967517648: `lean::memory_exception`, lean exited -6). The control
+that control hit Lean's --memory bound first (run 46967517648: `lean::memory_exception`, lean exited -6). The control
 asserts what the sheet registers: verdict ERROR with "lean exited" in the detail, from a process ended by a signal
-(rc < 0, or 128 + N through a wrapper such as leanlock.sh, which ends `"$@"; exit $?`), never PROBE_ONLY, VACUOUS,
-REFUTED or WITNESSED, within a wall-clock timeout. Whether the abort happens on macOS at the default bound is what the
-block measures; MEMORY_CONTROL_MB is its placeholder.
+(bb X-1: rc < 0 without a wrapper, or rc >= 128 through leanlock.sh, which ends `"$@"; exit $?`), never PROBE_ONLY,
+VACUOUS, REFUTED or WITNESSED, within a wall-clock timeout. Whether the abort happens on macOS at the default bound
+is what the block measures; MEMORY_CONTROL_MB is its placeholder.
 """
 import os
 import re
@@ -32,14 +32,16 @@ MEMORY_CONTROL_MB: int | None = lean_replay.DEFAULT_MEMORY_MB
 # ("did not finish"), which the control does NOT accept.
 MEMORY_CONTROL_TIMEOUT = 1800
 
-# A process ended by signal N: `lean exited -N`, or `lean exited 128+N` through a shell wrapper.
-_SIGNAL_EXIT = re.compile(r"lean exited (-[1-9][0-9]?|1(29|[3-8][0-9]|9[0-2]))\b")
+# A process ended by a signal (bb X-1): `lean exited <rc>` with rc < 0 (no wrapper) or rc >= 128 (128 + N through
+# leanlock.sh, the default wrapper here).
+_SIGNAL_EXIT = re.compile(r"lean exited (-[1-9][0-9]*|12[89]|1[3-9][0-9]|[2-9][0-9]{2}|[1-9][0-9]{3,})\b")
 
 
 def test_signal_exit_pattern():
-    for rc in (-6, -9, 134, 137):
+    # bb X-1: rc < 0 (no wrapper, as on the hosted runner) OR rc >= 128 (through leanlock.sh: 134 SIGABRT, 137 SIGKILL)
+    for rc in (-6, -9, -1, -64, 128, 134, 137, 193, 255, 1000):
         assert _SIGNAL_EXIT.search(f"probe did not run: lean exited {rc}: 'x'"), rc
-    for rc in (0, 1, 2, 127, 128, 193, 255, -0):
+    for rc in (0, 1, 2, 6, 9, 99, 127, -0):
         assert not _SIGNAL_EXIT.search(f"probe did not run: lean exited {rc}: 'x'"), rc
 
 

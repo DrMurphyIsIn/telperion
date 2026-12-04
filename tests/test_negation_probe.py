@@ -644,7 +644,9 @@ def test_f2_docstrings_say_a_memory_abort_ends_the_process():
     assert "is that callback's business" not in docs["telperion.checks.lean_replay"]
     for name, doc in docs.items():
         for said in ("46967517648", "lean exited -6", "memory_exception", "not caught", "to be measured",
-                     "ERROR, fail closed", "EVERY section is ERROR", "INFRA (9)"):
+                     "ERROR, fail closed", "EVERY section is ERROR", "INFRA (9)",
+                     # bb X-1: through leanlock.sh (`"$@"; exit $?`) a signal arrives as 128 + N, not as rc < 0
+                     "rc < 0", "rc >= 128", "leanlock.sh"):
             assert said in doc, (name, said)
     old = ("caught by that probe's budget", "that callback's business")
     files = [*(root / "src").rglob("*.py"), *(root / "docs").rglob("*.md"), root / "README.md"]
