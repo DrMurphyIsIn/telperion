@@ -509,10 +509,16 @@ def _v3prem_v3(x: LabelV3Input) -> str:
     return "N/A(no premises)" if x.full.examined_full == "N/A(no hypotheses)" else x.full.V3FULL
 
 
+def _ordinary(shape: str) -> bool:
+    """bb i-1: the shapes that reach outcome 6, `ordinary` with or without a suffix (decide_shape's data-dependent
+    one); a DISCREPANCY shape is not ordinary."""
+    return _form_of(shape) is None and not shape.startswith("DISCREPANCY")
+
+
 def _vacuous_kind(x: LabelV3Input) -> str | None:
     """Outcome 4, by kind: the column that fired, or None (h-1, h-2, Q-2)."""
     r, form = x.row, _form_of(x.row.shape)
-    if r.shape == ORDINARY:
+    if _ordinary(r.shape):
         if x.full.V3FULL == "VACUOUS":
             return f"{_VACUOUS_HYPOTHESES}: V3FULL=VACUOUS"
         if r.V3 == "VACUOUS":                                   # h-1: False from SOME of the hypotheses
@@ -585,7 +591,8 @@ def label_v3(x: LabelV3Input) -> str:
     flags = [f"V6={x.full.V6FULL}"] if x.full.V6FULL != "-" else []
     flags += [f"V7={r.V7}"] if r.V7 != "-" else []
     extra = (f" | V2={r.V2}" if r.V2.startswith("NOT_APPLICABLE") else "") + \
-        (f" | flags: {', '.join(flags)}" if flags else "")
+        (f" | flags: {', '.join(flags)}" if flags else "") + \
+        (f" | shape={r.shape}" if r.shape != ORDINARY else "")      # as v2 (bb i-1)
     f_text = f" | F: {r.F}" if f == "unsearched" else ""
     suffix = f" | V3={r.V3} examined {x.examined}" + _v6_split(x)
     if open_cols:

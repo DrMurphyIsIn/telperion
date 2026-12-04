@@ -287,6 +287,39 @@ def test_r2s_statement_has_exactly_the_domain_hypotheses(expr, syms):
     assert prop.count("→") == len(names)
 
 
+# ---------------------------------------------------------------- K3-3b (bb i-1): an ordinary shape with a suffix
+# decide_shape("Eq", "FiniteDecideEmitter", "fd_1") (a DATA_DEPENDENT registry row, no per-instance metadata)
+DD = "ordinary[elab; registry: data-dependent]"
+
+
+def test_the_suffixed_ordinary_shape_is_what_decide_shape_gives():
+    assert vb.decide_shape("Eq", "FiniteDecideEmitter", "fd_1") == DD
+
+
+def _dd_row(**kw):
+    return _row(shape=DD, emitter="FiniteDecideEmitter", V2="PASS[gateB]", **kw)
+
+
+@pytest.mark.parametrize("v3,v3full,fired", [("PROBE_ONLY", "VACUOUS", "V3FULL"), ("VACUOUS", "PROBE_ONLY", "V3")])
+def test_vacuous_hypotheses_on_a_suffixed_ordinary_shape(v3, v3full, fired):
+    """i-1: the ordinary shape with the data-dependent suffix reaches VACUOUS like the plain one (h-1 included)."""
+    got = vb.label_v3(_in(row=_dd_row(V3=v3), full=_full(v3full), head="Eq"))
+    assert got == f"VACUOUS | hypotheses contradictory (kernel-checked): {fired}=VACUOUS | UNCONDITIONAL"
+
+
+def test_outcome_6_prints_a_suffixed_shape_as_v2_does():
+    got = vb.label_v3(_in(row=_dd_row(), head="Eq"))
+    assert got == f"verified, non-vacuous | UNCONDITIONAL | shape={DD} | V3=PROBE_ONLY examined 1/1"
+    assert vb.label(_dd_row()) == f"verified, non-vacuous | UNCONDITIONAL | shape={DD}"
+
+
+def test_a_discrepancy_shape_stays_open_with_its_shape():
+    """i-1: a DISCREPANCY shape is not ordinary: it never reads VACUOUS hypotheses and stays open, shape printed."""
+    sh = "DISCREPANCY(elab=refutation(False-form), registry=NEVER)"
+    got = vb.label_v3(_in(row=_row(shape=sh), full=_full("VACUOUS"), head="False"))
+    assert got.startswith(f"kernel-checked; open: shape={sh}") and "VACUOUS |" not in got
+
+
 # ---------------------------------------------------------------- h-3: the registered label v3 strings
 def _s3b_input(name):
     lean, head, prem, F, V3, V4, V1e, V6, verdict, V5e, V8e = reg.R[name]
@@ -378,6 +411,17 @@ def test_the_pin_covers_named_and_arrow_rows():
 def test_v3_is_v2_plus_the_suffix_where_b1_changes_nothing(name):
     x = _forced(_input(name))
     assert vb.label_v3(x) == f"{vb.label(x.row)} | V3={x.row.V3} examined {x.examined}"
+
+
+# K3-3b (i-1): the pin on rows with the suffixed ordinary shape, one reaching outcome 5 and one outcome 6
+DD_PIN = {"dd_verified": dict(), "dd_open": dict(V4="PROBE_ONLY", F=UNS)}
+
+
+@pytest.mark.parametrize("case", sorted(DD_PIN))
+def test_v3_is_v2_plus_the_suffix_on_a_suffixed_ordinary_shape(case):
+    x = _forced(_in(row=_dd_row(**DD_PIN[case]), head="Eq"))
+    assert vb.label_v3(x) == f"{vb.label(x.row)} | V3={x.row.V3} examined {x.examined}"
+    assert f"shape={DD}" in vb.label_v3(x)
 
 
 # ---------------------------------------------------------------- g-2: one source, on every registered row
