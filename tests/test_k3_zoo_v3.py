@@ -1,0 +1,131 @@
+"""K-3 K3-1 (K3_SHEET v0.2 F-4, the zoo v3 table; bb REVIEW_K3_SHEET_v0.2 nits): the zoo v3 rows and their
+registration, as test data only (no Lean, no Lean text changed).
+
+Placement: S3b's zoo (vacuity_probes.ZOO, 19 rows) and its registry (tests/s3b_registry.py, a verbatim copy pinned by
+the S3b label test) are left untouched. ZOO is pinned by tests/test_k1_moves.py (what stays in vacuity_probes is
+unchanged and nothing new is defined there), and c-5 asks that S3b's outputs stay reproducible. So zoo v3 lives in
+tests/k3_zoo_v3.py: ZOO_V3 = S3b's 19 rows (the same objects) + the 9 new rows, each registered twice, at what
+today's probe is expected to give and at what V3FULL (B1) should give. The values are registrations, measured only
+by the K-3 block."""
+from __future__ import annotations
+
+import re
+
+import pytest
+
+import k3_zoo_v3 as z3
+from telperion import vacuity_probes
+from telperion.trust import scan
+
+NEW = ("t_contra_arrow", "t_neg_arrow", "t_v6_arrow", "t_ne_arrow", "t_false_arrow", "t_partial", "t_after_arrow",
+       "t_r2", "t_inst")
+EXAMINED = re.compile(r"\d+/\d+|UNEXAMINED\(0 of \d+\)|PARTIAL\(\d+ of \d+\)|N/A\(no hypotheses\)")
+
+
+def test_s3b_zoo_is_reused_unchanged():
+    assert z3.ZOO_V3[:19] == vacuity_probes.ZOO and len(vacuity_probes.ZOO) == 19
+    assert all(a is b for a, b in zip(z3.ZOO_V3[:19], vacuity_probes.ZOO))
+
+
+def test_the_new_rows_in_order_and_unique():
+    assert tuple(r.name for r in z3.ZOO_V3[19:]) == NEW
+    assert len(z3.ZOO_V3) == 28
+    names = [r.name for r in z3.ZOO_V3]
+    assert len(set(names)) == len(names) and len({r.module for r in z3.ZOO_V3}) == len(names)
+
+
+# the statements, exactly (sheet v0.2 F-4 with bb's nits: t_partial intro, t_r2 mul_nonneg)
+TEXTS = {
+    "t_contra_arrow": "theorem t_contra_arrow : ∀ x : ℤ, x < 0 → 0 < x → x = 7 := by intro x; omega",
+    "t_neg_arrow": "theorem t_neg_arrow : ∀ x : ℤ, x < 0 → 0 < x → False := by intro x; omega",
+    "t_v6_arrow": "theorem t_v6_arrow : ∀ x : ℕ, 3 < x → 0 ≤ x := fun x _ => Nat.zero_le x",
+    "t_ne_arrow": "theorem t_ne_arrow : ∀ x : ℤ, 0 < x → x ≠ 0 := by intro x; omega",
+    "t_false_arrow": "theorem t_false_arrow (P Q : Prop) (hp : P) (hq : Q) : P → Q → False := sorry",
+    "t_partial": "theorem t_partial (x : ℤ) (h : x < 0) : 0 < x → x = 7 := by intro h'; omega",
+    "t_after_arrow": ("theorem t_after_arrow : ∀ x : ℤ, x < 0 → ∀ y : ℤ, y = x → 0 < y → x = 7 := "
+                      "by intro x hx y hy hy'; omega"),
+    "t_r2": ("def s : Prop := ∀ (u v : ℝ), 0 ≤ u → 0 ≤ v → (0:ℝ) ≤ u * v\n"
+             "theorem t_r2 : s := by intro u v hu hv; exact mul_nonneg hu hv"),
+    "t_inst": "theorem t_inst (p : ℕ) [Fact p.Prime] : 2 ≤ p := (Fact.out : p.Prime).two_le",
+}
+
+
+@pytest.mark.parametrize("name", NEW)
+def test_each_new_row_text(name):
+    row = next(r for r in z3.ZOO_V3 if r.name == name)
+    assert row.lean == TEXTS[name]
+    assert row.allow_sorry is (name == "t_false_arrow")       # only the planted refutation shape carries a sorry
+
+
+@pytest.mark.parametrize("name", NEW)
+def test_each_new_row_through_the_trust_scan(name):
+    text = TEXTS[name]
+    thms = [d.name for d in scan.declarations(text) if d.kind == "theorem"]
+    assert thms == [name]
+    assert scan.unmatched_keywords(text) == []
+    refused = [r.what for r in scan.refusals(text)]
+    assert refused == (["sorry"] if name == "t_false_arrow" else [])
+
+
+def test_the_omega_rows_intro_first():
+    """bb (v0.1 F-4, v0.2 nit): omega never on a goal that still starts with a ∀ or an arrow."""
+    for name in NEW:
+        if "omega" in TEXTS[name]:
+            assert re.search(r":= by intro [^;]+; omega$", TEXTS[name]), name
+
+
+def test_only_t_r2_has_a_witness_and_it_is_the_arity_formula():
+    """F-8: the R2 witness is a function of the symbol count alone: n zeros, n le_rfl, then trivial."""
+    wit = {r.name: r.witness for r in z3.ZOO_V3[19:]}
+    assert {k for k, v in wit.items() if v is not None} == {"t_r2"}
+    assert wit["t_r2"] == "⟨0, 0, le_rfl, le_rfl, trivial⟩" == z3.r2_witness(2)
+
+
+@pytest.mark.parametrize("n,want", [(1, "⟨0, le_rfl, trivial⟩"), (2, "⟨0, 0, le_rfl, le_rfl, trivial⟩"),
+                                    (3, "⟨0, 0, 0, le_rfl, le_rfl, le_rfl, trivial⟩")])
+def test_the_arity_witness(n, want):
+    assert z3.r2_witness(n) == want
+    with pytest.raises(ValueError):
+        z3.r2_witness(0)
+
+
+# ---------------------------------------------------------------- the registration (sheet v0.2 F-4 table)
+def test_every_new_row_is_registered_twice():
+    assert set(z3.REG) == set(NEW)
+    for name, reg in z3.REG.items():
+        assert set(reg) == {"route", "today", "expected"}, name
+        assert reg["route"] in ("ordinary", "refutation"), name
+        for side in ("today", "expected"):
+            ex = reg[side].get("examined")
+            assert ex is None or EXAMINED.fullmatch(ex), (name, side, ex)
+
+
+@pytest.mark.parametrize("name,today_ex,expected_ex,v3full", [
+    ("t_contra_arrow", "UNEXAMINED(0 of 2)", "2/2", "VACUOUS"),
+    ("t_v6_arrow", "UNEXAMINED(0 of 1)", "1/1", "PROBE_ONLY"),
+    ("t_ne_arrow", "UNEXAMINED(0 of 1)", "1/1", "PROBE_ONLY"),
+    ("t_partial", "PARTIAL(1 of 2)", "2/2", "VACUOUS"),
+    ("t_after_arrow", "UNEXAMINED(0 of 3)", "3/3", "VACUOUS"),
+    ("t_r2", "UNEXAMINED(0 of 2)", "2/2", "PROBE_ONLY"),
+    ("t_inst", "1/1", "1/1", "PROBE_ONLY"),
+])
+def test_the_ordinary_rows(name, today_ex, expected_ex, v3full):
+    reg = z3.REG[name]
+    assert reg["route"] == "ordinary"
+    assert reg["today"]["examined"] == today_ex and reg["expected"]["examined"] == expected_ex
+    assert reg["expected"]["V3FULL"] == v3full
+
+
+def test_the_v6_and_witness_rows():
+    assert z3.REG["t_v6_arrow"]["today"]["V6"] == "N/A(no hypotheses)"
+    assert z3.REG["t_v6_arrow"]["expected"]["V6"].startswith("FLAG")
+    assert z3.REG["t_r2"]["expected"]["V4"] == "WITNESSED"
+    assert z3.REG["t_r2"]["expected"]["F"] == "UNSEARCHED(no Testable instance)"
+
+
+@pytest.mark.parametrize("name", ["t_neg_arrow", "t_false_arrow"])
+def test_the_refutation_rows_are_routed_not_field_registered_yet(name):
+    """c-6: the field-by-field registration of the refutation route comes at the B1 ruling (K3-2)."""
+    reg = z3.REG[name]
+    assert reg["route"] == "refutation"
+    assert "V3FULL" not in reg["expected"] and reg["expected"].get("pending") == "c-6 at K3-2"
