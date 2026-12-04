@@ -3,7 +3,9 @@ import ClosureAuditExample.Example
 /-!
 NEGATIVE CONTROL for the closure audit.  Everything here is deliberately unsound or
 unchecked: a false axiom (1001 = 7 * 11 * 13), a `sorry` (1003 = 17 * 59) and a
-`native_decide` (which adds `Lean.ofReduceBool` to the axioms).  The audit of these targets
+`native_decide` (which adds its axiom to the closure: a generated
+`_native.native_decide.ax_*` on current toolchains, `Lean.ofReduceBool` on older ones).
+The audit of these targets
 must FAIL; the audit of `ClosureAuditExample.Example` must show none of this in its closure
 even though this module is imported into the same environment.
 -/

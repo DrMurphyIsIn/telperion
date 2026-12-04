@@ -38,7 +38,8 @@ _REFUSED = re.compile(r"(?<![\w.'])(sorry|admit|native_decide|" +
 _REFUSED_REASON = {
     "sorry": "an unfinished proof: the kernel accepts it as a hole (sorryAx)",
     "admit": "an unfinished proof: the kernel accepts it as a hole (sorryAx)",
-    "native_decide": "trusts the compiled evaluator, not the kernel (Lean.ofReduceBool)",
+    "native_decide": ("trusts the compiled evaluator, not the kernel (its axiom: a generated "
+                      "_native.native_decide.ax_* on current toolchains, Lean.ofReduceBool on older ones)"),
     **REFUSED_AXIOMS,
 }
 

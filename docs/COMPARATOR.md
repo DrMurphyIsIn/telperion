@@ -23,7 +23,9 @@ Given a **challenge** module (the intended statement) and a **solution** module
    certificate, this is a generator-independent nonvacuity check.
 2. **Axiom whitelist** — a per-theorem `#print axioms`, admitting only the axioms
    you list. The clean set is `[propext, Quot.sound, Classical.choice]`. This
-   rejects `sorryAx`, a smuggled `axiom`, and `native_decide`'s `ofReduceBool`.
+   rejects `sorryAx`, a smuggled `axiom`, and the axiom `native_decide` leaves (a
+   generated `_native.native_decide.ax_*` on current toolchains,
+   `Lean.ofReduceBool` on older ones).
 3. **Kernel replay** — the exported proof is re-checked by the Lean kernel and,
    with `enable_nanoda`, by [nanoda](https://github.com/ammkrn/nanoda_lib), a
    second kernel implemented from scratch in Rust. A soundness bug must fool both.

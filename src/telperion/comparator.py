@@ -21,8 +21,9 @@ For Telperion this mechanizes the trust story and closes three seams the
     statement guard (the ``0 <= 0`` that ``bernoulli_k1`` emits is the exact
     defect this catches);
   * **axiom whitelist** -- a per-theorem, machine-checked form of the
-    ``#print axioms`` AxiomGuard, forbidding e.g. ``native_decide``'s
-    ``ofReduceBool``;
+    ``#print axioms`` AxiomGuard, forbidding e.g. ``native_decide``'s axiom
+    (a generated ``_native.native_decide.ax_*`` on current toolchains,
+    ``Lean.ofReduceBool`` on older ones);
   * **independent kernel** -- ``nanoda`` re-verification, beyond Mathlib's own
     kernel.
 
@@ -46,8 +47,9 @@ from .provenance import EmitResult
 
 # The axiom set Telperion's kernel-clean production proofs live under (the BG
 # capstone's ``#print axioms`` set).  Anything beyond this -- ``sorryAx``,
-# ``ofReduceBool`` (native_decide), a smuggled ``axiom`` -- must be a Comparator
-# failure, not a silent pass.
+# ``native_decide``'s axiom (a generated ``_native.native_decide.ax_*`` on current
+# toolchains, ``Lean.ofReduceBool`` on older ones), a smuggled ``axiom`` -- must be
+# a Comparator failure, not a silent pass.
 from .trust.policy import CLEAN_AXIOMS_ORDERED as CLEAN_AXIOMS  # noqa: E402  (O1: one TrustPolicy; the tuple keeps its order)
 
 # ``theorem foo`` / ``lemma foo`` / ``theorem «foo»`` at line start (post-header,
