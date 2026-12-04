@@ -91,6 +91,11 @@ jobs:
     # files one after another, and the probe file alone took 77 minutes in run 46967517648, so that file is split
     # in two by a -k partition (tests/test_lean_checks_workflow.py checks that the halves cover every probe test
     # exactly once). The second half holds the reducing-check (c2r) controls and the C1/C2/N3/evil-module controls.
+    # CI fix F-A (CI_FA_SHEET v0.2): the fingerprint file did not fit its 60 minutes either (40.5 min on 2026-11-02,
+    # 66 min on 2026-11-30, cancelled at 60 on 2026-12-04), so it is split too, inside its closure group by explicit
+    # names, balanced by estimated time (about 33 minutes each at the 2026-11-30 rate; an estimate from two timestamps,
+    # the first run's durations are the measurement; a half above 45 minutes is rebalanced by a new sheet line).
+    # Six shards. The same test checks that every split file's halves cover each collected test exactly once.
     timeout-minutes: 60
     strategy:
       # one red shard must not cancel the others (it would hide their results)
@@ -103,8 +108,15 @@ jobs:
           - shard: probe-2
             files: tests/test_negation_probe.py
             k: "test_lean_c2r or test_lean_c2_ or test_lean_n3 or test_lean_c1 or test_lean_evil"
-          - shard: fingerprint
+          # fingerprint-1: 16 closure tests named one by one (40 fingerprint runs). fingerprint-2: the one other closure
+          # test and every non-closure test (7 + 44 runs). A NEW closure test is in neither half until it is placed
+          # here (the halves test fails); a new non-closure test falls to fingerprint-2.
+          - shard: fingerprint-1
             files: tests/test_fingerprint.py
+            k: "test_closure_a_field_type_changed_differs or test_closure_b_extra_field_differs or test_closure_c_renamed_constructor_differs or test_closure_d_constructor_order_swapped_differs or test_closure_e_user_theorem_through_definition_hashes_by_type or test_closure_f_axiom_inside_a_structure_field_refused or test_closure_g_user_named_theorem_hashes_by_type or test_closure_sorry_inside_lifted_proof_reported_in_axioms or test_closure_projection_only_field_emits_the_whole_block or test_closure_local_structure_fingerprints or test_closure_same_structure_same_name_other_module_hash_equal or test_closure_aux_proof_in_definition_value_fingerprints or test_closure_nested_local_structures_fingerprint or test_closure_mutual_inductive_pair_fingerprints or test_closure_nested_inductive_refused_by_the_replay or test_closure_theorem_type_mentions_local_inductive"
+          - shard: fingerprint-2
+            files: tests/test_fingerprint.py
+            k: "test_closure_universe_polymorphic_structure or not test_closure_"
           - shard: replay
             files: tests/test_lean_replay.py tests/test_closure_audit_replay.py
           # tests/test_missions_checks.py was in the path filter but never run by this workflow before F-3: a failure
@@ -211,17 +223,23 @@ jobs:
       # With the env set, nothing in these files has a reason to skip, so any skip fails the shard: a skipped must-fail
       # control is a control that did not run. The tests a -k partition leaves to the other probe shard are
       # DESELECTED, not skipped: pytest counts them as "N deselected", which the skip check does not match (bb t-1).
+      # F-A: progress as the shard runs. The collection order is listed first; then -v prints one line per finished
+      # test (unbuffered, so GitHub timestamps each), and at a limit hit the running test is the first listed id with
+      # no result line; --durations=0 gives the table when the shard finishes. -v's SKIPPED and -rs's "SKIPPED ["
+      # are capitals, which the skip check does not match; the summary's "N skipped" it still reads.
       - name: Lean controls, ${{ matrix.shard }} (${{ matrix.files }})
         shell: bash
         env:
           PYTHONFAULTHANDLER: "1"
+          PYTHONUNBUFFERED: "1"
           SHARD_FILES: ${{ matrix.files }}
           SHARD_K: ${{ matrix.k }}
         run: |
           out="$RUNNER_TEMP/lean-checks-${{ matrix.shard }}.out"
           sel=()
           if [ -n "$SHARD_K" ]; then sel=(-k "$SHARD_K"); fi
-          python -X faulthandler -m pytest $SHARD_FILES "${sel[@]}" -q -rs --lean-block 2>&1 | tee "$out"
+          python -m pytest $SHARD_FILES "${sel[@]}" --collect-only -q --lean-block
+          python -X faulthandler -m pytest $SHARD_FILES "${sel[@]}" -v -rs --durations=0 --lean-block 2>&1 | tee "$out"
           if grep -Eq '[0-9]+ skipped' "$out"; then
             echo "Lean tests in $SHARD_FILES were skipped with TELPERION_LEAN_ENV set; every control must run here."
             exit 1
