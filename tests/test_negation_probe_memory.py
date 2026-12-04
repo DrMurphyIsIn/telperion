@@ -7,8 +7,9 @@ whose reducing check whnf's `slow 40 0` (about 2^40 closed terms), at the full p
 that control hit Lean's --memory bound first (run 46967517648: `lean::memory_exception`, lean exited -6). The control
 asserts what the sheet registers: verdict ERROR with "lean exited" in the detail, from a process ended by a signal
 (bb X-1: rc < 0 without a wrapper, or rc >= 128 through leanlock.sh, which ends `"$@"; exit $?`), never PROBE_ONLY,
-VACUOUS, REFUTED or WITNESSED, within a wall-clock timeout. Whether the abort happens on macOS at the default bound
-is what the block measures; MEMORY_CONTROL_MB is its placeholder.
+VACUOUS, REFUTED or WITNESSED, within a wall-clock timeout. The CI fix's local Lean block measured it on macOS at the
+default bound (C7): no abort, PROBE_ONLY, peak 7612 MiB. So this control cannot pass here honestly; it stays skipped
+unless its own switch is set, and NOT IN CI (bb, REVIEW_CI_BLOCK_RESULT).
 """
 import os
 import re
@@ -25,8 +26,9 @@ from lean_env import session_trusted_manifest  # noqa: E402
 from test_negation_probe import C2R_DEFS, PAD, _build_module, _remove_module  # noqa: E402
 
 LEAN_ENV = os.environ.get("TELPERION_LEAN_ENV")
-# PLACEHOLDER: the --memory bound (MB) the control runs under. The product default until the local Lean block
-# measures whether it trips on this machine; a different value is registered by the lead and bb before it is used.
+# The --memory bound (MB) the control runs under: the product default. The CI local Lean block's C7
+# (console_20261204T004432Z.txt 4ee2ad7b) measured no abort on macOS at it: PROBE_ONLY, peak 7612 MiB. No lower bound
+# is tried (bb: the import alone is 5888 MiB of it; a separate design if ever wanted).
 MEMORY_CONTROL_MB: int | None = lean_replay.DEFAULT_MEMORY_MB
 # The replay's wall-clock bound (seconds) for the control; run_probe reports a run that does not finish as ERROR
 # ("did not finish"), which the control does NOT accept.

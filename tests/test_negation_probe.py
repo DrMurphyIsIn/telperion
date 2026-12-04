@@ -482,10 +482,12 @@ def test_c2r_allow_protocol_is_strict():
 # CI lean-checks fix sheet v0.2 F-1 (bb C-1): a per-check heartbeat budget as DATA, on render_callback and run_probe
 # only. It can only LOWER the budget (a smaller budget can only move a result toward PROBE_ONLY), the default output
 # is byte-identical, and the exact list of callers that pass it is pinned below.
-# The small budget the timeout control (test_lean_c2r_reduction_timeout_is_probe_only) will pass. PLACEHOLDER: the
-# local Lean block chooses it and registers it with its margin before the commit that uses it (bb t-3). Nothing uses
-# it until then.
-CONTROL_HEARTBEATS: int | None = None
+# The small budget the timeout control (test_lean_c2r_reduction_timeout_is_probe_only) passes, registered by the
+# CI local Lean block (bb t-3; REVIEW_CI_BLOCK_RESULT, PASS): console_20261204T004432Z.txt 4ee2ad7b, line C6: h_min 625,
+# candidate 1250 by the registered rule (the next sweep step, which qualifies); at 1250 the peak RSS is 5910 MiB
+# (macOS ru_maxrss), 22 MiB over the h = 1 run, a local margin of 2282 MiB under the 8192 MiB bound. A local reading:
+# CI is the measurement of record.
+CONTROL_HEARTBEATS = 1250
 NO_CLAIM = ("no contradiction derived from the 2 premise(s) and no counterexample found; one-sided, not evidence the "
             "claim is true")
 
@@ -569,6 +571,8 @@ HEARTBEATS_CALLERS = {
     ("tests/test_negation_probe.py", "test_f1_default_output_is_byte_identical"),
     ("tests/test_negation_probe.py", "test_f1_a_lower_budget_changes_only_the_budget"),
     ("tests/test_negation_probe.py", "test_f1_run_probe_passes_the_budget_and_names_it"),
+    # the timeout control, at the registered CONTROL_HEARTBEATS (bb, REVIEW_CI_BLOCK_RESULT)
+    ("tests/test_negation_probe.py", "test_lean_c2r_reduction_timeout_is_probe_only"),
 }
 # The `**` calls to those names, none of which may carry `heartbeats`: the CLI's is checked by running it, and the rc2
 # test's dict by reading it (test_f1_not_reachable_from_the_cli_or_probespec).
@@ -601,6 +605,14 @@ def _budget_calls():
                     if any(k.arg is None for k in node.keywords):
                         forwarding.add((rel, fn.name))
     return passing, forwarding
+
+
+def test_f1_control_heartbeats_is_the_registered_value():
+    import inspect
+    assert CONTROL_HEARTBEATS == 1250
+    src = inspect.getsource(test_lean_c2r_reduction_timeout_is_probe_only)
+    assert "heartbeats=CONTROL_HEARTBEATS" in src
+    assert '"the reducing check timed out at maxHeartbeats 1250"' in src and "200000" not in src
 
 
 def test_f1_the_callers_that_pass_heartbeats_are_pinned():
@@ -643,7 +655,10 @@ def test_f2_docstrings_say_a_memory_abort_ends_the_process():
     assert "is caught by that probe's budget" not in docs["telperion.checks.negation_probe"]
     assert "is that callback's business" not in docs["telperion.checks.lean_replay"]
     for name, doc in docs.items():
-        for said in ("46967517648", "lean exited -6", "memory_exception", "not caught", "to be measured",
+        # measured by the CI block (bb, REVIEW_CI_BLOCK_RESULT): no abort on macOS at 8192 MB, peak 7612 MiB
+        assert "to be measured" not in doc, name
+        for said in ("46967517648", "lean exited -6", "memory_exception", "not caught", "no abort on macOS",
+                     "8192 MB", "7612 MiB", "small margin",
                      "ERROR, fail closed", "EVERY section is ERROR", "INFRA (9)",
                      # bb X-1: through leanlock.sh (`"$@"; exit $?`) a signal arrives as 128 + N, not as rc < 0
                      "rc < 0", "rc >= 128", "leanlock.sh"):
@@ -1182,10 +1197,13 @@ def test_lean_c2r_reduction_timeout_is_probe_only(c2r_module):            # MUST
     # `unfoldHeads` opens the local `R` (delta and beta only, cheap); whnf of the result then reduces the recursor's
     # major `slow 40 0` at default transparency (a matcher's major, as in `ite`, is reduced at `instances` only and
     # stays stuck): 2^40 distinct closed terms, so whnf's cache does not help. The reducing step runs out of its
-    # heartbeat budget, and the witness that closed the non-reducing closure does not count
-    r = _probe(c2r_module, "TpRed.slowv", PAD)
+    # heartbeat budget, and the witness that closed the non-reducing closure does not count. CI fix F-1: at the small
+    # registered budget CONTROL_HEARTBEATS, so the memory grown before the trip stays small (bb C-1)
+    from telperion.checks.negation_probe import run_probe
+    r = run_probe(ProbeSpec(c2r_module.name, "TpRed.slowv", PAD), untrusted_paths=[c2r_module.lib],
+                  heartbeats=CONTROL_HEARTBEATS)
     assert r.verdict == "PROBE_ONLY" and "witness does not survive reduction" in r.detail, r.detail
-    assert "the reducing check timed out at maxHeartbeats 200000" in r.detail, r.detail
+    assert "the reducing check timed out at maxHeartbeats 1250" in r.detail, r.detail
 
 
 @lean

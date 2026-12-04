@@ -100,7 +100,8 @@ caught by the probe's own budget where it has been seen: on the hosted CI runner
 2026-12-02), during the timeout control (test_lean_c2r_reduction_timeout_is_probe_only), Lean raised
 ``lean::memory_exception`` ("excessive memory consumption detected at 'interpreter'"), which the budget's
 ``tryCatchRuntimeEx`` did not catch; it terminated the whole Lean process (lean exited -6), and the probe's result was
-ERROR ("probe did not run"). Whether the same happens on macOS is to be measured (CI fix sheet v0.2 F-2), not assumed.
+ERROR ("probe did not run"). On macOS it was measured (the CI fix's local Lean block): no abort on macOS at 8192 MB
+at the product budget, the same control ending PROBE_ONLY at a peak of 7612 MiB, a small margin under the bound.
 What follows: a process ended that way (a signal: rc < 0 without a wrapper, or rc >= 128, i.e. 128 + N, through the
 default wrapper leanlock.sh, which ends `"$@"; exit $?`) is ERROR, fail closed,
 never PROBE_ONLY, VACUOUS, REFUTED or WITNESSED; in a composite replay (K-1, kernel/pipeline) the WHOLE replay ends, so
