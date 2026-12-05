@@ -23,9 +23,9 @@ S3_LINES = ("PREMISES 1", "FALSE FAILED linarith failed", "NEGATION NO_TESTABLE"
 WITNESS_LINES = ("WITNESS PROVED axioms=[propext]", "REDUCED PROVED axioms=[propext]", "ALLOW OK")
 
 
-def tele_lines(rand: str) -> list[str]:
+def tele_lines(rand: str, false: str = "FAILED") -> list[str]:
     main = f"TpK_{rand}.main"
-    return [f"TELE COUNTS {main} 1 0 1 2", f"TELE FALSE {main} FAILED", f"TELE TRIV {main} NONE",
+    return [f"TELE COUNTS {main} 1 0 1 2", f"TELE FALSE {main} {false}", f"TELE TRIV {main} NONE",
             f"TELE V5 {main} DONE self= hyp= unknown= skipped="]
 
 
@@ -38,29 +38,33 @@ def _replay(rows: list[str], like: ReplayResult) -> ReplayResult:
     return r
 
 
-def composite_output_k3(rand: str) -> ReplayResult:
-    """K-2's composite (AUDIT 0, TIE 1, FP 2) with an S3 slice (3) and a TELE slice (4) before its DONE."""
+def composite_output_k3(rand: str, tele_false: str = "FAILED") -> ReplayResult:
+    """K-2's composite (AUDIT 0, TIE 1, FP 2) with an S3 slice (3) and a TELE slice (4) before its DONE. K3-6:
+    `tele_false` "PROVED CLEAN" makes V3FULL VACUOUS."""
     base = composite_output(rand)
     rows = base.output.rstrip("\n").split("\n")
     assert rows[-1] == f"{TAG}-DONE"
     extra = [f"{TAG}-SEC S3 3 BEGIN", *[f"{TAG}-{ln}" for ln in S3_LINES], f"{TAG}-SEC S3 3 END",
-             f"{TAG}-SEC TELE 4 BEGIN", *[f"{TAG}-{ln}" for ln in tele_lines(rand)], f"{TAG}-SEC TELE 4 END"]
+             f"{TAG}-SEC TELE 4 BEGIN", *[f"{TAG}-{ln}" for ln in tele_lines(rand, tele_false)],
+             f"{TAG}-SEC TELE 4 END"]
     return _replay(rows[:-1] + extra + [rows[-1]], base)
 
 
-def witnessed_output(rand: str) -> ReplayResult:
-    """The stand-alone witnessed S3 run: the same S3 lines plus a checked witness, at the composite's digests."""
+def witnessed_output(rand: str, witness_line: str = WITNESS_LINES[0]) -> ReplayResult:
+    """The stand-alone witnessed S3 run: the same S3 lines plus a checked witness, at the composite's digests. K3-6:
+    `witness_line` "WITNESS TIMEOUT x" makes V4 PROBE_ONLY (an OPEN label)."""
     base = composite_output(rand)
     rows = [f"{TAG}-REPLAY OK modules=[] constants=9 declared=[] axioms=[propext]",
-            *[f"{TAG}-{ln}" for ln in (*S3_LINES, *WITNESS_LINES)], f"{TAG}-DONE"]
+            *[f"{TAG}-{ln}" for ln in (*S3_LINES, witness_line, *WITNESS_LINES[1:])], f"{TAG}-DONE"]
     return _replay(rows, base)
 
 
 class VacuityWorld(World):
     """World with the vacuity plan and a replay that answers by callback (composite or witnessed)."""
 
-    def __init__(self, monkeypatch, tmp_path):
+    def __init__(self, monkeypatch, tmp_path, *, tele_false: str = "FAILED", witness_line: str = WITNESS_LINES[0]):
         super().__init__(monkeypatch, tmp_path)
+        self.tele_false, self.witness_line = tele_false, witness_line
         monkeypatch.setattr(P, "prove_sections", lambda rand, vacuity=False: prove_plan.prove_sections(
             rand, audit_nonce=ANONCE, fp_nonce=FNONCE, vacuity=vacuity))
 
@@ -68,4 +72,6 @@ class VacuityWorld(World):
         self.log.append("replay")
         self.replays.append({"targets": list(targets), "src": callback_src, **kw})
         rand = re.fullmatch(r"TpK_([0-9a-f]{16})_Stmt", targets[0]).group(1)
-        return composite_output_k3(rand) if "TelperionK.runSection" in callback_src else witnessed_output(rand)
+        if "TelperionK.runSection" in callback_src:
+            return composite_output_k3(rand, self.tele_false)
+        return witnessed_output(rand, self.witness_line)

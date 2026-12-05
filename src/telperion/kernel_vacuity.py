@@ -108,8 +108,10 @@ def vacuity_outcome(*, theorem: str, stmt, s3, tele, witness=None, witness_probl
         detail = label.split(" | ")[1]
     elif kind == "OPEN":
         detail = label[len("kernel-checked; open: "):].split(" | ")[0]
+    columns = {c: getattr(row, c) for c in vb.COLUMNS} | {"V3FULL": full.V3FULL, "V3FULL[probe]": full.V3FULL_probe,
+                                                          "V6FULL": full.V6FULL, "V5FULL": full.V5FULL}
     facts = {"label_version": "v3", "examined": examined, "V3FULL": full.V3FULL, "V6FULL": full.V6FULL,
-             "V5FULL": full.V5FULL, "V4": v4, "witness": r2_witness(n), "theorem": theorem}
-    if kind == "REFUTED":
-        facts["counterexample"] = counterexample
+             "V5FULL": full.V5FULL, "V4": v4, "witness": r2_witness(n), "theorem": theorem,
+             "columns": columns,                        # K3-6 (bb Q-1): every column label v3 read, from the one Row
+             "counterexample": counterexample}
     return VacuityOutcome(kind, label, detail, facts)

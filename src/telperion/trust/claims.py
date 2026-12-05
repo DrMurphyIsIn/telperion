@@ -43,10 +43,10 @@ SENTENCE: dict[Status, str] = {
     Status.INFRA: "the trusted Lean environment could not be used ({why}); nothing was checked",
     Status.INPUT_REFUSED: "the input was refused before anything ran ({why})",
     Status.VACUOUS: ("the Lean kernel accepted a proof, but the statement is vacuous ({kind}); it says nothing about "
-                     "any value; the Lean shown is a re-assembly of the checked modules (olean digest {digest})"),
+                     "any value; no Lean on stdout: the re-assembly is in --json's lean_block (olean digest {digest})"),
     Status.VACUITY_OPEN: ("the Lean kernel accepted a proof under clean axioms; vacuity is not settled ({cols}) and "
-                          "--strict-vacuity was given; the Lean shown is a re-assembly of the checked modules (olean "
-                          "digest {digest})"),
+                          "--strict-vacuity was given; no Lean on stdout: the re-assembly is in --json's lean_block "
+                          "(olean digest {digest})"),
 }
 
 #: K3-5: the GATE_ERROR stages whose sentence is their own (the user, 2026-12-05), not GATE_ERROR's.

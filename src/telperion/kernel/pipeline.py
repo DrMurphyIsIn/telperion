@@ -153,6 +153,8 @@ class ProveOutcome:
     timings: list = field(default_factory=list)
     ledger_errors: list = field(default_factory=list)
     toolchain: str | None = None
+    vacuity: dict | None = None                       # K3-6: the final rung's vacuity facts (null when not run)
+    final_timings: dict | None = None                 # K3-6: the final rung's timings, for the printed time line
 
 
 class KernelPipeline:
@@ -310,9 +312,10 @@ def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, 
     if final_info is not None:
         info = final_info
         for k in ("rand", "checked_modules", "reassembly", "olean_sha256", "trusted_env_sha256",
-                  "statement_fingerprint"):
+                  "statement_fingerprint", "vacuity"):
             if k in info:
                 setattr(out, k, info[k])
+        out.final_timings = info.get("timings")
     out.timings = [i.get("timings", {}) for i in infos]
     return out
 
@@ -430,8 +433,9 @@ def _prove_rung(e: RungEvent, stmt, ns: str, *, pinned, prefix, trusted_env, man
     v = judge(RungFacts(emitter=e.emitter, rand=m.rand, cert_theorem=full, builds=builds,
                         strict_vacuity=strict_vacuity, **facts))
     if v.vacuity_label is not None:
-        info["vacuity"] = {"label": v.vacuity_label, **(facts["vacuity"].facts if isinstance(
-            facts.get("vacuity"), VacuityOutcome) else {})}
+        vo = facts.get("vacuity")
+        info["vacuity"] = {"label_version": "v3", "outcome": vo.kind if isinstance(vo, VacuityOutcome) else "ERROR",
+                           "label": v.vacuity_label, **(vo.facts if isinstance(vo, VacuityOutcome) else {})}
     if v.status in _SHOWN:
         r = facts["replay"]
         try:

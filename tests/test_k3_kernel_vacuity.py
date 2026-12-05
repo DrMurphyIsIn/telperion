@@ -88,7 +88,7 @@ def _vo(kind, label="L", detail="d"):
     ("REFUTED", "14f", Status.GATE_ERROR, "refuted", 11),
     ("INCONSISTENT", "14i", Status.GATE_ERROR, "inconsistent", 11),
     ("VACUOUS", "14v", Status.VACUOUS, "vacuous", 12),
-    ("OPEN", "14o", Status.KERNEL_CHECKED, "checked", 0),
+    ("OPEN", "14o", Status.KERNEL_CHECKED, "open", 0),                # K3-6 u-2: the top-level stage says open
     ("FULL", "14", Status.KERNEL_CHECKED, "checked", 0),
 ])
 def test_the_vacuity_rows(kind, row, status, stage, code):

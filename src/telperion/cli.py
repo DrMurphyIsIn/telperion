@@ -562,6 +562,10 @@ def cmd_prove(args) -> int:
     """
     if getattr(args, "kernel", False):
         return _cmd_prove_kernel(args)
+    if getattr(args, "strict_vacuity", False):         # K3-6 u-1: never ignored; nothing runs; stdout empty
+        from .trust.claims import Status, status_line
+        print(status_line(Status.INPUT_REFUSED, why="--strict-vacuity needs --kernel"), file=sys.stderr)
+        return 10
 
     import sympy as sp
 
@@ -603,10 +607,13 @@ def cmd_prove(args) -> int:
 def _cmd_prove_kernel(args) -> int:
     """`prove --kernel` (K-2, K2_SHEET v0.3): the Lean kernel checks the certificate against the statement R2 renders
     from the input, in three modules and one composite replay (kernel/pipeline). Exit codes: 0, 2, 3, 4 as without
-    the flag; then trust.claims.KERNEL_EXIT: 5 KERNEL_REJECTED, 6 NOT_TIED, 7 AXIOMS_UNCLEAN, 9 INFRA,
-    10 INPUT_REFUSED, 11 GATE_ERROR (8 is reserved for K-3). stdout is the single-file re-assembly on KERNEL_CHECKED
-    and empty otherwise; stderr is one status line from trust.claims (and, on a refusal, a detail line); --json is
-    the `telperion.prove/2` object. With no rung that emitted Lean, the triage is K-0b's, as without the flag."""
+    the flag; then trust.claims.KERNEL_EXIT: 5 KERNEL_REJECTED, 6 NOT_TIED, 7 AXIOMS_UNCLEAN, 8 VACUITY_OPEN (with
+    --strict-vacuity), 9 INFRA, 10 INPUT_REFUSED, 11 GATE_ERROR (stages vacuity, refuted, inconsistent included),
+    12 VACUOUS. stdout is the single-file re-assembly on exit 0 and empty otherwise (D-1; K3-6, the user's Q-3: also
+    on 8 and 12, where the Lean is in --json's lean_block); stderr is one status line from trust.claims, naming the
+    vacuity outcome on a checked result (t-3), a detail line on a refusal, and the time line; --json is the
+    `telperion.prove/3` object (K3-6, the user's Q-2: proved is false on VACUOUS and VACUITY_OPEN, though the kernel
+    accepted the proof). With no rung that emitted Lean, the triage is K-0b's, as without the flag."""
     import json as _json
 
     import sympy as sp
@@ -627,7 +634,8 @@ def _cmd_prove_kernel(args) -> int:
         out = KernelPipeline.prove(ProveUnit(name=args.name, expression=args.expression, expr=expr, symbols=syms,
                                              namespace=args.namespace or None,
                                              rungs=kernel_rungs(expr, syms, name=args.name)),
-                                   vacuity=vacuity_outcome)
+                                   vacuity=vacuity_outcome,
+                                   strict_vacuity=bool(getattr(args, "strict_vacuity", False)))
     v = out.final
     res = _triage(expr, syms, args.trials, out.refusals) if v is None else None
     if getattr(args, "json", False):
@@ -635,11 +643,14 @@ def _cmd_prove_kernel(args) -> int:
     elif v is None:
         print(res.render(), file=sys.stderr)
     else:
-        if v.status.value in ("KERNEL_CHECKED", "VACUOUS", "VACUITY_OPEN"):    # K3-5 p-7: shown on all three
+        if v.status.value == "KERNEL_CHECKED":         # K3-6 (Q-3, D-1): stdout only on exit 0
             sys.stdout.write(out.reassembly[0])
         print(_kernel_status_line(out), file=sys.stderr)
         if v.status.value != "KERNEL_CHECKED":
             print(f"telperion: detail: {v.detail}", file=sys.stderr)
+        line = _kernel_time_line(out)
+        if line:
+            print(line, file=sys.stderr)
     if out.ledger_errors and not getattr(args, "json", False):           # bb r-3: never dropped
         print(f"telperion: ledger: could not record the attempt ({'; '.join(out.ledger_errors)}); the verdict is "
               "unchanged", file=sys.stderr)
@@ -651,11 +662,23 @@ def _gate_stage(v) -> str:
     return v.detail.split(" ", 1)[0] if v.row == "2" else v.stage
 
 
+def _kernel_time_line(out) -> str | None:
+    """K3-6: the final rung's wall times, when it reached a replay (F-7's measured line); no claim words."""
+    t = out.final_timings or {}
+    if "replay" not in t:
+        return None
+    keys = [k for k in ("build_stmt", "build_cert", "build_tie", "replay", "replay_witness") if k in t]
+    return "telperion: time: " + ", ".join(f"{k} {t[k]}" for k in keys) + " (seconds)"
+
+
 def _kernel_status_line(out) -> str:
     from .trust.claims import Status, status_line
     v = out.final
     if v.status is Status.KERNEL_CHECKED:
         line = status_line(v.status, emitter=v.emitter, digest=out.olean_sha256, attributed=bool(v.attributed))
+        if v.vacuity_label is not None:                # K3-6 t-3: the vacuity outcome on line 0
+            line += (f" - vacuity OPEN: {v.detail}; --strict-vacuity makes this exit 8" if v.stage == "open"
+                     else " - vacuity: verified, non-vacuous")
         if out.division_total:
             line += " - note: Lean's `/` is total (x/0 = 0)"
         earlier = len(out.attempts) - 1
@@ -676,13 +699,17 @@ def _kernel_status_line(out) -> str:
 
 
 def _kernel_json(out, res) -> dict:
-    """The `telperion.prove/2` object: every v1 key, K-0a's and K-0b's, plus schema, lean_block and kernel{}.
+    """The `telperion.prove/3` object (K3-6, the user's Q-2; /2 before): every v1 key, K-0a's and K-0b's, plus schema,
+    lean_block and kernel{}, kernel.vacuity included. `proved` is true only on KERNEL_CHECKED; `kernel_checked` is true
+    whenever the kernel accepted the proof (KERNEL_CHECKED, VACUOUS, VACUITY_OPEN); lean_block carries the re-assembly
+    on all three.
     `over_all_reals` is always false under --kernel (bb s-1): the checked claim is R2's statement on the nonnegative
     domain, kernel.statement_text, whatever the emitter's certificate states."""
     from .trust.policy import policy_digest
     v = out.final
     checked = v is not None and v.status.value == "KERNEL_CHECKED"
-    block = out.reassembly[1] if checked else None
+    accepted = v is not None and v.status.value in ("KERNEL_CHECKED", "VACUOUS", "VACUITY_OPEN")
+    block = out.reassembly[1] if accepted and out.reassembly else None
     attempts = list(out.attempts)
     if v is None:
         v1 = {"proved": False, "verdict": res.verdict, "aux_lemma": None, "emitter": None, "over_all_reals": False,
@@ -695,7 +722,7 @@ def _kernel_json(out, res) -> dict:
               "over_all_reals": False, "counterexample": None, "hints": [],
               "detail": v.detail}
         k0 = {"certificate_emitted": any(a.row not in ("1", "2") and a.stage != "setup" for a in attempts),
-              "kernel_checked": checked, "kernel_stage": v.stage, "label": v.label}
+              "kernel_checked": accepted, "kernel_stage": v.stage, "label": v.label}
     k0["refusals"] = [{"rung": r, "type": t} for r, t in out.refusals]
     k0["gate_errors"] = [{"rung": a.emitter, "stage": _gate_stage(a), "detail": a.detail} for a in attempts
                          if a.row == "2"]
@@ -709,8 +736,17 @@ def _kernel_json(out, res) -> dict:
               "division_total": out.division_total,
               "axioms": list(v.axioms) if v is not None and v.axioms is not None else None, "failure": failure,
               "attempts": [a.to_json() for a in attempts], "timings": out.timings, "olean_sha256": out.olean_sha256,
-              "checked_modules": out.checked_modules, "ledger_errors": list(out.ledger_errors)}
-    return {**v1, **k0, "schema": "telperion.prove/2", "lean_block": block, "kernel": kernel}
+              "checked_modules": out.checked_modules, "ledger_errors": list(out.ledger_errors),
+              "vacuity": _vacuity_json(out.vacuity)}
+    return {**v1, **k0, "schema": "telperion.prove/3", "lean_block": block, "kernel": kernel}
+
+
+def _vacuity_json(vac) -> dict | None:
+    """kernel.vacuity (K3-6): null when the stage did not run (u-5)."""
+    if not vac:
+        return None
+    return {k: vac.get(k) for k in ("label_version", "outcome", "label", "columns", "examined", "witness",
+                                     "counterexample")}
 
 
 # The fixed exit table (K-0b sheet v0.2, bb A-5): 0 CERTIFICATE_EMITTED / KERNEL_CHECKED, 2 FALSE, 3 NOT_POLYA,
@@ -3809,10 +3845,21 @@ def main(argv=None) -> int:
     p.add_argument("--kernel", action="store_true",
                    help="opt in: have the Lean kernel check the certificate against the statement rendered from "
                         "your input (needs TELPERION_LEAN_ENV, the pinned trusted env; exits 5-11 on refusal; "
-                        "--json gives telperion.prove/2). The namespace is fixed to TelperionK.<name>. Attempts the "
+                        "--json gives telperion.prove/3). The namespace is fixed to TelperionK.<name>. Attempts the "
                         "kernel rejects or cannot tie, with your input, are appended to "
                         "$TELPERION_HOME/kernel_ledger.jsonl (default ~/.telperion); the ledger stays on this "
-                        "machine and nothing sends it anywhere; TELPERION_KERNEL_LEDGER=off turns it off")
+                        "machine and nothing sends it anywhere; TELPERION_KERNEL_LEDGER=off turns it off. Vacuity "
+                        "(K-3): an open vacuity column exits 0 (12 VACUOUS; 11 at the stages vacuity, refuted and "
+                        "inconsistent). The counterexample search (F) has no sampler over the reals, so on prove's "
+                        "goals F reads UNSEARCHED and searches nothing (non-gating, printed). The probes cannot "
+                        "evaluate code a module declares (its instances and functions are not visible on replay), "
+                        "so on such statements vacuity is at most probe-only. missions still read the old premise "
+                        "split until K-5, so an arrow-style mission statement keeps an unexamined V3. V4 WITNESSED "
+                        "at the origin is true of every prove goal by the template's construction: it says nothing "
+                        "about the particular goal; the goal-dependent columns are V6, V1 and V8")
+    p.add_argument("--strict-vacuity", action="store_true",
+                   help="with --kernel: an open vacuity column exits 8 (VACUITY_OPEN) instead of 0; refused "
+                        "without --kernel (exit 10)")
     p.set_defaults(fn=cmd_prove)
 
     p = sub.add_parser("lint-lean",

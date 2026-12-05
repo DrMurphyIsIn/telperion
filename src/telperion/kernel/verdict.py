@@ -25,7 +25,7 @@ is never searched), first matching row wins; exit codes; JSON; and the local led
 | 14f | (K3-5) the vacuity outcome is REFUTED: the evaluator and the kernel disagree | GATE_ERROR | 11 |
 | 14i | (K3-5) the vacuity outcome is INCONSISTENT | GATE_ERROR | 11 |
 | 14v | (K3-5) the vacuity outcome is VACUOUS | VACUOUS | 12 |
-| 14o | (K3-5) the vacuity outcome is OPEN: KERNEL_CHECKED, or VACUITY_OPEN under strict_vacuity | 0 / 8 |
+| 14o | (K3-5) the vacuity outcome is OPEN: KERNEL_CHECKED (stage open, K3-6), or VACUITY_OPEN with strict | 0 / 8 |
 | 14 | everything passed (with a vacuity outcome: FULL) | KERNEL_CHECKED | 0 |
 | 14r | (kernel/pipeline, K2-9d bb X-4) checked, but the re-assembly cannot be shown | GATE_ERROR | 11 |
 
@@ -250,7 +250,7 @@ def judge(f: RungFacts) -> RungVerdict:
     if vo.kind == "OPEN":
         if f.strict_vacuity:
             return v("14o", Status.VACUITY_OPEN, "open", vo.detail[:1500], **checked, **lab)
-        return v("14o", Status.KERNEL_CHECKED, "checked", "", **checked, **lab)
+        return v("14o", Status.KERNEL_CHECKED, "open", vo.detail[:1500], **checked, **lab)   # K3-6 u-2: says open
     return v("14", Status.KERNEL_CHECKED, "checked", "", **checked, **lab)
 
 
