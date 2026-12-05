@@ -95,8 +95,7 @@ def test_only_t_r2_has_a_witness_and_it_is_the_arity_formula():
                                     (3, "⟨0, 0, 0, le_rfl, le_rfl, le_rfl, trivial⟩")])
 def test_the_arity_witness(n, want):
     assert z3.r2_witness(n) == want
-    with pytest.raises(ValueError):
-        z3.r2_witness(0)
+    assert z3.r2_witness(0) is None             # K3-4: the product function; 0 symbols, no witness (F-8)
 
 
 # ---------------------------------------------------------------- the registration (sheet v0.2 F-4 table)

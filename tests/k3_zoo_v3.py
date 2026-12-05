@@ -10,17 +10,13 @@ should give. t_r2's V4 and F are registered on both sides, as neither depends on
 refutation rows (literal False) are registered field by field at K3-2 (c-6; B1 (ii))."""
 from __future__ import annotations
 
+from telperion.kernel.render_ref import r2_witness       # K3-4 (bb n-2): one source, the product function
 from telperion.vacuity_probes import ZOO, ZooRow
 
 NH = "N/A(no hypotheses)"
 UNS = "UNSEARCHED(no Testable instance)"
 
 
-def r2_witness(n: int) -> str:
-    """F-8: R2's witness depends only on the symbol count: n zeros, n `le_rfl`, then `trivial`."""
-    if n < 1:
-        raise ValueError(f"R2 renders at least one symbol, got {n}")
-    return "⟨" + ", ".join(["0"] * n + ["le_rfl"] * n + ["trivial"]) + "⟩"
 
 
 NEW_ROWS = (

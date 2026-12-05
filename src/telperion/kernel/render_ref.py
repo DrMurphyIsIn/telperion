@@ -98,3 +98,15 @@ def render_stmt(expr: Expr, symbols) -> RenderedStmt:
     else:
         prop = f"(0:ℝ) ≤ {body}"
     return RenderedStmt(prop, body, names, bool(neg))
+
+
+def r2_witness(n: int) -> str | None:
+    """K-3 K3-4 (K3_SHEET v0.2 F-8): the witness for R2's statement over `n` symbols, a function of the count alone:
+    `⟨0, …, 0, le_rfl, …, le_rfl, trivial⟩` (n zeros, one `le_rfl` per `0 ≤ s` hypothesis, then `trivial`), None with
+    no symbol (no antecedent, so no witness). It never carries a symbol name or the expression, and it belongs to the
+    vacuity check's own callback, never to the Stmt, Cert or Tie text. ValueError unless `n` is a natural number."""
+    if type(n) is not int or n < 0:
+        raise ValueError(f"the symbol count must be a natural number, not {n!r}")
+    if n == 0:
+        return None
+    return "⟨" + ", ".join(["0"] * n + ["le_rfl"] * n + ["trivial"]) + "⟩"
