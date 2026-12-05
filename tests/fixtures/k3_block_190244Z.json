@@ -1,0 +1,73 @@
+{
+ "run": "run_20261205T190244Z",
+ "sources": {
+  "LINES.txt": "6b267b4b3e30c1cca0f081d54ea2de5a",
+  "records/zoo/t_empty_mixed.json": "30f1e21b29b9844b7d571a51f65de541",
+  "records/zoo/t_false_arrow.json": "0079692926d6a4cb7ed2ac18a5892f31",
+  "records/zoo/t_fin0_after.json": "baf013dfd820dfe3fd72045ccf1bcb10",
+  "records/zoo/t_inst.json": "e1f9a53b45a91800816fab53ff28dfd1"
+ },
+ "values": {
+  "t_empty_mixed/LABEL_V3": {
+   "from": "recorded.label_v3",
+   "source": "records/zoo/t_empty_mixed.json",
+   "source_md5": "30f1e21b29b9844b7d571a51f65de541",
+   "value": "VACUOUS | a binder's type is empty by itself: V5=VACUOUS[elab] | UNCONDITIONAL | note: binder 3 of 4 is empty only under the statement's own hypothesis (an instance from binder 2); not marked vacuous by that binder"
+  },
+  "t_empty_mixed/expected V6FULL": {
+   "from": "off['expected V6FULL'][0]",
+   "source": "records/zoo/t_empty_mixed.json",
+   "source_md5": "30f1e21b29b9844b7d571a51f65de541",
+   "value": "FLAG(conclusion provable without hypotheses: omega)"
+  },
+  "t_empty_mixed/today V6": {
+   "from": "off['today V6'][0]",
+   "source": "records/zoo/t_empty_mixed.json",
+   "source_md5": "30f1e21b29b9844b7d571a51f65de541",
+   "value": "FLAG(conclusion provable without hypotheses: omega)"
+  },
+  "t_false_arrow/LABEL_V3": {
+   "from": "recorded.label_v3",
+   "source": "records/zoo/t_false_arrow.json",
+   "source_md5": "0079692926d6a4cb7ed2ac18a5892f31",
+   "value": "FALSE (refuted) | F: REFUTED(kernel-checked) | UNCONDITIONAL"
+  },
+  "t_false_arrow/counterexample": {
+   "from": "S3.notes (the line beginning 'plausible found a counterexample')",
+   "source": "records/zoo/t_false_arrow.json",
+   "source_md5": "0079692926d6a4cb7ed2ac18a5892f31",
+   "value": "plausible found a counterexample (seed 271828): P := true; Q := true; guard: true; guard: true; guard: true; guard: true; issue: False does not hold"
+  },
+  "t_false_arrow/today F": {
+   "from": "off['today F'][0]",
+   "source": "records/zoo/t_false_arrow.json",
+   "source_md5": "0079692926d6a4cb7ed2ac18a5892f31",
+   "value": "REFUTED(kernel-checked)"
+  },
+  "t_fin0_after/LABEL_V3": {
+   "from": "recorded.label_v3",
+   "source": "records/zoo/t_fin0_after.json",
+   "source_md5": "baf013dfd820dfe3fd72045ccf1bcb10",
+   "value": "VACUOUS | a binder's type is empty by itself: V5=VACUOUS[elab] | UNCONDITIONAL"
+  },
+  "t_fin0_after/expected V6FULL": {
+   "from": "off['expected V6FULL'][0]",
+   "source": "records/zoo/t_fin0_after.json",
+   "source_md5": "baf013dfd820dfe3fd72045ccf1bcb10",
+   "value": "FLAG(conclusion provable without hypotheses: omega)"
+  },
+  "t_inst/LABEL_V3": {
+   "from": "recorded.label_v3",
+   "source": "records/zoo/t_inst.json",
+   "source_md5": "e1f9a53b45a91800816fab53ff28dfd1",
+   "value": "kernel-checked; open: V4=PROBE_ONLY | UNCONDITIONAL | V2=NOT_APPLICABLE(no certificate) | V3=PROBE_ONLY examined 1/1"
+  },
+  "t_inst/today F": {
+   "from": "off['today F'][0]",
+   "source": "records/zoo/t_inst.json",
+   "source_md5": "e1f9a53b45a91800816fab53ff28dfd1",
+   "value": "NOT_REFUTED[plausible, seed=271828]"
+  }
+ },
+ "what": "K3-8: values MEASURED in Lean at the K-3 block, re-registered (bb g-1..g-4, j-1)"
+}

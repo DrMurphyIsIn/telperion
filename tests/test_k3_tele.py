@@ -652,7 +652,8 @@ def test_tele_examined_lists_only_tele_subjects():
 
 # ---------------------------------------------------------------- the zoo v3 rows through the column rule
 # The Lean statuses each zoo v3 row is expected to print (sheet v0.4 section 5; derived, not measured). A row whose
-# kind is MEASURED there (t_v6_arrow's FLAG index, t_inst's V6) is left out of that kind.
+# kind is MEASURED there (t_v6_arrow's FLAG index, t_inst's V6; K3-8 g-3, g-4: t_fin0_after's and t_empty_mixed's TRIV,
+# measured FLAG at the K-3 block and re-registered from its record) is left out of that kind.
 ZOO_RAW = {
     "t_contra_arrow": ("PROVED CLEAN", "NONE", "Eq"),
     "t_neg_arrow": ("PROVED CLEAN", "NONE", "False"),
@@ -666,10 +667,10 @@ ZOO_RAW = {
     "t_not_contra": ("PROVED CLEAN", "NONE", "Not"),
     "t_not_sat": ("FAILED", "NONE", "Not"),
     # K3-3c: the empty-domain rows (their V5 lines below; FALSE FAILED is the k-2 prediction)
-    "t_fin0_after": ("FAILED", "NONE", "Eq"),
+    "t_fin0_after": ("FAILED", None, "Eq"),
     "t_isempty_inst": ("FAILED", "NONE", "Eq"),
     "t_isempty_hyp": ("FAILED", "NONE", "Eq"),
-    "t_empty_mixed": ("FAILED", "NONE", "Eq"),
+    "t_empty_mixed": ("FAILED", None, "Eq"),
 }
 # S3's V5 line on the K3-3c rows (names, local instances in scope); every other row reads no empty binder
 ZOO_S3V5 = {"t_fin0_after": "V5 DONE empty=i unknown= skipped=",

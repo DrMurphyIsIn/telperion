@@ -7,7 +7,9 @@ e6ac8d30, Q-1, u-1..u-5; the user's Q-2 and Q-3 of 2026-12-05), with no Lean.
 - JSON schema telperion.prove/3 (Q-2); kernel.vacuity{label_version, outcome, label, columns (every column label v3
   read, Q-1), examined, witness, counterexample}, null when the stage did not run (u-5); `proved` false on VACUOUS and
   VACUITY_OPEN; kernel_stage "open" on 14o without strict (u-2).
-- stderr: the status line names the vacuity outcome on line 0 (t-3); the time line follows the status lines.
+- stderr: the status line (the first `telperion: ` line) names the vacuity outcome (t-3); the time line follows the
+  status lines. K3-8 e-1: with real rungs, emitter progress lines can come before it (the K-3 block: line 4); these
+  tests' rungs are faked, so here it is line 0.
 - Through the real door with VacuityWorld (tests/k3_world.py) and the real vacuity function."""
 from __future__ import annotations
 
@@ -124,7 +126,8 @@ def test_full_through_the_door(monkeypatch, tmp_path):
 
 
 def test_open_names_the_columns_on_line_0(monkeypatch, tmp_path):
-    """t-3: exit 0 on an open vacuity column, and line 0 says so."""
+    """t-3: exit 0 on an open vacuity column, and the status line says so (line 0 here: the rungs are faked; K3-8
+    e-1)."""
     w, rc, out, err = _door(monkeypatch, tmp_path, [], **OPEN)
     assert rc == 0 and out
     assert err.splitlines()[0].endswith(" - vacuity OPEN: V4=PROBE_ONLY; --strict-vacuity makes this exit 8")

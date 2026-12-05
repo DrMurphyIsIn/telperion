@@ -10,11 +10,33 @@ should give. t_r2's V4 and F are registered on both sides, as neither depends on
 refutation rows (literal False) are registered field by field at K3-2 (c-6; B1 (ii))."""
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from telperion.kernel.render_ref import r2_witness       # K3-4 (bb n-2): one source, the product function
 from telperion.vacuity_probes import ZOO, ZooRow
 
 NH = "N/A(no hypotheses)"
 UNS = "UNSEARCHED(no Testable instance)"
+# K3-8 (bb g-1..g-4, j-1): the values below written `_M(<key>)` are MEASURED in Lean at the K-3 block
+# (arch/k3/block/run_20261205T190244Z, gate af8df98b), read from tests/fixtures/k3_block_190244Z.json by its key
+# (each value there names its record file and md5), never typed. Every other value here is a registration or a
+# prediction. MEASURED_IN lists them: (row, side, field) -> fixture key; side "LABEL_V3" is the label.
+_K3_8 = json.loads((Path(__file__).parent / "fixtures" / "k3_block_190244Z.json").read_text(
+    encoding="utf-8"))["values"]
+
+
+def _M(key: str) -> str:
+    return _K3_8[key]["value"]
+
+
+MEASURED_IN = {("t_false_arrow", "today", "F"): "t_false_arrow/today F",
+               ("t_false_arrow", "LABEL_V3", None): "t_false_arrow/LABEL_V3",
+               ("t_inst", "today", "F"): "t_inst/today F",
+               ("t_inst", "LABEL_V3", None): "t_inst/LABEL_V3",
+               ("t_fin0_after", "expected", "V6FULL"): "t_fin0_after/expected V6FULL",
+               ("t_empty_mixed", "today", "V6"): "t_empty_mixed/today V6",
+               ("t_empty_mixed", "expected", "V6FULL"): "t_empty_mixed/expected V6FULL"}
 
 
 
@@ -80,7 +102,8 @@ REG = {
                                 "V6FULL": "-"}},
     "t_false_arrow": {"route": "refutation",
                       "today": {"HEAD": "False", "shape": RS, "V3": "OPEN(no kernel record)",
-                                "V3[probe]": "PROBE_ONLY", "examined": "PARTIAL(2 of 4)", "V6": "MEASURED", "F": UNS,
+                                "V3[probe]": "PROBE_ONLY", "examined": "PARTIAL(2 of 4)", "V6": "MEASURED",
+                                "F": _M("t_false_arrow/today F"),
                                 "V4": "PROBE_ONLY"},
                       "expected": {"pkm": (4, 2, 4, 6), "V3FULL": "N/A(refutation)", "V3FULL[probe]": "PROBE_ONLY",
                                    "examined": "4/4", "V6FULL": "-"}},
@@ -100,7 +123,8 @@ REG = {
              "expected": {"pkm": (2, 0, 2, 4), "V3FULL": "PROBE_ONLY", "V3FULL[probe]": "-", "examined": "2/2",
                           "V4": "WITNESSED", "F": UNS, "V6FULL": "-"}},
     "t_inst": {"route": "ordinary",
-               "today": {"examined": "1/1", "V6": "MEASURED", "V3": "PROBE_ONLY", "F": UNS, "V4": "PROBE_ONLY",
+               "today": {"examined": "1/1", "V6": "MEASURED", "V3": "PROBE_ONLY", "F": _M("t_inst/today F"),
+                         "V4": "PROBE_ONLY",
                          "HEAD": "LE.le"},
                "expected": {"pkm": (2, 1, 1, 2), "V3FULL": "PROBE_ONLY", "V3FULL[probe]": "-", "examined": "1/1",
                             "V6FULL": "MEASURED", "same_telescope": True}},
@@ -126,7 +150,8 @@ REG = {
                      "today": {"V3": "PROBE_ONLY", "examined": "UNEXAMINED(0 of 1)", "V6": NH, "F": UNS,
                                "V4": "PROBE_ONLY", "HEAD": "Eq", "V5": "VACUOUS[elab]"},
                      "expected": {"pkm": (1, 0, 1, 3), "V3FULL": "PROBE_ONLY", "V3FULL[probe]": "-", "examined": "1/1",
-                                  "V6FULL": "-", "V5raw": "DONE self=2 hyp= unknown= skipped=",
+                                  "V6FULL": _M("t_fin0_after/expected V6FULL"),
+                                  "V5raw": "DONE self=2 hyp= unknown= skipped=",
                                   "V5FULL": "VACUOUS[elab]", "predicted": ("F", "V3FULL")}},
     "t_isempty_inst": {"route": "ordinary",
                        "today": {"V3": "PROBE_ONLY", "examined": "1/1", "V6": "-", "F": UNS, "V4": "PROBE_ONLY",
@@ -145,10 +170,12 @@ REG = {
                                    "V5FULL": "EMPTY_BY_HYPOTHESIS[elab](binders 3, 4 of 4)",
                                    "predicted": ("F", "V3", "V3FULL", "V5raw", "V5")}},
     "t_empty_mixed": {"route": "ordinary",
-                      "today": {"V3": "PROBE_ONLY", "examined": "1/1", "V6": "-", "F": UNS, "V4": "PROBE_ONLY",
+                      "today": {"V3": "PROBE_ONLY", "examined": "1/1", "V6": _M("t_empty_mixed/today V6"),
+                                "F": UNS, "V4": "PROBE_ONLY",
                                 "HEAD": "Eq", "V5": "VACUOUS[elab]"},
                       "expected": {"pkm": (4, 1, 1, 4), "V3FULL": "PROBE_ONLY", "V3FULL[probe]": "-",
-                                   "examined": "1/1", "V6FULL": "-", "V5raw": "DONE self=3 hyp=2:1 unknown= skipped=0",
+                                   "examined": "1/1", "V6FULL": _M("t_empty_mixed/expected V6FULL"),
+                                   "V5raw": "DONE self=3 hyp=2:1 unknown= skipped=0",
                                    "V5FULL": "VACUOUS[elab]", "predicted": ("F", "V3", "V3FULL", "V5raw")}},
 }
 # K3-3c: the 11 earlier zoo v3 rows have no empty or unknown binder: TELE's V5 reads PASS[elab] there
@@ -215,12 +242,11 @@ LABEL_V3 = {
     "t_v6_arrow": (f"{_OPEN_V4} | flags: V6=FLAG(conclusion provable without hypotheses: omega) | V3=PROBE_ONLY "
                    f"examined UNEXAMINED(0 of 1) | V6[split]={NH}"),
     "t_ne_arrow": f"{_OPEN_V4} | V3=PROBE_ONLY examined UNEXAMINED(0 of 1)",
-    "t_false_arrow": (f"kernel-checked; open: V3=OPEN(no kernel record) | F: {UNS} | UNCONDITIONAL | shape={RS} | "
-                      "V3[probe]=PROBE_ONLY | V3FULL[probe]=PROBE_ONLY"),
+    "t_false_arrow": _M("t_false_arrow/LABEL_V3"),        # K3-8 g-1: measured FALSE (refuted); h-6 for the old string
     "t_partial": _VAC_HYP + "V3FULL=VACUOUS | UNCONDITIONAL",
     "t_after_arrow": _VAC_HYP + "V3FULL=VACUOUS | UNCONDITIONAL",
     "t_r2": f"verified, non-vacuous | F: {UNS} | UNCONDITIONAL | {_NA2} | V3=PROBE_ONLY examined UNEXAMINED(0 of 2)",
-    "t_inst": f"{_OPEN_V4_UNS} | V3=PROBE_ONLY examined 1/1",
+    "t_inst": _M("t_inst/LABEL_V3"),                      # K3-8 g-2: measured, F NOT_REFUTED
     "t_not_contra": _VAC_HYP + "V3[premises]=VACUOUS | UNCONDITIONAL",
     "t_not_sat": (f"kernel-checked; open: V3=OPEN(no kernel record) | UNCONDITIONAL | shape={NS} | "
                   "V3[probe]=PROBE_ONLY | V3[premises]=PROBE_ONLY"),

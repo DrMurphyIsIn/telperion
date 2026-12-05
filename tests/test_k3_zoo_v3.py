@@ -9,7 +9,9 @@ today's probe is expected to give and at what V3FULL (B1) should give. The value
 by the K-3 block."""
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -138,6 +140,10 @@ REFUTATION_SHAPE = "refutation(False-form)[elab only]"          # no emitter is 
 FULL = ("pkm", "V3FULL", "V3FULL[probe]", "examined", "V6FULL")
 # p/k/n/m, V3FULL, V3FULL[probe], examined[full], V6FULL: sheet v0.4 section 5, derived by the rule, not measured
 # ("MEASURED" = recorded by the block, not registered)
+# K3-8 (bb g-3, g-4): two V6FULL entries are MEASURED in Lean at the K-3 block (run_20261205T190244Z), read
+# from the fixture by key, never typed
+_K3_8 = json.loads((Path(__file__).parent / "fixtures" / "k3_block_190244Z.json").read_text(
+    encoding="utf-8"))["values"]
 SECTION5 = {
     "t_contra_arrow": ((1, 0, 2, 3), "VACUOUS", "-", "2/2", "-"),
     "t_neg_arrow": ((1, 0, 2, 3), "N/A(refutation)", "VACUOUS", "2/2", "-"),
@@ -152,10 +158,10 @@ SECTION5 = {
     "t_not_contra": ((1, 0, 2, 3), "VACUOUS", "-", "2/2", "-"),
     "t_not_sat": ((1, 0, 1, 2), "PROBE_ONLY", "-", "1/1", "-"),
     # K3-3c (note v0.2 section 6); V3FULL PROBE_ONLY on these is a prediction (bb k-2)
-    "t_fin0_after": ((1, 0, 1, 3), "PROBE_ONLY", "-", "1/1", "-"),
+    "t_fin0_after": ((1, 0, 1, 3), "PROBE_ONLY", "-", "1/1", _K3_8["t_fin0_after/expected V6FULL"]["value"]),
     "t_isempty_inst": ((4, 1, 1, 4), "PROBE_ONLY", "-", "1/1", "-"),
     "t_isempty_hyp": ((4, 1, 1, 4), "PROBE_ONLY", "-", "1/1", "-"),
-    "t_empty_mixed": ((4, 1, 1, 4), "PROBE_ONLY", "-", "1/1", "-"),
+    "t_empty_mixed": ((4, 1, 1, 4), "PROBE_ONLY", "-", "1/1", _K3_8["t_empty_mixed/expected V6FULL"]["value"]),
 }
 
 

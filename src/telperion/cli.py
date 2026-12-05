@@ -676,7 +676,8 @@ def _kernel_status_line(out) -> str:
     v = out.final
     if v.status is Status.KERNEL_CHECKED:
         line = status_line(v.status, emitter=v.emitter, digest=out.olean_sha256, attributed=bool(v.attributed))
-        if v.vacuity_label is not None:                # K3-6 t-3: the vacuity outcome on line 0
+        if v.vacuity_label is not None:                # K3-6 t-3: the vacuity outcome on the status line (K3-8 e-1:
+                                                       # the first `telperion: ` line; emitter progress may precede it)
             line += (f" - vacuity OPEN: {v.detail}; --strict-vacuity makes this exit 8" if v.stage == "open"
                      else " - vacuity: verified, non-vacuous")
         if out.division_total:
