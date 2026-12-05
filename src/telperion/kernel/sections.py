@@ -10,6 +10,7 @@ SAME function its separate run uses, from a view of the replay that carries only
 | PROBE | ProbeSection(spec) | checks.negation_probe.classify_replay |
 | S3 | S3Section(spec) | checks.vacuity_sections.columns_from_replay |
 | TIE | TieSection(rand) | parse_tie (K-2 K2-6, below) |
+| TELE | telescope.TeleSection(spec) | telescope.parse_tele (K-3 K3-0; tied to the S3 of the same subject) |
 
 A probe or S3 section takes NO witness (Q-1 d): a witnessed probe stays a separate replay. `view_of` builds the
 per-section view: the whole replay result when the replay itself did not run OK (so each section maps a refusal
@@ -28,7 +29,7 @@ from ..checks.lean_replay import ReplayResult, as_section
 from ..checks.negation_probe import ProbeSpec
 from ..trust.names import check_name
 
-KEYS = ("AUDIT", "TIE", "FP", "PROBE", "S3")
+KEYS = ("AUDIT", "TIE", "FP", "PROBE", "S3", "TELE")
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,10 @@ def _tie_line(line: str, tagged: bool) -> bool:
     return tagged and line.startswith("TIE ")
 
 
+def _tele_line(line: str, tagged: bool) -> bool:
+    return tagged and line.startswith("TELE ")
+
+
 class AuditSection(Section):
     key, takes_closure = "AUDIT", True
 
@@ -118,7 +123,8 @@ class _ProbeLike(Section):
         self.subject = spec.theorem
 
     def foreign(self, line: str, tagged: bool) -> bool:
-        return _audit_line(line, tagged) or _fp_line(line, tagged) or _tie_line(line, tagged)   # K-2 U-5: TIE too
+        return (_audit_line(line, tagged) or _fp_line(line, tagged) or _tie_line(line, tagged)   # K-2 U-5: TIE too
+                or _tele_line(line, tagged))                                                    # K-3 K3-0: TELE too
 
 
 class ProbeSection(_ProbeLike):

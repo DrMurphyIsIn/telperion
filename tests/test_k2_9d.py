@@ -71,8 +71,13 @@ def test_x4_through_the_cli(capsys, monkeypatch, tmp_path):
     from telperion.cli import main
     from telperion.kernel import assemble as A
     from telperion.kernel import pipeline as P
-    from test_k2_pipeline_prove import World, ev
-    w = World(monkeypatch, tmp_path)
+    from k3_world import VacuityWorld
+    from test_k2_pipeline_prove import ev
+    # K3-5b (bb): through the real door WITH the real vacuity function: VacuityWorld's fake composite carries the S3
+    # and TELE slices and answers the witnessed replay, so the real kernel_vacuity.vacuity_outcome gives FULL, row
+    # 14, then the planted re-assembly failure gives 14r. Nothing is patched away; the first stderr line below
+    # (stage reassemble, not vacuity) already shows the label reached FULL (s-1).
+    w = VacuityWorld(monkeypatch, tmp_path)
     monkeypatch.setattr(A, "reassemble", lambda m, *, olean_sha256: (_ for _ in ()).throw(KeyError("x")))
     monkeypatch.setattr("telperion.prove.kernel_rungs", lambda *a, **k: w.source([ev()]))
     rc = main(["prove", "1 + u", "--kernel", "--name", "goal"])
@@ -80,6 +85,7 @@ def test_x4_through_the_cli(capsys, monkeypatch, tmp_path):
     assert (rc, out) == (11, "")
     assert err.splitlines()[0] == status_line(Status.GATE_ERROR, stage="reassemble")
     assert "Traceback" not in err
+    assert len(w.replays) == 2 and "⟨0, le_rfl, trivial⟩" in w.replays[1]["src"]       # the witnessed replay ran
 
 
 def test_x4_the_stage_line():

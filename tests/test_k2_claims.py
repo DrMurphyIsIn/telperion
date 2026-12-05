@@ -27,7 +27,7 @@ WANT = {
 
 
 def test_the_statuses_in_order():
-    assert [s.value for s in Status] == ["CERTIFICATE_EMITTED", "GATE_ERROR", *NEW]
+    assert [s.value for s in Status] == ["CERTIFICATE_EMITTED", "GATE_ERROR", *NEW, "VACUOUS", "VACUITY_OPEN"]  # K3-5
     assert set(SENTENCE) == set(Status)
 
 
@@ -50,8 +50,8 @@ def test_kernel_checked_words_only_in_kernel_checked():
 def test_the_exit_code_table():
     assert {s.value: c for s, c in KERNEL_EXIT.items()} == {
         "KERNEL_CHECKED": 0, "KERNEL_REJECTED": 5, "NOT_TIED": 6, "AXIOMS_UNCLEAN": 7, "INFRA": 9,
-        "INPUT_REFUSED": 10, "GATE_ERROR": 11}
-    assert RESERVED_EXIT == {8: "K-3"}
+        "INPUT_REFUSED": 10, "GATE_ERROR": 11, "VACUITY_OPEN": 8, "VACUOUS": 12}      # K3-5: the user's D-4
+    assert RESERVED_EXIT == {}                                                    # K3-5: 8 is VACUITY_OPEN
     assert len(set(KERNEL_EXIT.values())) == len(KERNEL_EXIT)
 
 

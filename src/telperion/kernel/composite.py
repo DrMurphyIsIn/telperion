@@ -32,7 +32,7 @@ from ..checks.lean_replay import ReplayResult
 from ..trust.policy import DEFAULT_HEARTBEATS
 from .sections import KEYS, Section, Slice, view_of
 
-_ORDER = {"AUDIT": 0, "TIE": 1, "FP": 2, "PROBE": 3, "S3": 3}
+_ORDER = {"AUDIT": 0, "TIE": 1, "FP": 2, "PROBE": 3, "S3": 3, "TELE": 3}
 _MARK = re.compile(r"SEC (\S+) (\S+) (BEGIN|END|RAISED)(?: (.*))?")
 
 _WRAPPER = """namespace TelperionK
@@ -62,7 +62,8 @@ end TelperionK
 
 
 def _ns(section: Section, i: int) -> str:
-    return {"AUDIT": "Audit", "TIE": "Tie", "FP": "Fingerprint", "PROBE": f"Probe{i}", "S3": f"S3_{i}"}[section.key]
+    return {"AUDIT": "Audit", "TIE": "Tie", "FP": "Fingerprint", "PROBE": f"Probe{i}", "S3": f"S3_{i}",
+            "TELE": f"Tele_{i}"}[section.key]
 
 
 def _check(sections: Sequence[Section]) -> None:
@@ -79,6 +80,10 @@ def _check(sections: Sequence[Section]) -> None:
     dup = sorted({x for x in seen if seen.count(x) > 1})
     if dup:
         raise ValueError(f"duplicate (key, subject) sections: {dup}")
+    s3 = {s.subject for s in sections if s.key == "S3"}
+    lone = sorted(s.subject for s in sections if s.key == "TELE" and s.subject not in s3)
+    if lone:                                            # K-3 K3-0 (bb Q-1): the tie partner is S3 only
+        raise ValueError(f"a TELE section needs an S3 section of the same subject in the plan: {lone}")
 
 
 def plan_of(sections: Sequence[Section]) -> list[tuple[str, int]]:
