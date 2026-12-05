@@ -3,8 +3,8 @@
 Without --kernel nothing changes (the K-0a goldens in test_k0a_honesty keep holding; here the pipeline is planted to
 raise). With it, a FAKE pipeline (no Lean) gives each status: stdout is the single-file re-assembly on
 KERNEL_CHECKED and empty otherwise; stderr is one status line from trust.claims (plus the division note and the
-earlier-rungs suffix) and a detail line; the exit is the status's; --json is `telperion.prove/2`. The fail-closed
-rows run the REAL pipeline, which stops before any Lean: no trusted env gives 9, --namespace gives 10."""
+earlier-rungs suffix) and a detail line; the exit is the status's; --json is `telperion.prove/3` (/2 before K3-6). The
+fail-closed rows run the REAL pipeline, which stops before any Lean: no trusted env gives 9, --namespace gives 10."""
 from __future__ import annotations
 
 import json

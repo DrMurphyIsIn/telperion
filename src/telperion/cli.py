@@ -3844,7 +3844,8 @@ def main(argv=None) -> int:
                    help="emit the backend-bridge JSON contract (for a Lean tactic / prover tool call)")
     p.add_argument("--kernel", action="store_true",
                    help="opt in: have the Lean kernel check the certificate against the statement rendered from "
-                        "your input (needs TELPERION_LEAN_ENV, the pinned trusted env; exits 5-11 on refusal; "
+                        "your input (needs TELPERION_LEAN_ENV, the pinned trusted env; exits 5-12 (8 only with "
+                        "--strict-vacuity); "
                         "--json gives telperion.prove/3). The namespace is fixed to TelperionK.<name>. Attempts the "
                         "kernel rejects or cannot tie, with your input, are appended to "
                         "$TELPERION_HOME/kernel_ledger.jsonl (default ~/.telperion); the ledger stays on this "

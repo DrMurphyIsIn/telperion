@@ -38,13 +38,14 @@ def _replay(rows: list[str], like: ReplayResult) -> ReplayResult:
     return r
 
 
-def composite_output_k3(rand: str, tele_false: str = "FAILED") -> ReplayResult:
+def composite_output_k3(rand: str, tele_false: str = "FAILED", s3_raised: str | None = None) -> ReplayResult:
     """K-2's composite (AUDIT 0, TIE 1, FP 2) with an S3 slice (3) and a TELE slice (4) before its DONE. K3-6:
     `tele_false` "PROVED CLEAN" makes V3FULL VACUOUS."""
     base = composite_output(rand)
     rows = base.output.rstrip("\n").split("\n")
     assert rows[-1] == f"{TAG}-DONE"
-    extra = [f"{TAG}-SEC S3 3 BEGIN", *[f"{TAG}-{ln}" for ln in S3_LINES], f"{TAG}-SEC S3 3 END",
+    raised = [f"{TAG}-SEC S3 3 RAISED {s3_raised}"] if s3_raised else []          # K3-6b: row 13v
+    extra = [f"{TAG}-SEC S3 3 BEGIN", *[f"{TAG}-{ln}" for ln in S3_LINES], *raised, f"{TAG}-SEC S3 3 END",
              f"{TAG}-SEC TELE 4 BEGIN", *[f"{TAG}-{ln}" for ln in tele_lines(rand, tele_false)],
              f"{TAG}-SEC TELE 4 END"]
     return _replay(rows[:-1] + extra + [rows[-1]], base)
@@ -62,9 +63,10 @@ def witnessed_output(rand: str, witness_line: str = WITNESS_LINES[0]) -> ReplayR
 class VacuityWorld(World):
     """World with the vacuity plan and a replay that answers by callback (composite or witnessed)."""
 
-    def __init__(self, monkeypatch, tmp_path, *, tele_false: str = "FAILED", witness_line: str = WITNESS_LINES[0]):
+    def __init__(self, monkeypatch, tmp_path, *, tele_false: str = "FAILED", witness_line: str = WITNESS_LINES[0],
+                 s3_raised: str | None = None):
         super().__init__(monkeypatch, tmp_path)
-        self.tele_false, self.witness_line = tele_false, witness_line
+        self.tele_false, self.witness_line, self.s3_raised = tele_false, witness_line, s3_raised
         monkeypatch.setattr(P, "prove_sections", lambda rand, vacuity=False: prove_plan.prove_sections(
             rand, audit_nonce=ANONCE, fp_nonce=FNONCE, vacuity=vacuity))
 
@@ -73,5 +75,5 @@ class VacuityWorld(World):
         self.replays.append({"targets": list(targets), "src": callback_src, **kw})
         rand = re.fullmatch(r"TpK_([0-9a-f]{16})_Stmt", targets[0]).group(1)
         if "TelperionK.runSection" in callback_src:
-            return composite_output_k3(rand, self.tele_false)
+            return composite_output_k3(rand, self.tele_false, self.s3_raised)
         return witnessed_output(rand, self.witness_line)

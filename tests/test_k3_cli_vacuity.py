@@ -12,10 +12,10 @@ e6ac8d30, Q-1, u-1..u-5; the user's Q-2 and Q-3 of 2026-12-05), with no Lean.
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import io
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -27,6 +27,7 @@ from telperion.kernel_vacuity import vacuity_outcome
 from telperion.trust.claims import SENTENCE, Status, status_line
 
 UNS = "UNSEARCHED(no Testable instance)"
+GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "k0a_prove_golden.json").read_text(encoding="utf-8"))
 
 
 def _run(argv):
@@ -94,15 +95,24 @@ def test_strict_without_kernel_runs_nothing(monkeypatch):
     assert _run(["prove", "1 + u", "--strict-vacuity"])[0] == 10
 
 
-# md5 of (rc, stdout, stderr) of plain `prove "1 + u"` and with --json, taken at 0e1a4b3 before any K3-6 edit
-PLAIN = {(): (0, "c8a85ee89ec2bf0cf2ec5a79312908d0", "586305c78b57f4cd8816c4359c5fe46a"),
-         ("--json",): (0, "dedfdeb8d7cabbd2792fcd8bc4e6780d", "4bd7fe9d23662ae235ad68e4fdb2b3dc")}
+# K3-6b (bb v-1): plain `prove` unchanged, by checks that hold across environments (CI's sympy and Python jobs, a
+# version bump): stdout against the K-0a golden (made at ce2402e9; the same fixture test_k0a_honesty's T-1 pins for all
+# seven goals on every CI job), and --json against the same run's own discharge() (both sides computed here).
+def test_plain_prove_stdout_is_the_k0a_golden():
+    g = GOLDEN["goals"][0]
+    rc, out, err = _run(["prove", g["expression"], "--symbols", g["symbols"]])
+    assert rc == 0 and out == g["cli_stdout"]
 
 
-@pytest.mark.parametrize("extra", sorted(PLAIN))
-def test_plain_prove_is_byte_identical(extra):
-    rc, out, err = _run(["prove", "1 + u", *extra])
-    assert (rc, hashlib.md5(out.encode()).hexdigest(), hashlib.md5(err.encode()).hexdigest()) == PLAIN[extra]
+def test_plain_prove_json_is_discharges_own():
+    import sympy as sp
+
+    from telperion.parsing import safe_parse_expr
+    from telperion.tactic import discharge
+    u = sp.Symbol("u", nonnegative=True)
+    want = json.dumps(discharge(safe_parse_expr("1 + u", (u,)), (u,), aux_name="Goal"))    # --name's default
+    rc, out, err = _run(["prove", "1 + u", "--json"])
+    assert rc == 0 and out == want + "\n"
 
 
 # ---------------------------------------------------------------- through the real door: FULL, OPEN, strict, VACUOUS
@@ -217,7 +227,7 @@ def test_the_columns_equal_the_rows():
 
 
 def test_vacuity_is_null_when_the_stage_did_not_run(monkeypatch, tmp_path):
-    """u-5: 13v / 3w (and the K-2 API path): kernel.vacuity is null; the top-level stage says why."""
+    """u-5 on 3w (the witnessed replay's INFRA): kernel.vacuity is null; the top-level stage says why."""
     w = VacuityWorld(monkeypatch, tmp_path)
     monkeypatch.setattr("telperion.prove.kernel_rungs", lambda *a, **k: w.source([ev()]))
     seq = iter(["composite", "infra"])
@@ -235,6 +245,21 @@ def test_vacuity_is_null_when_the_stage_did_not_run(monkeypatch, tmp_path):
     assert rc == 9 and resp["kernel"]["vacuity"] is None and resp["kernel_stage"] == "replay_witness"
 
 
+def test_vacuity_is_null_on_13v(monkeypatch, tmp_path):
+    """K3-6b (bb v-2): u-5 on 13v (an S3 section raised in the composite)."""
+    w, rc, out, err = _door(monkeypatch, tmp_path, ["--json"], s3_raised="boom")
+    resp = json.loads(out)
+    assert rc == 11 and resp["kernel"]["vacuity"] is None and resp["kernel_stage"] == "vacuity"
+    assert resp["kernel"]["attempts"][0]["row"] == "13v"
+
+
+def test_vacuity_is_null_on_the_k2_api_path(monkeypatch, tmp_path):
+    """K3-6b (bb v-2): KernelPipeline.prove without the vacuity function (K-2's API path) carries no vacuity."""
+    from test_k2_pipeline_prove import World, run as run_k2
+    out = run_k2(World(monkeypatch, tmp_path), [ev()])
+    assert out.final.row == "14" and out.vacuity is None
+
+
 # ---------------------------------------------------------------- the help and the time line
 @pytest.mark.parametrize("phrase", [
     "no sampler over the reals",                                    # F silent over R
@@ -242,6 +267,7 @@ def test_vacuity_is_null_when_the_stage_did_not_run(monkeypatch, tmp_path):
     "missions still read the old premise split",                   # the missions limit (F-2 (3))
     "true of every prove goal by the template's construction",      # the witness caveat (F-8)
     "--strict-vacuity",                                             # the exits
+    "exits 5-12 (8 only with --strict-vacuity)",                    # K3-6b (bb v-3)
 ])
 def test_the_help_text(capsys, phrase):
     with pytest.raises(SystemExit):
