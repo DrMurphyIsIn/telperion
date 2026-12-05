@@ -306,6 +306,38 @@ def test_vacuous_and_refuted_outcomes():
     assert o.kind == "REFUTED" and "the evaluator and the kernel disagree" in o.detail and s3.F in o.detail
 
 
+# ---------------------------------------------------------------- K3-5b r-1: _kind fails closed
+@pytest.mark.parametrize("label,kind", [
+    ("verified refutation | UNCONDITIONAL", "ERROR"),
+    ("verified; non-vacuity CONDITIONAL on: h", "ERROR"),
+    ("verified, non-vacuous | UNCONDITIONAL", "FULL"),
+])
+def test_kind_is_full_only_for_the_full_label(label, kind):
+    assert KV._kind(label) == kind
+
+
+def test_a_foreign_label_is_error_through_vacuity_outcome(monkeypatch):
+    monkeypatch.setattr(vb, "label_v3", lambda x: "verified; non-vacuity CONDITIONAL on: h")
+    o = _out(1)
+    assert o.kind == "ERROR" and "not one label v3 gives under R2" in o.detail
+
+
+# ---------------------------------------------------------------- K3-5b r-2: 14f carries the counterexample and seed
+def test_refuted_detail_carries_the_counterexample_and_seed():
+    s3 = _s3cols(1, neg="NEGATION FAILURE u := 3")
+    o = _out(1, s3=s3, witness=_s3cols(1, witness=True, neg="NEGATION FAILURE u := 3"))
+    assert o.kind == "REFUTED"
+    for where in (o.detail, o.facts["counterexample"]):
+        assert "seed 271828" in where and "u := 3" in where
+
+
+def test_refuted_detail_without_a_note():
+    s3 = _s3cols(1, neg="NEGATION FAILURE u := 3")
+    s3.notes = [n for n in s3.notes if not n.startswith("plausible found a counterexample")]
+    o = _out(1, s3=s3, witness=_s3cols(1, witness=True, neg="NEGATION FAILURE u := 3"))
+    assert o.kind == "REFUTED" and "no counterexample note was printed" in o.detail
+
+
 def test_missing_composite_columns_are_error():
     assert _out(1, s3=None).kind == "ERROR" and _out(1, tele=None).kind == "ERROR"
 

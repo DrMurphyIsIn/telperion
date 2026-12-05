@@ -46,6 +46,8 @@ def _error(why: str) -> VacuityOutcome:
 
 
 def _kind(label: str) -> str:
+    """The outcome kind of a label v3 text. FULL only for the full label; any text label v3 does not give under R2
+    (a refutation shape's label, a CONDITIONAL one, anything unrecognised) is ERROR: fail closed (bb r-1)."""
     if label.startswith("ERROR"):
         return "ERROR"
     if label.startswith("FALSE (refuted)"):
@@ -56,7 +58,9 @@ def _kind(label: str) -> str:
         return "VACUOUS"
     if label.startswith("kernel-checked; open"):
         return "OPEN"
-    return "FULL"
+    if label.startswith("verified, non-vacuous"):
+        return "FULL"
+    return "ERROR"
 
 
 def _v4(n: int, full, s3: S3Columns, shape: str, witness: S3Columns | None, witness_problem: str | None) -> str:
@@ -92,12 +96,20 @@ def vacuity_outcome(*, theorem: str, stmt, s3, tele, witness=None, witness_probl
                                         head=s3.HEAD, author="R2"))
     kind = _kind(label)
     detail = label
-    if kind == "REFUTED":
-        detail = f"the evaluator and the kernel disagree: F={row.F} (counterexample and seed as plausible printed them)"
+    counterexample = None
+    if kind == "ERROR" and not label.startswith("ERROR"):
+        detail = f"the vacuity label is not one label v3 gives under R2: {label}"[:1500]
+        label = f"ERROR | {detail} | {R2.v9}"
+    elif kind == "REFUTED":                             # bb r-2: S3's own note line (seed and counterexample)
+        counterexample = next((n for n in s3.notes if n.startswith("plausible found a counterexample")), None)
+        detail = (f"the evaluator and the kernel disagree: F={row.F}; "
+                  + (counterexample or "no counterexample note was printed"))
     elif kind == "VACUOUS":
         detail = label.split(" | ")[1]
     elif kind == "OPEN":
         detail = label[len("kernel-checked; open: "):].split(" | ")[0]
     facts = {"label_version": "v3", "examined": examined, "V3FULL": full.V3FULL, "V6FULL": full.V6FULL,
              "V5FULL": full.V5FULL, "V4": v4, "witness": r2_witness(n), "theorem": theorem}
+    if kind == "REFUTED":
+        facts["counterexample"] = counterexample
     return VacuityOutcome(kind, label, detail, facts)
