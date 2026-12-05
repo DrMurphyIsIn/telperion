@@ -19,7 +19,14 @@ is never searched), first matching row wins; exit codes; JSON; and the local led
 | 11c | main's axioms not a subset of the closure's | GATE_ERROR | 11 |
 | 12 | AUDIT verdict not PASS, or main missing from it | GATE_ERROR | 11 |
 | 13 | no fingerprint for stmt | GATE_ERROR | 11 |
-| 14 | everything passed | KERNEL_CHECKED | 0 |
+| 13v | (K3-5) the S3 or TELE section RAISED or holds a foreign line (p-3) | GATE_ERROR | 11 |
+| 3w | (K3-5) the witnessed S3 replay timed out, was killed or failed set-up (3b's forms; q-1) | INFRA | 9 |
+| 14e | (K3-5) the vacuity outcome is ERROR, or not a VacuityOutcome of a known kind (q-2) | GATE_ERROR | 11 |
+| 14f | (K3-5) the vacuity outcome is REFUTED: the evaluator and the kernel disagree | GATE_ERROR | 11 |
+| 14i | (K3-5) the vacuity outcome is INCONSISTENT | GATE_ERROR | 11 |
+| 14v | (K3-5) the vacuity outcome is VACUOUS | VACUOUS | 12 |
+| 14o | (K3-5) the vacuity outcome is OPEN: KERNEL_CHECKED, or VACUITY_OPEN under strict_vacuity | 0 / 8 |
+| 14 | everything passed (with a vacuity outcome: FULL) | KERNEL_CHECKED | 0 |
 | 14r | (kernel/pipeline, K2-9d bb X-4) checked, but the re-assembly cannot be shown | GATE_ERROR | 11 |
 
 native_decide, as the K-2 block measured it (bb B-1): on Lean v4.35.0 a module that uses native_decide DECLARES an
@@ -81,6 +88,23 @@ class RungFacts:
     audit: object = None                                # AuditResult or ValueError
     tie: object = None                                  # TieResult
     fps: object = None                                  # Fingerprints or ValueError
+    vacuity_section_errors: tuple = ()                  # K3-5 p-3: the S3 and TELE sections' RAISED / foreign lines
+    witness_infra: str | None = None                    # K3-5 p-6: the witnessed replay's INFRA detail (row 3w)
+    vacuity: object = None                              # K3-5: the injected VacuityOutcome; None is K-2's path (q-3)
+    strict_vacuity: bool = False                        # K3-5: --strict-vacuity (its CLI flag lands at K3-6)
+
+
+VACUITY_KINDS = ("ERROR", "REFUTED", "INCONSISTENT", "VACUOUS", "OPEN", "FULL")
+
+
+@dataclass(frozen=True)
+class VacuityOutcome:
+    """Label v3's outcome for one rung, computed above the kernel layer (kernel_vacuity, p-4) and handed to judge as
+    a field. `kind` is one of VACUITY_KINDS; `label` is the label v3 text; `facts` are for K3-6's JSON."""
+    kind: str
+    label: str
+    detail: str = ""
+    facts: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -92,6 +116,7 @@ class RungVerdict:
     emitter: str
     attributed: bool | None = None
     axioms: tuple | None = None
+    vacuity_label: str | None = None                   # K3-5: label v3's text; None is K-2's unexamined label
 
     @property
     def exit_code(self) -> int:
@@ -103,9 +128,12 @@ class RungVerdict:
 
     @property
     def label(self) -> str:
+        checked = self.status in (Status.KERNEL_CHECKED, Status.VACUOUS, Status.VACUITY_OPEN)
+        attributed = ("" if self.attributed else "attributed=false; ") if checked else ""
+        if self.vacuity_label is not None:
+            return f"{self.status.value}; {attributed}{self.vacuity_label}"
         if self.status is Status.KERNEL_CHECKED:
-            return ("KERNEL_CHECKED; " + ("" if self.attributed else "attributed=false; ")
-                    + "vacuity not examined (K-3)")
+            return "KERNEL_CHECKED; " + attributed + "vacuity not examined (K-3)"
         return self.status.value
 
     def to_json(self) -> dict:
@@ -199,23 +227,54 @@ def judge(f: RungFacts) -> RungVerdict:
         return v("12", Status.GATE_ERROR, "audit", f"audit: {why}"[:1500])
     if not isinstance(f.fps, Fingerprints) or f"TpK_{f.rand}.stmt" not in f.fps:
         return v("13", Status.GATE_ERROR, "fingerprint", f"no fingerprint for stmt: {f.fps}"[:1500])
-    return v("14", Status.KERNEL_CHECKED, "checked", "", attributed=_attributed(a, f.rand, f.cert_theorem),
-             axioms=tuple(sorted(t.axioms)))
+    if f.vacuity_section_errors:                        # p-3: after row 13, so AUDIT, TIE and FP each passed
+        return v("13v", Status.GATE_ERROR, "vacuity", "; ".join(f.vacuity_section_errors)[:1500])
+    if f.witness_infra is not None:                     # q-1: only once rows 4-13 and 13v have passed
+        return v("3w", Status.INFRA, "replay_witness", f.witness_infra[:1500])
+    checked = dict(attributed=_attributed(a, f.rand, f.cert_theorem), axioms=tuple(sorted(t.axioms)))
+    vo = f.vacuity
+    if vo is None:
+        return v("14", Status.KERNEL_CHECKED, "checked", "", **checked)
+    if not isinstance(vo, VacuityOutcome) or vo.kind not in VACUITY_KINDS:       # q-2
+        why = f"the vacuity stage gave {vo!r}"[:500]
+        return v("14e", Status.GATE_ERROR, "vacuity", why, vacuity_label=f"ERROR | {why}")
+    lab = dict(vacuity_label=vo.label)
+    if vo.kind == "ERROR":
+        return v("14e", Status.GATE_ERROR, "vacuity", (vo.detail or vo.label)[:1500], **lab)
+    if vo.kind == "REFUTED":
+        return v("14f", Status.GATE_ERROR, "refuted", (vo.detail or vo.label)[:1500], **lab)
+    if vo.kind == "INCONSISTENT":
+        return v("14i", Status.GATE_ERROR, "inconsistent", (vo.detail or vo.label)[:1500], **lab)
+    if vo.kind == "VACUOUS":
+        return v("14v", Status.VACUOUS, "vacuous", vo.detail[:1500], **checked, **lab)
+    if vo.kind == "OPEN":
+        if f.strict_vacuity:
+            return v("14o", Status.VACUITY_OPEN, "open", vo.detail[:1500], **checked, **lab)
+        return v("14o", Status.KERNEL_CHECKED, "checked", "", **checked, **lab)
+    return v("14", Status.KERNEL_CHECKED, "checked", "", **checked, **lab)
 
 
 def composite_facts(sections, replay: ReplayResult) -> dict:
     """The RungFacts fields read from one composite replay of the --kernel plan (kernel/prove_plan)."""
     results = dict(zip([s.key for s in sections], section_results(sections, replay)))
-    protocol, errors = None, []
+    protocol, errors, vacuity_errors = None, [], []
     if replay.status == "OK":
         slices, protocol = split_sections(replay.output, replay.tag, plan_of(sections), sections)
         for i, sl in sorted((slices or {}).items()):
+            into = vacuity_errors if sl.key in ("S3", "TELE") else errors      # K3-5 p-3: split by section
             if sl.raised is not None:
-                errors.append(f"{sl.key} section RAISED: {sl.raised}")
+                into.append(f"{sl.key} section RAISED: {sl.raised}")
             elif sl.foreign is not None:
-                errors.append(f"{sl.key} section holds a foreign protocol line: {sl.foreign}")
-    return {"replay": replay, "protocol": protocol, "section_errors": tuple(errors), "audit": results.get("AUDIT"),
-            "tie": results.get("TIE"), "fps": results.get("FP")}
+                into.append(f"{sl.key} section holds a foreign protocol line: {sl.foreign}")
+    return {"replay": replay, "protocol": protocol, "section_errors": tuple(errors),
+            "vacuity_section_errors": tuple(vacuity_errors), "audit": results.get("AUDIT"), "tie": results.get("TIE"),
+            "fps": results.get("FP")}
+
+
+def vacuity_results(sections, replay: ReplayResult):
+    """(S3 columns, TELE result) of one composite with the vacuity plan, or (None, None) without it."""
+    results = dict(zip([s.key for s in sections], section_results(sections, replay)))
+    return results.get("S3"), results.get("TELE")
 
 
 # ---------------------------------------------------------------- the ledger (n-7, m-2)

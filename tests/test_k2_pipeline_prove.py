@@ -232,8 +232,10 @@ def test_allow_sorry_true_only_on_the_prove_replay():
 
 
 def test_no_bypass_parameter():
+    # K3-5 adds `vacuity` (the injected label stage; the --kernel door always passes it, q-3) and `strict_vacuity`
     assert list(inspect.signature(KernelPipeline.prove).parameters) == [
-        "unit", "trusted_env", "manifest", "elan_home", "wrapper", "timeout", "memory_mb"]
+        "unit", "trusted_env", "manifest", "elan_home", "wrapper", "timeout", "memory_mb", "vacuity",
+        "strict_vacuity"]
 
 
 # ---------------------------------------------------------------- input (row 1) and set-up (3b), before any rung

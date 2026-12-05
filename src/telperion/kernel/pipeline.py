@@ -62,7 +62,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from ..checks import lean_replay, negation_probe
+from ..checks import lean_replay, negation_probe, vacuity_sections
 from ..checks.audit import AuditResult, AuditSpec
 from ..checks.fingerprint import Fingerprints
 from ..checks.negation_probe import ProbeResult, ProbeSpec, TACTIC_IMPORTS
@@ -74,12 +74,12 @@ from ..trust.policy import DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB, classify_axiom
 from . import assemble as _assemble
 from .composite import render_composite, section_results, split_sections, plan_of
 from .prove_plan import prove_sections
-from .render_ref import render_stmt
+from .render_ref import r2_witness, render_stmt
 from .sections import AuditSection, FingerprintSection, ProbeSection
 from .tie_tactics import tie_tactic
 from .validate import require_cert_theorem, validate_input, validate_module
-from .verdict import (LEDGER_STATUSES, RungFacts, RungVerdict, append_ledger, composite_facts, judge,
-                      ledger_entry)
+from .verdict import (_REPLAY_INFRA, LEDGER_STATUSES, VACUITY_KINDS, RungFacts, RungVerdict, VacuityOutcome,
+                      append_ledger, composite_facts, judge, ledger_entry, vacuity_results)
 
 _SETUP = "cannot set up the replay"
 
@@ -259,7 +259,8 @@ def _verdict(t: str, r, protocol, audit, fps, probe, witnessed, sections, plain)
 
 
 def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
-           timeout: int = 1800, memory_mb: int | None = DEFAULT_MEMORY_MB) -> ProveOutcome:
+           timeout: int = 1800, memory_mb: int | None = DEFAULT_MEMORY_MB, vacuity: Callable | None = None,
+           strict_vacuity: bool = False) -> ProveOutcome:
     out = ProveOutcome(final=None)
     try:
         validate_input(unit.name, [getattr(x, "name", x) for x in unit.symbols], unit.namespace)
@@ -278,7 +279,7 @@ def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, 
     ns = f"TelperionK.{unit.name}"
     env = dict(pinned=pinned, prefix=default_wrapper() if wrapper is None else list(wrapper),
                trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper, timeout=timeout,
-               memory_mb=memory_mb)
+               memory_mb=memory_mb, vacuity=vacuity, strict_vacuity=strict_vacuity)
     infos = []
     for e in unit.rungs((ns,)):
         if e.refused is not None:
@@ -299,8 +300,8 @@ def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, 
                                            status=v.status))
             except OSError as exc:
                 out.ledger_errors.append(f"{type(exc).__name__}: {exc}")
-        if v.status in (Status.KERNEL_CHECKED, Status.INFRA):
-            out.final = v
+        if v.status in _FINAL or (v.status is Status.GATE_ERROR and v.stage in _VACUITY_STAGES):
+            out.final = v                                  # K3-5: a vacuity finding is about the statement: final
             break
     pairs = list(zip(out.attempts, infos))              # bb s-2: each verdict with its own rung's facts
     final_info = next((i for a, i in pairs if a is out.final), None)
@@ -319,8 +320,59 @@ def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, 
 KernelPipeline.prove = staticmethod(_prove)
 
 
+_FINAL = (Status.KERNEL_CHECKED, Status.VACUOUS, Status.VACUITY_OPEN, Status.INFRA)
+_SHOWN = (Status.KERNEL_CHECKED, Status.VACUOUS, Status.VACUITY_OPEN)        # p-7: the re-assembly is shown, 14r
+_VACUITY_STAGES = ("vacuity", "refuted", "inconsistent")
+
+
+def _vacuity_error(why: str) -> VacuityOutcome:
+    return VacuityOutcome("ERROR", f"ERROR | {why}", why)
+
+
+def _call_vacuity(fn: Callable, **kw) -> VacuityOutcome:
+    """The injected vacuity function, failing closed (q-2): an exception, a non-VacuityOutcome or an unknown kind is
+    an ERROR outcome (row 14e), never a traceback and never KERNEL_CHECKED."""
+    try:
+        out = fn(**kw)
+    except Exception as exc:                                     # noqa: BLE001 -- fail closed, by design
+        return _vacuity_error(f"the vacuity stage raised {type(exc).__name__}: {exc}"[:1500])
+    if out is None:
+        return _vacuity_error("the vacuity stage returned None")
+    if not isinstance(out, VacuityOutcome):
+        return _vacuity_error(f"the vacuity stage returned {type(out).__name__}, not a VacuityOutcome")
+    if out.kind not in VACUITY_KINDS:
+        return _vacuity_error(f"the vacuity stage returned an unknown kind {out.kind!r}")
+    return out
+
+
+def _vacuity_stage(vacuity: Callable, m, stmt, r, sections, common: dict, info: dict) -> dict:
+    """K3-5, after the composite passed every row through 13 and 13v (q-1): the witnessed S3 replay (route 1; w-3:
+    only with symbols, R2's witness by arity), then the injected vacuity function. The RungFacts fields it adds."""
+    main = f"TpK_{m.rand}.main"
+    s3, tele = vacuity_results(sections, r)
+    n = len(stmt.symbols)
+    witness = r2_witness(n)
+    wcols, problem = None, None
+    if witness is not None:
+        spec = ProbeSpec(m.tie_module, main, witness)
+        t0 = time.monotonic()
+        wr = run_replay([m.stmt_module, m.cert_module, m.tie_module],
+                        vacuity_sections.render_callback(main, witness), **common)
+        info["timings"]["replay_witness"] = round(time.monotonic() - t0, 3)
+        if wr.status == "ERROR" and any(p.match(wr.detail) for p in _REPLAY_INFRA):
+            return {"witness_infra": f"the witnessed replay: {wr.detail}"}          # p-6: row 3w, INFRA
+        if wr.status != "OK":
+            problem = f"replay {wr.status}: {wr.detail}"[:500]
+        elif not _same_binding(wr, r):
+            problem = "its olean_sha256, olean_closure or trusted_env_sha256 differs from the composite's"
+        else:
+            wcols = vacuity_sections.columns_from_replay(wr, spec)
+    return {"vacuity": _call_vacuity(vacuity, theorem=main, stmt=stmt, s3=s3, tele=tele, witness=wcols,
+                                     witness_problem=problem)}
+
+
 def _prove_rung(e: RungEvent, stmt, ns: str, *, pinned, prefix, trusted_env, manifest, elan_home, wrapper, timeout,
-                memory_mb) -> tuple[RungVerdict, dict]:
+                memory_mb, vacuity: Callable | None = None, strict_vacuity: bool = False) -> tuple[RungVerdict, dict]:
     """One rung's kernel stages (module docstring, step 3)."""
     full = f"{ns}.{e.theorem}"
     try:
@@ -362,17 +414,25 @@ def _prove_rung(e: RungEvent, stmt, ns: str, *, pinned, prefix, trusted_env, man
             if not b.ok:
                 break
         else:
-            sections = prove_sections(m.rand)
+            sections = prove_sections(m.rand) if vacuity is None else prove_sections(m.rand, vacuity=True)
+            common = dict(untrusted_paths=[str(dirs[k]) for k in ("stmt", "cert", "tie")], trusted_imports=["Mathlib"],
+                          trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper,
+                          timeout=timeout, memory_mb=memory_mb, allow_sorry=True)
             t0 = time.monotonic()
             r = run_replay([m.stmt_module, m.cert_module, m.tie_module], render_composite(sections),
-                           untrusted_paths=[str(dirs[k]) for k in ("stmt", "cert", "tie")], trusted_imports=["Mathlib"],
-                           trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper,
-                           timeout=timeout, heartbeats=DEFAULT_HEARTBEATS * len(sections), memory_mb=memory_mb,
-                           callback_takes_closure=True, allow_sorry=True)
+                           heartbeats=DEFAULT_HEARTBEATS * len(sections), callback_takes_closure=True, **common)
             info["timings"]["replay"] = round(time.monotonic() - t0, 3)
             facts = composite_facts(sections, r)
-    v = judge(RungFacts(emitter=e.emitter, rand=m.rand, cert_theorem=full, builds=builds, **facts))
-    if v.status is Status.KERNEL_CHECKED:
+            if vacuity is not None:
+                pre = judge(RungFacts(emitter=e.emitter, rand=m.rand, cert_theorem=full, builds=builds, **facts))
+                if pre.row == "14":                     # q-1: the composite passed every row through 13 and 13v
+                    facts.update(_vacuity_stage(vacuity, m, stmt, r, sections, common, info))
+    v = judge(RungFacts(emitter=e.emitter, rand=m.rand, cert_theorem=full, builds=builds,
+                        strict_vacuity=strict_vacuity, **facts))
+    if v.vacuity_label is not None:
+        info["vacuity"] = {"label": v.vacuity_label, **(facts["vacuity"].facts if isinstance(
+            facts.get("vacuity"), VacuityOutcome) else {})}
+    if v.status in _SHOWN:
         r = facts["replay"]
         try:
             info.update(reassembly=_assemble.reassemble(m, olean_sha256=r.olean_sha256), olean_sha256=r.olean_sha256,

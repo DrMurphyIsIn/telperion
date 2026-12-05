@@ -83,12 +83,12 @@ def test_s3b_v2_labels_still_reproduce():
 
 # ---------------------------------------------------------------- Q-1: the pending exit (the user's word at K3-5)
 def test_the_pending_exit_constants():
-    """Label ERROR and K3-c's REFUTED are both 11 (GATE_ERROR) with different stage names; not yet in the public
-    table (GATE_STAGES): that is the user's word at K3-5."""
-    e, r = vb.LABEL_V3_PENDING_EXIT["ERROR"], vb.LABEL_V3_PENDING_EXIT["REFUTED"]
-    assert e[0] == r[0] == claims.KERNEL_EXIT[claims.Status.GATE_ERROR] == 11 and e[1] != r[1]
-    assert (e[1], r[1]) == ("vacuity", "refuted")
-    assert e[1] not in claims.GATE_STAGES and r[1] not in claims.GATE_STAGES
+    """Label ERROR, K3-c's REFUTED and INCONSISTENT are all 11 (GATE_ERROR) with different stage names."""
+    # K3-5: the user's word is given; the table is real (LABEL_V3_EXIT) and its stages are public
+    e, r, i = (vb.LABEL_V3_EXIT[k] for k in ("ERROR", "REFUTED", "INCONSISTENT"))
+    assert e[0] == r[0] == i[0] == claims.KERNEL_EXIT[claims.Status.GATE_ERROR] == 11
+    assert (e[1], r[1], i[1]) == ("vacuity", "refuted", "inconsistent")
+    assert {e[1], r[1], i[1]} <= set(claims.GATE_STAGES)
 
 
 # ---------------------------------------------------------------- outcome 1: ERROR
@@ -550,3 +550,18 @@ def test_a_failed_tie_is_outcome_1():
                           s3)
     got = vb.label_v3(_in(full=full, examined="N/A(no hypotheses)", head="Eq"))
     assert got.startswith("ERROR | ERROR(") and "S3 V5" in got
+
+
+# ---------------------------------------------------------------- K3-5 p-1: V4 ERROR under author R2
+_R2_V2 = "NOT_APPLICABLE(statement rendered by R2 from the input; the certificate cannot change it)"
+
+
+@pytest.mark.parametrize("v4", ["ERROR", "ERROR(witnessed replay: F a vs b)"])
+def test_v4_error_under_author_r2_is_outcome_1(v4):
+    got = vb.label_v3(_in(row=_row(V2=_R2_V2, V4=v4), author="R2"))
+    assert got == f"ERROR | V4={v4} | UNCONDITIONAL"
+
+
+def test_a_bare_v4_error_without_author_stays_open():
+    """p-1: a file-based row keeps v2's open column for a bare V4 ERROR."""
+    assert vb.label_v3(_in(row=_row(V4="ERROR"))).startswith("kernel-checked; open: V4=ERROR |")

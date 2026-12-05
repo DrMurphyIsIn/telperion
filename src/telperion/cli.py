@@ -623,9 +623,11 @@ def _cmd_prove_kernel(args) -> int:
     except (ValueError, SyntaxError, TypeError) as exc:
         out = ProveOutcome(final=judge(RungFacts(emitter="", input_refused=f"the expression: {exc}")))
     else:
+        from .kernel_vacuity import vacuity_outcome          # K3-5: the vacuity stage, computed above the kernel
         out = KernelPipeline.prove(ProveUnit(name=args.name, expression=args.expression, expr=expr, symbols=syms,
                                              namespace=args.namespace or None,
-                                             rungs=kernel_rungs(expr, syms, name=args.name)))
+                                             rungs=kernel_rungs(expr, syms, name=args.name)),
+                                   vacuity=vacuity_outcome)
     v = out.final
     res = _triage(expr, syms, args.trials, out.refusals) if v is None else None
     if getattr(args, "json", False):
@@ -633,7 +635,7 @@ def _cmd_prove_kernel(args) -> int:
     elif v is None:
         print(res.render(), file=sys.stderr)
     else:
-        if v.status.value == "KERNEL_CHECKED":
+        if v.status.value in ("KERNEL_CHECKED", "VACUOUS", "VACUITY_OPEN"):    # K3-5 p-7: shown on all three
             sys.stdout.write(out.reassembly[0])
         print(_kernel_status_line(out), file=sys.stderr)
         if v.status.value != "KERNEL_CHECKED":
@@ -660,6 +662,10 @@ def _kernel_status_line(out) -> str:
         if earlier > 0:
             line += f" (earlier rung(s) failed: {earlier}; see --json attempts)"
         return line
+    if v.status is Status.VACUOUS:                      # K3-5
+        return status_line(v.status, emitter=v.emitter or None, kind=v.detail, digest=out.olean_sha256)
+    if v.status is Status.VACUITY_OPEN:
+        return status_line(v.status, emitter=v.emitter or None, cols=v.detail, digest=out.olean_sha256)
     if v.status is Status.GATE_ERROR:
         return status_line(v.status, stage=_gate_stage(v))
     if v.status is Status.AXIOMS_UNCLEAN:

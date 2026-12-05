@@ -455,9 +455,9 @@ def _label_refutation(r: Row) -> str:
 #: The label rules: "v2" is `label` above (S3b's labels, every file-based caller); "v3" is `label_v3`, for
 #: `prove --kernel` only (c-5).
 LABEL_VERSIONS = ("v2", "v3")
-#: Q-1: the exit label v3's ERROR and K3-c's REFUTED will take at K3-5, GATE_ERROR (11) with different stage names.
-#: Not in trust.claims.GATE_STAGES yet: extending the public exit table is the user's word at K3-5.
-LABEL_V3_PENDING_EXIT = {"ERROR": (11, "vacuity"), "REFUTED": (11, "refuted")}
+#: The exits label v3's non-passing outcomes take under `prove --kernel` (the user's Q-1 decisions of 2026-12-04/05,
+#: recorded at K3-5): GATE_ERROR (11) at the stages vacuity, refuted and inconsistent (trust.claims.GATE_STAGES).
+LABEL_V3_EXIT = {"ERROR": (11, "vacuity"), "REFUTED": (11, "refuted"), "INCONSISTENT": (11, "inconsistent")}
 
 _VACUOUS_HYPOTHESES = "hypotheses contradictory (kernel-checked)"
 _VACUOUS_V1 = "conclusion trivially true by its text"
@@ -498,6 +498,8 @@ def _v3_error(x: LabelV3Input) -> str | None:
     if x.same is not None:
         return f"same telescope, two readings: {x.same}"
     r = x.row
+    if x.author is not None and (r.V4 == "ERROR" or r.V4.startswith("ERROR(")):
+        return f"V4={r.V4}"                                     # K3-5 p-1: under R2 the witness is the product's own
     if x.author is not None and (r.shape != ORDINARY or x.head != "LE.le" or r.emitter is not None):
         return (f"author {x.author} needs an ordinary LE.le row with no emitter: shape={r.shape}, HEAD={x.head}, "
                 f"emitter={r.emitter}")

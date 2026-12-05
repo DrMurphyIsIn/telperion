@@ -12,16 +12,24 @@ is False when the tie tactic closed the statement without the certificate: still
 from __future__ import annotations
 
 from ..checks.audit import AuditResult, AuditSpec
-from .sections import AuditSection, FingerprintSection, TieSection
+from ..checks.negation_probe import ProbeSpec
+from .sections import AuditSection, FingerprintSection, S3Section, TieSection
+from .telescope import TeleSection
 
 
-def prove_sections(rand: str, *, audit_nonce: str | None = None, fp_nonce: str | None = None) -> list:
-    """[AUDIT on main, TIE, FP of stmt in value mode] for the modules TpK_<rand>_*."""
+def prove_sections(rand: str, *, audit_nonce: str | None = None, fp_nonce: str | None = None,
+                   vacuity: bool = False) -> list:
+    """[AUDIT on main, TIE, FP of stmt in value mode] for the modules TpK_<rand>_*; with `vacuity` (K3-5), then S3 and
+    TELE on main (the Tie module's), with no witness (K-1 Q-1 d: a witnessed probe is a separate replay)."""
     ns = f"TpK_{rand}"
     tie = TieSection(rand)                                    # refuses a malformed rand first
     audit = AuditSection(AuditSpec(imports=(f"{ns}_Stmt", f"{ns}_Cert", f"{ns}_Tie"), targets=(f"{ns}.main",)),
                          nonce=audit_nonce)
-    return [audit, tie, FingerprintSection([f"{ns}.stmt"], mode="value", nonce=fp_nonce)]
+    plan = [audit, tie, FingerprintSection([f"{ns}.stmt"], mode="value", nonce=fp_nonce)]
+    if vacuity:
+        spec = ProbeSpec(f"{ns}_Tie", f"{ns}.main")
+        plan += [S3Section(spec), TeleSection(spec)]
+    return plan
 
 
 def attributed(audit: AuditResult, rand: str, cert_theorem: str) -> bool:
