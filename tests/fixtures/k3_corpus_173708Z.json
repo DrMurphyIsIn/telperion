@@ -1,0 +1,2357 @@
+{
+ "equal_to": "run_20261205T190244Z",
+ "rows": {
+  "BernoulliInequality.bernoulli_k2": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LE.le",
+    "PREMISES": 2,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "FLAG(conclusion provable without hypotheses: positivity)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "f8fa73b99851962e88bfd7bae50376e9",
+   "examined": "1/1",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "FLAG(conclusion provable without hypotheses: positivity)",
+    "examined_full": "1/1"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V2=NOT_APPLICABLE(0 ≤ f via positivity on an all-nonneg form; the reflexive-statement check + positivity suffice) | flags: V6=FLAG(conclusion provable without hypotheses: positivity) | V3=PROBE_ONLY examined 1/1",
+   "pknm": [
+    2,
+    1,
+    1,
+    2
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(0 ≤ f via positivity on an all-nonneg form; the reflexive-statement check + positivity suffice)",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "FLAG(conclusion provable without hypotheses: positivity)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "DirectPolyaEmitter",
+    "shape": "ordinary",
+    "theorem": "bernoulli_k2"
+   },
+   "same": null,
+   "source": "records/corpus/BernoulliInequality.bernoulli_k2.json",
+   "source_md5": "f8fa73b99851962e88bfd7bae50376e9",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "FLAG 4",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "BernoulliInequality.bernoulli_k3": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LE.le",
+    "PREMISES": 2,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "-",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "0000f72bb78b983e89cc6574e78e4385",
+   "examined": "1/1",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "1/1"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V2=NOT_APPLICABLE(0 ≤ f via positivity on an all-nonneg form; the reflexive-statement check + positivity suffice) | V3=PROBE_ONLY examined 1/1",
+   "pknm": [
+    2,
+    1,
+    1,
+    2
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(0 ≤ f via positivity on an all-nonneg form; the reflexive-statement check + positivity suffice)",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "-",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "DirectPolyaEmitter",
+    "shape": "ordinary",
+    "theorem": "bernoulli_k3"
+   },
+   "same": null,
+   "source": "records/corpus/BernoulliInequality.bernoulli_k3.json",
+   "source_md5": "0000f72bb78b983e89cc6574e78e4385",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "BernoulliInequality.bernoulli_k4": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LE.le",
+    "PREMISES": 2,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "-",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "ce798dff522d66883173871f05e18c33",
+   "examined": "1/1",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "1/1"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V2=NOT_APPLICABLE(0 ≤ f via positivity on an all-nonneg form; the reflexive-statement check + positivity suffice) | V3=PROBE_ONLY examined 1/1",
+   "pknm": [
+    2,
+    1,
+    1,
+    2
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(0 ≤ f via positivity on an all-nonneg form; the reflexive-statement check + positivity suffice)",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "-",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "DirectPolyaEmitter",
+    "shape": "ordinary",
+    "theorem": "bernoulli_k4"
+   },
+   "same": null,
+   "source": "records/corpus/BernoulliInequality.bernoulli_k4.json",
+   "source_md5": "ce798dff522d66883173871f05e18c33",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "BernoulliInequality.bernoulli_k5": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LE.le",
+    "PREMISES": 2,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "-",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "156b3a37acc6a4b26ec4198a14071e8a",
+   "examined": "1/1",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "1/1"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V2=NOT_APPLICABLE(0 ≤ f via positivity on an all-nonneg form; the reflexive-statement check + positivity suffice) | V3=PROBE_ONLY examined 1/1",
+   "pknm": [
+    2,
+    1,
+    1,
+    2
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(0 ≤ f via positivity on an all-nonneg form; the reflexive-statement check + positivity suffice)",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "-",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "DirectPolyaEmitter",
+    "shape": "ordinary",
+    "theorem": "bernoulli_k5"
+   },
+   "same": null,
+   "source": "records/corpus/BernoulliInequality.bernoulli_k5.json",
+   "source_md5": "156b3a37acc6a4b26ec4198a14071e8a",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "BernoulliInequality.bernoulli_k6": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LE.le",
+    "PREMISES": 2,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "-",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "ce7bbaca56394450e21c4a32e978de76",
+   "examined": "1/1",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "1/1"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V2=NOT_APPLICABLE(0 ≤ f via positivity on an all-nonneg form; the reflexive-statement check + positivity suffice) | V3=PROBE_ONLY examined 1/1",
+   "pknm": [
+    2,
+    1,
+    1,
+    2
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(0 ≤ f via positivity on an all-nonneg form; the reflexive-statement check + positivity suffice)",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "-",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "DirectPolyaEmitter",
+    "shape": "ordinary",
+    "theorem": "bernoulli_k6"
+   },
+   "same": null,
+   "source": "records/corpus/BernoulliInequality.bernoulli_k6.json",
+   "source_md5": "ce7bbaca56394450e21c4a32e978de76",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.Handelman.handelman_1_minus_x2": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LE.le",
+    "PREMISES": 2,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "d89787339dd08506cadcd4a66a9e31a5",
+   "examined": "UNEXAMINED(0 of 2)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "2/2"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V2=OPEN[gateB not run], V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V3=PROBE_ONLY examined UNEXAMINED(0 of 2)",
+   "pknm": [
+    2,
+    0,
+    2,
+    4
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "HandelmanEmitter",
+    "shape": "ordinary",
+    "theorem": "handelman_1_minus_x2"
+   },
+   "same": null,
+   "source": "records/corpus/G1.Handelman.handelman_1_minus_x2.json",
+   "source_md5": "d89787339dd08506cadcd4a66a9e31a5",
+   "tele": {
+    "detail": "",
+    "false": "INCOMPLETE",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.Handelman.handelman_found_1mx2": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LE.le",
+    "PREMISES": 2,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "465b7b2e04eb7020babc622a9567add6",
+   "examined": "UNEXAMINED(0 of 2)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "2/2"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V2=OPEN[gateB not run], V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V3=PROBE_ONLY examined UNEXAMINED(0 of 2)",
+   "pknm": [
+    2,
+    0,
+    2,
+    4
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "HandelmanEmitter",
+    "shape": "ordinary",
+    "theorem": "handelman_found_1mx2"
+   },
+   "same": null,
+   "source": "records/corpus/G1.Handelman.handelman_found_1mx2.json",
+   "source_md5": "465b7b2e04eb7020babc622a9567add6",
+   "tele": {
+    "detail": "",
+    "false": "INCOMPLETE",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.Handelman.handelman_found_box": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LE.le",
+    "PREMISES": 2,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "7c638b4cf6d8c83835987c8dcb18b6a1",
+   "examined": "UNEXAMINED(0 of 4)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "4/4"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V2=OPEN[gateB not run], V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V3=PROBE_ONLY examined UNEXAMINED(0 of 4)",
+   "pknm": [
+    2,
+    0,
+    4,
+    6
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "HandelmanEmitter",
+    "shape": "ordinary",
+    "theorem": "handelman_found_box"
+   },
+   "same": null,
+   "source": "records/corpus/G1.Handelman.handelman_found_box.json",
+   "source_md5": "7c638b4cf6d8c83835987c8dcb18b6a1",
+   "tele": {
+    "detail": "",
+    "false": "INCOMPLETE",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.Handelman.handelman_xy": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LE.le",
+    "PREMISES": 2,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "258ee8aa821070abfb84926753a315e7",
+   "examined": "UNEXAMINED(0 of 2)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "2/2"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V2=OPEN[gateB not run], V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V3=PROBE_ONLY examined UNEXAMINED(0 of 2)",
+   "pknm": [
+    2,
+    0,
+    2,
+    4
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "HandelmanEmitter",
+    "shape": "ordinary",
+    "theorem": "handelman_xy"
+   },
+   "same": null,
+   "source": "records/corpus/G1.Handelman.handelman_xy.json",
+   "source_md5": "258ee8aa821070abfb84926753a315e7",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.Padic.le_pow_mul_of_le_mul": {
+   "S3": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "HEAD": "LE.le",
+    "PREMISES": 6,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "-",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "3cc30ff30b587aaa414e236dfaa71522",
+   "examined": "2/2",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "2/2"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | UNDECLARED | V2=NOT_APPLICABLE(v_p(n)=k as decidable divisibility by norm_num) | V3=PROBE_ONLY examined 2/2",
+   "pknm": [
+    6,
+    2,
+    2,
+    6
+   ],
+   "row": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(v_p(n)=k as decidable divisibility by norm_num)",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "-",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "PadicValuationEmitter",
+    "shape": "ordinary",
+    "theorem": "le_pow_mul_of_le_mul"
+   },
+   "same": null,
+   "source": "records/corpus/G1.Padic.le_pow_mul_of_le_mul.json",
+   "source_md5": "3cc30ff30b587aaa414e236dfaa71522",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.Padic.padicValRat_mul3": {
+   "S3": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "HEAD": "Eq",
+    "PREMISES": 8,
+    "V1elab": "PASS[elab]",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "-",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "probe 'false' left goals, metavariables or sorry (goals=1 mvars=true sorry=false); not counted",
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "68515f3f45dc0cb16eae08f16fc374b8",
+   "examined": "4/4",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "4/4"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | UNDECLARED | V2=NOT_APPLICABLE(v_p(n)=k as decidable divisibility by norm_num) | V3=PROBE_ONLY examined 4/4",
+   "pknm": [
+    8,
+    4,
+    4,
+    8
+   ],
+   "row": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(v_p(n)=k as decidable divisibility by norm_num)",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "-",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "PadicValuationEmitter",
+    "shape": "ordinary",
+    "theorem": "padicValRat_mul3"
+   },
+   "same": null,
+   "source": "records/corpus/G1.Padic.padicValRat_mul3.json",
+   "source_md5": "68515f3f45dc0cb16eae08f16fc374b8",
+   "tele": {
+    "detail": "",
+    "false": "INCOMPLETE",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.Padic.v23_child_den": {
+   "S3": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "HEAD": "And",
+    "PREMISES": 0,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "465c1c9ea26e5136cda06906d43b38be",
+   "examined": "N/A(no hypotheses)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "N/A(no hypotheses)",
+    "examined_full": "N/A(no hypotheses)"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | UNDECLARED | V2=NOT_APPLICABLE(v_p(n)=k as decidable divisibility by norm_num) | flags: V6=N/A(no hypotheses) | V3=PROBE_ONLY examined N/A(no hypotheses)",
+   "pknm": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "row": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(v_p(n)=k as decidable divisibility by norm_num)",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "PadicValuationEmitter",
+    "shape": "ordinary",
+    "theorem": "v23_child_den"
+   },
+   "same": null,
+   "source": "records/corpus/G1.Padic.v23_child_den.json",
+   "source_md5": "465c1c9ea26e5136cda06906d43b38be",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NA nohyp",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.Padic.v23_child_num": {
+   "S3": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "HEAD": "And",
+    "PREMISES": 0,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "42801a9ce5836ee3988f150cd616d55e",
+   "examined": "N/A(no hypotheses)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "N/A(no hypotheses)",
+    "examined_full": "N/A(no hypotheses)"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | UNDECLARED | V2=NOT_APPLICABLE(v_p(n)=k as decidable divisibility by norm_num) | flags: V6=N/A(no hypotheses) | V3=PROBE_ONLY examined N/A(no hypotheses)",
+   "pknm": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "row": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(v_p(n)=k as decidable divisibility by norm_num)",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "PadicValuationEmitter",
+    "shape": "ordinary",
+    "theorem": "v23_child_num"
+   },
+   "same": null,
+   "source": "records/corpus/G1.Padic.v23_child_num.json",
+   "source_md5": "42801a9ce5836ee3988f150cd616d55e",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NA nohyp",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.Padic.v23_root_den": {
+   "S3": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "HEAD": "And",
+    "PREMISES": 0,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "175fd9329651801bdb9c4b5867924e58",
+   "examined": "N/A(no hypotheses)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "N/A(no hypotheses)",
+    "examined_full": "N/A(no hypotheses)"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | UNDECLARED | V2=NOT_APPLICABLE(v_p(n)=k as decidable divisibility by norm_num) | flags: V6=N/A(no hypotheses) | V3=PROBE_ONLY examined N/A(no hypotheses)",
+   "pknm": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "row": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(v_p(n)=k as decidable divisibility by norm_num)",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "PadicValuationEmitter",
+    "shape": "ordinary",
+    "theorem": "v23_root_den"
+   },
+   "same": null,
+   "source": "records/corpus/G1.Padic.v23_root_den.json",
+   "source_md5": "175fd9329651801bdb9c4b5867924e58",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NA nohyp",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.Padic.v23_root_num": {
+   "S3": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "HEAD": "And",
+    "PREMISES": 0,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "e53e4eef326b90d7c209ededa0c7de74",
+   "examined": "N/A(no hypotheses)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "N/A(no hypotheses)",
+    "examined_full": "N/A(no hypotheses)"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | UNDECLARED | V2=NOT_APPLICABLE(v_p(n)=k as decidable divisibility by norm_num) | flags: V6=N/A(no hypotheses) | V3=PROBE_ONLY examined N/A(no hypotheses)",
+   "pknm": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "row": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(v_p(n)=k as decidable divisibility by norm_num)",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "PadicValuationEmitter",
+    "shape": "ordinary",
+    "theorem": "v23_root_num"
+   },
+   "same": null,
+   "source": "records/corpus/G1.Padic.v23_root_num.json",
+   "source_md5": "e53e4eef326b90d7c209ededa0c7de74",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NA nohyp",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.Padic.v23_tree_denominator": {
+   "S3": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "HEAD": "And",
+    "PREMISES": 0,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "c915c637e4c5de4081c6d9e3e779d544",
+   "examined": "N/A(no hypotheses)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "N/A(no hypotheses)",
+    "examined_full": "N/A(no hypotheses)"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | UNDECLARED | V2=NOT_APPLICABLE(v_p(n)=k as decidable divisibility by norm_num) | flags: V6=N/A(no hypotheses) | V3=PROBE_ONLY examined N/A(no hypotheses)",
+   "pknm": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "row": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(v_p(n)=k as decidable divisibility by norm_num)",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "PadicValuationEmitter",
+    "shape": "ordinary",
+    "theorem": "v23_tree_denominator"
+   },
+   "same": null,
+   "source": "records/corpus/G1.Padic.v23_tree_denominator.json",
+   "source_md5": "c915c637e4c5de4081c6d9e3e779d544",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NA nohyp",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.PolyaZeros.polya_zeros_cauchy": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LE.le",
+    "PREMISES": 2,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "ff0d1774fdf401d025a1e62235899bca",
+   "examined": "UNEXAMINED(0 of 3)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "3/3"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V2=NOT_APPLICABLE(Castle–Powers–Reznick Pólya-with-zeros homogeneous lift; positivity (zeros allowed on faces)) | V3=PROBE_ONLY examined UNEXAMINED(0 of 3)",
+   "pknm": [
+    2,
+    0,
+    3,
+    5
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(Castle–Powers–Reznick Pólya-with-zeros homogeneous lift; positivity (zeros allowed on faces))",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "PolyaZerosEmitter",
+    "shape": "ordinary",
+    "theorem": "polya_zeros_cauchy"
+   },
+   "same": null,
+   "source": "records/corpus/G1.PolyaZeros.polya_zeros_cauchy.json",
+   "source_md5": "ff0d1774fdf401d025a1e62235899bca",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.PolyaZeros.polya_zeros_cpr_near_tie": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LE.le",
+    "PREMISES": 2,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "ef28564d938a1826c44b91babe138e1f",
+   "examined": "UNEXAMINED(0 of 3)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "3/3"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V2=NOT_APPLICABLE(Castle–Powers–Reznick Pólya-with-zeros homogeneous lift; positivity (zeros allowed on faces)) | V3=PROBE_ONLY examined UNEXAMINED(0 of 3)",
+   "pknm": [
+    2,
+    0,
+    3,
+    5
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(Castle–Powers–Reznick Pólya-with-zeros homogeneous lift; positivity (zeros allowed on faces))",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "PolyaZerosEmitter",
+    "shape": "ordinary",
+    "theorem": "polya_zeros_cpr_near_tie"
+   },
+   "same": null,
+   "source": "records/corpus/G1.PolyaZeros.polya_zeros_cpr_near_tie.json",
+   "source_md5": "ef28564d938a1826c44b91babe138e1f",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.PolyaZeros.polya_zeros_face_tie": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LE.le",
+    "PREMISES": 2,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "7bc152232cbbe6c68ac7a5770bc67bf4",
+   "examined": "UNEXAMINED(0 of 3)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "3/3"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V2=NOT_APPLICABLE(Castle–Powers–Reznick Pólya-with-zeros homogeneous lift; positivity (zeros allowed on faces)) | V3=PROBE_ONLY examined UNEXAMINED(0 of 3)",
+   "pknm": [
+    2,
+    0,
+    3,
+    5
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(Castle–Powers–Reznick Pólya-with-zeros homogeneous lift; positivity (zeros allowed on faces))",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "PolyaZerosEmitter",
+    "shape": "ordinary",
+    "theorem": "polya_zeros_face_tie"
+   },
+   "same": null,
+   "source": "records/corpus/G1.PolyaZeros.polya_zeros_face_tie.json",
+   "source_md5": "7bc152232cbbe6c68ac7a5770bc67bf4",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.Putinar.putinar_x2y_plus_y": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LE.le",
+    "PREMISES": 2,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "fa9d7dc2aee061f9d15cd5f795c79fa5",
+   "examined": "UNEXAMINED(0 of 1)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "1/1"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V2=OPEN[gateB not run], V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V3=PROBE_ONLY examined UNEXAMINED(0 of 1)",
+   "pknm": [
+    2,
+    0,
+    1,
+    3
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "ConstrainedSOSEmitter",
+    "shape": "ordinary",
+    "theorem": "putinar_x2y_plus_y"
+   },
+   "same": null,
+   "source": "records/corpus/G1.Putinar.putinar_x2y_plus_y.json",
+   "source_md5": "fa9d7dc2aee061f9d15cd5f795c79fa5",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.Putinar.putinar_x_plus_y": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LE.le",
+    "PREMISES": 2,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "13bd7e607550b6caf8e05cd286922e36",
+   "examined": "UNEXAMINED(0 of 2)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "2/2"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V2=OPEN[gateB not run], V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V3=PROBE_ONLY examined UNEXAMINED(0 of 2)",
+   "pknm": [
+    2,
+    0,
+    2,
+    4
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "ConstrainedSOSEmitter",
+    "shape": "ordinary",
+    "theorem": "putinar_x_plus_y"
+   },
+   "same": null,
+   "source": "records/corpus/G1.Putinar.putinar_x_plus_y.json",
+   "source_md5": "13bd7e607550b6caf8e05cd286922e36",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.RationalIdentity.rational_identity_g1v1": {
+   "S3": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "HEAD": "Eq",
+    "PREMISES": 1,
+    "V1elab": "PASS[elab]",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "fab31e639c5b20ebb268c94230123fe0",
+   "examined": "UNEXAMINED(0 of 1)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "1/1"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V2=OPEN[gateB not run], V9=UNDECLARED | UNDECLARED | V3=PROBE_ONLY examined UNEXAMINED(0 of 1)",
+   "pknm": [
+    1,
+    0,
+    1,
+    2
+   ],
+   "row": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "RationalIdentityEmitter",
+    "shape": "ordinary",
+    "theorem": "rational_identity_g1v1"
+   },
+   "same": null,
+   "source": "records/corpus/G1.RationalIdentity.rational_identity_g1v1.json",
+   "source_md5": "fab31e639c5b20ebb268c94230123fe0",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.RationalIdentity.rational_identity_g2_product": {
+   "S3": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "HEAD": "Eq",
+    "PREMISES": 1,
+    "V1elab": "PASS[elab]",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "e85a6da63384b78204d6815d2d6673c8",
+   "examined": "UNEXAMINED(0 of 1)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "1/1"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V2=OPEN[gateB not run], V9=UNDECLARED | UNDECLARED | V3=PROBE_ONLY examined UNEXAMINED(0 of 1)",
+   "pknm": [
+    1,
+    0,
+    1,
+    2
+   ],
+   "row": {
+    "F": "NOT_REFUTED[plausible, seed=271828]",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "RationalIdentityEmitter",
+    "shape": "ordinary",
+    "theorem": "rational_identity_g2_product"
+   },
+   "same": null,
+   "source": "records/corpus/G1.RationalIdentity.rational_identity_g2_product.json",
+   "source_md5": "e85a6da63384b78204d6815d2d6673c8",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.RationalSOS.rational_sos_motzkin": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LE.le",
+    "PREMISES": 2,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "e08eb950f61b63f2f5e59069b6e53cdd",
+   "examined": "N/A(no hypotheses)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "N/A(no hypotheses)",
+    "examined_full": "N/A(no hypotheses)"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V2=OPEN[gateB not run], V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | flags: V6=N/A(no hypotheses) | V3=PROBE_ONLY examined N/A(no hypotheses)",
+   "pknm": [
+    2,
+    0,
+    0,
+    2
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "RationalSOSEmitter",
+    "shape": "ordinary",
+    "theorem": "rational_sos_motzkin"
+   },
+   "same": null,
+   "source": "records/corpus/G1.RationalSOS.rational_sos_motzkin.json",
+   "source_md5": "e08eb950f61b63f2f5e59069b6e53cdd",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NA nohyp",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.RealNSS.real_nss_found_mult2": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "Eq",
+    "PREMISES": 2,
+    "V1elab": "PASS[elab]",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "feb183056fd7cfc718a8b7ec9a5184b6",
+   "examined": "UNEXAMINED(0 of 1)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "1/1"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V2=OPEN[gateB not run], V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V3=PROBE_ONLY examined UNEXAMINED(0 of 1)",
+   "pknm": [
+    2,
+    0,
+    1,
+    3
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "RealNullstellensatzEmitter",
+    "shape": "ordinary",
+    "theorem": "real_nss_found_mult2"
+   },
+   "same": null,
+   "source": "records/corpus/G1.RealNSS.real_nss_found_mult2.json",
+   "source_md5": "feb183056fd7cfc718a8b7ec9a5184b6",
+   "tele": {
+    "detail": "",
+    "false": "INCOMPLETE",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.RealNSS.real_nss_found_x_zero": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "Eq",
+    "PREMISES": 2,
+    "V1elab": "PASS[elab]",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "1ab21b29d0ab7587dec21da8700926a7",
+   "examined": "UNEXAMINED(0 of 1)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "1/1"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V2=OPEN[gateB not run], V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V3=PROBE_ONLY examined UNEXAMINED(0 of 1)",
+   "pknm": [
+    2,
+    0,
+    1,
+    3
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "RealNullstellensatzEmitter",
+    "shape": "ordinary",
+    "theorem": "real_nss_found_x_zero"
+   },
+   "same": null,
+   "source": "records/corpus/G1.RealNSS.real_nss_found_x_zero.json",
+   "source_md5": "1ab21b29d0ab7587dec21da8700926a7",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.RealNSS.real_nss_x_zero": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "Eq",
+    "PREMISES": 2,
+    "V1elab": "PASS[elab]",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "b1c2718fb1d1ba576ac48fd33ef79559",
+   "examined": "UNEXAMINED(0 of 1)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "1/1"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V2=OPEN[gateB not run], V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V3=PROBE_ONLY examined UNEXAMINED(0 of 1)",
+   "pknm": [
+    2,
+    0,
+    1,
+    3
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "RealNullstellensatzEmitter",
+    "shape": "ordinary",
+    "theorem": "real_nss_x_zero"
+   },
+   "same": null,
+   "source": "records/corpus/G1.RealNSS.real_nss_x_zero.json",
+   "source_md5": "b1c2718fb1d1ba576ac48fd33ef79559",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.RealNSS.real_nss_y_zero": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "Eq",
+    "PREMISES": 2,
+    "V1elab": "PASS[elab]",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "6aed01e1f36df630c15e65a185a98f16",
+   "examined": "UNEXAMINED(0 of 1)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "1/1"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V2=OPEN[gateB not run], V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V3=PROBE_ONLY examined UNEXAMINED(0 of 1)",
+   "pknm": [
+    2,
+    0,
+    1,
+    3
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "RealNullstellensatzEmitter",
+    "shape": "ordinary",
+    "theorem": "real_nss_y_zero"
+   },
+   "same": null,
+   "source": "records/corpus/G1.RealNSS.real_nss_y_zero.json",
+   "source_md5": "6aed01e1f36df630c15e65a185a98f16",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.SOSRef.sos_ref_x2_plus_1": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "False",
+    "PREMISES": 1,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "941e174b434935fa975be35794424542",
+   "examined": "UNEXAMINED(0 of 1)",
+   "full": {
+    "V3FULL": "N/A(refutation)",
+    "V3FULL_probe": "PROBE_ONLY",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "1/1"
+   },
+   "label_v3": "kernel-checked; open: V2=OPEN[gateB not run], V3=OPEN(no kernel record), V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | shape=refutation(False-form) | V3[probe]=PROBE_ONLY | V3FULL[probe]=PROBE_ONLY",
+   "pknm": [
+    1,
+    0,
+    1,
+    2
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "OPEN(no kernel record)",
+    "V3p": "PROBE_ONLY",
+    "V3prem": "-",
+    "V4": "N/A(refutation)",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "SOSRefutationEmitter",
+    "shape": "refutation(False-form)",
+    "theorem": "sos_ref_x2_plus_1"
+   },
+   "same": null,
+   "source": "records/corpus/G1.SOSRef.sos_ref_x2_plus_1.json",
+   "source_md5": "941e174b434935fa975be35794424542",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.SOSRef.sos_ref_x_nonneg_and_x_plus_1": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "False",
+    "PREMISES": 1,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "4cd3272c181cf65dae57be7d7e5549fe",
+   "examined": "UNEXAMINED(0 of 2)",
+   "full": {
+    "V3FULL": "N/A(refutation)",
+    "V3FULL_probe": "VACUOUS",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "2/2"
+   },
+   "label_v3": "kernel-checked; open: V2=OPEN[gateB not run], V3=OPEN(no kernel record), V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | shape=refutation(False-form) | V3[probe]=PROBE_ONLY | V3FULL[probe]=VACUOUS",
+   "pknm": [
+    1,
+    0,
+    2,
+    3
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "OPEN(no kernel record)",
+    "V3p": "PROBE_ONLY",
+    "V3prem": "-",
+    "V4": "N/A(refutation)",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "SOSRefutationEmitter",
+    "shape": "refutation(False-form)",
+    "theorem": "sos_ref_x_nonneg_and_x_plus_1"
+   },
+   "same": null,
+   "source": "records/corpus/G1.SOSRef.sos_ref_x_nonneg_and_x_plus_1.json",
+   "source_md5": "4cd3272c181cf65dae57be7d7e5549fe",
+   "tele": {
+    "detail": "",
+    "false": "PROVED CLEAN",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.SturmPositive.sturm_shifted_parabola": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LT.lt",
+    "PREMISES": 1,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "c6fd20f064930f78ecaebd5d60c89aff",
+   "examined": "UNEXAMINED(0 of 2)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "2/2"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V2=NOT_APPLICABLE(strict-interval positivity with a Sturm sequence as the exact decision oracle (root exclusion)) | V3=PROBE_ONLY examined UNEXAMINED(0 of 2)",
+   "pknm": [
+    1,
+    0,
+    2,
+    3
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(strict-interval positivity with a Sturm sequence as the exact decision oracle (root exclusion))",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "SturmPositiveEmitter",
+    "shape": "ordinary",
+    "theorem": "sturm_shifted_parabola"
+   },
+   "same": null,
+   "source": "records/corpus/G1.SturmPositive.sturm_shifted_parabola.json",
+   "source_md5": "c6fd20f064930f78ecaebd5d60c89aff",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.SturmPositive.sturm_x2_minus_3x_plus_3": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LT.lt",
+    "PREMISES": 1,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "bc940361583ba21e6ea8cb2a7f3449dd",
+   "examined": "UNEXAMINED(0 of 2)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "2/2"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V2=NOT_APPLICABLE(strict-interval positivity with a Sturm sequence as the exact decision oracle (root exclusion)) | V3=PROBE_ONLY examined UNEXAMINED(0 of 2)",
+   "pknm": [
+    1,
+    0,
+    2,
+    3
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(strict-interval positivity with a Sturm sequence as the exact decision oracle (root exclusion))",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "SturmPositiveEmitter",
+    "shape": "ordinary",
+    "theorem": "sturm_x2_minus_3x_plus_3"
+   },
+   "same": null,
+   "source": "records/corpus/G1.SturmPositive.sturm_x2_minus_3x_plus_3.json",
+   "source_md5": "bc940361583ba21e6ea8cb2a7f3449dd",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.SturmPositive.sturm_x2_plus_1": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "LT.lt",
+    "PREMISES": 1,
+    "V1elab": "N/A",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "9df71eb513eb4b3b993868d95571c0ca",
+   "examined": "UNEXAMINED(0 of 2)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "FLAG(conclusion provable without hypotheses: positivity)",
+    "examined_full": "2/2"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V2=NOT_APPLICABLE(strict-interval positivity with a Sturm sequence as the exact decision oracle (root exclusion)) | flags: V6=FLAG(conclusion provable without hypotheses: positivity) | V3=PROBE_ONLY examined UNEXAMINED(0 of 2) | V6[split]=N/A(no hypotheses)",
+   "pknm": [
+    1,
+    0,
+    2,
+    3
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "NOT_APPLICABLE(strict-interval positivity with a Sturm sequence as the exact decision oracle (root exclusion))",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "SturmPositiveEmitter",
+    "shape": "ordinary",
+    "theorem": "sturm_x2_plus_1"
+   },
+   "same": null,
+   "source": "records/corpus/G1.SturmPositive.sturm_x2_plus_1.json",
+   "source_md5": "9df71eb513eb4b3b993868d95571c0ca",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "FLAG 4",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.WZ.Telperion.wz_row_invariant": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "Eq",
+    "PREMISES": 6,
+    "V1elab": "PASS[elab]",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "-",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "b95aec208f2372d38b7e32a4e4d0a496",
+   "examined": "2/2",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "-",
+    "examined_full": "2/2"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V2=OPEN[gateB not run], V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | V3=PROBE_ONLY examined 2/2",
+   "pknm": [
+    6,
+    2,
+    2,
+    6
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "-",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "WZEmitter",
+    "shape": "ordinary",
+    "theorem": "wz_row_invariant"
+   },
+   "same": null,
+   "source": "records/corpus/G1.WZ.Telperion.wz_row_invariant.json",
+   "source_md5": "b95aec208f2372d38b7e32a4e4d0a496",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NONE",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  },
+  "G1.WZ.binom_2n_wz": {
+   "S3": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "HEAD": "Eq",
+    "PREMISES": 2,
+    "V1elab": "PASS[elab]",
+    "V3": "PROBE_ONLY",
+    "V4": "PROBE_ONLY",
+    "V5elab": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V8elab": "PASS[elab]",
+    "alerts": [],
+    "detail": "",
+    "discrepancy": null,
+    "exemptions": [],
+    "notes": [
+     "no witness supplied"
+    ],
+    "verdict": "PROBE_ONLY"
+   },
+   "block1_md5": "6c92aaef498ab8da3815c8393218075e",
+   "examined": "N/A(no hypotheses)",
+   "full": {
+    "V3FULL": "PROBE_ONLY",
+    "V3FULL_probe": "-",
+    "V5FULL": "PASS[elab]",
+    "V5_note": "",
+    "V6FULL": "N/A(no hypotheses)",
+    "examined_full": "N/A(no hypotheses)"
+   },
+   "label_v3": "kernel-checked; open: V4=PROBE_ONLY, V2=OPEN[gateB not run], V9=UNDECLARED | F: UNSEARCHED(no Testable instance) | UNDECLARED | flags: V6=N/A(no hypotheses) | V3=PROBE_ONLY examined N/A(no hypotheses)",
+   "pknm": [
+    2,
+    0,
+    0,
+    2
+   ],
+   "row": {
+    "F": "UNSEARCHED(no Testable instance)",
+    "K3": "-",
+    "V1": "PASS[text]",
+    "V2": "OPEN[gateB not run]",
+    "V3": "PROBE_ONLY",
+    "V3p": "-",
+    "V3prem": "-",
+    "V4": "PROBE_ONLY",
+    "V4p": "-",
+    "V5": "PASS[elab]",
+    "V6": "N/A(no hypotheses)",
+    "V7": "-",
+    "V8": "PASS[elab]",
+    "V9": "UNDECLARED",
+    "emitter": "WZEmitter",
+    "shape": "ordinary",
+    "theorem": "binom_2n_wz"
+   },
+   "same": null,
+   "source": "records/corpus/G1.WZ.binom_2n_wz.json",
+   "source_md5": "6c92aaef498ab8da3815c8393218075e",
+   "tele": {
+    "detail": "",
+    "false": "FAILED",
+    "status": "COUNTS",
+    "triv": "NA nohyp",
+    "v5": "DONE self= hyp= unknown= skipped="
+   }
+  }
+ },
+ "run": "run_20261206T173708Z",
+ "rundir_lists": {
+  "run_20261205T190244Z": "283ffd499ec8f0192f241f74c5340b7a",
+  "run_20261206T173708Z": "e8ec77378aac11ccc0b1e2a516c5c004"
+ },
+ "what": "S3c-1: the 35 corpus rows of the v3 block (gate 733059bc) under label v3, as recorded; equal to the K-3 block (gate af8df98b) record for record"
+}
