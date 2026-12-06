@@ -1,14 +1,15 @@
 """K-3 K3-9: the zoo row t_false_real for h-6 (K3_9_SHEET_NOTE v0.1 31ff402a; bb REVIEW_K3_9_NOTE_v0.1 02e65d8c, p-1,
 Q-1, Q-2, Q-6), with no Lean.
 
-h-6: the [elab only] False-form open label with F UNSEARCHED and V3FULL[probe] PROBE_ONLY has not met Lean (the K-3
-block measured F REFUTED on t_false_arrow). t_false_real is the row that can show it at the next block.
+h-6: the [elab only] False-form open label with F UNSEARCHED and V3FULL[probe] PROBE_ONLY (the K-3 block measured F
+REFUTED on t_false_arrow). It met Lean on t_false_real at the v3 block (run_20261206T173708Z): h-6 CLOSED.
 - p-1: its statement and proof are sos_ref_x2_plus_1's, which built at the K-3 block and read V3FULL[probe]
   PROBE_ONLY there (LINES.txt 6b267b4b line 62). They are copied by extraction from the frozen corpus file, never
-  typed; the zoo module is a different file and the row has no emitter, so F and V3FULL[probe] stay PREDICTED.
-- V3FULL[probe] is "PROBE_ONLY or VACUOUS" (EITHER); REG holds PROBE_ONLY, h-6's value. Read with VACUOUS, the
-  label is string B, which is NOT h-6's combination.
-Every value here is a registration or a prediction; nothing here is measured in Lean."""
+  typed.
+- K3-10 (bb t-3): F, V3FULL[probe] and the label are MEASURED (read from the K3-10 fixture, k3_block_173708Z.json);
+  EITHER ("PROBE_ONLY or VACUOUS") stays as the bound the v3 runner read. Read with VACUOUS, the label would have been
+  string B, which is NOT h-6's combination.
+No Lean runs here."""
 from __future__ import annotations
 
 import hashlib
@@ -52,18 +53,21 @@ def test_label_either(alt):
 
 
 def test_registered_label_is_the_h6_combination():
-    """A prediction; not measured in Lean (h-6). The same string test_k3_8_reregister's j-2 test builds on
+    """Measured at the v3 block: h-6 CLOSED (K3-10). The same string test_k3_8_reregister's j-2 test builds on
     t_false_arrow's input with F UNSEARCHED."""
     assert z3.LABEL_V3[ROW] == (f"kernel-checked; open: V3=OPEN(no kernel record) | F: {z3.UNS} | UNCONDITIONAL | "
                                 f"shape={z3.RS} | V3[probe]=PROBE_ONLY | V3FULL[probe]=PROBE_ONLY")
 
 
-def test_predicted_fields():
-    """Q-1, Q-2: F and V3FULL[probe] are predicted (g-1); REG holds h-6's value, EITHER the bound."""
+def test_the_three_fields_are_measured():
+    """K3-10 (bb t-3): F, V3FULL[probe] and the label are MEASURED, no longer predicted; the block read h-6's values;
+    EITHER is unchanged and holds the measured V3FULL[probe]."""
     exp = z3.REG[ROW]["expected"]
-    assert exp["predicted"] == ("F", "V3FULL[probe]")
-    assert z3.EITHER[ROW] == {"V3FULL[probe]": ("PROBE_ONLY", "VACUOUS")}
+    assert "predicted" not in exp
+    assert {(ROW, "today", "F"), (ROW, "expected", "V3FULL[probe]"), (ROW, "LABEL_V3", None)} <= set(z3.MEASURED_IN)
     assert exp["V3FULL[probe]"] == "PROBE_ONLY" and z3.REG[ROW]["today"]["F"] == z3.UNS
+    assert z3.EITHER[ROW] == {"V3FULL[probe]": ("PROBE_ONLY", "VACUOUS")}
+    assert exp["V3FULL[probe]"] in z3.EITHER[ROW]["V3FULL[probe]"]
 
 
 @pytest.mark.parametrize("false", ["PROVED CLEAN", "FAILED"])

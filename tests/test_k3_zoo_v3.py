@@ -22,7 +22,7 @@ from telperion.trust import scan
 NEW = ("t_contra_arrow", "t_neg_arrow", "t_v6_arrow", "t_ne_arrow", "t_false_arrow", "t_partial", "t_after_arrow",
        "t_r2", "t_inst", "t_not_contra", "t_not_sat",          # K3-3 (Q-A): the Not-form pair
        "t_fin0_after", "t_isempty_inst", "t_isempty_hyp", "t_empty_mixed",   # K3-3c: an empty domain
-       "t_false_real")                                          # K3-9: h-6's row, a prediction
+       "t_false_real")                                          # K3-9: h-6's row; measured at K3-10
 EXAMINED = re.compile(r"\d+/\d+|UNEXAMINED\(0 of \d+\)|PARTIAL\(\d+ of \d+\)|N/A\(no hypotheses\)")
 
 
@@ -153,6 +153,10 @@ FULL = ("pkm", "V3FULL", "V3FULL[probe]", "examined", "V6FULL")
 # from the fixture by key, never typed
 _K3_8 = json.loads((Path(__file__).parent / "fixtures" / "k3_block_190244Z.json").read_text(
     encoding="utf-8"))["values"]
+# K3-10 (bb t-3): t_false_real's V3FULL[probe] is MEASURED at the v3 block (run_20261206T173708Z), read from the
+# fixture by key, never typed
+_K3_10 = json.loads((Path(__file__).parent / "fixtures" / "k3_block_173708Z.json").read_text(
+    encoding="utf-8"))["values"]
 SECTION5 = {
     "t_contra_arrow": ((1, 0, 2, 3), "VACUOUS", "-", "2/2", "-"),
     "t_neg_arrow": ((1, 0, 2, 3), "N/A(refutation)", "VACUOUS", "2/2", "-"),
@@ -171,9 +175,10 @@ SECTION5 = {
     "t_isempty_inst": ((4, 1, 1, 4), "PROBE_ONLY", "-", "1/1", "-"),
     "t_isempty_hyp": ((4, 1, 1, 4), "PROBE_ONLY", "-", "1/1", "-"),
     "t_empty_mixed": ((4, 1, 1, 4), "PROBE_ONLY", "-", "1/1", _K3_8["t_empty_mixed/expected V6FULL"]["value"]),
-    # K3-9 (note v0.1 1.2): sos_ref_x2_plus_1's telescope (L6c PASS); V3FULL[probe] PROBE_ONLY is the registered one
-    # of EITHER's two (a prediction)
-    "t_false_real": ((1, 0, 1, 2), "N/A(refutation)", "PROBE_ONLY", "1/1", "-"),
+    # K3-9 (note v0.1 1.2): sos_ref_x2_plus_1's telescope (L6c PASS); V3FULL[probe] is one of EITHER's two
+    # (measured, K3-10)
+    "t_false_real": ((1, 0, 1, 2), "N/A(refutation)", _K3_10["t_false_real/expected V3FULL[probe]"]["value"],
+                     "1/1", "-"),
 }
 
 

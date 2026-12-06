@@ -9,7 +9,8 @@ cannot see them; this file pins the fixture's md5, and the fixture names each so
 - g-2 t_inst: F NOT_REFUTED.
 - g-3, g-4 t_fin0_after, t_empty_mixed: V6FULL (and t_empty_mixed's V6) FLAG(omega); their labels are unchanged.
 - j-2 (h-6): t_false_arrow's old label, the [elab only] False-form open label with F UNSEARCHED and V3FULL[probe]
-  PROBE_ONLY, is still built by label_v3 here, on that input. It is NOT measured in Lean (h-6)."""
+  PROBE_ONLY, is still built by label_v3 here, on that input. h-6 was later CLOSED on t_false_real at the v3 block
+  (K3-10)."""
 from __future__ import annotations
 
 import hashlib
@@ -67,10 +68,10 @@ def test_g3_g4_labels_unchanged(row):
     assert V[f"{row}/LABEL_V3"]["value"] == z3.LABEL_V3[row] == vb.label_v3(tlab._new_input(row))
 
 
-def test_h6_the_old_false_form_label_not_measured_in_lean():
-    """j-2, h-6 (not measured in Lean): the [elab only] False-form open label with F UNSEARCHED and V3FULL[probe]
-    PROBE_ONLY, built by label_v3 from t_false_arrow's input with F set to UNSEARCHED. The block measured F REFUTED on
-    that row, so this combination has not met Lean."""
+def test_h6_the_false_form_open_label_on_t_false_arrows_input():
+    """j-2: the [elab only] False-form open label with F UNSEARCHED and V3FULL[probe] PROBE_ONLY, built by label_v3 from
+    t_false_arrow's input with F set to UNSEARCHED. h-6 is CLOSED: the v3 block measured this string on t_false_real
+    (run_20261206T173708Z; K3-10)."""
     x = tlab._new_input("t_false_arrow")
     x = replace(x, row=replace(x.row, F=z3.UNS))
     assert vb.label_v3(x) == (f"kernel-checked; open: V3=OPEN(no kernel record) | F: {z3.UNS} | UNCONDITIONAL | "
