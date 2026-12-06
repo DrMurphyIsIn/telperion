@@ -360,7 +360,7 @@ def _input(name):
 
 
 def test_every_zoo_row_has_a_registered_v3_label():
-    assert set(z3.LABEL_V3) == {r.name for r in z3.ZOO_V3} and len(z3.LABEL_V3) == 34
+    assert set(z3.LABEL_V3) == {r.name for r in z3.ZOO_V3} and len(z3.LABEL_V3) == 35     # K3-9: + t_false_real
 
 
 @pytest.mark.parametrize("name", [r.name for r in z3.ZOO_V3])
@@ -478,7 +478,7 @@ def _registered_rows():
 
 
 def test_g2_covers_every_registered_row():
-    assert len(CORPUS_SHAPES) == 35 and len(_registered_rows()) == 35 + 18 + 15
+    assert len(CORPUS_SHAPES) == 35 and len(_registered_rows()) == 35 + 18 + 16          # K3-9: + t_false_real
 
 
 @pytest.mark.parametrize("thm,emitter,head", _registered_rows())
