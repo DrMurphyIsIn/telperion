@@ -4443,7 +4443,12 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("probe-negation",
                        help="one-sided probe of a theorem's ELABORATED constant: VACUOUS (its premises "
-                            "prove False), REFUTED (plausible counterexample), WITNESSED, PROBE_ONLY or ERROR")
+                            "prove False), REFUTED (plausible counterexample), WITNESSED, PROBE_ONLY or ERROR",
+                       # S3c G-6: what this command does not examine (R-1 on a second door); help text only
+                       description="The premises are the leading binders before the first arrow only: hypotheses "
+                                   "written as arrows (`A → B → C`) are not examined, there is no `examined` count, "
+                                   "and PROBE_ONLY on such a statement says nothing about them (`telperion prove "
+                                   "--kernel` reads every hypothesis; this command does not yet).")
     p.add_argument("--project", required=True,
                    help="the Lake project in which --module is built (its .lake/build/lib/lean is untrusted)")
     p.add_argument("--module", required=True,
