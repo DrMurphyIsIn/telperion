@@ -192,6 +192,22 @@ def test_cli_help_documents_built_module(capsys):
     assert "--module" in out and "built" in out and "elaborated" in out
 
 
+def test_cli_help_states_the_premise_split_limit(capsys):
+    """S3c G-6 (VACUITY_S3C_SHEET v0.2 3.6; bb z-1): the help says what this command does not examine. The VACUOUS
+    (false) probe's premises stop at the first arrow, so hypotheses written as arrows are not examined BY IT and a
+    PROBE_ONLY says nothing about whether they are contradictory (R-1 on a second door); a --witness is checked against
+    the FULL telescope, arrows included (negation_probe's `witness` item). Help text only: no verdict, --json,
+    checks-record or islands output changes."""
+    from telperion import cli
+    with pytest.raises(SystemExit):
+        cli.main(["probe-negation", "--help"])
+    out = " ".join(capsys.readouterr().out.split())                 # argparse re-wraps the description
+    assert "before the first arrow" in out and "not examined by it" in out
+    assert "no `examined` count" in out and "whether they are contradictory" in out
+    assert "A --witness is checked against every hypothesis, arrows included" in out
+    assert "prove --kernel` reads every hypothesis in its VACUOUS check" in out
+
+
 # Fix round 2: anchored banner, CLI exceptions, process-group timeout, axiom audit.
 def test_counterexample_phrase_outside_banner_is_not_refuted():
     # no text is scanned at all: a statement or message mentioning the phrase cannot produce REFUTED
