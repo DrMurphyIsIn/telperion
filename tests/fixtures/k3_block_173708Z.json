@@ -1,0 +1,34 @@
+{
+ "run": "run_20261206T173708Z",
+ "sources": {
+  "LINES.txt": "ba34169cca7673f0a43d9a0841f2b202",
+  "records/zoo/t_false_real.json": "8cf24e8d02e6189f22663c89ad3c9008"
+ },
+ "values": {
+  "t_false_real/LABEL_V3": {
+   "from": "recorded.label_v3",
+   "source": "records/zoo/t_false_real.json",
+   "source_md5": "8cf24e8d02e6189f22663c89ad3c9008",
+   "value": "kernel-checked; open: V3=OPEN(no kernel record) | F: UNSEARCHED(no Testable instance) | UNCONDITIONAL | shape=refutation(False-form)[elab only] | V3[probe]=PROBE_ONLY | V3FULL[probe]=PROBE_ONLY"
+  },
+  "t_false_real/expected V3FULL[probe]": {
+   "from": "the one L9h line, `V3FULL\\[probe\\] (\\S+), label`",
+   "source": "LINES.txt",
+   "source_md5": "ba34169cca7673f0a43d9a0841f2b202",
+   "value": "PROBE_ONLY"
+  },
+  "t_false_real/h-6": {
+   "from": "the one L9h line, `^L9h PASS (h-6 CLOSED):`",
+   "source": "LINES.txt",
+   "source_md5": "ba34169cca7673f0a43d9a0841f2b202",
+   "value": "h-6 CLOSED"
+  },
+  "t_false_real/today F": {
+   "from": "S3.F",
+   "source": "records/zoo/t_false_real.json",
+   "source_md5": "8cf24e8d02e6189f22663c89ad3c9008",
+   "value": "UNSEARCHED(no Testable instance)"
+  }
+ },
+ "what": "K3-10: values MEASURED in Lean at the v3 block (gate 733059bc), re-registered (bb t-3)"
+}

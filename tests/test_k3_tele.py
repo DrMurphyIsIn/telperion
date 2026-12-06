@@ -671,6 +671,8 @@ ZOO_RAW = {
     "t_isempty_inst": ("FAILED", "NONE", "Eq"),
     "t_isempty_hyp": ("FAILED", "NONE", "Eq"),
     "t_empty_mixed": ("FAILED", None, "Eq"),
+    # K3-9: FAILED gives the registered PROBE_ONLY; EITHER's VACUOUS is test_k3_9_false_real's column-rule test
+    "t_false_real": ("FAILED", "NONE", "False"),
 }
 # S3's V5 line on the K3-3c rows (names, local instances in scope); every other row reads no empty binder
 ZOO_S3V5 = {"t_fin0_after": "V5 DONE empty=i unknown= skipped=",

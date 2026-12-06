@@ -21,7 +21,8 @@ from telperion.trust import scan
 
 NEW = ("t_contra_arrow", "t_neg_arrow", "t_v6_arrow", "t_ne_arrow", "t_false_arrow", "t_partial", "t_after_arrow",
        "t_r2", "t_inst", "t_not_contra", "t_not_sat",          # K3-3 (Q-A): the Not-form pair
-       "t_fin0_after", "t_isempty_inst", "t_isempty_hyp", "t_empty_mixed")   # K3-3c: an empty domain
+       "t_fin0_after", "t_isempty_inst", "t_isempty_hyp", "t_empty_mixed",   # K3-3c: an empty domain
+       "t_false_real")                                          # K3-9: h-6's row; measured at K3-10
 EXAMINED = re.compile(r"\d+/\d+|UNEXAMINED\(0 of \d+\)|PARTIAL\(\d+ of \d+\)|N/A\(no hypotheses\)")
 
 
@@ -32,7 +33,7 @@ def test_s3b_zoo_is_reused_unchanged():
 
 def test_the_new_rows_in_order_and_unique():
     assert tuple(r.name for r in z3.ZOO_V3[19:]) == NEW
-    assert len(z3.ZOO_V3) == 34                           # 19 + 9 (K3-1) + 2 (K3-3) + 4 (K3-3c); 35 statements
+    assert len(z3.ZOO_V3) == 35              # 19 + 9 (K3-1) + 2 (K3-3) + 4 (K3-3c) + 1 (K3-9); 36 statements
     names = [r.name for r in z3.ZOO_V3]
     assert len(set(names)) == len(names) and len({r.module for r in z3.ZOO_V3}) == len(names)
 
@@ -59,6 +60,14 @@ TEXTS = {
     "t_isempty_hyp": "theorem t_isempty_hyp (α : Type) (h : IsEmpty α) (x y : α) : x = y := (h.false x).elim",
     "t_empty_mixed": ("theorem t_empty_mixed (α : Type) [IsEmpty α] (x : α) (i : Fin 0) : (i : ℕ) = 7 := "
                       "i.elim0"),
+    # K3-9 (bb p-1): sos_ref_x2_plus_1's statement and proof, which built at the K-3 block, renamed; copied by
+    # arch/k3/code/K3_9_extract_v0.1.py from examples/sos_refutation/frozen/SOSRefutation.lean lines 12-16 (md5
+    # 9301895a15a7088198a2eaf12ee09294, SOSREF_SOURCES), never typed
+    "t_false_real": ("theorem t_false_real : ∀ x : ℝ, 1 + x ^ 2 = 0 → False := by\n"
+                     "  intro x he1\n"
+                     "  have s0 : (0:ℝ) ≤ 1 * (x)^2 := by positivity\n"
+                     "  have key : (-1:ℝ) = 1 * (x)^2 := by linear_combination (0 - 1) * he1\n"
+                     "  linarith"),
 }
 
 
@@ -144,6 +153,10 @@ FULL = ("pkm", "V3FULL", "V3FULL[probe]", "examined", "V6FULL")
 # from the fixture by key, never typed
 _K3_8 = json.loads((Path(__file__).parent / "fixtures" / "k3_block_190244Z.json").read_text(
     encoding="utf-8"))["values"]
+# K3-10 (bb t-3): t_false_real's V3FULL[probe] is MEASURED at the v3 block (run_20261206T173708Z), read from the
+# fixture by key, never typed
+_K3_10 = json.loads((Path(__file__).parent / "fixtures" / "k3_block_173708Z.json").read_text(
+    encoding="utf-8"))["values"]
 SECTION5 = {
     "t_contra_arrow": ((1, 0, 2, 3), "VACUOUS", "-", "2/2", "-"),
     "t_neg_arrow": ((1, 0, 2, 3), "N/A(refutation)", "VACUOUS", "2/2", "-"),
@@ -162,6 +175,10 @@ SECTION5 = {
     "t_isempty_inst": ((4, 1, 1, 4), "PROBE_ONLY", "-", "1/1", "-"),
     "t_isempty_hyp": ((4, 1, 1, 4), "PROBE_ONLY", "-", "1/1", "-"),
     "t_empty_mixed": ((4, 1, 1, 4), "PROBE_ONLY", "-", "1/1", _K3_8["t_empty_mixed/expected V6FULL"]["value"]),
+    # K3-9 (note v0.1 1.2): sos_ref_x2_plus_1's telescope (L6c PASS); V3FULL[probe] is one of EITHER's two
+    # (measured, K3-10)
+    "t_false_real": ((1, 0, 1, 2), "N/A(refutation)", _K3_10["t_false_real/expected V3FULL[probe]"]["value"],
+                     "1/1", "-"),
 }
 
 
@@ -172,7 +189,7 @@ def test_section5_full_columns(name):
     assert "pending" not in exp
 
 
-@pytest.mark.parametrize("name", ["t_neg_arrow", "t_false_arrow"])
+@pytest.mark.parametrize("name", ["t_neg_arrow", "t_false_arrow", "t_false_real"])
 def test_the_refutation_rows_field_by_field(name):
     """c-6 at K3-2: the refutation route (B1 (ii)). V3 from the kernel record (none in the block), the old probe as
     V3[probe], V3FULL N/A(refutation), the full probe as V3FULL[probe]; a FLAG on V6FULL is a DISCREPANCY for these

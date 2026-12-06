@@ -30,13 +30,29 @@ def _M(key: str) -> str:
     return _K3_8[key]["value"]
 
 
+# K3-10 (bb t-3): the values written `_M10(<key>)` are MEASURED in Lean at the v3 block
+# (arch/k3/block/run_20261206T173708Z, gate 733059bc; record files LINES.txt ba34169c and
+# records/zoo/t_false_real.json 8cf24e8d), read from tests/fixtures/k3_block_173708Z.json by its key, never typed.
+_K3_10 = json.loads((Path(__file__).parent / "fixtures" / "k3_block_173708Z.json").read_text(
+    encoding="utf-8"))["values"]
+
+
+def _M10(key: str) -> str:
+    return _K3_10[key]["value"]
+
+
 MEASURED_IN = {("t_false_arrow", "today", "F"): "t_false_arrow/today F",
                ("t_false_arrow", "LABEL_V3", None): "t_false_arrow/LABEL_V3",
                ("t_inst", "today", "F"): "t_inst/today F",
                ("t_inst", "LABEL_V3", None): "t_inst/LABEL_V3",
                ("t_fin0_after", "expected", "V6FULL"): "t_fin0_after/expected V6FULL",
                ("t_empty_mixed", "today", "V6"): "t_empty_mixed/today V6",
-               ("t_empty_mixed", "expected", "V6FULL"): "t_empty_mixed/expected V6FULL"}
+               ("t_empty_mixed", "expected", "V6FULL"): "t_empty_mixed/expected V6FULL",
+               # K3-10: these three keys are in the K3-10 fixture (k3_block_173708Z.json, read by _M10); the
+               # seven above are in the K3-8 fixture (k3_block_190244Z.json, read by _M)
+               ("t_false_real", "today", "F"): "t_false_real/today F",
+               ("t_false_real", "expected", "V3FULL[probe]"): "t_false_real/expected V3FULL[probe]",
+               ("t_false_real", "LABEL_V3", None): "t_false_real/LABEL_V3"}
 
 
 
@@ -66,6 +82,14 @@ NEW_ROWS = (
            "theorem t_isempty_hyp (α : Type) (h : IsEmpty α) (x y : α) : x = y := (h.false x).elim"),
     ZooRow("t_empty_mixed",
            "theorem t_empty_mixed (α : Type) [IsEmpty α] (x : α) (i : Fin 0) : (i : ℕ) = 7 := i.elim0"),
+    # K3-9 (bb p-1): sos_ref_x2_plus_1's statement and proof, which built at the K-3 block, renamed; copied by
+    # arch/k3/code/K3_9_extract_v0.1.py from examples/sos_refutation/frozen/SOSRefutation.lean lines 12-16 (md5
+    # 9301895a15a7088198a2eaf12ee09294, SOSREF_SOURCES), never typed
+    ZooRow("t_false_real", ("theorem t_false_real : ∀ x : ℝ, 1 + x ^ 2 = 0 → False := by\n"
+                            "  intro x he1\n"
+                            "  have s0 : (0:ℝ) ≤ 1 * (x)^2 := by positivity\n"
+                            "  have key : (-1:ℝ) = 1 * (x)^2 := by linear_combination (0 - 1) * he1\n"
+                            "  linarith")),
 )
 
 ZOO_V3 = ZOO + NEW_ROWS
@@ -177,7 +201,22 @@ REG = {
                                    "examined": "1/1", "V6FULL": _M("t_empty_mixed/expected V6FULL"),
                                    "V5raw": "DONE self=3 hyp=2:1 unknown= skipped=0",
                                    "V5FULL": "VACUOUS[elab]", "predicted": ("F", "V3", "V3FULL", "V5raw")}},
+    # K3-9 (note v0.1 1.2; bb p-1, Q-1, Q-2): h-6's row. The telescope is sos_ref_x2_plus_1's (LINES.txt line 62,
+    # L6c PASS); HEAD, shape, V3, V3[probe], V6, V4 as t_neg_arrow (L9 PASS). K3-10 (bb t-3): F, V3FULL[probe] and
+    # the label are MEASURED in Lean at the v3 block (run_20261206T173708Z, gate 733059bc), read from the K3-10
+    # fixture; h-6 CLOSED there. No field of this row is predicted now.
+    "t_false_real": {"route": "refutation",
+                     "today": {"HEAD": "False", "shape": RS, "V3": "OPEN(no kernel record)", "V3[probe]": "PROBE_ONLY",
+                               "examined": "UNEXAMINED(0 of 1)", "V6": NH, "F": _M10("t_false_real/today F"),
+                               "V4": "PROBE_ONLY"},
+                     "expected": {"pkm": (1, 0, 1, 2), "V3FULL": "N/A(refutation)",
+                                  "V3FULL[probe]": _M10("t_false_real/expected V3FULL[probe]"),
+                                  "examined": "1/1", "V6FULL": "-", "V5FULL": "PASS[elab]"}},
 }
+# K3-9: V3FULL[probe] on t_false_real is "PROBE_ONLY or VACUOUS" (c-6's precedent, sos_ref_x2_plus_1); REG holds the
+# first, h-6's value. A block runner reads this as a bound only (bb p-2): a reading outside it is a DISCREPANCY.
+# K3-10: the v3 block read PROBE_ONLY (kept, bb Q-1).
+EITHER = {"t_false_real": {"V3FULL[probe]": ("PROBE_ONLY", "VACUOUS")}}
 # K3-3c: the 11 earlier zoo v3 rows have no empty or unknown binder: TELE's V5 reads PASS[elab] there
 for _n in ("t_contra_arrow", "t_neg_arrow", "t_v6_arrow", "t_ne_arrow", "t_false_arrow", "t_partial", "t_after_arrow",
            "t_r2", "t_inst", "t_not_contra", "t_not_sat"):
@@ -210,6 +249,9 @@ _VAC_V8 = "VACUOUS | statement literally True or False after unfolding: V8=VACUO
 _VAC_V5 = "VACUOUS | a binder's type is empty by itself: V5=VACUOUS[elab] | UNCONDITIONAL"
 _NOTE = ("note: {b} of 4 {v} empty only under the statement's own hypothesis (an instance from binder 2); not marked "
          "vacuous by that binder")
+# K3-9: t_false_real's label up to its V3FULL[probe] reading (EITHER)
+_FR = (f"kernel-checked; open: V3=OPEN(no kernel record) | F: {UNS} | UNCONDITIONAL | shape={RS} | "
+       "V3[probe]=PROBE_ONLY | V3FULL[probe]=")
 LABEL_V3 = {
     # the 19 S3b zoo rows
     "t_refl": _VAC_V1,
@@ -259,6 +301,8 @@ LABEL_V3 = {
                       f"F: {UNS} | UNCONDITIONAL | {_NA2} | V3=PROBE_ONLY examined 1/1 | "
                       + _NOTE.format(b="binders 3, 4", v="are")),
     "t_empty_mixed": _VAC_V5 + " | " + _NOTE.format(b="binder 3", v="is"),
+    # K3-10: measured, string A; h-6 CLOSED (with V3FULL[probe] VACUOUS it would have been _FR + "VACUOUS", B)
+    "t_false_real": _M10("t_false_real/LABEL_V3"),
 }
 # the note each K3-3c row's V5 column carries (telescope.full_columns' V5_note)
 REG["t_isempty_inst"]["expected"]["V5note"] = _NOTE.format(b="binders 3, 4", v="are")
