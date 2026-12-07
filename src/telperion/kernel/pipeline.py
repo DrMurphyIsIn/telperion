@@ -260,40 +260,49 @@ def _verdict(t: str, r, protocol, audit, fps, probe, witnessed, sections, plain)
     return v("ERROR", f"unmatched: probe {probe.verdict}")                                   # 13
 
 
-def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
-           timeout: int = 1800, memory_mb: int | None = DEFAULT_MEMORY_MB, vacuity: Callable | None = None,
-           strict_vacuity: bool = False) -> ProveOutcome:
-    out = ProveOutcome(final=None)
+def _input(unit: ProveUnit, out: ProveOutcome):
+    """Step 1, the input (K4-0: moved from _prove): R2's statement, or None with out.final INPUT_REFUSED."""
     try:
         validate_input(unit.name, [getattr(x, "name", x) for x in unit.symbols], unit.namespace)
         stmt = render_stmt(unit.expr, unit.symbols)
     except ValueError as exc:
         out.final = judge(RungFacts(emitter="", input_refused=str(exc)))
-        return out
+        return None
     out.statement_text, out.division_total = stmt.prop, stmt.division_total
+    return stmt
+
+
+def _setup(trusted_env, manifest, elan_home):
+    """Step 2, the set-up (K4-0: moved from _prove): the PinnedEnv, or the INFRA verdict (row 3b)."""
     try:
         pinned = pinned_env(trusted_env, elan_home)
         verify_trusted_manifest(pinned, Path(manifest) if manifest is not None else default_manifest_path(pinned.root))
     except (OSError, ValueError) as exc:
-        out.final = judge(RungFacts(emitter="", setup_error=f"cannot set up the trusted env: {exc}"))
-        return out
-    out.toolchain = pinned.toolchain
-    ns = f"TelperionK.{unit.name}"
-    env = dict(pinned=pinned, prefix=default_wrapper() if wrapper is None else list(wrapper),
-               trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper, timeout=timeout,
-               memory_mb=memory_mb, vacuity=vacuity, strict_vacuity=strict_vacuity)
-    infos = []
-    for e in unit.rungs((ns,)):
-        if e.refused is not None:
-            out.refusals.append((e.emitter, e.refused))
-            continue
-        if e.stage_error is not None:
-            stage, kind, msg = e.stage_error
-            v, info = judge(RungFacts(emitter=e.emitter, emit_error=f"{stage} step raised {kind}: {msg}")), {}
-        else:
-            v, info = _prove_rung(e, stmt, ns, **env)
+        return judge(RungFacts(emitter="", setup_error=f"cannot set up the trusted env: {exc}"))
+    return pinned
+
+
+def _stage_error(e: RungEvent) -> RungVerdict:
+    """An emit-stage gate error's verdict (row 2; K4-0: moved from _prove)."""
+    stage, kind, msg = e.stage_error
+    return judge(RungFacts(emitter=e.emitter, emit_error=f"{stage} step raised {kind}: {msg}"))
+
+
+class _GoalState:
+    """Step 4, the rungs' rule, for one goal (K4-0: moved from _prove, so that a goal in a batch follows the same rule
+    as alone). `add` records one attempt (and its ledger line) and says whether it is final; `finish` picks the final
+    verdict when none was, and copies the final rung's facts onto the outcome."""
+
+    def __init__(self, unit: ProveUnit, out: ProveOutcome):
+        self.unit, self.out, self.infos = unit, out, []
+
+    def refuse(self, e: RungEvent) -> None:
+        self.out.refusals.append((e.emitter, e.refused))
+
+    def add(self, e: RungEvent, v: RungVerdict, info: dict) -> bool:
+        out, unit = self.out, self.unit
         out.attempts.append(v)
-        infos.append(info)
+        self.infos.append(info)
         if v.status in LEDGER_STATUSES:
             try:
                 append_ledger(ledger_entry(expression=unit.expression,
@@ -304,20 +313,54 @@ def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, 
                 out.ledger_errors.append(f"{type(exc).__name__}: {exc}")
         if v.status in _FINAL or (v.status is Status.GATE_ERROR and v.stage in _VACUITY_STAGES):
             out.final = v                                  # K3-5: a vacuity finding is about the statement: final
+            return True
+        return False
+
+    def finish(self) -> ProveOutcome:
+        out, infos = self.out, self.infos
+        pairs = list(zip(out.attempts, infos))              # bb s-2: each verdict with its own rung's facts
+        final_info = next((i for a, i in pairs if a is out.final), None)
+        if out.final is None and pairs:
+            out.final, final_info = next(((a, i) for a, i in pairs if a.row != "2"), pairs[0])
+        if final_info is not None:
+            info = final_info
+            for k in ("rand", "checked_modules", "reassembly", "olean_sha256", "trusted_env_sha256",
+                      "statement_fingerprint", "vacuity"):
+                if k in info:
+                    setattr(out, k, info[k])
+            out.final_timings = info.get("timings")
+        out.timings = [i.get("timings", {}) for i in infos]
+        return out
+
+
+def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
+           timeout: int = 1800, memory_mb: int | None = DEFAULT_MEMORY_MB, vacuity: Callable | None = None,
+           strict_vacuity: bool = False) -> ProveOutcome:
+    out = ProveOutcome(final=None)
+    stmt = _input(unit, out)
+    if stmt is None:
+        return out
+    pinned = _setup(trusted_env, manifest, elan_home)
+    if isinstance(pinned, RungVerdict):
+        out.final = pinned
+        return out
+    out.toolchain = pinned.toolchain
+    ns = f"TelperionK.{unit.name}"
+    env = dict(pinned=pinned, prefix=default_wrapper() if wrapper is None else list(wrapper),
+               trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper, timeout=timeout,
+               memory_mb=memory_mb, vacuity=vacuity, strict_vacuity=strict_vacuity)
+    g = _GoalState(unit, out)
+    for e in unit.rungs((ns,)):
+        if e.refused is not None:
+            g.refuse(e)
+            continue
+        if e.stage_error is not None:
+            v, info = _stage_error(e), {}
+        else:
+            v, info = _prove_rung(e, stmt, ns, **env)
+        if g.add(e, v, info):
             break
-    pairs = list(zip(out.attempts, infos))              # bb s-2: each verdict with its own rung's facts
-    final_info = next((i for a, i in pairs if a is out.final), None)
-    if out.final is None and pairs:
-        out.final, final_info = next(((a, i) for a, i in pairs if a.row != "2"), pairs[0])
-    if final_info is not None:
-        info = final_info
-        for k in ("rand", "checked_modules", "reassembly", "olean_sha256", "trusted_env_sha256",
-                  "statement_fingerprint", "vacuity"):
-            if k in info:
-                setattr(out, k, info[k])
-        out.final_timings = info.get("timings")
-    out.timings = [i.get("timings", {}) for i in infos]
-    return out
+    return g.finish()
 
 
 KernelPipeline.prove = staticmethod(_prove)
@@ -348,11 +391,13 @@ def _call_vacuity(fn: Callable, **kw) -> VacuityOutcome:
     return out
 
 
-def _vacuity_stage(vacuity: Callable, m, stmt, r, sections, common: dict, info: dict) -> dict:
+def _vacuity_stage(vacuity: Callable, m, stmt, s3, tele, bind, common: dict, info: dict) -> dict:
     """K3-5, after the composite passed every row through 13 and 13v (q-1): the witnessed S3 replay (route 1; w-3:
-    only with symbols, R2's witness by arity), then the injected vacuity function. The RungFacts fields it adds."""
+    only with symbols, R2's witness by arity), then the injected vacuity function. The RungFacts fields it adds.
+    K4-0: S3's and TELE's results are given (alone, read from the goal's composite; in a batch, from the goal's own
+    slices), and the witnessed run is bound to `bind`: the composite alone, the goal's view of the round in a batch
+    (its own entries and their digest, bb c-1)."""
     main = f"TpK_{m.rand}.main"
-    s3, tele = vacuity_results(sections, r)
     n = len(stmt.symbols)
     witness = r2_witness(n)
     wcols, problem = None, None
@@ -366,7 +411,7 @@ def _vacuity_stage(vacuity: Callable, m, stmt, r, sections, common: dict, info: 
             return {"witness_infra": f"the witnessed replay: {wr.detail}"}          # p-6: row 3w, INFRA
         if wr.status != "OK":
             problem = f"replay {wr.status}: {wr.detail}"[:500]
-        elif not _same_binding(wr, r):
+        elif not _same_binding(wr, bind):
             problem = "its olean_sha256, olean_closure or trusted_env_sha256 differs from the composite's"
         else:
             wcols = vacuity_sections.columns_from_replay(wr, spec)
@@ -374,9 +419,19 @@ def _vacuity_stage(vacuity: Callable, m, stmt, r, sections, common: dict, info: 
                                      witness_problem=problem)}
 
 
-def _prove_rung(e: RungEvent, stmt, ns: str, *, pinned, prefix, trusted_env, manifest, elan_home, wrapper, timeout,
-                memory_mb, vacuity: Callable | None = None, strict_vacuity: bool = False) -> tuple[RungVerdict, dict]:
-    """One rung's kernel stages (module docstring, step 3)."""
+@dataclass
+class _Prepared:
+    """A rung after its text stages (K4-0): the event, the three modules, the Cert theorem's full name, and the info
+    dict the later stages fill (rand, checked_modules, timings)."""
+    e: RungEvent
+    m: object
+    full: str
+    info: dict
+
+
+def _prepare(e: RungEvent, stmt, ns: str):
+    """The rung's text stages, before any build (rows 3 and 3t; K4-0: moved from _prove_rung): a _Prepared, or
+    (verdict, {})."""
     full = f"{ns}.{e.theorem}"
     try:
         tactic = tie_tactic(e.emitter, full)
@@ -396,41 +451,72 @@ def _prove_rung(e: RungEvent, stmt, ns: str, *, pinned, prefix, trusted_env, man
     except ValueError as exc:
         return judge(RungFacts(emitter=e.emitter, validate_refused=str(exc))), {}
     info: dict = {"rand": m.rand, "checked_modules": m.checked_modules(), "timings": {}}
+    return _Prepared(e, m, full, info)
+
+
+def _build3(p: _Prepared, root, *, pinned, prefix, timeout, memory_mb) -> tuple[dict, dict, bool]:
+    """The three builds in order, each in its own folder under `root`, the Tie seeing the other two; a build that
+    fails or raises stops them (K4-0: moved from _prove_rung). (builds, dirs, all three built)."""
+    m, info = p.m, p.info
     builds: dict = {}
-    facts: dict = {}
-    with tempfile.TemporaryDirectory(prefix="telperion_kernel_") as root:
-        dirs: dict = {}
-        for kind, module in (("stmt", m.stmt_module), ("cert", m.cert_module), ("tie", m.tie_module)):
-            wd = Path(root) / module
-            wd.mkdir()
-            search = list(pinned.entries) + ([str(dirs["stmt"]), str(dirs["cert"])] if kind == "tie" else [])
-            t0 = time.monotonic()
-            try:
-                b = build_module(m.texts()[module], module, workdir=wd, search=search, prefix=prefix, lean=pinned.lean,
-                                 timeout=timeout, memory_mb=memory_mb)
-            except (subprocess.TimeoutExpired, OSError) as exc:
-                builds[kind] = exc
-                break
-            finally:
-                info["timings"][f"build_{kind}"] = round(time.monotonic() - t0, 3)
-            builds[kind], dirs[kind] = b, wd / "build"
-            if not b.ok:
-                break
-        else:
-            sections = prove_sections(m.rand) if vacuity is None else prove_sections(m.rand, vacuity=True)
-            common = dict(untrusted_paths=[str(dirs[k]) for k in ("stmt", "cert", "tie")], trusted_imports=["Mathlib"],
-                          trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper,
-                          timeout=timeout, memory_mb=memory_mb, allow_sorry=True)
-            t0 = time.monotonic()
-            r = run_replay([m.stmt_module, m.cert_module, m.tie_module], render_composite(sections),
-                           heartbeats=DEFAULT_HEARTBEATS * len(sections), callback_takes_closure=True, **common)
-            info["timings"]["replay"] = round(time.monotonic() - t0, 3)
-            facts = composite_facts(sections, r)
-            if vacuity is not None:
-                pre = judge(RungFacts(emitter=e.emitter, rand=m.rand, cert_theorem=full, builds=builds, **facts))
-                if pre.row == "14":                     # q-1: the composite passed every row through 13 and 13v
-                    facts.update(_vacuity_stage(vacuity, m, stmt, r, sections, common, info))
-    v = judge(RungFacts(emitter=e.emitter, rand=m.rand, cert_theorem=full, builds=builds,
+    dirs: dict = {}
+    for kind, module in (("stmt", m.stmt_module), ("cert", m.cert_module), ("tie", m.tie_module)):
+        wd = Path(root) / module
+        wd.mkdir()
+        search = list(pinned.entries) + ([str(dirs["stmt"]), str(dirs["cert"])] if kind == "tie" else [])
+        t0 = time.monotonic()
+        try:
+            b = build_module(m.texts()[module], module, workdir=wd, search=search, prefix=prefix, lean=pinned.lean,
+                             timeout=timeout, memory_mb=memory_mb)
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            builds[kind] = exc
+            break
+        finally:
+            info["timings"][f"build_{kind}"] = round(time.monotonic() - t0, 3)
+        builds[kind], dirs[kind] = b, wd / "build"
+        if not b.ok:
+            break
+    else:
+        return builds, dirs, True
+    return builds, dirs, False
+
+
+def _vacuity_after(p: _Prepared, builds: dict, facts: dict, vacuity: Callable, stmt, s3, tele, bind,
+                   common: dict) -> dict:
+    """The vacuity stage when the rung's facts pass every row through 13 and 13v (q-1; K4-0: moved from
+    _prove_rung): the RungFacts fields it adds, or none."""
+    e, m = p.e, p.m
+    pre = judge(RungFacts(emitter=e.emitter, rand=m.rand, cert_theorem=p.full, builds=builds, **facts))
+    if pre.row == "14":                     # q-1: the composite passed every row through 13 and 13v
+        return _vacuity_stage(vacuity, m, stmt, s3, tele, bind, common, p.info)
+    return {}
+
+
+def _single_replay(p: _Prepared, stmt, builds: dict, dirs: dict, *, trusted_env, manifest, elan_home, wrapper,
+                   timeout, memory_mb, vacuity: Callable | None) -> dict:
+    """One goal's composite replay of its three modules, and its vacuity stage (K4-0: moved from _prove_rung's
+    for-else): the RungFacts fields."""
+    m, info = p.m, p.info
+    sections = prove_sections(m.rand) if vacuity is None else prove_sections(m.rand, vacuity=True)
+    common = dict(untrusted_paths=[str(dirs[k]) for k in ("stmt", "cert", "tie")], trusted_imports=["Mathlib"],
+                  trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper,
+                  timeout=timeout, memory_mb=memory_mb, allow_sorry=True)
+    t0 = time.monotonic()
+    r = run_replay([m.stmt_module, m.cert_module, m.tie_module], render_composite(sections),
+                   heartbeats=DEFAULT_HEARTBEATS * len(sections), callback_takes_closure=True, **common)
+    info["timings"]["replay"] = round(time.monotonic() - t0, 3)
+    facts = composite_facts(sections, r)
+    if vacuity is not None:
+        s3, tele = vacuity_results(sections, r)
+        facts.update(_vacuity_after(p, builds, facts, vacuity, stmt, s3, tele, r, common))
+    return facts
+
+
+def _judge_from(p: _Prepared, builds: dict, facts: dict, strict_vacuity: bool) -> tuple[RungVerdict, dict]:
+    """judge on the rung's facts, its vacuity JSON, and the re-assembly when shown (rows 4-14r; K4-0: moved from
+    _prove_rung). In a batch `facts["replay"]` is the goal's view of the round (its own entries and digest, bb c-1)."""
+    e, m, info = p.e, p.m, p.info
+    v = judge(RungFacts(emitter=e.emitter, rand=m.rand, cert_theorem=p.full, builds=builds,
                         strict_vacuity=strict_vacuity, **facts))
     if v.vacuity_label is not None:
         vo = facts.get("vacuity")
@@ -447,3 +533,30 @@ def _prove_rung(e: RungEvent, stmt, ns: str, *, pinned, prefix, trusted_env, man
                             f"checked, but the re-assembly cannot be shown: {type(exc).__name__}: {exc}"[:1500],
                             e.emitter)
     return v, info
+
+
+def _prove_prepared(p: _Prepared, stmt, *, pinned, prefix, trusted_env, manifest, elan_home, wrapper, timeout,
+                    memory_mb, vacuity: Callable | None = None, strict_vacuity: bool = False) -> tuple[RungVerdict,
+                                                                                                    dict]:
+    """A prepared rung's builds, composite replay, vacuity stage and verdict, alone (K4-0): _prove_rung after
+    _prepare. A batch's round of one goal runs exactly this."""
+    builds: dict = {}
+    facts: dict = {}
+    with tempfile.TemporaryDirectory(prefix="telperion_kernel_") as root:
+        builds, dirs, built = _build3(p, root, pinned=pinned, prefix=prefix, timeout=timeout, memory_mb=memory_mb)
+        if built:
+            facts = _single_replay(p, stmt, builds, dirs, trusted_env=trusted_env, manifest=manifest,
+                                   elan_home=elan_home, wrapper=wrapper, timeout=timeout, memory_mb=memory_mb,
+                                   vacuity=vacuity)
+    return _judge_from(p, builds, facts, strict_vacuity)
+
+
+def _prove_rung(e: RungEvent, stmt, ns: str, *, pinned, prefix, trusted_env, manifest, elan_home, wrapper, timeout,
+                memory_mb, vacuity: Callable | None = None, strict_vacuity: bool = False) -> tuple[RungVerdict, dict]:
+    """One rung's kernel stages (module docstring, step 3; K4-0: _prepare, then _prove_prepared)."""
+    p = _prepare(e, stmt, ns)
+    if not isinstance(p, _Prepared):
+        return p
+    return _prove_prepared(p, stmt, pinned=pinned, prefix=prefix, trusted_env=trusted_env, manifest=manifest,
+                           elan_home=elan_home, wrapper=wrapper, timeout=timeout, memory_mb=memory_mb,
+                           vacuity=vacuity, strict_vacuity=strict_vacuity)

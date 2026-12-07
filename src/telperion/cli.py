@@ -560,6 +560,10 @@ def cmd_prove(args) -> int:
     11 = GATE_ERROR (Telperion's own certify or emit step failed and no rung closed; no Lean emitted).
     The table is fixed for every milestone (sheet v0.2, bb A-5); 5-10 are reserved.
     """
+    if getattr(args, "goals", None) is not None:          # K4-0: the batch door
+        return _cmd_prove_goals(args)
+    if args.expression is None:                           # K4-0: optional only for --goals (usage error, exit 2)
+        args._prove_parser.error("the following arguments are required: expression")
     if getattr(args, "kernel", False):
         return _cmd_prove_kernel(args)
     if getattr(args, "strict_vacuity", False):         # K3-6 u-1: never ignored; nothing runs; stdout empty
@@ -655,6 +659,89 @@ def _cmd_prove_kernel(args) -> int:
         print(f"telperion: ledger: could not record the attempt ({'; '.join(out.ledger_errors)}); the verdict is "
               "unchanged", file=sys.stderr)
     return _PROVE_EXIT.get(res.verdict, 4) if v is None else v.exit_code
+
+
+def _cmd_prove_goals(args) -> int:
+    """`prove --kernel --goals FILE --json` (K-4 K4-0; K4_SHEET v0.3 section 2.5): several goals, each line one goal
+    built exactly as `_cmd_prove_kernel` builds one, checked by kernel.batch.prove_batch in rounds. Refused with exit
+    10 before anything runs: --goals without --kernel or --json, with an expression or --namespace; an unreadable or
+    empty file; a line that is not a JSON object with exactly the string keys expression, symbols and name (a blank
+    line included); a name repeated in the file. A line whose expression does not parse is that goal's INPUT_REFUSED;
+    the others run. stdout: one telperion.prove/3 line per goal, in file order, each `_kernel_json` plus `batch`; the
+    exit is kernel.batch.batch_exit of the goals' exits."""
+    import json as _json
+
+    import sympy as sp
+
+    from .kernel.batch import BatchInfo, batch_exit, prove_batch
+    from .kernel.pipeline import ProveOutcome, ProveUnit
+    from .kernel.verdict import RungFacts, judge
+    from .parsing import safe_parse_expr
+    from .prove import _triage, kernel_rungs
+    from .trust.claims import Status, status_line
+
+    def refuse(why: str) -> int:
+        print(status_line(Status.INPUT_REFUSED, why=why), file=sys.stderr)
+        return 10
+
+    if not getattr(args, "kernel", False):
+        return refuse("--goals needs --kernel")
+    if not getattr(args, "json", False):
+        return refuse("--goals needs --json (stdout is one JSON line per goal)")
+    if args.expression is not None:
+        return refuse("--goals takes no expression argument")
+    if args.namespace:
+        return refuse("--goals cannot be used with --namespace (each goal's namespace is TelperionK.<name>)")
+    try:
+        text = Path(args.goals).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return refuse(f"--goals: cannot read the file: {type(exc).__name__}")
+    lines = text.splitlines()
+    if not lines:
+        return refuse("--goals: the file holds no goal")
+    rows = []
+    for k, ln in enumerate(lines, start=1):
+        try:
+            obj = _json.loads(ln) if ln.strip() else None
+        except ValueError:
+            obj = None
+        if not isinstance(obj, dict) or set(obj) != {"expression", "symbols", "name"} or \
+                not all(isinstance(v, str) for v in obj.values()):
+            return refuse(f"--goals: line {k} is not a JSON object with exactly the string keys expression, symbols "
+                          "and name")
+        rows.append(obj)
+    names = [r["name"] for r in rows]
+    repeated = sorted({n for n in names if names.count(n) > 1})
+    if repeated:
+        return refuse(f"--goals: repeated name(s) {repeated}")
+    from .kernel_vacuity import vacuity_outcome          # K3-5: the vacuity stage, computed above the kernel
+    parsed, pre, units = [], {}, []
+    for k, obj in enumerate(rows):
+        syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in obj["symbols"].split(","))
+        try:
+            expr = safe_parse_expr(obj["expression"], syms)
+        except (ValueError, SyntaxError, TypeError) as exc:
+            pre[k] = ProveOutcome(final=judge(RungFacts(emitter="", input_refused=f"the expression: {exc}")))
+            parsed.append((None, syms))
+            continue
+        parsed.append((expr, syms))
+        units.append((k, ProveUnit(name=obj["name"], expression=obj["expression"], expr=expr, symbols=syms,
+                                   namespace=None, rungs=kernel_rungs(expr, syms, name=obj["name"]))))
+    results = dict(zip([k for k, _u in units],
+                       prove_batch([u for _k, u in units], vacuity=vacuity_outcome,
+                                   strict_vacuity=bool(getattr(args, "strict_vacuity", False)))
+                       if units else []))
+    codes = []
+    for k in range(len(rows)):
+        out, info = (pre[k], BatchInfo()) if k in pre else results[k]
+        expr, syms = parsed[k]
+        v = out.final
+        res = _triage(expr, syms, args.trials, out.refusals) if v is None else None
+        j = _kernel_json(out, res)
+        j["batch"] = info.to_json()
+        print(_json.dumps(j))
+        codes.append(_PROVE_EXIT.get(res.verdict, 4) if v is None else v.exit_code)
+    return batch_exit(codes)
 
 
 def _gate_stage(v) -> str:
@@ -3835,7 +3922,8 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("prove",
                        help="single-goal backend: emit Lean for 0 <= <expr>, or triage")
-    p.add_argument("expression")
+    p.add_argument("expression", nargs="?", default=None,
+                   help="the goal 0 <= <expression> (required unless --goals is given)")
     p.add_argument("--symbols", default="u", help="comma-separated nonneg symbols")
     p.add_argument("--name", default="Goal", help="theorem/namespace base name")
     p.add_argument("--namespace", default="", help="dotted Lean namespace (default: --name)")
@@ -3862,7 +3950,16 @@ def main(argv=None) -> int:
     p.add_argument("--strict-vacuity", action="store_true",
                    help="with --kernel: an open vacuity column exits 8 (VACUITY_OPEN) instead of 0; refused "
                         "without --kernel (exit 10)")
-    p.set_defaults(fn=cmd_prove)
+    p.add_argument("--goals", default=None, metavar="FILE",
+                   help="with --kernel and --json: several goals, one JSON object per line, each exactly "
+                        "{\"expression\", \"symbols\", \"name\"} (strings; symbols as --symbols), names distinct; "
+                        "checked in rounds with one composite replay per round (K-4). stdout is one "
+                        "telperion.prove/3 line per goal, in file order, each with a batch object; the exit is the "
+                        "first of 9, 10, 11, 5, 6, 7, 12, 8, 2, 3, 4 among the goals' exits, else 0. Refused (exit "
+                        "10, nothing runs): without --kernel or --json, with an expression or --namespace, an empty "
+                        "or unreadable file, a line that is not such an object (a blank line included), a repeated "
+                        "name")
+    p.set_defaults(fn=cmd_prove, _prove_parser=p)
 
     p = sub.add_parser("lint-lean",
                        help="static soundness pre-check of an emitted Lean file "

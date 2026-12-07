@@ -1,0 +1,136 @@
+"""K-4 K4-0: BatchWorld, the fakes for `prove --kernel` with several goals (K4_0_NOTE v0.2 section 3; bb's review
+ecca937e c-1..c-5). Not a test file: nothing here is collected.
+
+It is VacuityWorld (tests/k3_world.py, itself the K2-8 World) with per-goal knobs. A goal is known by its name: the
+pipeline validates each rung's Cert with `namespace="TelperionK.<name>"` and `rand=<rand>` before any build, and this
+world records rand -> goal there. Then:
+- a build's rc comes from the goal's knobs, by (that goal's rung index, module kind);
+- a composite over ONE goal's three modules is that goal's composite (K-2's AUDIT, TIE, FP, then S3 and TELE), as
+  k3_world's composite_output_k3 builds it, with the goal's tie line, closure axioms, a RAISED S3 or a replay status;
+- a composite over SEVERAL goals is their composites one after another, the SEC indices offset by 5 per goal, in one
+  REPLAY OK ... DONE frame, its closure the union, its axioms the union; any goal's replay status (FAILED, ERROR,
+  PROTOCOL) spoils the whole replay;
+- a witnessed replay is k3_world's witnessed_output for its goal.
+Every olean digest is real: each module's part has a made-up sha256, and olean_sha256 is closure_digest of the
+entries, so a goal's digest is the same alone and in a batch (bb c-1). These are hand-written fakes in the registered
+shape: they show the Python path, not Lean's output."""
+from __future__ import annotations
+
+import hashlib
+import re
+
+from telperion.checks.lean_replay import ReplayResult, closure_digest
+from telperion.kernel import pipeline as P
+from telperion.kernel.pipeline import RungEvent
+
+from k3_world import S3_LINES, TAG, WITNESS_LINES, VacuityWorld, tele_lines
+from test_k2_pipeline_prove import CERT, composite_output
+
+KINDS = ("Stmt", "Cert", "Tie")
+
+
+def cert_for(name: str) -> str:
+    """test_k2_pipeline_prove's CERT for the goal `name` (its namespace and theorem renamed)."""
+    return CERT.replace("TelperionK.goal", f"TelperionK.{name}").replace("theorem goal ", f"theorem {name} ")
+
+
+def gev(name: str, emitter: str = "DirectPolyaEmitter", **kw) -> RungEvent:
+    return RungEvent(emitter=emitter, lean=cert_for(name), theorem=name, **kw)
+
+
+def entries(rand: str) -> list[list[str]]:
+    """One goal's olean_closure entries: its three modules' oleans, each with a made-up sha256."""
+    return [[f"TpK_{rand}_{k}", "olean", hashlib.sha256(f"{rand}{k}".encode()).hexdigest()] for k in KINDS]
+
+
+def _rows(rand: str, name: str, knobs: dict, off: int) -> list[str]:
+    """The goal's five sections' output lines (tagged and untagged), SEC indices offset by `off`."""
+    base = composite_output(rand, tie=knobs.get("tie", "TIE MATCH"),
+                            closure_axioms=knobs.get("closure_axioms", "propext"))
+    rows = base.output.rstrip("\n").split("\n")[1:-1]                  # inside REPLAY OK ... DONE
+    raised = [f"{TAG}-SEC S3 3 RAISED {knobs['s3_raised']}"] if knobs.get("s3_raised") else []
+    rows += [f"{TAG}-SEC S3 3 BEGIN", *[f"{TAG}-{ln}" for ln in S3_LINES], *raised, f"{TAG}-SEC S3 3 END",
+             f"{TAG}-SEC TELE 4 BEGIN", *[f"{TAG}-{ln}" for ln in tele_lines(rand, knobs.get("tele_false", "FAILED"))],
+             f"{TAG}-SEC TELE 4 END"]
+    rows = [r.replace("TelperionK.goal.goal", f"TelperionK.{name}.{name}") for r in rows]
+    return [re.sub(rf"^({TAG}-SEC \S+ )(\d+)( )", lambda m: f"{m.group(1)}{int(m.group(2)) + off}{m.group(3)}", r)
+            for r in rows]
+
+
+def _frame(rows: list[str], axioms: list[str], ents: list) -> ReplayResult:
+    ok = f"{TAG}-REPLAY OK modules=[] constants=9 declared=[] axioms=[{','.join(axioms)}]"
+    output = "\n".join([ok, *rows, f"{TAG}-DONE"]) + "\n"
+    tagged = [m.group(1) for m in re.finditer(rf"(?m)^{TAG}-(.*)$", output)][1:-1]
+    r = ReplayResult("OK", "x", tagged, output, list(axioms), [], closure_digest(ents), [list(e) for e in ents],
+                     "e" * 64)
+    r.tag = TAG
+    return r
+
+
+class BatchWorld(VacuityWorld):
+    def __init__(self, monkeypatch, tmp_path, knobs: dict | None = None):
+        super().__init__(monkeypatch, tmp_path)
+        self.knobs: dict = dict(knobs or {})          # goal name -> {build_rc, tie, closure_axioms, s3_raised, ...}
+        self.goal_of: dict = {}                       # rand -> goal name
+        self.rung_of: dict = {}                       # goal name -> its current rung index
+        self.composites: list = []                    # [goal names] per composite replay, in order
+        inner = P.validate_module
+
+        def validate(text, kind, **kw):
+            if kind == "cert" and "rand" in kw and str(kw.get("namespace", "")).startswith("TelperionK."):
+                self.goal_of[kw["rand"]] = kw["namespace"].split(".", 1)[1]
+            return inner(text, kind, **kw)
+        monkeypatch.setattr(P, "validate_module", validate)
+
+    def k(self, goal: str) -> dict:
+        return self.knobs.get(goal, {})
+
+    def source(self, name, events=None):
+        """A lazy rung source for the goal `name` (World.source's shape, per goal)."""
+        if events is None:                            # World.source(events): one goal named "goal"
+            name, events = "goal", name
+
+        def rungs(namespace):
+            self.log.append(("namespace", namespace))
+            for i, e in enumerate(events):
+                self.rung_of[name] = i
+                self.rung = i
+                self.log.append(("emitted", name, i))
+                yield e
+        return rungs
+
+    def build(self, text, module, *, workdir, search, prefix, lean, timeout, memory_mb=None, runner=None):
+        rand, kind = module.split("_")[1], module.rsplit("_", 1)[1].lower()
+        goal = self.goal_of.get(rand)
+        rc = self.k(goal).get("build_rc", {}).get((self.rung_of.get(goal, 0), kind), 0)
+        self.build_rc[(self.rung, kind)] = rc
+        return super().build(text, module, workdir=workdir, search=search, prefix=prefix, lean=lean,
+                             timeout=timeout, memory_mb=memory_mb, runner=runner)
+
+    def replay(self, targets, callback_src, **kw):
+        self.log.append("replay")
+        self.replays.append({"targets": list(targets), "src": callback_src, **kw})
+        rands = list(dict.fromkeys(re.fullmatch(r"TpK_([0-9a-f]{16})_(?:Stmt|Cert|Tie)", t).group(1) for t in targets))
+        goals = [self.goal_of[r] for r in rands]
+        if "TelperionK.runSection" not in callback_src:                       # a witnessed replay: one goal
+            rand, goal = rands[0], goals[0]
+            line = self.k(goal).get("witness_line", WITNESS_LINES[0])
+            rows = [f"{TAG}-{ln}" for ln in (*S3_LINES, line, *WITNESS_LINES[1:])]
+            ents = self.k(goal).get("witness_entries", entries(rand))
+            return _frame(rows, ["propext"], ents)
+        self.composites.append(goals)
+        for g in goals:                                                       # a goal's status spoils the replay
+            st = self.k(g).get("replay")
+            if st is not None:
+                return ReplayResult(st[0], st[1])
+        if any(self.k(g).get("protocol") for g in goals):
+            r = _frame([f"{TAG}-SEC AUDIT 0 BEGIN"], ["propext"], [e for r_ in rands for e in entries(r_)])
+            return r
+        rows, axioms, ents = [], [], []
+        for j, (rand, goal) in enumerate(zip(rands, goals)):
+            rows += _rows(rand, goal, self.k(goal), 5 * j)
+            for a in self.k(goal).get("closure_axioms", "propext").split(","):
+                if a not in axioms:
+                    axioms.append(a)
+            ents += entries(rand)
+        return _frame(rows, axioms, ents)
