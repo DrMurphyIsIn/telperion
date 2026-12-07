@@ -55,6 +55,8 @@ K-2 K2-8 adds `KernelPipeline.prove(unit)`, `prove --kernel` for one goal (K2_SH
 There is no parameter, environment variable or attribute that turns validation off (T-4)."""
 from __future__ import annotations
 
+import os
+import re
 import subprocess
 import tempfile
 import time
@@ -70,7 +72,7 @@ from ..checks.build import build_module
 from ..checks.lean_replay import (default_manifest_path, default_wrapper, pinned_env, run_replay,
                                   verify_trusted_manifest)
 from ..trust.claims import Status
-from ..trust.policy import DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB, classify_axioms
+from ..trust.policy import BATCH_MAX, DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB, classify_axioms
 from . import assemble as _assemble
 from .composite import render_composite, section_results, split_sections, plan_of
 from .prove_plan import prove_sections
@@ -154,6 +156,7 @@ class ProveOutcome:
     ledger_errors: list = field(default_factory=list)
     toolchain: str | None = None
     vacuity: dict | None = None                       # K3-6: the final rung's vacuity facts (null when not run)
+    memory_mb: int | None = None                      # K4-2 (bb p-3): the Lean --memory bound this run used
     final_timings: dict | None = None                 # K3-6: the final rung's timings, for the printed time line
 
 
@@ -272,14 +275,52 @@ def _input(unit: ProveUnit, out: ProveOutcome):
     return stmt
 
 
-def _setup(trusted_env, manifest, elan_home):
-    """Step 2, the set-up (K4-0: moved from _prove): the PinnedEnv, or the INFRA verdict (row 3b)."""
+MEMORY_VAR = "TELPERION_LEAN_MEMORY_MB"
+ROUND_VAR = "TELPERION_KERNEL_ROUND_MAX"
+
+
+def _env_bound(var: str, cap: int, what: str) -> int | None:
+    """K4-2: a lower-only bound from the environment: None if `var` is unset; its int value if it is digits only and
+    from 1 to `cap`; ValueError otherwise (an empty value, 0, a sign, a space, a decimal point or anything above `cap`
+    included)."""
+    raw = os.environ.get(var)
+    if raw is None:
+        return None
+    if not re.fullmatch(r"[0-9]+", raw) or not 1 <= int(raw) <= cap:
+        raise ValueError(f"{var} must be an integer from 1 to {cap} ({what}; it can only lower it), not {raw[:40]!r}")
+    return int(raw)
+
+
+def _lower(value, bound):
+    """The caller's value lowered by an environment bound (None: no bound from the environment)."""
+    if bound is None:
+        return value
+    return bound if value is None else min(value, bound)
+
+
+def _bounds(memory_mb, round_max):
+    """K4-2 (sheet v0.4 2.4, F-6; bb p-2): the effective (memory_mb, round_max). TELPERION_LEAN_MEMORY_MB (1 to the
+    policy's DEFAULT_MEMORY_MB) and TELPERION_KERNEL_ROUND_MAX (1 to BATCH_MAX) can each lower the caller's value,
+    never raise it. ValueError for a bad value of either."""
+    mem = _env_bound(MEMORY_VAR, DEFAULT_MEMORY_MB, "Lean's --memory bound in MB")
+    rnd = _env_bound(ROUND_VAR, BATCH_MAX, "the most goals in one round")
+    return _lower(memory_mb, mem), _lower(round_max, rnd)
+
+
+def _setup(trusted_env, manifest, elan_home, memory_mb=DEFAULT_MEMORY_MB, round_max=None):
+    """Step 2, the set-up (K4-0: moved from _prove): (the PinnedEnv, the effective memory bound, the effective round
+    size), or the INFRA verdict (row 3b). K4-2: the two environment bounds are read here, once per run and before
+    anything is built; a bad value is the set-up's INFRA, checked before the env."""
+    try:
+        mem, rnd = _bounds(memory_mb, round_max)
+    except ValueError as exc:
+        return judge(RungFacts(emitter="", setup_error=str(exc)))
     try:
         pinned = pinned_env(trusted_env, elan_home)
         verify_trusted_manifest(pinned, Path(manifest) if manifest is not None else default_manifest_path(pinned.root))
     except (OSError, ValueError) as exc:
         return judge(RungFacts(emitter="", setup_error=f"cannot set up the trusted env: {exc}"))
-    return pinned
+    return pinned, mem, rnd
 
 
 def _stage_error(e: RungEvent) -> RungVerdict:
@@ -340,11 +381,12 @@ def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, 
     stmt = _input(unit, out)
     if stmt is None:
         return out
-    pinned = _setup(trusted_env, manifest, elan_home)
-    if isinstance(pinned, RungVerdict):
-        out.final = pinned
+    setup = _setup(trusted_env, manifest, elan_home, memory_mb)
+    if isinstance(setup, RungVerdict):
+        out.final = setup
         return out
-    out.toolchain = pinned.toolchain
+    pinned, memory_mb, _rnd = setup                    # K4-2: the effective bound, for every Lean call below
+    out.toolchain, out.memory_mb = pinned.toolchain, memory_mb
     ns = f"TelperionK.{unit.name}"
     env = dict(pinned=pinned, prefix=default_wrapper() if wrapper is None else list(wrapper),
                trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper, timeout=timeout,

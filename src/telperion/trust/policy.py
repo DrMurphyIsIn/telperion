@@ -93,6 +93,11 @@ class TrustPolicy:
 DEFAULT_MEMORY_MB = 8192
 DEFAULT_HEARTBEATS = 200000
 
+#: K-4 K4-2: the most goals in one round of `prove --kernel --goals` (kernel/batch.prove_batch's round_max default; sheet
+#: v0.4 2.4). 4 is a GUESS until the K-4 block measures it: K4-7 sets the shipped value, the largest measured round size
+#: whose peak RSS is at or below 7.0e9 bytes. TELPERION_KERNEL_ROUND_MAX can lower it, never raise it.
+BATCH_MAX = 4
+
 DEFAULT_POLICY = TrustPolicy(clean_axioms=CLEAN_AXIOMS, refused_axioms=frozenset(REFUSED_AXIOMS),
                              toolchain_floor=TOOLCHAIN_FLOOR, library_roots=LIBRARY_ROOTS,
                              memory_mb=DEFAULT_MEMORY_MB, heartbeats=DEFAULT_HEARTBEATS)

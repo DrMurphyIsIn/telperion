@@ -244,7 +244,8 @@ def test_w2_timing_is_shared(monkeypatch, tmp_path):
     res = batch(w, [unit(w, n, [gev(n)]) for n in ("ga", "gb")])
     times = {i["timings"]["replay_witness"] for i in infos}
     assert len(times) == 1 and all(b.witnessed_shared for _, b in res)
-    assert {"round", "size", "fell_back", "why", "round_olean_sha256", "witnessed_shared"} == set(res[0][1].to_json())
+    assert {"round", "size", "fell_back", "why", "round_olean_sha256", "witnessed_shared",
+            "round_max"} == set(res[0][1].to_json())                                 # K4-2 (bb p-3): round_max
 
 
 # ---------------------------------------------------------------- rule B-1 (sheet v0.4 2.3a, bb j-1)

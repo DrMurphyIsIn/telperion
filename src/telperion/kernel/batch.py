@@ -61,7 +61,7 @@ from typing import Callable
 from ..checks.lean_replay import closure_digest, default_wrapper
 from ..checks.negation_probe import ProbeSpec
 from ..trust.claims import Status
-from ..trust.policy import DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB
+from ..trust.policy import BATCH_MAX, DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB
 from . import pipeline as P
 from .composite import WRAPPER, plan_of, split_sections
 from .render_ref import r2_witness
@@ -92,10 +92,12 @@ class BatchInfo:
     why: str | None = None
     round_olean_sha256: str | None = None
     witnessed_shared: bool = False
+    round_max: int | None = None                  # K4-2 (bb p-3): the effective round size of this batch
 
     def to_json(self) -> dict:
         return {"round": self.round, "size": self.size, "fell_back": self.fell_back, "why": self.why,
-                "round_olean_sha256": self.round_olean_sha256, "witnessed_shared": self.witnessed_shared}
+                "round_olean_sha256": self.round_olean_sha256, "witnessed_shared": self.witnessed_shared,
+                "round_max": self.round_max}
 
 
 # ---------------------------------------------------------------- the batch composite (F-9, F-10)
@@ -456,7 +458,7 @@ def _witnessed_step(pend, vacuity, common: dict, alone: dict, shared: set, built
 
 def prove_batch(units, *, trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
                 timeout: int = 1800, memory_mb: int | None = DEFAULT_MEMORY_MB, vacuity: Callable | None = None,
-                strict_vacuity: bool = False, round_max: int = 4) -> list:
+                strict_vacuity: bool = False, round_max: int = BATCH_MAX) -> list:
     """[(ProveOutcome, BatchInfo)] in input order (module docstring)."""
     if isinstance(round_max, bool) or not isinstance(round_max, int) or round_max < 1:
         raise ValueError(f"round_max must be an integer of at least 1, not {round_max!r}")
@@ -474,17 +476,18 @@ def prove_batch(units, *, trusted_env=None, manifest=None, elan_home=None, wrapp
         if g.stmt is not None:
             live.append(g)
     if live:
-        pinned = P._setup(trusted_env, manifest, elan_home)
-        if isinstance(pinned, RungVerdict):                       # bb c-2: INFRA for every goal not already final
+        setup = P._setup(trusted_env, manifest, elan_home, memory_mb, round_max)
+        if isinstance(setup, RungVerdict):                        # bb c-2: INFRA for every goal not already final
             for g in live:
-                g.out.final = pinned
+                g.out.final = setup
             live = []
         else:
+            pinned, memory_mb, round_max = setup                  # K4-2: the effective bounds (lower-only)
             env = dict(pinned=pinned, prefix=default_wrapper() if wrapper is None else list(wrapper),
                        trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper,
                        timeout=timeout, memory_mb=memory_mb, vacuity=vacuity, strict_vacuity=strict_vacuity)
             for g in live:
-                g.out.toolchain = pinned.toolchain
+                g.out.toolchain, g.out.memory_mb = pinned.toolchain, memory_mb
                 g.ns = f"TelperionK.{g.unit.name}"
                 g.state = P._GoalState(g.unit, g.out)
                 g.it = iter(g.unit.rungs((g.ns,)))
@@ -508,7 +511,7 @@ def prove_batch(units, *, trusted_env=None, manifest=None, elan_home=None, wrapp
                         res = _run_round(chunk, env)
                     for g, p in chunk:
                         v, info, fell_back, why, digest, wshared = res[g.idx]
-                        g.info = BatchInfo(round_no, len(chunk), fell_back, why, digest, wshared)
+                        g.info = BatchInfo(round_no, len(chunk), fell_back, why, digest, wshared, round_max)
                         if g.state.add(p.e, v, info):
                             g.done = True
             for g in live:

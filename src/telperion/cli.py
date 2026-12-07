@@ -788,6 +788,9 @@ def _kernel_status_line(out) -> str:
     return status_line(v.status, emitter=v.emitter or None)
 
 
+from .trust.policy import BATCH_MAX as _BATCH_MAX, DEFAULT_MEMORY_MB as _MEMORY_MB  # noqa: E402  K4-2 help
+
+
 def _kernel_json(out, res) -> dict:
     """The `telperion.prove/3` object (K3-6, the user's Q-2; /2 before): every v1 key, K-0a's and K-0b's, plus schema,
     lean_block and kernel{}, kernel.vacuity included. `proved` is true only on KERNEL_CHECKED; `kernel_checked` is true
@@ -827,7 +830,8 @@ def _kernel_json(out, res) -> dict:
               "axioms": list(v.axioms) if v is not None and v.axioms is not None else None, "failure": failure,
               "attempts": [a.to_json() for a in attempts], "timings": out.timings, "olean_sha256": out.olean_sha256,
               "checked_modules": out.checked_modules, "ledger_errors": list(out.ledger_errors),
-              "vacuity": _vacuity_json(out.vacuity)}
+              "vacuity": _vacuity_json(out.vacuity),
+              "memory_mb": out.memory_mb}                              # K4-2 (bb p-3): the bound this run used
     return {**v1, **k0, "schema": "telperion.prove/3", "lean_block": block, "kernel": kernel}
 
 
@@ -3955,13 +3959,19 @@ def main(argv=None) -> int:
     p.add_argument("--goals", default=None, metavar="FILE",
                    help="with --kernel and --json: several goals, one JSON object per line, each exactly "
                         "{\"expression\", \"symbols\", \"name\"} (strings; symbols as --symbols), names distinct; "
-                        "checked in rounds with one composite replay per round (K-4). stdout is one "
+                        f"checked in rounds of at most {_BATCH_MAX} goals (BATCH_MAX, a value to be set by "
+                        "measurement), with one composite replay and one witnessed replay per round; a goal that "
+                        "does not pass in its round is re-run alone (K-4). stdout is one "
                         "telperion.prove/3 line per goal, in file order, each with a batch object; the exit is the "
                         "first of 9, 10, 11, 5, 6, 7, 12, 8, 2, 3, 4 among the goals' exits, else 0. Refused (exit "
                         "10, nothing runs): without --kernel or --json, with an expression or --namespace, an empty "
                         "or unreadable file, a line that is not such an object (a blank line included), a repeated "
                         "name. --symbols, --name and --namespace's default are not used with --goals: each line "
-                        "carries its own")
+                        "carries its own. Bounds, for the kernel pipeline only: TELPERION_LEAN_MEMORY_MB lowers "
+                        f"Lean's --memory bound (MB, an integer from 1 to {_MEMORY_MB}; default {_MEMORY_MB}) for every "
+                        "Lean run of --kernel, and TELPERION_KERNEL_ROUND_MAX lowers the round size (an integer from "
+                        f"1 to {_BATCH_MAX}); each can only lower, and any other value is INFRA (exit 9) before "
+                        "anything is built")
     p.set_defaults(fn=cmd_prove, _prove_parser=p)
 
     p = sub.add_parser("lint-lean",

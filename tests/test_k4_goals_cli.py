@@ -94,7 +94,7 @@ def test_goals_output_one_line_per_goal_in_order(world, tmp_path, capsys):
     lines = [json.loads(x) for x in capsys.readouterr().out.splitlines()]
     assert rc == 0 and len(lines) == 3 and all(j["schema"] == "telperion.prove/3" for j in lines)
     assert [set(j["batch"]) for j in lines] == [{"round", "size", "fell_back", "why", "round_olean_sha256",
-                                                  "witnessed_shared"}] * 3                # K4-1 bb j-3
+                                                  "witnessed_shared", "round_max"}] * 3  # K4-1 j-3, K4-2 p-3
     assert [j["batch"]["size"] for j in lines] == [3, 3, 3]
     assert [j["kernel"]["statement_text"] for j in lines] == [lines[0]["kernel"]["statement_text"]] * 3
 

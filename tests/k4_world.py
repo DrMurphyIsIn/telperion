@@ -22,6 +22,7 @@ world records rand -> goal there. Then:
   printed for its stmt), `s3_head` (the composite S3's HEAD only), `tele_false`, `tie`; and `swap: <KEY>`, which hands
   the goal the PREVIOUS goal's whole slice of that kind (its content under its tie line), renumbered to this goal's
   index.
+- K4-2: each build's `memory_mb` is recorded in `build_memory` (replays already keep theirs in `replays`).
 Every olean digest is real: each module's part has a made-up sha256, and olean_sha256 is closure_digest of the
 entries, so a goal's digest is the same alone and in a batch (bb c-1). These are hand-written fakes in the registered
 shape: they show the Python path, not Lean's output."""
@@ -99,6 +100,7 @@ class BatchWorld(VacuityWorld):
         self.rung_of: dict = {}                       # goal name -> its current rung index
         self.composites: list = []                    # [goal names] per composite replay, in order
         self.w2: list = []                            # [goal names] per round witnessed replay (K4-1), in order
+        self.build_memory: list = []                  # K4-2: each build's memory_mb, in order
         inner = P.validate_module
 
         def validate(text, kind, **kw):
@@ -128,6 +130,7 @@ class BatchWorld(VacuityWorld):
 
     def build(self, text, module, *, workdir, search, prefix, lean, timeout, memory_mb=None, runner=None):
         rand, kind = module.split("_")[1], module.rsplit("_", 1)[1].lower()
+        self.build_memory.append(memory_mb)
         goal = self.goal_of.get(rand)
         rc = self.k(goal).get("build_rc", {}).get((self.rung_of.get(goal, 0), kind), 0)
         self.build_rc[(self.rung, kind)] = rc
