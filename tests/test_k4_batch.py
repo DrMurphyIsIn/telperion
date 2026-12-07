@@ -135,14 +135,15 @@ def test_one_composite_per_round(monkeypatch, tmp_path):
     res = batch(w, [unit(w, n, [gev(n)]) for n in ("ga", "gb", "gc")])
     assert [o.final.status for o, _ in res] == [Status.KERNEL_CHECKED] * 3
     assert w.composites == [["ga", "gb", "gc"]]
-    assert sum(1 for r in w.replays if "TelperionK.runSection" not in r["src"]) == 3      # one witnessed run per goal
+    assert sum(1 for r in w.replays if "TelperionK.runSection" not in r["src"]) == 0      # K4-1: no alone witnessed run
+    assert w.w2 == [["ga", "gb", "gc"]]                                                    # K4-1: one W-2 per round
 
 
 def test_each_goal_judged_from_its_own_slices(monkeypatch, tmp_path):
     w = BatchWorld(monkeypatch, tmp_path, {"gb": {"tie": "TIE MISMATCH main is not a theorem"}})
     res = batch(w, [unit(w, n, [gev(n)]) for n in ("ga", "gb", "gc")])
     assert status_of(res) == [(Status.KERNEL_CHECKED, "14"), (Status.GATE_ERROR, "10"), (Status.KERNEL_CHECKED, "14")]
-    assert w.composites == [["ga", "gb", "gc"]]
+    assert w.composites == [["ga", "gb", "gc"], ["gb"]]               # K4-1 rule B-1: gb's row 10 is re-run alone
 
 
 def test_a_raised_section_stays_with_its_goal(monkeypatch, tmp_path):

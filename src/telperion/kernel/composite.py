@@ -30,7 +30,7 @@ from typing import Sequence
 
 from ..checks.lean_replay import ReplayResult
 from ..trust.policy import DEFAULT_HEARTBEATS
-from .sections import KEYS, Section, Slice, view_of
+from .sections import KEYS, Section, Slice, WitnessedS3Section, view_of
 
 _ORDER = {"AUDIT": 0, "TIE": 1, "FP": 2, "PROBE": 3, "S3": 3, "TELE": 3}
 _MARK = re.compile(r"SEC (\S+) (\S+) (BEGIN|END|RAISED)(?: (.*))?")
@@ -59,6 +59,7 @@ def runSection (key : String) (i : Nat) (body : TermElabM Unit) : TermElabM Unit
 
 end TelperionK
 """
+WRAPPER = _WRAPPER                                     # K4-1 (bb e-5): the public name kernel/batch.py imports
 
 
 def _ns(section: Section, i: int) -> str:
@@ -69,6 +70,9 @@ def _ns(section: Section, i: int) -> str:
 def _check(sections: Sequence[Section]) -> None:
     if not sections:
         raise ValueError("a composite needs at least one section")
+    if any(isinstance(s, WitnessedS3Section) for s in sections):   # K4-1: Q-1 d stands for every composite
+        raise ValueError("a witnessed section belongs to the round's witnessed replay only (K4-1 W-2), never to a "
+                         "composite (sheet v0.3 Q-1 d)")
     keys = [s.key for s in sections]
     if any(k not in KEYS for k in keys):
         raise ValueError(f"unknown section key in {keys}")

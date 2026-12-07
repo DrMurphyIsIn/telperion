@@ -15,11 +15,27 @@ below is new Lean-facing text, and its first contact with Lean is the K-4 block.
      (`render_batch`). Before any goal is judged, a fact of the whole replay that cannot be given to one goal (the
      replay not OK, the demux PROTOCOL, or the closure's own axioms holding a refused or unclean name: row 11b) makes
      every goal of the round re-run ALONE through pipeline._prove_rung, the measured path; the round's result is
-     discarded and nothing is judged or ledgered from it (sheet 2.3). Otherwise each goal is judged from its own
-     five sections, with `replay` its own view of the round: its entries of the closure and their digest (F-5, bb
-     c-1), the same meaning as alone. Its witnessed replay runs alone, over its own three modules, and binds to that
-     view (bb Q-4).
+     discarded and nothing is judged or ledgered from it (sheet 2.3). Otherwise each goal's facts are read from its
+     own five sections, with `replay` its own view of the round: its entries of the closure and their digest (F-5,
+     bb c-1), the same meaning as alone.
+   - K4-1, the witnessed step (W-2; K4_1_NOTE v0.1, bb dbb43ae4): the goals whose facts pre-judge to row 14 and that
+     have symbols need R2's witness. Two or more: ONE witnessed replay over their modules, one WitnessedS3Section
+     per goal (`render_witnessed`); exactly one: its alone witnessed run (pipeline._alone_witness), bound to its view.
+     A whole-replay fact of the W-2 run (not OK, PROTOCOL) re-runs every built goal of the round alone. Each W-2 goal
+     reads its own slice: not OK, not tied to it by its nonce, or not bound to its own composite view (c-1) sends that
+     goal alone; otherwise its columns go to pipeline._vacuity_outcome. Its timings.replay_witness is the round's
+     W-2 time, and its batch object says `witnessed_shared`.
+   - Rule B-1 (sheet v0.4 2.3a, bb j-1): each goal is judged, and its result is KEPT only if it is KERNEL_CHECKED
+     with vacuity FULL (or no vacuity stage asked for). Any other result of the round is discarded, unjudged as an
+     attempt and unledgered, and the goal is re-run alone on the same rung event; only that result is its attempt
+     (fell_back true, why = the row the round gave). The order is fixed: builds; the composite; whole-replay facts;
+     per goal facts and pre-judge; the witnessed step; outcome and judge; the filter; the single re-runs. Nothing is
+     added to a goal's state and no ledger line written before the filter (both happen in prove_batch, after
+     _run_round returns). What stays judged directly: everything before the builds, and the goal's own builds.
    Each goal's verdict follows pipeline._GoalState, the rule a goal follows alone.
+bb e-3: in a round, row 11c (main's axioms are a subset of the closure's) is read against the round's closure, which is
+wider than the goal's own. No trust is lost (row 11b cleared the whole round's closure; row 11 is per goal), but the
+check is weaker than alone. Under B-1 that weaker check can only keep a pass, never decide a failure.
 The round's composite has the same timeout as one goal (bb c-5). bb n-1: in a round, a goal's S3 and TELE probes run
 in an environment that also holds the other goals' modules, so that its PROBE columns equal its alone ones is a
 MEASURED property (the block's B2), not one by construction.
@@ -36,11 +52,14 @@ from pathlib import Path
 from typing import Callable
 
 from ..checks.lean_replay import closure_digest, default_wrapper
+from ..checks.negation_probe import ProbeSpec
+from ..trust.claims import Status
 from ..trust.policy import DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB
 from . import pipeline as P
-from .composite import _WRAPPER, plan_of, split_sections
-from .sections import view_of
-from .verdict import RungVerdict, _bad
+from .composite import WRAPPER, plan_of, split_sections
+from .render_ref import r2_witness
+from .sections import WitnessedS3Section, view_of
+from .verdict import RungFacts, RungVerdict, bad_axioms, judge
 
 EXIT_ORDER = (9, 10, 11, 5, 6, 7, 12, 8, 2, 3, 4)
 
@@ -57,17 +76,19 @@ def batch_exit(codes) -> int:
 @dataclass(frozen=True)
 class BatchInfo:
     """The JSON `batch` object of one goal: the last round it took part in (None if none) and that round's size;
-    whether that round fell back to single runs, and why; and the round composite's own closure digest (None unless a
-    composite of two or more goals judged this goal)."""
+    whether that round fell back to single runs, and why; the round composite's own closure digest (None unless a
+    composite of two or more goals judged this goal); and whether its witnessed replay was the round's shared one
+    (K4-1 W-2, bb j-3: its timings.replay_witness is then the round's)."""
     round: int | None = None
     size: int | None = None
     fell_back: bool = False
     why: str | None = None
     round_olean_sha256: str | None = None
+    witnessed_shared: bool = False
 
     def to_json(self) -> dict:
         return {"round": self.round, "size": self.size, "fell_back": self.fell_back, "why": self.why,
-                "round_olean_sha256": self.round_olean_sha256}
+                "round_olean_sha256": self.round_olean_sha256, "witnessed_shared": self.witnessed_shared}
 
 
 # ---------------------------------------------------------------- the batch composite (F-9, F-10)
@@ -104,10 +125,50 @@ def render_batch(groups, heartbeats: int = DEFAULT_HEARTBEATS) -> str:
     parts = [s.render(_bns(s, i)) for i, s in enumerate(flat)]
     calls = [f'  TelperionK.runSection "{s.key}" {i} (TelperionK.{_bns(s, i)}.run{" c" if s.takes_closure else ""})'
              for i, s in enumerate(flat)]
-    return ("\n".join(parts) + "\n" + _WRAPPER.replace("__HEARTBEATS__", str(int(heartbeats))) + "\n"
+    return ("\n".join(parts) + "\n" + WRAPPER.replace("__HEARTBEATS__", str(int(heartbeats))) + "\n"
             + "open Lean Meta Elab Term in\n"
             + "def TelperionReplay.callback (c : TelperionReplay.Closure) : TermElabM Unit := do\n"
             + "\n".join(calls) + "\n")
+
+
+# ---------------------------------------------------------------- K4-1: the round's witnessed replay (W-2)
+def witness_plan(sections) -> list:
+    """The W-2 plan [("S3", i)] in run order. ValueError for fewer than two sections, a section that is not a
+    WitnessedS3Section, or two sections of one subject."""
+    sections = list(sections)
+    if len(sections) < 2:
+        raise ValueError("a round's witnessed replay needs at least two goals (one goal runs its witnessed replay alone)")
+    if not all(isinstance(s, WitnessedS3Section) for s in sections):
+        raise ValueError("a round's witnessed replay holds WitnessedS3Section sections only")
+    subj = [s.subject for s in sections]
+    dup = sorted({x for x in subj if subj.count(x) > 1})
+    if dup:
+        raise ValueError(f"a round's witnessed replay holds a subject twice: {dup}")
+    return [(s.key, i) for i, s in enumerate(sections)]
+
+
+def render_witnessed(sections, heartbeats: int = DEFAULT_HEARTBEATS) -> str:
+    """The W-2 callback: each goal's witnessed S3 section under `S3W_<i>`, the wrapper, and the callback running each
+    section's tied run in order."""
+    sections = list(sections)
+    witness_plan(sections)
+    parts = [s.render(f"S3W_{i}") for i, s in enumerate(sections)]
+    calls = [f'  TelperionK.runSection "{s.key}" {i} (TelperionK.S3W_{i}.{s.run_name})' for i, s in enumerate(sections)]
+    return ("\n".join(parts) + "\n" + WRAPPER.replace("__HEARTBEATS__", str(int(heartbeats))) + "\n"
+            + "open Lean Meta Elab Term in\n"
+            + "def TelperionReplay.callback (c : TelperionReplay.Closure) : TermElabM Unit := do\n"
+            + "\n".join(calls) + "\n")
+
+
+def passes(v, info: dict, vacuity) -> bool:
+    """Rule B-1 (sheet v0.4 2.3a): a round's result for a goal is kept only if it is KERNEL_CHECKED with vacuity FULL,
+    or KERNEL_CHECKED with no vacuity stage asked for."""
+    if v.status is not Status.KERNEL_CHECKED:
+        return False
+    if vacuity is None:
+        return True
+    vj = info.get("vacuity")
+    return isinstance(vj, dict) and vj.get("outcome") == "FULL"
 
 
 def _round_fact(r, flat, plan):
@@ -117,7 +178,7 @@ def _round_fact(r, flat, plan):
     slices, why = split_sections(r.output, r.tag, plan, flat)
     if slices is None:
         return f"the round's composite is PROTOCOL: {why}"[:500], None
-    bad = _bad(r.axioms or [])
+    bad = bad_axioms(r.axioms or [])
     if bad:
         return f"the round's replayed closure's axioms include {bad} (row 11b)"[:500], None
     return None, slices
@@ -198,9 +259,11 @@ def _next_prepared(g: _Goal):
 
 
 def _run_round(chunk, env: dict) -> dict:
-    """One round of two or more goals: {goal index: (verdict, info, fell_back, why, round digest)}."""
+    """One round of two or more goals: {goal index: (verdict, info, fell_back, why, round digest, witnessed_shared)},
+    in the fixed order of the module docstring (rule B-1 last)."""
     vacuity, strict = env["vacuity"], env["strict_vacuity"]
     out: dict = {}
+    alone: dict = {}                                      # goal index -> why it goes alone (B-1)
     with tempfile.TemporaryDirectory(prefix="telperion_kernel_batch_") as root:
         built = []
         for g, p in chunk:
@@ -210,14 +273,14 @@ def _run_round(chunk, env: dict) -> dict:
                                          memory_mb=env["memory_mb"])
             if ok:
                 built.append((g, p, builds, dirs))
-            else:
-                out[g.idx] = (*P._judge_from(p, builds, {}, strict), False, None, None)
+            else:                                         # the goal's own builds: judged directly (B-1)
+                out[g.idx] = (*P._judge_from(p, builds, {}, strict), False, None, None, False)
         common_env = dict(trusted_env=env["trusted_env"], manifest=env["manifest"], elan_home=env["elan_home"],
                           wrapper=env["wrapper"], timeout=env["timeout"], memory_mb=env["memory_mb"])
-        if len(built) == 1:
+        if len(built) == 1:                               # the single path over its own modules: alone
             g, p, builds, dirs = built[0]
             facts = P._single_replay(p, g.stmt, builds, dirs, vacuity=vacuity, **common_env)
-            out[g.idx] = (*P._judge_from(p, builds, facts, strict), False, None, None)
+            out[g.idx] = (*P._judge_from(p, builds, facts, strict), False, None, None, False)
         elif built:
             groups = [P.prove_sections(p.m.rand) if vacuity is None else P.prove_sections(p.m.rand, vacuity=True)
                       for _g, p, _b, _d in built]
@@ -230,22 +293,96 @@ def _run_round(chunk, env: dict) -> dict:
                              callback_takes_closure=True, **common)
             dt = round(time.monotonic() - t0, 3)
             why, slices = _round_fact(r, flat, plan)
-            if why is not None:                                   # sheet 2.3: every goal of the round, alone
-                for g, p, _b, _d in built:
-                    v, info = P._prove_rung(p.e, g.stmt, g.ns, **env)
-                    out[g.idx] = (v, info, True, why, None)
+            if why is not None:                           # sheet 2.3: every built goal of the round, alone
+                for g, *_x in built:
+                    alone[g.idx] = why
             else:
+                pend = []                                 # (g, p, builds, dirs, facts, s3, tele, view)
                 start = 0
                 for (g, p, builds, dirs), group in zip(built, groups):
                     p.info["timings"]["replay"] = dt
                     view = goal_view(r, p.m)
                     facts, s3, tele = goal_facts(group, start, slices, r, view)
                     start += len(group)
-                    if vacuity is not None:
-                        gcommon = dict(common, untrusted_paths=[str(dirs[k]) for k in ("stmt", "cert", "tie")])
-                        facts.update(P._vacuity_after(p, builds, facts, vacuity, g.stmt, s3, tele, view, gcommon))
-                    out[g.idx] = (*P._judge_from(p, builds, facts, strict), False, None, r.olean_sha256)
+                    pend.append((g, p, builds, dirs, facts, s3, tele, view))
+                shared: set = set()
+                if vacuity is not None:
+                    _witnessed_step(pend, vacuity, common, alone, shared, built)
+                for g, p, builds, _dirs, facts, *_rest in pend:
+                    if g.idx in alone:
+                        continue
+                    v, info = P._judge_from(p, builds, facts, strict)
+                    if passes(v, info, vacuity):          # rule B-1: only a pass is kept from a round
+                        out[g.idx] = (v, info, False, None, r.olean_sha256, g.idx in shared)
+                    else:
+                        alone[g.idx] = f"the round gave row {v.row} ({v.stage}): {v.status.name}"[:500]
+    for g, p, *_x in built:                               # B-1's single re-runs, on the same rung event
+        if g.idx in alone:
+            v, info = P._prove_rung(p.e, g.stmt, g.ns, **env)
+            out[g.idx] = (v, info, True, alone[g.idx], None, False)
     return out
+
+
+def _witnessed_step(pend, vacuity, common: dict, alone: dict, shared: set, built) -> None:
+    """K4-1: the witnessed step of a round (module docstring), adding each goal's vacuity field to its facts, or its
+    reason to go alone to `alone`."""
+    need = []
+    for item in pend:
+        g, p, builds, dirs, facts, s3, tele, view = item
+        pre = judge(RungFacts(emitter=p.e.emitter, rand=p.m.rand, cert_theorem=p.full, builds=builds, **facts))
+        if pre.row != "14":                               # q-1: only a goal that passed every row through 13 and 13v
+            continue
+        n = len(g.stmt.symbols)
+        if r2_witness(n) is None:
+            facts.update(P._vacuity_outcome(vacuity, p.m, g.stmt, s3, tele, None, None))
+        else:
+            need.append(item)
+    if len(need) == 1:                                    # bb Q-2: one witness goal keeps its alone witnessed run
+        g, p, builds, dirs, facts, s3, tele, view = need[0]
+        gcommon = dict(common, untrusted_paths=[str(dirs[k]) for k in ("stmt", "cert", "tie")])
+        facts.update(P._vacuity_stage(vacuity, p.m, g.stmt, s3, tele, view, gcommon, p.info))
+        return
+    if not need:
+        return
+    secs = []
+    for g, p, *_x in need:
+        n = len(g.stmt.symbols)
+        secs.append(WitnessedS3Section(ProbeSpec(p.m.tie_module, f"TpK_{p.m.rand}.main", r2_witness(n)), n))
+    wplan = witness_plan(secs)
+    wcommon = dict(common, untrusted_paths=[str(it[3][k]) for it in need for k in ("stmt", "cert", "tie")])
+    targets = [mod for _g, p, *_x in need for mod in (p.m.stmt_module, p.m.cert_module, p.m.tie_module)]
+    t0 = time.monotonic()
+    wr = P.run_replay(targets, render_witnessed(secs), heartbeats=DEFAULT_HEARTBEATS * len(secs),
+                      callback_takes_closure=True, **wcommon)
+    wdt = round(time.monotonic() - t0, 3)
+    wwhy, wslices = None, None
+    if wr.status != "OK":
+        wwhy = f"the round's witnessed replay ended {wr.status}: {wr.detail}"[:500]
+    else:
+        wslices, prot = split_sections(wr.output, wr.tag, wplan, secs)
+        if wslices is None:
+            wwhy = f"the round's witnessed replay is PROTOCOL: {prot}"[:500]
+    if wwhy is not None:                                  # a whole-replay fact: every built goal of the round, alone
+        for g, *_x in built:
+            alone[g.idx] = wwhy
+        return
+    for k, ((g, p, builds, dirs, facts, s3, tele, view), sec) in enumerate(zip(need, secs)):
+        wv = view_of(wr, wslices[k], None)
+        if wv.status != "OK":
+            alone[g.idx] = f"the round's witnessed slice: {wv.detail}"[:500]
+            continue
+        gv = goal_view(wv, p.m)
+        if not P._same_binding(gv, view):
+            alone[g.idx] = "the round's witnessed slice is not bound to the goal's composite view (c-1)"
+            continue
+        try:
+            cols = sec.parse(gv)
+        except ValueError as exc:
+            alone[g.idx] = f"the round's witnessed slice: {exc}"[:500]
+            continue
+        p.info["timings"]["replay_witness"] = wdt
+        shared.add(g.idx)
+        facts.update(P._vacuity_outcome(vacuity, p.m, g.stmt, s3, tele, cols, None))
 
 
 def prove_batch(units, *, trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
@@ -297,12 +434,12 @@ def prove_batch(units, *, trusted_env=None, manifest=None, elan_home=None, wrapp
                     round_no += 1
                     if len(chunk) == 1:                           # bb Q-6: the single-goal path
                         g, p = chunk[0]
-                        res = {g.idx: (*P._prove_prepared(p, g.stmt, **env), False, None, None)}
+                        res = {g.idx: (*P._prove_prepared(p, g.stmt, **env), False, None, None, False)}
                     else:
                         res = _run_round(chunk, env)
                     for g, p in chunk:
-                        v, info, fell_back, why, digest = res[g.idx]
-                        g.info = BatchInfo(round_no, len(chunk), fell_back, why, digest)
+                        v, info, fell_back, why, digest, wshared = res[g.idx]
+                        g.info = BatchInfo(round_no, len(chunk), fell_back, why, digest, wshared)
                         if g.state.add(p.e, v, info):
                             g.done = True
             for g in live:

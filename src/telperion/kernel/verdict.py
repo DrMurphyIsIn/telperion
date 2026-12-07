@@ -162,6 +162,9 @@ def _bad(axioms) -> list[str]:
     return sorted(set(refused) | set(other))
 
 
+bad_axioms = _bad                                      # K4-1 (bb e-5): the public name kernel/batch.py imports
+
+
 def judge(f: RungFacts) -> RungVerdict:
     """The rung's verdict: the first row of the module docstring's table that matches."""
     def v(row, status, stage, detail, **kw):

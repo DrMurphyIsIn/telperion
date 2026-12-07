@@ -12,7 +12,9 @@ SAME function its separate run uses, from a view of the replay that carries only
 | TIE | TieSection(rand) | parse_tie (K-2 K2-6, below) |
 | TELE | telescope.TeleSection(spec) | telescope.parse_tele (K-3 K3-0; tied to the S3 of the same subject) |
 
-A probe or S3 section takes NO witness (Q-1 d): a witnessed probe stays a separate replay. `view_of` builds the
+A probe or S3 section takes NO witness (Q-1 d): a witnessed probe stays a separate replay. The one exception is
+K-4 K4-1's WitnessedS3Section, R2's own witness only, which belongs to a round's witnessed replay (W-2) and which a
+composite refuses (below). `view_of` builds the
 per-section view: the whole replay result when the replay itself did not run OK (so each section maps a refusal
 exactly as its separate run does), an ERROR view when the composite is PROTOCOL, the section RAISED, or its slice
 holds another section's protocol (Q-9), and otherwise the replay's facts with only the slice's lines and raw output."""
@@ -28,6 +30,7 @@ from ..checks.audit import AuditSpec, render_audit_section, replayed_audit_resul
 from ..checks.lean_replay import ReplayResult, as_section
 from ..checks.negation_probe import ProbeSpec
 from ..trust.names import check_name
+from .render_ref import r2_witness
 
 KEYS = ("AUDIT", "TIE", "FP", "PROBE", "S3", "TELE")
 
@@ -145,6 +148,63 @@ class S3Section(_ProbeLike):
 
     def parse(self, view: ReplayResult):
         return vacuity_sections.columns_from_replay(view, self.spec)
+
+
+# ---------------------------------------------------------------- K-4 K4-1: the witnessed S3 section (W-2)
+_TIED_RUN = """
+namespace TelperionK.__NS__
+/-- K4-1 (sheet v0.4 2.3a, the pass guard): the section's first line names its own nonce, so a slice is tied to its
+goal by content, not only by its position in the plan. -/
+def runTied : Lean.Elab.Term.TermElabM Unit := do
+  TelperionReplay.line "S3W __NONCE__"
+  run
+end TelperionK.__NS__
+"""
+
+
+class WitnessedS3Section(Section):
+    """K-4 K4-1 (K4_1_NOTE v0.1 2.1; bb dbb43ae4): one goal's WITNESSED S3 callback as a section of a round's witnessed
+    replay (W-2). The text is the alone witnessed run's (`vacuity_sections.render_callback(theorem, witness)`), wrapped
+    by as_section, plus `runTied`, which prints `S3W <nonce>` first (the content tie). It takes R2's own witness only:
+    ValueError unless `n` is an int of at least 1 and `spec.witness` is exactly `r2_witness(n)`. The parser checks the
+    tie line (exactly one, first, this section's nonce; ValueError otherwise) and then reads the rest with the alone
+    run's own parser, columns_from_replay."""
+    key = "S3"
+    run_name = "runTied"
+
+    def __init__(self, spec: ProbeSpec, n: int, *, nonce: str | None = None):
+        self.spec, self.n = spec, n
+        self._require()
+        self.nonce = _nonce(nonce)
+        if not re.fullmatch(r"[0-9a-f]+", self.nonce):
+            raise ValueError(f"a witnessed section's nonce must be lowercase hex, not {self.nonce!r}")
+        self.subject = spec.theorem
+
+    def _require(self) -> None:
+        n, w = self.n, self.spec.witness
+        if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+            raise ValueError(f"a witnessed section needs a symbol count of at least 1, not {n!r}")
+        if r2_witness(n) is None or w != r2_witness(n):
+            raise ValueError(f"a witnessed section takes R2's own witness for {n} symbol(s) only, not {w!r}")
+
+    def render(self, ns: str) -> str:
+        self._require()
+        return (as_section(vacuity_sections.render_callback(self.spec.theorem, self.spec.witness), ns)
+                + _TIED_RUN.replace("__NS__", ns).replace("__NONCE__", self.nonce))
+
+    def parse(self, view: ReplayResult):
+        if view.status == "OK":
+            tie = f"S3W {self.nonce}"
+            marks = [ln for ln in view.lines if ln.startswith("S3W ")]
+            if not view.lines or view.lines[0] != tie or len(marks) != 1:
+                raise ValueError(f"the witnessed slice is not this goal's: want first line {tie!r}, "
+                                 f"got {(view.lines[0] if view.lines else None)!r} ({len(marks)} S3W line(s))")
+            view = replace(view, lines=list(view.lines[1:]))
+        return vacuity_sections.columns_from_replay(view, self.spec)
+
+    def foreign(self, line: str, tagged: bool) -> bool:
+        return (_audit_line(line, tagged) or _fp_line(line, tagged) or _tie_line(line, tagged)
+                or _tele_line(line, tagged))
 
 
 # ---------------------------------------------------------------- K-2 K2-6: the TIE section (sheet v0.3 §7, n-8, U-5)

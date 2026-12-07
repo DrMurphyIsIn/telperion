@@ -10,7 +10,12 @@ world records rand -> goal there. Then:
 - a composite over SEVERAL goals is their composites one after another, the SEC indices offset by 5 per goal, in one
   REPLAY OK ... DONE frame, its closure the union, its axioms the union; any goal's replay status (FAILED, ERROR,
   PROTOCOL) spoils the whole replay;
-- a witnessed replay is k3_world's witnessed_output for its goal.
+- a witnessed replay is k3_world's witnessed_output for its goal;
+- K4-1: a round's witnessed replay (W-2; its callback holds `S3W_`) is, per goal in order, `SEC S3 i BEGIN`, the tie line
+  `S3W <nonce>` read from the callback, S3_LINES with the goal's witness lines, `SEC S3 i END`, in one frame whose
+  closure is the union of each goal's `witness_entries`. Knobs: per goal `witness_line`, `witness_entries`,
+  `w2_raised` (a RAISED in its section) and `w2_foreign_nonce` (its slice carries the previous goal's nonce); per round,
+  on any goal, `w2_replay` (status, detail) and `w2_protocol`.
 Every olean digest is real: each module's part has a made-up sha256, and olean_sha256 is closure_digest of the
 entries, so a goal's digest is the same alone and in a batch (bb c-1). These are hand-written fakes in the registered
 shape: they show the Python path, not Lean's output."""
@@ -74,6 +79,7 @@ class BatchWorld(VacuityWorld):
         self.goal_of: dict = {}                       # rand -> goal name
         self.rung_of: dict = {}                       # goal name -> its current rung index
         self.composites: list = []                    # [goal names] per composite replay, in order
+        self.w2: list = []                            # [goal names] per round witnessed replay (K4-1), in order
         inner = P.validate_module
 
         def validate(text, kind, **kw):
@@ -112,6 +118,8 @@ class BatchWorld(VacuityWorld):
         self.replays.append({"targets": list(targets), "src": callback_src, **kw})
         rands = list(dict.fromkeys(re.fullmatch(r"TpK_([0-9a-f]{16})_(?:Stmt|Cert|Tie)", t).group(1) for t in targets))
         goals = [self.goal_of[r] for r in rands]
+        if "S3W_" in callback_src:                                            # K4-1: a round's witnessed replay
+            return self._w2(rands, goals, callback_src)
         if "TelperionK.runSection" not in callback_src:                       # a witnessed replay: one goal
             rand, goal = rands[0], goals[0]
             line = self.k(goal).get("witness_line", WITNESS_LINES[0])
@@ -134,3 +142,23 @@ class BatchWorld(VacuityWorld):
                     axioms.append(a)
             ents += entries(rand)
         return _frame(rows, axioms, ents)
+
+    def _w2(self, rands, goals, src):
+        self.w2.append(goals)
+        nonces = re.findall(r'TelperionReplay\.line "S3W ([0-9a-f]+)"', src)
+        for g in goals:
+            st = self.k(g).get("w2_replay")
+            if st is not None:
+                return ReplayResult(st[0], st[1])
+        ents = [e for r_, g in zip(rands, goals) for e in self.k(g).get("witness_entries", entries(r_))]
+        if any(self.k(g).get("w2_protocol") for g in goals):
+            return _frame([f"{TAG}-SEC S3 0 BEGIN"], ["propext"], ents)
+        rows = []
+        for j, (rand, goal) in enumerate(zip(rands, goals)):
+            kn = self.k(goal)
+            nonce = nonces[j - 1] if kn.get("w2_foreign_nonce") else nonces[j]
+            raised = [f"{TAG}-SEC S3 {j} RAISED {kn['w2_raised']}"] if kn.get("w2_raised") else []
+            line = kn.get("witness_line", WITNESS_LINES[0])
+            rows += [f"{TAG}-SEC S3 {j} BEGIN", f"{TAG}-S3W {nonce}",
+                     *[f"{TAG}-{ln}" for ln in (*S3_LINES, line, *WITNESS_LINES[1:])], *raised, f"{TAG}-SEC S3 {j} END"]
+        return _frame(rows, ["propext"], ents)

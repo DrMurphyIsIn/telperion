@@ -391,14 +391,11 @@ def _call_vacuity(fn: Callable, **kw) -> VacuityOutcome:
     return out
 
 
-def _vacuity_stage(vacuity: Callable, m, stmt, s3, tele, bind, common: dict, info: dict) -> dict:
-    """K3-5, after the composite passed every row through 13 and 13v (q-1): the witnessed S3 replay (route 1; w-3:
-    only with symbols, R2's witness by arity), then the injected vacuity function. The RungFacts fields it adds.
-    K4-0: S3's and TELE's results are given (alone, read from the goal's composite; in a batch, from the goal's own
-    slices), and the witnessed run is bound to `bind`: the composite alone, the goal's view of the round in a batch
-    (its own entries and their digest, bb c-1)."""
+def _alone_witness(m, n: int, bind, common: dict, info: dict) -> tuple:
+    """The ALONE witnessed S3 replay (route 1; w-3: only with symbols, R2's witness by arity), bound to `bind`: the
+    composite alone, the goal's view of the round in a batch (bb c-1). (wcols, problem, infra): infra is row 3w's
+    detail, else wcols or problem as the vacuity function takes them. K4-1 (bb j-2): moved out of _vacuity_stage."""
     main = f"TpK_{m.rand}.main"
-    n = len(stmt.symbols)
     witness = r2_witness(n)
     wcols, problem = None, None
     if witness is not None:
@@ -408,15 +405,33 @@ def _vacuity_stage(vacuity: Callable, m, stmt, s3, tele, bind, common: dict, inf
                         vacuity_sections.render_callback(main, witness), **common)
         info["timings"]["replay_witness"] = round(time.monotonic() - t0, 3)
         if wr.status == "ERROR" and any(p.match(wr.detail) for p in _REPLAY_INFRA):
-            return {"witness_infra": f"the witnessed replay: {wr.detail}"}          # p-6: row 3w, INFRA
+            return None, None, f"the witnessed replay: {wr.detail}"               # p-6: row 3w, INFRA
         if wr.status != "OK":
             problem = f"replay {wr.status}: {wr.detail}"[:500]
         elif not _same_binding(wr, bind):
             problem = "its olean_sha256, olean_closure or trusted_env_sha256 differs from the composite's"
         else:
             wcols = vacuity_sections.columns_from_replay(wr, spec)
-    return {"vacuity": _call_vacuity(vacuity, theorem=main, stmt=stmt, s3=s3, tele=tele, witness=wcols,
+    return wcols, problem, None
+
+
+def _vacuity_outcome(vacuity: Callable, m, stmt, s3, tele, wcols, problem) -> dict:
+    """The injected vacuity function on S3's and TELE's results and the witnessed columns or problem: the RungFacts
+    field it adds. K4-1 (bb j-2): moved out of _vacuity_stage; a round's witnessed replay (W-2) calls it with the
+    columns read from the goal's own slice."""
+    return {"vacuity": _call_vacuity(vacuity, theorem=f"TpK_{m.rand}.main", stmt=stmt, s3=s3, tele=tele, witness=wcols,
                                      witness_problem=problem)}
+
+
+def _vacuity_stage(vacuity: Callable, m, stmt, s3, tele, bind, common: dict, info: dict) -> dict:
+    """K3-5, after the composite passed every row through 13 and 13v (q-1): the witnessed S3 replay, then the injected
+    vacuity function. The RungFacts fields it adds. K4-0: S3's and TELE's results are given (alone, read from the
+    goal's composite; in a batch, from the goal's own slices), and the witnessed run is bound to `bind`. K4-1 (bb j-2):
+    the sequence of _alone_witness and _vacuity_outcome."""
+    wcols, problem, infra = _alone_witness(m, len(stmt.symbols), bind, common, info)
+    if infra is not None:
+        return {"witness_infra": infra}
+    return _vacuity_outcome(vacuity, m, stmt, s3, tele, wcols, problem)
 
 
 @dataclass
