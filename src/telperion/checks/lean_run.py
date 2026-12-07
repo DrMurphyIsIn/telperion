@@ -174,7 +174,10 @@ def run_lean(cmd: list[str], cwd: Path, timeout: int, input: str | None = None,
             except BaseException:                       # noqa: BLE001 -- the first exception is the one raised
                 pass
             if started:
-                _record(record, f"end {p.pid}")
+                try:
+                    _record(record, f"end {p.pid}")
+                except OSError:                         # K4-5 (bb n-1): the first exception is the one raised
+                    pass
             raise
         finally:
             if feeder is not None:

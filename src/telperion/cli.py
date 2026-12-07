@@ -729,8 +729,11 @@ class _kernel_signals:
 
         from .checks.lean_run import defer_or_exit
 
+        from .checks import lean_run
+
         self.saved = {}
         if threading.current_thread() is threading.main_thread():
+            lean_run._WINDOW["open"], lean_run._WINDOW["pending"] = False, None     # K4-5 (bb n-2): no stale window
             for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
                 self.saved[sig] = signal.signal(sig, defer_or_exit)
         return self

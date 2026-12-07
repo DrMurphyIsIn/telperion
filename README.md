@@ -511,12 +511,14 @@ trust model applied to an LLM prover's inner loop: the model proposes the
 subgoal, Telperion returns either a discharge as emitted Lean, which the Lean kernel checks when you build it, or a clean refusal,
 and it never fabricates a proof — so the certificate-shaped fraction of the
 model's reasoning inherits the no-false-theorem guarantee for free. The
-integration seam is one JSON request/response (`telperion.tactic::discharge`),
-and the lift harness (`telperion.lift`) and certifiable benchmark
-(`telperion.benchmark`) measure what the backend adds. The worked integration
-example (`examples/backend_integration/`, with a sketched Lean
-`telperion_discharge` tactic frontend) and the frontier-prover gap analysis
-stayed in Arda. A companion `audit` verb (the proof-auditor) re-screens any Lean
+integration seam is one JSON request/response (`telperion.tactic::discharge`);
+with `kernel=True` (contract version 2) it also runs the Lean kernel check of the
+goal, and only `kernel_checked: true` in its answer is a kernel result. The
+lift harness (`telperion.lift`) and certifiable benchmark (`telperion.benchmark`)
+measure what the backend adds. The worked integration example
+(`examples/backend_integration/`, with a sketched Lean `telperion_discharge`
+tactic frontend) and the frontier-prover gap analysis stayed in Arda. A
+companion `audit` verb (the proof-auditor) re-screens any Lean
 text for the "green build ≠ proved" classes.
 
 ## Using it from LLM agents

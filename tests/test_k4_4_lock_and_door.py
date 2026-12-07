@@ -589,6 +589,47 @@ def test_run_lean_reaps_on_keyboard_interrupt(monkeypatch, tmp_path):
     assert state["raised"] and not alive(int(side.read_text()))
 
 
+def test_end_line_failure_keeps_the_first_exception(monkeypatch, tmp_path):
+    """K4-5 (bb n-1): an end line that cannot be written does not replace the exception that ended the run."""
+    side, rec = tmp_path / "s.pid", tmp_path / "rec"
+    monkeypatch.setenv(lean_run.PGID_VAR, str(rec))
+    real_record, real_wait = lean_run._record, subprocess.Popen.wait
+    state = {"raised": False}
+
+    def record(path, line):
+        if line.startswith("end "):
+            raise OSError("the record cannot be written")
+        real_record(path, line)
+
+    def wait(self, timeout=None):
+        if not state["raised"] and side.exists():
+            state["raised"] = True
+            raise SystemExit(128 + signal.SIGTERM)
+        return real_wait(self, timeout=timeout)
+    monkeypatch.setattr(lean_run, "_record", record)
+    monkeypatch.setattr(subprocess.Popen, "wait", wait)
+    with pytest.raises(SystemExit):
+        lean_run.run_lean([sys.executable, "-c", SLEEPER, str(side)], tmp_path, 60)
+    assert state["raised"] and not alive(int(side.read_text()))
+
+
+def test_kernel_door_resets_a_stale_window(monkeypatch):
+    """K4-5 (bb n-2): a window left open by an earlier interrupted run is closed when a kernel door starts."""
+    monkeypatch.setattr(lean_run, "_WINDOW", {"open": True, "pending": signal.SIGTERM})
+    with cli._kernel_signals():
+        assert lean_run._WINDOW == {"open": False, "pending": None}
+
+
+def test_stderr_tail_masks_before_the_cut():
+    """K4-5 (bb n-3): a home path that the 300-character cut would split is masked whole first."""
+    import tempfile
+    home = os.path.expanduser("~")
+    with tempfile.TemporaryFile() as f:
+        f.write(("A" + home + "/w.py" + "x" * (300 - len("/w.py") - 4)).encode())
+        t = MK.stderr_tail(f)
+    assert "~/w.py" in t and home[-4:] + "/w.py" not in t
+
+
 @pytest.mark.parametrize("case", ["lowers", "zero", "over"])
 def test_deadline_variable(case, monkeypatch):
     monkeypatch.setenv(MK.DEADLINE_VAR, {"lowers": "5", "zero": "0", "over": "1201"}[case])
