@@ -341,8 +341,9 @@ def _run_round(chunk, env: dict) -> dict:
                                          memory_mb=env["memory_mb"], cache=env.get("cache"))
             if ok:
                 built.append((g, p, builds, dirs))
-            else:                                         # the goal's own builds: judged directly (B-1)
-                out[g.idx] = (*P._judge_from(p, builds, {}, strict), False, None, None, False)
+            else:                                         # the goal's own builds: judged directly (B-1),
+                v, info = P._judge_from(p, builds, {}, strict)       # then C-2 and the store as alone (bb f-1)
+                out[g.idx] = (*P._cache_after(p, v, info, g.stmt, env), False, None, None, False)
         common_env = dict(trusted_env=env["trusted_env"], manifest=env["manifest"], elan_home=env["elan_home"],
                           wrapper=env["wrapper"], timeout=env["timeout"], memory_mb=env["memory_mb"])
         if len(built) == 1:                               # the single path over its own modules: alone
@@ -352,8 +353,9 @@ def _run_round(chunk, env: dict) -> dict:
             out[g.idx] = (*P._cache_after(p, v, info, g.stmt, env), False, None, None, False)   # K4-3: as alone
         elif built and len({mod for _g, p, _b, _d in built
                             for mod in (p.m.stmt_module, p.m.cert_module, p.m.tie_module)}) != 3 * len(built):
-            for g, *_x in built:                          # bb t-2: a 16-hex name clash: alone, never a traceback
-                alone[g.idx] = "a module name repeats in the round (a 16-hex name clash)"
+            for g, *_x in built:                          # bb t-2, n-2: alone, never a traceback
+                alone[g.idx] = ("a module name repeats in the round: the same Cert text in two goals, or two cache "
+                                "keys sharing their first 16 hex characters (a name clash)")
         elif built:
             # bb k-3: the round's sections, and their tie nonces, are made only now, after the round's builds
             groups = [[TiedSection(s) for s in P.prove_sections(p.m.rand, **P.cert_module_kw(p.m),

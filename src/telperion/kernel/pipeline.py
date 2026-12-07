@@ -591,14 +591,19 @@ def _build3(p: _Prepared, root, *, pinned, prefix, timeout, memory_mb, cache: Ca
         if kind == "cert" and cache is not None and cache.cache is not None and p.cache_key:   # C-1: "cert" only
             files = cache.cache.get(p.cache_key, p.cache_parts)
             if files is not None:
-                (wd / "build").mkdir()
-                for suffix, data in files.items():
-                    (wd / "build" / f"{module}{suffix}").write_bytes(data)
-                info["timings"]["build_cert"] = round(time.monotonic() - t0, 3)
-                info["cache"] = "hit"
-                builds[kind], dirs[kind] = BuildResult(True, 0, wd / "build" / f"{module}.olean", "cache hit"), \
-                    wd / "build"
-                continue
+                try:
+                    (wd / "build").mkdir()
+                    for suffix, data in files.items():
+                        (wd / "build" / f"{module}{suffix}").write_bytes(data)
+                except OSError:                              # bb f-2: the cache's own file work: a miss, then
+                    wd = Path(root) / f"{module}.cold"       # a cold build in a fresh folder
+                    wd.mkdir()
+                else:
+                    info["timings"]["build_cert"] = round(time.monotonic() - t0, 3)
+                    info["cache"] = "hit"
+                    builds[kind], dirs[kind] = BuildResult(True, 0, wd / "build" / f"{module}.olean", "cache hit"), \
+                        wd / "build"
+                    continue
         try:
             b = build_module(m.texts()[module], module, workdir=wd, search=search, prefix=prefix, lean=pinned.lean,
                              timeout=timeout, memory_mb=memory_mb)
@@ -689,7 +694,9 @@ def _cache_after(p: _Prepared, v: RungVerdict, info: dict, stmt, env: dict) -> t
       discarded (it is not an attempt, so no ledger line), and the same rung event is run again with the cache off;
       only that result is returned. So a hit can only give KERNEL_CHECKED or be thrown away.
     - Store: KERNEL_CHECKED from a cold Cert build whose files were kept: the entry is written (atomically).
-    A round never marks entries bad: a goal that does not pass in its round goes alone, and C-2 marks there (bb r-2)."""
+    In a round, C-2 marks only where the round judges a goal directly, as alone would: a goal whose own build
+    failed (bb f-1). A goal that does not pass its round goes alone, and C-2 marks there; a kept pass can only store
+    (bb r-2)."""
     ctx = env.get("cache")
     if ctx is None or ctx.cache is None:
         return v, info

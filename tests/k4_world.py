@@ -23,6 +23,8 @@ world records rand -> goal there. Then:
   the goal the PREVIOUS goal's whole slice of that kind (its content under its tie line), renumbered to this goal's
   index.
 - K4-2: each build's `memory_mb` is recorded in `build_memory` (replays already keep theirs in `replays`).
+- K4-3b: a Tie build fails (rc 1) when the Cert olean on its search path holds "BADIMPORT", as a cached olean that
+  does not import would; every validated (kind, text) is recorded in `validated`.
 - K4-3: a build writes its module's SOURCE TEXT as its olean bytes, so a served olean can be told apart; a goal is
   known by its Stmt module (its Cert may carry the cache's chash name), and closure entries follow the run's own
   targets; the key's run-level parts are fixed (`_env_parts`); a Cert olean holding "REJECT" makes the composite
@@ -123,7 +125,10 @@ class BatchWorld(VacuityWorld):
         self.build_memory: list = []                  # K4-2: each build's memory_mb, in order
         inner = P.validate_module
 
+        self.validated: list = []                     # K4-3b: every (kind, text) the pipeline validated
+
         def validate(text, kind, **kw):
+            self.validated.append((kind, text))
             if kind == "cert" and "rand" in kw and str(kw.get("namespace", "")).startswith("TelperionK."):
                 self.goal_of[kw["rand"]] = kw["namespace"].split(".", 1)[1]
             return inner(text, kind, **kw)
@@ -160,6 +165,9 @@ class BatchWorld(VacuityWorld):
             m = re.search(r"namespace TelperionK\.(\w+)", text)
             goal = m.group(1) if m else None
         rc = self.k(goal).get("build_rc", {}).get((self.rung_of.get(goal, 0), kind), 0)
+        if kind == "tie" and any(b"BADIMPORT" in f.read_bytes() for d in search
+                                 for f in Path(d).glob("*_Cert.olean")):   # K4-3b: the Cert does not import
+            rc = 1
         self.build_rc[(self.rung, kind)] = rc
         b = super().build(text, module, workdir=workdir, search=search, prefix=prefix, lean=lean,
                           timeout=timeout, memory_mb=memory_mb, runner=runner)

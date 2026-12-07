@@ -170,6 +170,8 @@ def test_cert_name_content_derived_when_on(monkeypatch, tmp_path, cdir):
     assert chash != o.rand and cert_builds(w) == [f"TpK_{chash}_Cert"]
     tie = next(b["text"] for b in w.builds if b["module"].endswith("_Tie"))
     assert f"import TpK_{chash}_Cert\n" in tie and o.final.status is Status.KERNEL_CHECKED
+    seen = [t for kind, t in w.validated if kind == "tie"]                 # bb n-3: built == validated but one line
+    assert seen == [tie.replace(f"import TpK_{chash}_Cert\n", f"import TpK_{o.rand}_Cert\n", 1)] and seen[0] != tie
 
 
 def test_assemble_refuses_text_naming_its_chash():

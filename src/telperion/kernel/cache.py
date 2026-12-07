@@ -21,7 +21,11 @@ Not code-neutral (r-1): Lean LOADS a cached olean when it builds the Tie, and an
 registered (notation, macros, elaborators, attributes, instances). The cache directory must be yours alone, because
 Lean loads what is in it. So the directory is checked (a real directory, not a symlink, owned by you, mode exactly
 0700) when the cache is opened AND again before every read, and an entry is read only if it is a regular file owned by
-you, opened without following a symlink. Anything else is a corrupted entry: marked bad, a miss.
+you, opened without following a symlink. Anything else is a corrupted entry: marked bad, a miss. A limit, stated: the
+directory check and the open are two steps by path; with the directory yours and mode 0700 this needs a writable parent
+to exploit, and the owner check on the opened file still applies. No error from the cache's own file work leaves this
+module: a read that fails is a miss, a store that fails is False (bb f-2). A platform without O_NOFOLLOW refuses the
+cache (bb n-1).
 
 This module imports the standard library only."""
 from __future__ import annotations
@@ -99,19 +103,26 @@ class Cache:
         if check_dir(self.path) is not None:            # r-1: at every read, before any entry is read
             return None
         try:
-            fd = os.open(self.entry(k), os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            fd = os.open(self.entry(k), os.O_RDONLY | os.O_NOFOLLOW)
         except FileNotFoundError:
             return None
         except OSError:                                 # a symlink entry (ELOOP), or unreadable
             self.mark_bad(k)
             return None
-        with os.fdopen(fd, "rb") as fh:
-            st = _fstat(fh.fileno())
-            if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid():
-                fh.close()
-                self.mark_bad(k)
-                return None
-            data = fh.read()
+        try:
+            st = _fstat(fd)
+            if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid():   # a directory, a device, not yours
+                data = None
+            else:
+                with os.fdopen(os.dup(fd), "rb") as fh:
+                    data = fh.read()
+        except OSError:
+            data = None
+        finally:
+            os.close(fd)
+        if data is None:
+            self.mark_bad(k)
+            return None
         files = _parse(data, k, parts)
         if files is None:
             self.mark_bad(k)
@@ -125,8 +136,8 @@ class Cache:
         header = {"cache_version": CACHE_VERSION, "key": k, "parts": parts, "date": _utc(),
                   "files": [{"name": n, "length": len(files[n]), "sha256": hashlib.sha256(files[n]).hexdigest()}
                             for n in names]}
-        fd, tmp = tempfile.mkstemp(dir=self.path, prefix=".tmp-")
         try:
+            fd, tmp = tempfile.mkstemp(dir=self.path, prefix=".tmp-")
             with os.fdopen(fd, "wb") as fh:
                 fh.write(json.dumps(header, sort_keys=True).encode("utf-8") + b"\n")
                 for n in names:
@@ -169,6 +180,8 @@ def open_cache() -> tuple[Cache | None, str | None, str | None]:
     raw = os.environ.get(CACHE_VAR)
     if raw is None:
         return None, None, None
+    if not hasattr(os, "O_NOFOLLOW"):
+        return None, "refused", "this platform has no O_NOFOLLOW (an entry must open without following a symlink)"
     if not raw or not os.path.isabs(raw):
         return None, "refused", f"{CACHE_VAR} must be an absolute path, not {raw[:80]!r}"
     why = check_dir(raw)
