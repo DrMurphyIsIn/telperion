@@ -44,9 +44,14 @@ def _kb():
     return importlib.import_module("telperion.kernel.batch")
 
 
-def _ws(spec=SPEC2, n=2, nonce=NONCE):
+def _ws(spec=SPEC2, n=2):
     from telperion.kernel.sections import WitnessedS3Section
-    return WitnessedS3Section(spec, n, nonce=nonce)
+    return WitnessedS3Section(spec, n)
+
+
+def _tws(spec=SPEC2, n=2, nonce=NONCE):
+    """K4-1b (bb Q-1): the W-2 section as a round reads it, inside the one proxy, kernel/batch.TiedSection."""
+    return _kb().TiedSection(_ws(spec, n), nonce=nonce)
 
 
 def unit(world, name, events, symbols=(U,), expr=None):
@@ -82,9 +87,10 @@ def _no_ledger(monkeypatch):
 
 # ---------------------------------------------------------------- the section (note 2.1)
 def test_w2_section_renders_the_alone_callback():
+    """K4-1b: the section is the alone witnessed callback as a section, exactly; its tie is TiedSection's."""
     src = _ws().render("S3W_0")
-    assert src.startswith(as_section(vacuity_sections.render_callback(MAIN, r2_witness(2)), "S3W_0"))
-    assert "def runTied" in src and f'TelperionReplay.line "S3W {NONCE}"' in src
+    assert src == as_section(vacuity_sections.render_callback(MAIN, r2_witness(2)), "S3W_0")
+    assert "runTied" not in src and "SLICE" not in src
 
 
 REFUSE = {"r2_for_n_plus_1": (r2_witness(3), 2), "r2_for_n_minus_1": (r2_witness(1), 2),
@@ -108,17 +114,20 @@ def _view(lines):
 
 def test_w2_section_parses_as_the_alone_run():
     body = [*S3_LINES, *WITNESS_LINES]
-    got = _ws().parse(_view([f"S3W {NONCE}", *body]))
+    got = _ws().parse(_view(body))
     want = vacuity_sections.columns_from_replay(_view(body), SPEC2)
     assert got == want
 
 
 def test_w2_section_parse_refuses_another_nonce():
-    """The content tie (sheet v0.4 2.3a): a slice that does not open with this section's own nonce is refused."""
+    """The content tie (sheet v0.4 2.3a; K4-1b: TiedSection's, bb Q-1): a W-2 slice that does not open with this
+    section's own nonce is refused."""
     body = [*S3_LINES, *WITNESS_LINES]
-    for lines in ([f"S3W {'f' * 32}", *body], body, [*body, f"S3W {NONCE}"], [f"S3W {NONCE}", f"S3W {NONCE}", *body]):
+    for lines in ([f"SLICE {'f' * 32}", *body], body, [*body, f"SLICE {NONCE}"],
+                  [f"SLICE {NONCE}", f"SLICE {NONCE}", *body]):
         with pytest.raises(ValueError):
-            _ws().parse(_view(lines))
+            _tws().parse(_view(lines))
+    assert _tws().parse(_view([f"SLICE {NONCE}", *body])) == _ws().parse(_view(body))
 
 
 def test_composite_refuses_a_witnessed_section():
@@ -134,16 +143,16 @@ def test_composite_refuses_a_witnessed_section():
 def test_w2_plan_refusals(case):
     from telperion.kernel.sections import S3Section
     other = _ws(ProbeSpec("TpK_" + "b" * 16 + "_Tie", "TpK_" + "b" * 16 + ".main", r2_witness(1)), 1)
-    secs = {"one_section": [_ws()], "plain_s3_section": [_ws(), S3Section(ProbeSpec("m", "TpK_b.main"))],
-            "same_subject_twice": [_ws(), _ws()]}[case]
+    secs = {"one_section": [_tws()], "plain_s3_section": [_tws(), S3Section(ProbeSpec("m", "TpK_b.main"))],
+            "same_subject_twice": [_tws(), _tws(nonce="cd" * 16)]}[case]          # K4-1b: tied, as W-2 holds them
     assert other.subject != _ws().subject
     with pytest.raises(ValueError):
         _kb().witness_plan(secs)
 
 
 def test_w2_render_indexed_namespaces():
-    other = _ws(ProbeSpec("TpK_" + "b" * 16 + "_Tie", "TpK_" + "b" * 16 + ".main", r2_witness(1)), 1, nonce="ab" * 16)
-    src = _kb().render_witnessed([_ws(), other])
+    other = _tws(ProbeSpec("TpK_" + "b" * 16 + "_Tie", "TpK_" + "b" * 16 + ".main", r2_witness(1)), 1, nonce="ab" * 16)
+    src = _kb().render_witnessed([_tws(), other])
     assert "namespace TelperionK.S3W_0\n" in src and "namespace TelperionK.S3W_1\n" in src
     assert 'TelperionK.runSection "S3" 0 (TelperionK.S3W_0.runTied)' in src
     assert 'TelperionK.runSection "S3" 1 (TelperionK.S3W_1.runTied)' in src

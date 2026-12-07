@@ -151,33 +151,17 @@ class S3Section(_ProbeLike):
 
 
 # ---------------------------------------------------------------- K-4 K4-1: the witnessed S3 section (W-2)
-_TIED_RUN = """
-namespace TelperionK.__NS__
-/-- K4-1 (sheet v0.4 2.3a, the pass guard): the section's first line names its own nonce, so a slice is tied to its
-goal by content, not only by its position in the plan. -/
-def runTied : Lean.Elab.Term.TermElabM Unit := do
-  TelperionReplay.line "S3W __NONCE__"
-  run
-end TelperionK.__NS__
-"""
-
-
 class WitnessedS3Section(Section):
     """K-4 K4-1 (K4_1_NOTE v0.1 2.1; bb dbb43ae4): one goal's WITNESSED S3 callback as a section of a round's witnessed
-    replay (W-2). The text is the alone witnessed run's (`vacuity_sections.render_callback(theorem, witness)`), wrapped
-    by as_section, plus `runTied`, which prints `S3W <nonce>` first (the content tie). It takes R2's own witness only:
-    ValueError unless `n` is an int of at least 1 and `spec.witness` is exactly `r2_witness(n)`. The parser checks the
-    tie line (exactly one, first, this section's nonce; ValueError otherwise) and then reads the rest with the alone
-    run's own parser, columns_from_replay."""
+    replay (W-2): the alone witnessed run's text (`vacuity_sections.render_callback(theorem, witness)`) wrapped by
+    as_section, parsed by the alone run's own parser, columns_from_replay. It takes R2's own witness only: ValueError
+    unless `n` is an int of at least 1 and `spec.witness` is exactly `r2_witness(n)`. K4-1b (bb Q-1): its content tie is
+    kernel/batch.TiedSection's, as for every section a round reads; it has none of its own."""
     key = "S3"
-    run_name = "runTied"
 
-    def __init__(self, spec: ProbeSpec, n: int, *, nonce: str | None = None):
+    def __init__(self, spec: ProbeSpec, n: int):
         self.spec, self.n = spec, n
         self._require()
-        self.nonce = _nonce(nonce)
-        if not re.fullmatch(r"[0-9a-f]+", self.nonce):
-            raise ValueError(f"a witnessed section's nonce must be lowercase hex, not {self.nonce!r}")
         self.subject = spec.theorem
 
     def _require(self) -> None:
@@ -189,17 +173,9 @@ class WitnessedS3Section(Section):
 
     def render(self, ns: str) -> str:
         self._require()
-        return (as_section(vacuity_sections.render_callback(self.spec.theorem, self.spec.witness), ns)
-                + _TIED_RUN.replace("__NS__", ns).replace("__NONCE__", self.nonce))
+        return as_section(vacuity_sections.render_callback(self.spec.theorem, self.spec.witness), ns)
 
     def parse(self, view: ReplayResult):
-        if view.status == "OK":
-            tie = f"S3W {self.nonce}"
-            marks = [ln for ln in view.lines if ln.startswith("S3W ")]
-            if not view.lines or view.lines[0] != tie or len(marks) != 1:
-                raise ValueError(f"the witnessed slice is not this goal's: want first line {tie!r}, "
-                                 f"got {(view.lines[0] if view.lines else None)!r} ({len(marks)} S3W line(s))")
-            view = replace(view, lines=list(view.lines[1:]))
         return vacuity_sections.columns_from_replay(view, self.spec)
 
     def foreign(self, line: str, tagged: bool) -> bool:

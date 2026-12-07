@@ -16,6 +16,12 @@ world records rand -> goal there. Then:
   closure is the union of each goal's `witness_entries`. Knobs: per goal `witness_line`, `witness_entries`,
   `w2_raised` (a RAISED in its section) and `w2_foreign_nonce` (its slice carries the previous goal's nonce); per round,
   on any goal, `w2_replay` (status, detail) and `w2_protocol`.
+- K4-1b (bb 358f741a k-1): every goal has its OWN AUDIT and FP nonce (from its rand), as production draws one per
+  section, and its own rand; a composite or W-2 whose callback holds tied runs prints `SLICE <nonce>` first in each
+  section, the nonces read from the callback in order. Knobs: `main_axioms` (AUDIT), `fp_missing` (no fingerprint
+  printed for its stmt), `s3_head` (the composite S3's HEAD only), `tele_false`, `tie`; and `swap: <KEY>`, which hands
+  the goal the PREVIOUS goal's whole slice of that kind (its content under its tie line), renumbered to this goal's
+  index.
 Every olean digest is real: each module's part has a made-up sha256, and olean_sha256 is closure_digest of the
 entries, so a goal's digest is the same alone and in a batch (bb c-1). These are hand-written fakes in the registered
 shape: they show the Python path, not Lean's output."""
@@ -26,10 +32,11 @@ import re
 
 from telperion.checks.lean_replay import ReplayResult, closure_digest
 from telperion.kernel import pipeline as P
+from telperion.kernel import prove_plan
 from telperion.kernel.pipeline import RungEvent
 
 from k3_world import S3_LINES, TAG, WITNESS_LINES, VacuityWorld, tele_lines
-from test_k2_pipeline_prove import CERT, composite_output
+from test_k2_pipeline_prove import ANONCE, CERT, FNONCE, composite_output
 
 KINDS = ("Stmt", "Cert", "Tie")
 
@@ -48,16 +55,28 @@ def entries(rand: str) -> list[list[str]]:
     return [[f"TpK_{rand}_{k}", "olean", hashlib.sha256(f"{rand}{k}".encode()).hexdigest()] for k in KINDS]
 
 
+def nonces(rand: str) -> tuple[str, str]:
+    """K4-1b: the goal's own AUDIT and FP nonces, from its rand (32 hex each)."""
+    return hashlib.md5(f"A{rand}".encode()).hexdigest(), hashlib.md5(f"F{rand}".encode()).hexdigest()
+
+
 def _rows(rand: str, name: str, knobs: dict, off: int) -> list[str]:
     """The goal's five sections' output lines (tagged and untagged), SEC indices offset by `off`."""
     base = composite_output(rand, tie=knobs.get("tie", "TIE MATCH"),
-                            closure_axioms=knobs.get("closure_axioms", "propext"))
+                            closure_axioms=knobs.get("closure_axioms", "propext"),
+                            main_axioms=knobs.get("main_axioms", "propext"))
     rows = base.output.rstrip("\n").split("\n")[1:-1]                  # inside REPLAY OK ... DONE
     raised = [f"{TAG}-SEC S3 3 RAISED {knobs['s3_raised']}"] if knobs.get("s3_raised") else []
     rows += [f"{TAG}-SEC S3 3 BEGIN", *[f"{TAG}-{ln}" for ln in S3_LINES], *raised, f"{TAG}-SEC S3 3 END",
              f"{TAG}-SEC TELE 4 BEGIN", *[f"{TAG}-{ln}" for ln in tele_lines(rand, knobs.get("tele_false", "FAILED"))],
              f"{TAG}-SEC TELE 4 END"]
     rows = [r.replace("TelperionK.goal.goal", f"TelperionK.{name}.{name}") for r in rows]
+    an, fn = nonces(rand)
+    rows = [r.replace("@@" + ANONCE, "@@" + an).replace(f" {FNONCE}", f" {fn}") for r in rows]
+    if knobs.get("fp_missing"):
+        rows = [r for r in rows if not (r.startswith("FP-BEGIN") or r.startswith("FP-END") or r == "(stmt)")]
+    if knobs.get("s3_head"):
+        rows = [r.replace(f"{TAG}-HEAD OK LE.le", f"{TAG}-HEAD OK {knobs['s3_head']}") for r in rows]
     return [re.sub(rf"^({TAG}-SEC \S+ )(\d+)( )", lambda m: f"{m.group(1)}{int(m.group(2)) + off}{m.group(3)}", r)
             for r in rows]
 
@@ -87,6 +106,8 @@ class BatchWorld(VacuityWorld):
                 self.goal_of[kw["rand"]] = kw["namespace"].split(".", 1)[1]
             return inner(text, kind, **kw)
         monkeypatch.setattr(P, "validate_module", validate)
+        monkeypatch.setattr(P, "prove_sections", lambda rand, vacuity=False: prove_plan.prove_sections(
+            rand, audit_nonce=nonces(rand)[0], fp_nonce=nonces(rand)[1], vacuity=vacuity))
 
     def k(self, goal: str) -> dict:
         return self.knobs.get(goal, {})
@@ -134,18 +155,28 @@ class BatchWorld(VacuityWorld):
         if any(self.k(g).get("protocol") for g in goals):
             r = _frame([f"{TAG}-SEC AUDIT 0 BEGIN"], ["propext"], [e for r_ in rands for e in entries(r_)])
             return r
-        rows, axioms, ents = [], [], []
+        ties = re.findall(r'TelperionReplay\.line "SLICE ([0-9a-f]+)"', callback_src)
+        chunks, axioms, ents = [], [], []
         for j, (rand, goal) in enumerate(zip(rands, goals)):
-            rows += _rows(rand, goal, self.k(goal), 5 * j)
+            chunks.append(_chunks(_rows(rand, goal, self.k(goal), 5 * j)))
             for a in self.k(goal).get("closure_axioms", "propext").split(","):
                 if a not in axioms:
                     axioms.append(a)
             ents += entries(rand)
-        return _frame(rows, axioms, ents)
+        if ties:                                                              # K4-1b: a tied round composite
+            flat = [c for cs in chunks for c in cs]
+            for i, c in enumerate(flat):
+                c.insert(1, f"{TAG}-SLICE {ties[i]}")
+        for j, goal in enumerate(goals):                                      # K4-1b k-1: the previous goal's slice
+            kind = self.k(goal).get("swap")
+            if kind and j:
+                k = [_key(c) for c in chunks[j]].index(kind)
+                chunks[j][k] = _renumber(chunks[j - 1][k], _index(chunks[j][k]))
+        return _frame([r for cs in chunks for c in cs for r in c], axioms, ents)
 
     def _w2(self, rands, goals, src):
         self.w2.append(goals)
-        nonces = re.findall(r'TelperionReplay\.line "S3W ([0-9a-f]+)"', src)
+        ties = re.findall(r'TelperionReplay\.line "((?:SLICE|S3W) [0-9a-f]+)"', src)     # the tie the callback prints
         for g in goals:
             st = self.k(g).get("w2_replay")
             if st is not None:
@@ -156,9 +187,40 @@ class BatchWorld(VacuityWorld):
         rows = []
         for j, (rand, goal) in enumerate(zip(rands, goals)):
             kn = self.k(goal)
-            nonce = nonces[j - 1] if kn.get("w2_foreign_nonce") else nonces[j]
+            tie = ties[j - 1] if kn.get("w2_foreign_nonce") else ties[j]
             raised = [f"{TAG}-SEC S3 {j} RAISED {kn['w2_raised']}"] if kn.get("w2_raised") else []
             line = kn.get("witness_line", WITNESS_LINES[0])
-            rows += [f"{TAG}-SEC S3 {j} BEGIN", f"{TAG}-S3W {nonce}",
+            rows += [f"{TAG}-SEC S3 {j} BEGIN", f"{TAG}-{tie}",
                      *[f"{TAG}-{ln}" for ln in (*S3_LINES, line, *WITNESS_LINES[1:])], *raised, f"{TAG}-SEC S3 {j} END"]
         return _frame(rows, ["propext"], ents)
+
+
+_SEC = re.compile(rf"^{TAG}-SEC (\S+) (\d+) (BEGIN|END|RAISED)")
+
+
+def _chunks(rows: list[str]) -> list[list[str]]:
+    """A goal's rows cut into its sections, each from its BEGIN to its END."""
+    out, cur = [], None
+    for r in rows:
+        m = _SEC.match(r)
+        if m and m.group(3) == "BEGIN":
+            cur = [r]
+        elif m and m.group(3) == "END":
+            cur.append(r)
+            out.append(cur)
+            cur = None
+        elif cur is not None:
+            cur.append(r)
+    return out
+
+
+def _key(chunk: list[str]) -> str:
+    return _SEC.match(chunk[0]).group(1)
+
+
+def _index(chunk: list[str]) -> int:
+    return int(_SEC.match(chunk[0]).group(2))
+
+
+def _renumber(chunk: list[str], i: int) -> list[str]:
+    return [re.sub(rf"^({TAG}-SEC \S+ )\d+( )", lambda m: f"{m.group(1)}{i}{m.group(2)}", r) for r in chunk]

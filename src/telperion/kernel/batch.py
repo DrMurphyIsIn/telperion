@@ -33,6 +33,11 @@ below is new Lean-facing text, and its first contact with Lean is the K-4 block.
      added to a goal's state and no ledger line written before the filter (both happen in prove_batch, after
      _run_round returns). What stays judged directly: everything before the builds, and the goal's own builds.
    Each goal's verdict follows pipeline._GoalState, the rule a goal follows alone.
+K4-1b (K4_1b_NOTE v0.1 24438f39; bb 358f741a k-1..k-3): every section a round reads, in its composite and in W-2, is a
+TiedSection: the inner section's text unchanged plus a tied run that prints `SLICE <nonce>` first, and a parser that
+requires that line first and exactly once. So a goal's slice is tied to it by content, not only by its position in
+the plan (sheet v0.4 2.3a, the pass guard). The alone path (one goal, or a round of one) has no tie: its text is
+render_composite's, byte for byte.
 bb e-3: in a round, row 11c (main's axioms are a subset of the closure's) is read against the round's closure, which is
 wider than the goal's own. No trust is lost (row 11b cleared the whole round's closure; row 11 is per goal), but the
 check is weaker than alone. Under B-1 that weaker check can only keep a pass, never decide a failure.
@@ -45,6 +50,8 @@ MEASURED property (the block's B2), not one by construction.
 from __future__ import annotations
 
 import copy
+import re
+import secrets
 import tempfile
 import time
 from dataclasses import dataclass, field
@@ -58,7 +65,7 @@ from ..trust.policy import DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB
 from . import pipeline as P
 from .composite import WRAPPER, plan_of, split_sections
 from .render_ref import r2_witness
-from .sections import WitnessedS3Section, view_of
+from .sections import Section, WitnessedS3Section, view_of
 from .verdict import RungFacts, RungVerdict, bad_axioms, judge
 
 EXIT_ORDER = (9, 10, 11, 5, 6, 7, 12, 8, 2, 3, 4)
@@ -123,7 +130,8 @@ def render_batch(groups, heartbeats: int = DEFAULT_HEARTBEATS) -> str:
     namespace."""
     flat, _plan = batch_plan(groups)
     parts = [s.render(_bns(s, i)) for i, s in enumerate(flat)]
-    calls = [f'  TelperionK.runSection "{s.key}" {i} (TelperionK.{_bns(s, i)}.run{" c" if s.takes_closure else ""})'
+    calls = [f'  TelperionK.runSection "{s.key}" {i} '
+             f'(TelperionK.{_bns(s, i)}.{getattr(s, "run_name", "run")}{" c" if s.takes_closure else ""})'
              for i, s in enumerate(flat)]
     return ("\n".join(parts) + "\n" + WRAPPER.replace("__HEARTBEATS__", str(int(heartbeats))) + "\n"
             + "open Lean Meta Elab Term in\n"
@@ -131,15 +139,73 @@ def render_batch(groups, heartbeats: int = DEFAULT_HEARTBEATS) -> str:
             + "\n".join(calls) + "\n")
 
 
+# ---------------------------------------------------------------- K4-1b: the content tie (TiedSection)
+_SLICE = "SLICE "
+
+
+class TiedSection(Section):
+    """K4-1b: any section a round reads, tied to its goal by content (sheet v0.4 2.3a; bb 358f741a).
+    - `render(ns)`: the inner section's text, not changed by one byte, then, in the inner's own namespace, `runTied`,
+      which prints `SLICE <nonce>` (a tagged line, so it lands in the slice's `lines`, never in its raw `output`) and
+      then calls the inner's `run` (with the closure if the inner takes it).
+    - `parse(view)`: for an OK view, the first line must be exactly `SLICE <nonce>` and no other line may begin
+      `SLICE `; else ValueError ("the slice is not this goal's"). The line is removed and the rest goes to the inner
+      parser. A non-OK view (the replay not OK, PROTOCOL, RAISED, foreign) goes to the inner parser as it is.
+    - `foreign(line, tagged)`: its own tie line is not foreign; anything else is as the inner says.
+    The tie is only as good as the nonce being unknown to anything built: bb k-3, a TiedSection is constructed only in
+    _run_round AFTER the round's builds have ended, and for the round's witnessed replay (W-2) after the round's
+    composite; no section object of a round is made before then. The nonce is 32 lowercase hex characters, drawn here
+    (secrets.token_hex) unless given."""
+    run_name = "runTied"
+
+    def __init__(self, inner: Section, *, nonce: str | None = None):
+        self.inner = inner
+        self.nonce = secrets.token_hex(16) if nonce is None else nonce
+        if not re.fullmatch(r"[0-9a-f]{32}", self.nonce):
+            raise ValueError(f"a tie nonce must be 32 lowercase hex characters, not {self.nonce!r}")
+        self.key, self.subject, self.takes_closure = inner.key, inner.subject, inner.takes_closure
+        self.tie = f"{_SLICE}{self.nonce}"
+
+    def render(self, ns: str) -> str:
+        sig = "(c : TelperionReplay.Closure) " if self.takes_closure else ""
+        call = "run c" if self.takes_closure else "run"
+        return (self.inner.render(ns)
+                + f"\nnamespace TelperionK.{ns}\n"
+                + "/-- K4-1b: the section's content tie, printed first; then the section's own run. -/\n"
+                + f"def runTied {sig}: Lean.Elab.Term.TermElabM Unit := do\n"
+                + f'  TelperionReplay.line "{self.tie}"\n'
+                + f"  {call}\n"
+                + f"end TelperionK.{ns}\n")
+
+    def parse(self, view):
+        if view.status == "OK":
+            ties = [ln for ln in view.lines if ln.startswith(_SLICE)]
+            if not view.lines or view.lines[0] != self.tie or len(ties) != 1:
+                raise ValueError(f"the slice is not this goal's: want first line {self.tie!r}, got "
+                                 f"{(view.lines[0] if view.lines else None)!r} ({len(ties)} SLICE line(s))")
+            view = copy.copy(view)
+            view.lines = list(view.lines[1:])
+        return self.inner.parse(view)
+
+    def foreign(self, line: str, tagged: bool) -> bool:
+        if tagged and line == self.tie:
+            return False
+        return self.inner.foreign(line, tagged)
+
+
+def _witnessed_inner(s):
+    return s.inner if isinstance(s, TiedSection) else s
+
+
 # ---------------------------------------------------------------- K4-1: the round's witnessed replay (W-2)
 def witness_plan(sections) -> list:
     """The W-2 plan [("S3", i)] in run order. ValueError for fewer than two sections, a section that is not a
-    WitnessedS3Section, or two sections of one subject."""
+    TiedSection around a WitnessedS3Section (K4-1b: W-2 is always tied), or two sections of one subject."""
     sections = list(sections)
     if len(sections) < 2:
         raise ValueError("a round's witnessed replay needs at least two goals (one goal runs its witnessed replay alone)")
-    if not all(isinstance(s, WitnessedS3Section) for s in sections):
-        raise ValueError("a round's witnessed replay holds WitnessedS3Section sections only")
+    if not all(isinstance(s, TiedSection) and isinstance(s.inner, WitnessedS3Section) for s in sections):
+        raise ValueError("a round's witnessed replay holds TiedSection(WitnessedS3Section) sections only")
     subj = [s.subject for s in sections]
     dup = sorted({x for x in subj if subj.count(x) > 1})
     if dup:
@@ -148,8 +214,8 @@ def witness_plan(sections) -> list:
 
 
 def render_witnessed(sections, heartbeats: int = DEFAULT_HEARTBEATS) -> str:
-    """The W-2 callback: each goal's witnessed S3 section under `S3W_<i>`, the wrapper, and the callback running each
-    section's tied run in order."""
+    """The W-2 callback: each goal's tied witnessed S3 section under `S3W_<i>`, the wrapper, and the callback running
+    each section's tied run in order."""
     sections = list(sections)
     witness_plan(sections)
     parts = [s.render(f"S3W_{i}") for i, s in enumerate(sections)]
@@ -282,7 +348,9 @@ def _run_round(chunk, env: dict) -> dict:
             facts = P._single_replay(p, g.stmt, builds, dirs, vacuity=vacuity, **common_env)
             out[g.idx] = (*P._judge_from(p, builds, facts, strict), False, None, None, False)
         elif built:
-            groups = [P.prove_sections(p.m.rand) if vacuity is None else P.prove_sections(p.m.rand, vacuity=True)
+            # bb k-3: the round's sections, and their tie nonces, are made only now, after the round's builds
+            groups = [[TiedSection(s) for s in (P.prove_sections(p.m.rand) if vacuity is None
+                                                else P.prove_sections(p.m.rand, vacuity=True))]
                       for _g, p, _b, _d in built]
             flat, plan = batch_plan(groups)
             common = dict(untrusted_paths=[str(d[k]) for *_x, d in built for k in ("stmt", "cert", "tie")],
@@ -344,10 +412,11 @@ def _witnessed_step(pend, vacuity, common: dict, alone: dict, shared: set, built
         return
     if not need:
         return
-    secs = []
+    secs = []                                             # bb k-3: tied after the round's composite
     for g, p, *_x in need:
         n = len(g.stmt.symbols)
-        secs.append(WitnessedS3Section(ProbeSpec(p.m.tie_module, f"TpK_{p.m.rand}.main", r2_witness(n)), n))
+        secs.append(TiedSection(WitnessedS3Section(ProbeSpec(p.m.tie_module, f"TpK_{p.m.rand}.main", r2_witness(n)),
+                                                   n)))
     wplan = witness_plan(secs)
     wcommon = dict(common, untrusted_paths=[str(it[3][k]) for it in need for k in ("stmt", "cert", "tie")])
     targets = [mod for _g, p, *_x in need for mod in (p.m.stmt_module, p.m.cert_module, p.m.tie_module)]
