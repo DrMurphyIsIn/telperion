@@ -467,7 +467,7 @@ def _witnessed_step(pend, vacuity, common: dict, alone: dict, shared: set, built
 
 def prove_batch(units, *, trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
                 timeout: int = 1800, memory_mb: int | None = DEFAULT_MEMORY_MB, vacuity: Callable | None = None,
-                strict_vacuity: bool = False, round_max: int = BATCH_MAX) -> list:
+                strict_vacuity: bool = False, round_max: int = BATCH_MAX, lock=None) -> list:
     """[(ProveOutcome, BatchInfo)] in input order (module docstring)."""
     if isinstance(round_max, bool) or not isinstance(round_max, int) or round_max < 1:
         raise ValueError(f"round_max must be an integer of at least 1, not {round_max!r}")
@@ -492,41 +492,50 @@ def prove_batch(units, *, trusted_env=None, manifest=None, elan_home=None, wrapp
             live = []
         else:
             pinned, memory_mb, round_max, cache = setup           # K4-2: the effective bounds; K4-3: the cache
-            env = dict(pinned=pinned, prefix=default_wrapper() if wrapper is None else list(wrapper),
-                       trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper,
-                       timeout=timeout, memory_mb=memory_mb, vacuity=vacuity, strict_vacuity=strict_vacuity,
-                       cache=cache)
-            for g in live:
-                g.out.toolchain, g.out.memory_mb = pinned.toolchain, memory_mb
-                g.out.cache_state, g.out.cache_why = cache.state, cache.why
-                g.ns = f"TelperionK.{g.unit.name}"
-                g.state = P._GoalState(g.unit, g.out)
-                g.it = iter(g.unit.rungs((g.ns,)))
-            round_no = 0
-            while True:
-                ready = []
+            held, refused = P._take_lock(lock)                    # K4-4: once, for the whole batch (sheet 4)
+            if refused is not None:
                 for g in live:
-                    if not g.done:
-                        p = _next_prepared(g, cache)
-                        if p is not None:
-                            ready.append((g, p))
-                if not ready:
-                    break
-                for k in range(0, len(ready), round_max):
-                    chunk = ready[k:k + round_max]
-                    round_no += 1
-                    if len(chunk) == 1:                           # bb Q-6: the single-goal path
-                        g, p = chunk[0]
-                        res = {g.idx: (*P._prove_prepared(p, g.stmt, **env), False, None, None, False)}
-                    else:
-                        res = _run_round(chunk, env)
-                    for g, p in chunk:
-                        v, info, fell_back, why, digest, wshared = res[g.idx]
-                        g.info = BatchInfo(round_no, len(chunk), fell_back, why, digest, wshared, round_max)
-                        if g.state.add(p.e, v, info):
-                            g.done = True
-            for g in live:
-                g.state.finish()
+                    g.out.final = refused
+                live = []
+            try:
+                env = dict(pinned=pinned, prefix=default_wrapper() if wrapper is None else list(wrapper),
+                           trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper,
+                           timeout=timeout, memory_mb=memory_mb, vacuity=vacuity, strict_vacuity=strict_vacuity,
+                           cache=cache)
+                for g in live:
+                    g.out.toolchain, g.out.memory_mb = pinned.toolchain, memory_mb
+                    g.out.cache_state, g.out.cache_why = cache.state, cache.why
+                    g.ns = f"TelperionK.{g.unit.name}"
+                    g.state = P._GoalState(g.unit, g.out)
+                    g.it = iter(g.unit.rungs((g.ns,)))
+                round_no = 0
+                while True:
+                    ready = []
+                    for g in live:
+                        if not g.done:
+                            p = _next_prepared(g, cache)
+                            if p is not None:
+                                ready.append((g, p))
+                    if not ready:
+                        break
+                    for k in range(0, len(ready), round_max):
+                        chunk = ready[k:k + round_max]
+                        round_no += 1
+                        if len(chunk) == 1:                           # bb Q-6: the single-goal path
+                            g, p = chunk[0]
+                            res = {g.idx: (*P._prove_prepared(p, g.stmt, **env), False, None, None, False)}
+                        else:
+                            res = _run_round(chunk, env)
+                        for g, p in chunk:
+                            v, info, fell_back, why, digest, wshared = res[g.idx]
+                            g.info = BatchInfo(round_no, len(chunk), fell_back, why, digest, wshared, round_max)
+                            if g.state.add(p.e, v, info):
+                                g.done = True
+                for g in live:
+                    g.state.finish()
+            finally:
+                if held is not None:                           # K4-4: after every round and single re-run
+                    held.release()
     return [(g.out, g.info) for g in goals]
 
 

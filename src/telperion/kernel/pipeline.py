@@ -424,9 +424,20 @@ class _GoalState:
         return out
 
 
+def _take_lock(lock):
+    """K4-4: the door's lock policy, called after the input and the set-up and before the first build (note v0.2
+    2.3): (the held lock or None, None) or (None, the set-up's INFRA verdict, row 3b). None takes no lock (the API)."""
+    if lock is None:
+        return None, None
+    try:
+        return lock(), None
+    except ValueError as exc:                           # kernel_lock.LockRefused: busy, unusable, or a bad wait
+        return None, judge(RungFacts(emitter="", setup_error=str(exc)[:500]))
+
+
 def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
            timeout: int = 1800, memory_mb: int | None = DEFAULT_MEMORY_MB, vacuity: Callable | None = None,
-           strict_vacuity: bool = False) -> ProveOutcome:
+           strict_vacuity: bool = False, lock=None) -> ProveOutcome:
     out = ProveOutcome(final=None)
     stmt = _input(unit, out)
     if stmt is None:
@@ -438,6 +449,22 @@ def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, 
     pinned, memory_mb, _rnd, cache = setup             # K4-2: the effective bound, for every Lean call below
     out.toolchain, out.memory_mb = pinned.toolchain, memory_mb
     out.cache_state, out.cache_why = cache.state, cache.why
+    held, refused = _take_lock(lock)                   # K4-4: after the input and the set-up, before any build
+    if refused is not None:
+        out.final = refused
+        return out
+    try:
+        return _prove_locked(unit, out, stmt, pinned, memory_mb, cache, wrapper=wrapper, trusted_env=trusted_env,
+                             manifest=manifest, elan_home=elan_home, timeout=timeout, vacuity=vacuity,
+                             strict_vacuity=strict_vacuity)
+    finally:
+        if held is not None:
+            held.release()
+
+
+def _prove_locked(unit, out, stmt, pinned, memory_mb, cache, *, wrapper, trusted_env, manifest, elan_home, timeout,
+                  vacuity, strict_vacuity) -> ProveOutcome:
+    """_prove's rungs, with the lock (if any) held by the caller (K4-4: moved out of _prove as written)."""
     ns = f"TelperionK.{unit.name}"
     env = dict(pinned=pinned, prefix=default_wrapper() if wrapper is None else list(wrapper),
                trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper, timeout=timeout,

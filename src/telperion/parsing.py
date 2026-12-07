@@ -83,7 +83,7 @@ def _segment(src: bytes, starts: list, node) -> str:
     return src[a:b].decode("utf-8", "replace")
 
 
-def _literal_exponent(node, src: bytes, starts: list):
+def _literal_exponent(node, src: bytes, starts: list, const_bits: int = CONST_BITS_MAX):
     """|e| for an exponent written as a literal (signs allowed): a plain int, or a plain decimal rounded up (bb h-4).
     None if the exponent is not a literal. A decimal too large to be finite is refused."""
     while isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
@@ -95,16 +95,16 @@ def _literal_exponent(node, src: bytes, starts: list):
         return abs(node.value)
     if type(node.value) is float and _PLAIN_DEC.fullmatch(seg):
         if not math.isfinite(node.value):
-            raise ExpressionTooLarge(_too_large(seg))
+            raise ExpressionTooLarge(_too_large(seg, const_bits))
         return math.ceil(abs(node.value))
     return None
 
 
-def _too_large(seg: str) -> str:
-    return f"too large to evaluate, by an upper estimate of more than {CONST_BITS_MAX} bits (K4-0c): {seg[:80]}"
+def _too_large(seg: str, const_bits: int = CONST_BITS_MAX) -> str:
+    return f"too large to evaluate, by an upper estimate of more than {const_bits} bits (K4-0c): {seg[:80]}"
 
 
-def _estimate(tree, text: str) -> int:
+def _estimate(tree, text: str, const_bits: int = CONST_BITS_MAX, exp_bits: int = EXP_BITS_MAX) -> int:
     """Rule S (K4-0c; bb g-1, h-1, h-4): an upper estimate, in bits, of the size of every constant the expression can
     produce when sympy evaluates it, computed bottom-up on Python's parse tree with an explicit stack (no recursion).
     Rows: a plain int literal, its bit length; a plain decimal, 4 bits a character; a name, 2; unary + and -, the
@@ -147,35 +147,37 @@ def _estimate(tree, text: str) -> int:
         elif isinstance(n, ast.BinOp) and isinstance(n.op, _MUL):
             b = bits[id(n.left)] + bits[id(n.right)]
         elif isinstance(n, ast.BinOp) and isinstance(n.op, ast.Pow):
-            e = _literal_exponent(n.right, src, starts)
+            e = _literal_exponent(n.right, src, starts, const_bits)
             if e is not None:
                 b = bits[id(n.left)] * max(1, e)
-            elif bits[id(n.right)] > EXP_BITS_MAX:
-                raise ExpressionTooLarge(_too_large(_segment(src, starts, n)))
+            elif bits[id(n.right)] > exp_bits:
+                raise ExpressionTooLarge(_too_large(_segment(src, starts, n), const_bits))
             else:
                 b = bits[id(n.left)] * 2 ** bits[id(n.right)]
         else:
             b = None
         if b is None:
             raise ExpressionTooLarge(f"a form the size estimate does not cover (K4-0c): {_segment(src, starts, n)[:80]}")
-        if b > CONST_BITS_MAX:
-            raise ExpressionTooLarge(_too_large(_segment(src, starts, n)))
+        if b > const_bits:
+            raise ExpressionTooLarge(_too_large(_segment(src, starts, n), const_bits))
         bits[id(n)] = b
     return bits[id(tree.body if isinstance(tree, ast.Expression) else tree)]
 
 
-def check_size(text: str) -> int:
+def check_size(text: str, const_bits: int = CONST_BITS_MAX, exp_bits: int = EXP_BITS_MAX) -> int:
     """Rule S on token-filtered text (K4-0c): Python's own parse of the text sympy will parse (ast.parse does not
     evaluate; bb g-5: on filtered text the trees agree), sized by _estimate. If ast.parse fails, its exception is NOT
     caught here (bb h-2: S never steps aside); parse_goal's try refuses it. Returns the estimate, or raises."""
-    return _estimate(ast.parse(text.replace("^", "**"), mode="eval"), text.replace("^", "**"))
+    return _estimate(ast.parse(text.replace("^", "**"), mode="eval"), text.replace("^", "**"), const_bits, exp_bits)
 
 
 class ExpressionRefused(ValueError):
     """`prove`'s input refused at the parse step (K4-0b): the caller makes it INPUT_REFUSED (exit 10)."""
 
 
-def parse_goal(expression: str, symbols: str) -> tuple[sp.Expr, tuple]:
+def parse_goal(expression: str, symbols: str, *, max_chars: int = 20_000, max_symbols: int | None = None,
+               one_line: bool = False, const_bits: int = CONST_BITS_MAX,
+               exp_bits: int = EXP_BITS_MAX) -> tuple[sp.Expr, tuple]:
     """`prove`'s one parse step (K-4 K4-0b; bb d9890d2c): (expr, symbols) from the user's expression text and its
     comma-separated nonnegative symbols, or ExpressionRefused. Used by plain `prove`, `prove --kernel` and each line of
     `prove --kernel --goals` (and K4-4's MCP tool).
@@ -188,11 +190,19 @@ def parse_goal(expression: str, symbols: str) -> tuple[sp.Expr, tuple]:
       named: `the expression: <Type>: <msg>`;
     - anything else, by the one last catch at this step: `the expression could not be parsed (<Type>: <msg>)`. That
       wording is its own on purpose: if it appears, the parser has started raising something new, worth a look.
-    The symbols are split as the doors did before; a bad symbol name is still validate_input's to refuse (s-2)."""
+    The symbols are split as the doors did before; a bad symbol name is still validate_input's to refuse (s-2).
+    K4-4: the keyword limits default to today's (the CLI); the MCP tool passes tighter ones (mcp_kernel.MCP_LIMITS):
+    at most `max_chars` characters, at most `max_symbols` symbols, one line when `one_line`, and rule S's two bounds."""
+    if len(expression) > max_chars:
+        raise ExpressionRefused(f"the expression: longer than {max_chars} characters")
+    if one_line and ("\n" in expression or "\r" in expression):
+        raise ExpressionRefused("the expression: more than one line")
+    if max_symbols is not None and len(symbols.split(",")) > max_symbols:
+        raise ExpressionRefused(f"the expression: more than {max_symbols} symbols")
     syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in symbols.split(","))
     try:
         _check_tokens(expression, syms)
-        check_size(expression)
+        check_size(expression, const_bits, exp_bits)
         expr = safe_parse_expr(expression, syms)
     except (ValueError, SyntaxError, TypeError) as exc:
         raise ExpressionRefused(f"the expression: {exc}") from None

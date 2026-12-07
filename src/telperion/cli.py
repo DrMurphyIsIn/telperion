@@ -629,6 +629,8 @@ def _cmd_prove_kernel(args) -> int:
     from .parsing import ExpressionRefused, parse_goal
     from .prove import _triage, kernel_rungs
 
+    from .kernel_lock import cli_lock
+
     expr = None
     try:                                                # K4-0b: the one parse step
         expr, syms = parse_goal(args.expression, args.symbols)
@@ -637,11 +639,12 @@ def _cmd_prove_kernel(args) -> int:
         syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in args.symbols.split(","))   # f-1
     else:
         from .kernel_vacuity import vacuity_outcome          # K3-5: the vacuity stage, computed above the kernel
-        out = KernelPipeline.prove(ProveUnit(name=args.name, expression=args.expression, expr=expr, symbols=syms,
-                                             namespace=args.namespace or None,
-                                             rungs=kernel_rungs(expr, syms, name=args.name)),
-                                   vacuity=vacuity_outcome,
-                                   strict_vacuity=bool(getattr(args, "strict_vacuity", False)))
+        with _kernel_signals():                          # K4-4 (bb r-8): SIGTERM/SIGHUP reap the running Lean
+            out = KernelPipeline.prove(ProveUnit(name=args.name, expression=args.expression, expr=expr, symbols=syms,
+                                                 namespace=args.namespace or None,
+                                                 rungs=kernel_rungs(expr, syms, name=args.name)),
+                                       vacuity=vacuity_outcome,
+                                       strict_vacuity=bool(getattr(args, "strict_vacuity", False)), lock=cli_lock)
     v = out.final
     res = _triage(expr, syms, args.trials, out.refusals) if v is None else None
     _cache_refused_line(out)
@@ -662,6 +665,81 @@ def _cmd_prove_kernel(args) -> int:
         print(f"telperion: ledger: could not record the attempt ({'; '.join(out.ledger_errors)}); the verdict is "
               "unchanged", file=sys.stderr)
     return _PROVE_EXIT.get(res.verdict, 4) if v is None else v.exit_code
+
+
+def _kernel_outcome(expression: str, symbols: str, name: str, namespace, strict_vacuity: bool, *,
+                    limits: dict | None = None, lock=None):
+    """(ProveOutcome, expr, syms): the one-goal kernel door's parse and pipeline call (K4-0b's parse step; K4-4: moved
+    out of _cmd_prove_kernel, with the MCP worker's `limits` for parse_goal and the door's `lock` policy)."""
+    import sympy as sp
+
+    from .kernel.pipeline import KernelPipeline, ProveOutcome, ProveUnit
+    from .kernel.verdict import RungFacts, judge
+    from .parsing import ExpressionRefused, parse_goal
+    from .prove import kernel_rungs
+
+    expr = None
+    try:                                                # K4-0b: the one parse step
+        expr, syms = parse_goal(expression, symbols, **(limits or {}))
+    except ExpressionRefused as exc:
+        out = ProveOutcome(final=judge(RungFacts(emitter="", input_refused=str(exc))))
+        syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in symbols.split(","))   # f-1
+    else:
+        from .kernel_vacuity import vacuity_outcome          # K3-5: the vacuity stage, computed above the kernel
+        out = KernelPipeline.prove(ProveUnit(name=name, expression=expression, expr=expr, symbols=syms,
+                                             namespace=namespace, rungs=kernel_rungs(expr, syms, name=name)),
+                                   vacuity=vacuity_outcome, strict_vacuity=strict_vacuity, lock=lock)
+    return out, expr, syms
+
+
+def kernel_prove_json(expression: str, symbols: str, name: str, *, limits: dict | None = None, lock=None,
+                      trials: int = 400) -> dict:
+    """K4-4: prove's kernel door as one `telperion.prove/3` object, for the MCP worker (mcp_kernel): the same parse
+    step and pipeline call as `prove --kernel --json`, with MCP's tighter `limits` and (in the worker) no lock of its
+    own, because the worker already holds the description its server took."""
+    from .prove import _triage
+
+    out, expr, syms = _kernel_outcome(expression, symbols, name, None, False, limits=limits, lock=lock)
+    res = _triage(expr, syms, trials, out.refusals) if out.final is None else None
+    return _kernel_json(out, res)
+
+
+def kernel_infra_json(why: str) -> str:
+    """K4-4: an INFRA (exit 9) `telperion.prove/3` object as text, for the MCP door's own refusals (busy, unusable
+    lock, deadline, a bad worker output)."""
+    import json as _json
+
+    from .kernel.pipeline import ProveOutcome
+    from .kernel.verdict import RungFacts, judge
+
+    return _json.dumps(_kernel_json(ProveOutcome(final=judge(RungFacts(emitter="", setup_error=why[:500]))), None))
+
+
+class _kernel_signals:
+    """K4-4 (bb r-8): while a CLI kernel door runs (main thread only), SIGTERM and SIGHUP raise SystemExit(128 + n), so
+    run_lean's reap on any exit runs and the lock is released after the running Lean is gone; the previous handlers
+    are restored after."""
+
+    def __enter__(self):
+        import signal
+        import threading
+
+        self.saved = {}
+        if threading.current_thread() is threading.main_thread():
+            for sig in (signal.SIGTERM, signal.SIGHUP):
+                self.saved[sig] = signal.signal(sig, _raise_exit)
+        return self
+
+    def __exit__(self, *exc):
+        import signal
+
+        for sig, old in self.saved.items():
+            signal.signal(sig, old)
+        return False
+
+
+def _raise_exit(signum, _frame):
+    raise SystemExit(128 + signum)
 
 
 def _cmd_prove_goals(args) -> int:
@@ -730,10 +808,13 @@ def _cmd_prove_goals(args) -> int:
         parsed.append((expr, syms))
         units.append((k, ProveUnit(name=obj["name"], expression=obj["expression"], expr=expr, symbols=syms,
                                    namespace=None, rungs=kernel_rungs(expr, syms, name=obj["name"]))))
-    results = dict(zip([k for k, _u in units],
-                       prove_batch([u for _k, u in units], vacuity=vacuity_outcome,
-                                   strict_vacuity=bool(getattr(args, "strict_vacuity", False)))
-                       if units else []))
+    from .kernel_lock import cli_lock
+
+    with _kernel_signals():                              # K4-4 (bb r-8)
+        results = dict(zip([k for k, _u in units],
+                           prove_batch([u for _k, u in units], vacuity=vacuity_outcome,
+                                       strict_vacuity=bool(getattr(args, "strict_vacuity", False)), lock=cli_lock)
+                           if units else []))
     codes = []
     for out, _info in results.values():                   # K4-3: one stderr line for the run, not one per goal
         if _cache_refused_line(out):
@@ -3972,7 +4053,13 @@ def main(argv=None) -> int:
                         "is in it; it cannot change a verdict, but it is not a place for files from anyone else. A "
                         "refused directory is one line on stderr and a cold run, not INFRA, unlike a bad bound: a "
                         "bound that is ignored could change what runs, a cache that is ignored cannot. There is no "
-                        "verdict cache: every KERNEL_CHECKED comes from a replay in the same run")
+                        "verdict cache: every KERNEL_CHECKED comes from a replay in the same run. One kernel check "
+                        "at a time per user and TELPERION_HOME (K-4): prove --kernel, with or without --goals, and the "
+                        "MCP tool prove_kernel take the lock $TELPERION_HOME/kernel.lock; the other commands that run "
+                        "Lean do not. A run waits for it up to TELPERION_KERNEL_LOCK_WAIT seconds (0 to 86400, default "
+                        "600), then is INFRA (exit 9); a --goals run holds it for the whole batch. Ctrl-C, SIGTERM and "
+                        "SIGHUP end a run after its running Lean is reaped. leanlock, when present, serializes single "
+                        "Lean processes; this lock is for a whole run")
     p.add_argument("--strict-vacuity", action="store_true",
                    help="with --kernel: an open vacuity column exits 8 (VACUITY_OPEN) instead of 0; refused "
                         "without --kernel (exit 10)")
