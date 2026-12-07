@@ -432,7 +432,10 @@ def test_run_lean_pgid_record(monkeypatch, tmp_path):
 
 
 def test_pgid_record_read_after_the_worker_group_is_empty(monkeypatch, tmp_path):
-    """A worker that records a Lean only after the parent's SIGTERM: the parent's read comes after, so it is reaped."""
+    """A worker that records a Lean only after the parent's SIGTERM: the parent's read comes after, so it is reaped.
+    K4-5b (bb's review of 36c2102): the worker writes the Lean's pid itself, before the record, and the sleeper writes
+    to os.devnull. Before, the sleeper wrote the side file as its first statement, and a reap that reached it earlier
+    left no file, so the test failed though the reap did its job (2 failures in 18 runs of a loaded plant set)."""
     monkeypatch.setenv(MK.DEADLINE_VAR, "2")
     monkeypatch.setattr(MK.mod, "GRACE", 3.0)
     side = tmp_path / "late.pid"
@@ -442,7 +445,8 @@ def test_pgid_record_read_after_the_worker_group_is_empty(monkeypatch, tmp_path)
         from telperion.checks import lean_run
         MK.read_request(sys.stdin.buffer)
         def late(*a):
-            p = subprocess.Popen([sys.executable, "-c", {SLEEPER!r}, {str(side)!r}], start_new_session=True)
+            p = subprocess.Popen([sys.executable, "-c", {SLEEPER!r}, os.devnull], start_new_session=True)
+            open({str(side)!r}, "w").write(str(p.pid))
             lean_run._record(os.environ[lean_run.PGID_VAR], f"start {{p.pid}}")
             os._exit(0)
         signal.signal(signal.SIGTERM, late)
@@ -628,6 +632,38 @@ def test_stderr_tail_masks_before_the_cut():
         f.write(("A" + home + "/w.py" + "x" * (300 - len("/w.py") - 4)).encode())
         t = MK.stderr_tail(f)
     assert "~/w.py" in t and home[-4:] + "/w.py" not in t
+
+
+def _tail_of(data: str) -> str:
+    import tempfile
+    with tempfile.TemporaryFile() as f:
+        f.write(data.encode("utf-8"))
+        return MK.stderr_tail(f)
+
+
+def _pieces(home: str) -> list[str]:
+    """The tails of the home path that a cut could leave: 3 characters or more."""
+    return [home[s:] for s in range(1, len(home) - 2)]
+
+
+def test_stderr_tail_no_piece_with_many_whole_home_paths():
+    """K4-5b (bb a-1): a home path, then six or seventy whole ones (each masked shortens the text), then filler: no
+    tail of the home path is in the detail, wherever the start of the read cuts a path."""
+    home = os.path.expanduser("~")
+    for copies in (6, 70):
+        for m in range(0, 1400, 7):
+            t = _tail_of("Q" * 6000 + home + ("/" + home) * copies + "x" * m)
+            assert not [p for p in _pieces(home) if p in t], (copies, m)
+
+
+def test_stderr_tail_no_piece_with_multibyte_characters():
+    """K4-5b (bb a-1): a home path cut by the start of the read, then three-byte characters (the read is counted in
+    bytes, the cut in characters): no tail of the home path is in the detail, wherever the cut falls."""
+    home = os.path.expanduser("~")
+    for k in range(0, 700, 3):
+        t = _tail_of("Q" * 6000 + home + "\u2200" * k)
+        assert not [p for p in _pieces(home) if p in t], k
+        assert k < 300 or t.endswith("\u2200" * 300), k              # the whole `size` characters are kept
 
 
 @pytest.mark.parametrize("case", ["lowers", "zero", "over"])

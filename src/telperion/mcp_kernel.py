@@ -114,19 +114,25 @@ def finish(pid: int | None, record: str, held) -> bool:
 
 def stderr_tail(stream, size: int = 300) -> str:
     """The last `size` characters of the worker's stderr for an INFRA detail (bb m-3): "" if empty, else "; its stderr
-    ends: ..." with the home directory written as ~. The home directory is masked BEFORE the cut (K4-5, bb n-3): the
-    read reaches far enough back that a home path overlapping the last `size` characters is whole when it is masked."""
+    ends: ..." with the home directory written as ~. The home directory is masked BEFORE the cut (K4-5, bb n-3), and
+    no piece of it is kept (K4-5b, bb a-1): the read reaches back 4 * size + 4 * len(home) + 16 bytes (enough for
+    `size` characters of up to 4 bytes each, plus a whole home path); after the mask no whole home path is left, so
+    an unmasked piece can only be one cut by the start of the read, within its first len(home) characters, which are
+    dropped when the read did not start at the beginning."""
     home = os.path.expanduser("~")
     home = home if home and home != "~" else ""
     try:
         stream.seek(0, os.SEEK_END)
         n = stream.tell()
-        stream.seek(max(0, n - (size + 4 * len(home) + 16)))
+        start = max(0, n - (4 * size + 4 * len(home) + 16))
+        stream.seek(start)
         text = stream.read().decode("utf-8", "replace")
     except OSError:
         return ""
     if home:
         text = text.replace(home, "~")
+        if start > 0:
+            text = text[len(home):]
     text = text[-size:].strip()
     return f"; its stderr ends: {text}" if text else ""
 

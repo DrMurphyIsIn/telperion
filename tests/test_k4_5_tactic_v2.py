@@ -35,7 +35,7 @@ V2_KEYS = V1_KEYS + ("version", "lean_block", "theorem", "kernel")
 def _env(monkeypatch, tmp_path):
     monkeypatch.setenv("TELPERION_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("TELPERION_KERNEL_LEDGER", "off")
-    for v in ("TELPERION_KERNEL_LOCK_WAIT", "TELPERION_LEAN_PGID_FILE"):
+    for v in ("TELPERION_KERNEL_LOCK_WAIT", "TELPERION_LEAN_PGID_FILE", "TELPERION_KERNEL_CACHE"):
         monkeypatch.delenv(v, raising=False)
 
 
@@ -165,13 +165,22 @@ def test_v2_invariant_over_all_cases(world, monkeypatch, tmp_path):
         is_kc = v["label"].split(";")[0] == "KERNEL_CHECKED"
         assert v["kernel_checked"] is is_kc is (v["aux_lemma"] is not None), (case, v["label"])
         assert v["aux_lemma"] is None or v["aux_lemma"] == v["lean_block"], case
+        assert (v["theorem"] is not None) is v["kernel_checked"], case                # K4-5b (bb t-a)
         seen.append(v["kernel_checked"])
     assert seen.count(True) == 2                        # checked, gate_error
 
 
-def test_v2_theorem_is_declared_in_aux_lemma(world):
-    """bb r-2: the theorem the caller applies is named in the response and declared in aux_lemma."""
+@pytest.mark.parametrize("cache", ["off", "on"])
+def test_v2_theorem_is_declared_in_aux_lemma(cache, world, monkeypatch, tmp_path):
+    """bb r-2: the theorem the caller applies is named in the response and declared in aux_lemma; K4-5b (bb t-c): also
+    with the build cache on, where the Cert module is TpK_<chash>_Cert."""
+    if cache == "on":
+        d = tmp_path / "cache"
+        d.mkdir()
+        d.chmod(0o700)
+        monkeypatch.setenv("TELPERION_KERNEL_CACHE", str(d))
     v = tactic.discharge("1 + u", "u", aux_name="ga", kernel=True)
+    assert v["kernel"]["cache"]["state"] == ("on" if cache == "on" else None)
     ns, last = v["theorem"].rsplit(".", 1)
     assert re.fullmatch(r"TpK_[0-9a-f]{16}", ns) and last == "main"
     assert f"namespace {ns}\ntheorem main : {ns}.stmt := by" in v["aux_lemma"]
@@ -221,9 +230,18 @@ def test_v2_refused_input_never_waits(world, monkeypatch, tmp_path):
 
 def test_v2_parses_with_parse_goal(world):
     """Rule S (K4-0c) refuses a non-literal exponent over 20 bits: prove's parse step, not safe_parse_expr."""
-    big = "0**(u + 2**" + "30)"         # built at run time: test_k4_0c_bounds harvests whole string constants as controls
+    big = "0**(u + 2**" + "30)"         # built at run time: test_k4_0c_bounds harvests string constants as controls
     v = tactic.discharge(big, "u", aux_name="ga", kernel=True)
     assert v["verdict"] == "INPUT_REFUSED" and v["proved"] is False and world.builds == []
+
+
+@pytest.mark.parametrize("name", ["g a", "ga\nb"])
+def test_v2_bad_aux_name_is_a_response(name, world):
+    """K4-5b (bb t-b): a name the pipeline refuses is an INPUT_REFUSED response under kernel=True: no exception, no
+    build."""
+    v = tactic.discharge("1 + u", "u", aux_name=name, kernel=True)
+    assert (v["verdict"], v["label"].split(";")[0], v["proved"], v["kernel_checked"]) == \
+        ("INPUT_REFUSED", "INPUT_REFUSED", False, False) and world.builds == []
 
 
 def test_v2_needs_the_wire_form(world):

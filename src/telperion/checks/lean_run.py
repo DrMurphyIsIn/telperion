@@ -24,9 +24,9 @@ once (no Lean was started). Outside the window the handler ends the run at once 
 for SIGINT), and every such point is before the window, inside the try, or after the reap. So neither the worker nor
 a CLI kernel door ends between a Lean's start and its record or its reap. A blocked signal is not used: a blocked
 SIGTERM would be inherited by every Lean through fork and exec, whereas a handler is reset at exec. Without the
-handler (the other commands, Python's default SIGINT), the window changes nothing. One window per process: run_lean
-called from a second thread while another run is in its window would break it (signal handlers run in the main
-thread; no thread of the kernel path calls run_lean today).
+handler (the other commands, Python's default SIGINT), the window changes nothing: only defer_or_exit reads it
+(K4-5b, bb d-2). One window per process: run_lean called from a second thread while another run is in its window
+would break it (signal handlers run in the main thread; no thread of the kernel path calls run_lean today).
 
 Limits, stated: SIGKILL (no handler can run); a process that calls setsid; and a process group id reused after its
 group ended and before a reap that names it (the reap after a leader was waited; bb m-4). Not measured here (bb f-3's

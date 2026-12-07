@@ -39,10 +39,10 @@ has checked it.
 Contract version 2 (K-4 K4-5; K4_SHEET v0.4 section 5; K4_5_NOTE v0.1 789b8622 with bb 1eb17426):
 ``discharge(target, symbols, *, aux_name, kernel=True)``, or ``"kernel": true`` in a discharge_json request, runs the
 Lean kernel check of ``0 <= target`` over nonnegative ``symbols`` (the same run as ``prove TARGET --kernel --json``,
-about a minute per goal, Lean on generated text with no OS sandbox) and returns today's keys, then ``version`` (2),
-``lean_block``, ``theorem`` and ``kernel`` (the telperion.prove/3 kernel object: statement_text, axioms,
-olean_sha256, failure, attempts, timings, vacuity, cache, memory_mb). Without ``kernel`` (or with it false) the
-response is today's, byte for byte, with no ``version`` key.
+tens of seconds to minutes per goal, Lean on generated text with no OS sandbox) and returns today's keys, then
+``version`` (2), ``lean_block``, ``theorem`` and ``kernel`` (the telperion.prove/3 kernel object: statement_text,
+axioms, olean_sha256, failure, attempts, timings, vacuity, cache, memory_mb). Without ``kernel`` (or with it false)
+the response is today's, byte for byte, with no ``version`` key.
 
 Under version 2:
 
@@ -103,7 +103,9 @@ def discharge(
     ``target`` and ``symbols`` accept either the wire form (strings) or native
     sympy objects.  ``aux_name`` is the Lean name the emitted lemma carries so
     the frontend can apply it. ``kernel=True``: contract version 2 (the module
-    docstring), wire form only.
+    docstring), wire form only; there ``aux_name`` names the certificate's lemma
+    inside ``aux_lemma``, and the frontend applies the theorem named by
+    ``theorem`` instead (K4-5b, bb d-1).
     """
     if kernel:
         return _discharge_v2(target, symbols, aux_name)
