@@ -571,13 +571,15 @@ def cmd_prove(args) -> int:
         print(status_line(Status.INPUT_REFUSED, why="--strict-vacuity needs --kernel"), file=sys.stderr)
         return 10
 
-    import sympy as sp
-
-    from .parsing import safe_parse_expr
+    from .parsing import ExpressionRefused, parse_goal
     from .prove import prove_goal
 
-    syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in args.symbols.split(","))
-    expr = safe_parse_expr(args.expression, syms)
+    try:                                                # K4-0b (bb d-1): one parse step; a refusal is 10
+        expr, syms = parse_goal(args.expression, args.symbols)
+    except ExpressionRefused as exc:
+        from .trust.claims import Status, status_line
+        print(status_line(Status.INPUT_REFUSED, why=str(exc)), file=sys.stderr)
+        return 10
 
     if getattr(args, "json", False):
         # the backend-bridge wire form: the full discharge contract on stdout,
@@ -624,15 +626,15 @@ def _cmd_prove_kernel(args) -> int:
 
     from .kernel.pipeline import KernelPipeline, ProveOutcome, ProveUnit
     from .kernel.verdict import RungFacts, judge
-    from .parsing import safe_parse_expr
+    from .parsing import ExpressionRefused, parse_goal
     from .prove import _triage, kernel_rungs
 
     syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in args.symbols.split(","))
     expr = None
-    try:
-        expr = safe_parse_expr(args.expression, syms)
-    except (ValueError, SyntaxError, TypeError) as exc:
-        out = ProveOutcome(final=judge(RungFacts(emitter="", input_refused=f"the expression: {exc}")))
+    try:                                                # K4-0b: the one parse step
+        expr, syms = parse_goal(args.expression, args.symbols)
+    except ExpressionRefused as exc:
+        out = ProveOutcome(final=judge(RungFacts(emitter="", input_refused=str(exc))))
     else:
         from .kernel_vacuity import vacuity_outcome          # K3-5: the vacuity stage, computed above the kernel
         out = KernelPipeline.prove(ProveUnit(name=args.name, expression=args.expression, expr=expr, symbols=syms,
@@ -676,7 +678,7 @@ def _cmd_prove_goals(args) -> int:
     from .kernel.batch import BatchInfo, batch_exit, prove_batch
     from .kernel.pipeline import ProveOutcome, ProveUnit
     from .kernel.verdict import RungFacts, judge
-    from .parsing import safe_parse_expr
+    from .parsing import ExpressionRefused, parse_goal
     from .prove import _triage, kernel_rungs
     from .trust.claims import Status, status_line
 
@@ -718,10 +720,10 @@ def _cmd_prove_goals(args) -> int:
     parsed, pre, units = [], {}, []
     for k, obj in enumerate(rows):
         syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in obj["symbols"].split(","))
-        try:
-            expr = safe_parse_expr(obj["expression"], syms)
-        except (ValueError, SyntaxError, TypeError) as exc:
-            pre[k] = ProveOutcome(final=judge(RungFacts(emitter="", input_refused=f"the expression: {exc}")))
+        try:                                            # K4-0b: the one parse step
+            expr, syms = parse_goal(obj["expression"], obj["symbols"])
+        except ExpressionRefused as exc:
+            pre[k] = ProveOutcome(final=judge(RungFacts(emitter="", input_refused=str(exc))))
             parsed.append((None, syms))
             continue
         parsed.append((expr, syms))
@@ -3958,7 +3960,8 @@ def main(argv=None) -> int:
                         "first of 9, 10, 11, 5, 6, 7, 12, 8, 2, 3, 4 among the goals' exits, else 0. Refused (exit "
                         "10, nothing runs): without --kernel or --json, with an expression or --namespace, an empty "
                         "or unreadable file, a line that is not such an object (a blank line included), a repeated "
-                        "name")
+                        "name. --symbols, --name and --namespace's default are not used with --goals: each line "
+                        "carries its own")
     p.set_defaults(fn=cmd_prove, _prove_parser=p)
 
     p = sub.add_parser("lint-lean",
