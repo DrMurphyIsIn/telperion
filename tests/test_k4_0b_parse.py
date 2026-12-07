@@ -26,10 +26,10 @@ from telperion import prove as prove_mod
 from k4_world import BatchWorld, gev
 
 CASES = {
-    "unbalanced_open": ("1 + (", "the expression: TokenError"),
-    "lone_open": ("(", "the expression: TokenError"),
-    "nesting_250": ("(" * 250 + "u" + ")" * 250, "the expression: TokenError"),
-    "power_chain_recursion": ("u**" * 2000 + "u", "the expression: RecursionError"),
+    "unbalanced_open": ("1 + (", "the expression"),              # K4-0c (bb Q-4): these four are now refused
+    "lone_open": ("(", "the expression"),                        # by ast.parse or rule S, whose words vary
+    "nesting_250": ("(" * 250 + "u" + ")" * 250, "the expression"),  # with the Python version; the named
+    "power_chain_recursion": ("u**" * 2000 + "u", "the expression"),  # branches are held in test_k4_0c_bounds
     "syntax_error": ("1 + u +", "the expression: "),
     "unsafe_name": ("1 + v", "the expression: unknown name"),
     "last_catch": ("1 + u", "the expression could not be parsed (LookupError"),

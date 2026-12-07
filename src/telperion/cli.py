@@ -629,12 +629,12 @@ def _cmd_prove_kernel(args) -> int:
     from .parsing import ExpressionRefused, parse_goal
     from .prove import _triage, kernel_rungs
 
-    syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in args.symbols.split(","))
     expr = None
     try:                                                # K4-0b: the one parse step
         expr, syms = parse_goal(args.expression, args.symbols)
     except ExpressionRefused as exc:
         out = ProveOutcome(final=judge(RungFacts(emitter="", input_refused=str(exc))))
+        syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in args.symbols.split(","))   # f-1
     else:
         from .kernel_vacuity import vacuity_outcome          # K3-5: the vacuity stage, computed above the kernel
         out = KernelPipeline.prove(ProveUnit(name=args.name, expression=args.expression, expr=expr, symbols=syms,
@@ -719,11 +719,11 @@ def _cmd_prove_goals(args) -> int:
     from .kernel_vacuity import vacuity_outcome          # K3-5: the vacuity stage, computed above the kernel
     parsed, pre, units = [], {}, []
     for k, obj in enumerate(rows):
-        syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in obj["symbols"].split(","))
         try:                                            # K4-0b: the one parse step
             expr, syms = parse_goal(obj["expression"], obj["symbols"])
         except ExpressionRefused as exc:
             pre[k] = ProveOutcome(final=judge(RungFacts(emitter="", input_refused=str(exc))))
+            syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in obj["symbols"].split(","))   # f-1
             parsed.append((None, syms))
             continue
         parsed.append((expr, syms))

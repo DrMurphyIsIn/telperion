@@ -10,6 +10,8 @@ brackets, quotes, lambdas — is rejected BEFORE the sympy parser ever sees it.
 """
 from __future__ import annotations
 
+import ast
+import math
 import re
 import tokenize
 
@@ -24,13 +26,8 @@ class UnsafeExpressionError(ValueError):
     pass
 
 
-def safe_parse_expr(text: str, symbols) -> sp.Expr:
-    """Parse an arithmetic expression over the declared nonnegative symbols.
-
-    Rejects any token that is not a number, a declared symbol name, or an
-    arithmetic operator/parenthesis — before parsing.  '^' is accepted as
-    exponentiation (Lean habit) and rewritten to '**'.
-    """
+def _check_tokens(text: str, symbols) -> None:
+    """The token filter of safe_parse_expr, moved here unchanged (K4-0c) so parse_goal's size check runs after it."""
     if len(text) > 20_000:
         raise UnsafeExpressionError("expression too long")
     allowed_names = {str(s) for s in symbols}
@@ -50,8 +47,128 @@ def safe_parse_expr(text: str, symbols) -> sp.Expr:
         raise UnsafeExpressionError(
             f"illegal character at position {pos}: {text[pos:pos + 10]!r}"
         )
+
+
+def safe_parse_expr(text: str, symbols) -> sp.Expr:
+    """Parse an arithmetic expression over the declared nonnegative symbols.
+
+    Rejects any token that is not a number, a declared symbol name, or an
+    arithmetic operator/parenthesis — before parsing.  '^' is accepted as
+    exponentiation (Lean habit) and rewritten to '**'.
+    """
+    _check_tokens(text, symbols)
     local = {str(s): s for s in symbols}
     return sp.parse_expr(text.replace("^", "**"), local_dict=local, evaluate=True)
+
+
+class ExpressionTooLarge(UnsafeExpressionError):
+    """Refused by rule S (K4-0c): the size estimate is over CONST_BITS_MAX, or the text holds a form it does not cover."""
+
+
+CONST_BITS_MAX = 1_000_000          # K4-0c: no node of the expression may be estimated above this many bits
+EXP_BITS_MAX = 20                   # K4-0c: a non-literal exponent may be estimated at no more than this many bits
+_PLAIN_INT = re.compile(r"[0-9]+")
+_PLAIN_DEC = re.compile(r"[0-9]+\.[0-9]+")
+_ADD = (ast.Add, ast.Sub)
+_MUL = (ast.Mult, ast.Div, ast.FloorDiv)
+
+
+def _segment(src: bytes, starts: list, node) -> str:
+    """The node's source text (ast's offsets are UTF-8 bytes), for messages and the literal-form check."""
+    try:
+        a = starts[node.lineno - 1] + node.col_offset
+        b = starts[node.end_lineno - 1] + node.end_col_offset
+    except (AttributeError, IndexError, TypeError):
+        return ""
+    return src[a:b].decode("utf-8", "replace")
+
+
+def _literal_exponent(node, src: bytes, starts: list):
+    """|e| for an exponent written as a literal (signs allowed): a plain int, or a plain decimal rounded up (bb h-4).
+    None if the exponent is not a literal. A decimal too large to be finite is refused."""
+    while isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        node = node.operand
+    if not isinstance(node, ast.Constant):
+        return None
+    seg = _segment(src, starts, node)
+    if type(node.value) is int and _PLAIN_INT.fullmatch(seg):
+        return abs(node.value)
+    if type(node.value) is float and _PLAIN_DEC.fullmatch(seg):
+        if not math.isfinite(node.value):
+            raise ExpressionTooLarge(_too_large(seg))
+        return math.ceil(abs(node.value))
+    return None
+
+
+def _too_large(seg: str) -> str:
+    return f"too large to evaluate, by an upper estimate of more than {CONST_BITS_MAX} bits (K4-0c): {seg[:80]}"
+
+
+def _estimate(tree, text: str) -> int:
+    """Rule S (K4-0c; bb g-1, h-1, h-4): an upper estimate, in bits, of the size of every constant the expression can
+    produce when sympy evaluates it, computed bottom-up on Python's parse tree with an explicit stack (no recursion).
+    Rows: a plain int literal, its bit length; a plain decimal, 4 bits a character; a name, 2; unary + and -, the
+    operand's; + and -, the sum plus 1 (a rational's size adds under +, h-1); *, / and //, the sum; ** with a literal
+    exponent e (an int, or a decimal rounded up), bits(base) * max(1, |e|); ** with any other exponent, bits(base) *
+    2^bits(exponent), refused at once if bits(exponent) > EXP_BITS_MAX. Any node over CONST_BITS_MAX is refused, and so
+    is any node or literal form not in these rows. An upper estimate argued to be safe, not a proof."""
+    src = text.encode("utf-8")
+    starts, acc = [], 0
+    for line in src.splitlines(keepends=True) or [b""]:
+        starts.append(acc)
+        acc += len(line)
+    starts.append(acc)
+    bits: dict = {}
+    stack = [(tree.body if isinstance(tree, ast.Expression) else tree, False)]
+    while stack:
+        n, done = stack.pop()
+        if not done:
+            stack.append((n, True))
+            if isinstance(n, ast.BinOp):
+                stack.append((n.right, False))
+                stack.append((n.left, False))
+            elif isinstance(n, ast.UnaryOp):
+                stack.append((n.operand, False))
+            continue
+        if isinstance(n, ast.Constant):
+            seg = _segment(src, starts, n)
+            if type(n.value) is int and _PLAIN_INT.fullmatch(seg):
+                b = n.value.bit_length()
+            elif type(n.value) is float and _PLAIN_DEC.fullmatch(seg):
+                b = 4 * len(seg)
+            else:
+                b = None
+        elif isinstance(n, ast.Name):
+            b = 2
+        elif isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.UAdd, ast.USub)):
+            b = bits[id(n.operand)]
+        elif isinstance(n, ast.BinOp) and isinstance(n.op, _ADD):
+            b = bits[id(n.left)] + bits[id(n.right)] + 1
+        elif isinstance(n, ast.BinOp) and isinstance(n.op, _MUL):
+            b = bits[id(n.left)] + bits[id(n.right)]
+        elif isinstance(n, ast.BinOp) and isinstance(n.op, ast.Pow):
+            e = _literal_exponent(n.right, src, starts)
+            if e is not None:
+                b = bits[id(n.left)] * max(1, e)
+            elif bits[id(n.right)] > EXP_BITS_MAX:
+                raise ExpressionTooLarge(_too_large(_segment(src, starts, n)))
+            else:
+                b = bits[id(n.left)] * 2 ** bits[id(n.right)]
+        else:
+            b = None
+        if b is None:
+            raise ExpressionTooLarge(f"a form the size estimate does not cover (K4-0c): {_segment(src, starts, n)[:80]}")
+        if b > CONST_BITS_MAX:
+            raise ExpressionTooLarge(_too_large(_segment(src, starts, n)))
+        bits[id(n)] = b
+    return bits[id(tree.body if isinstance(tree, ast.Expression) else tree)]
+
+
+def check_size(text: str) -> int:
+    """Rule S on token-filtered text (K4-0c): Python's own parse of the text sympy will parse (ast.parse does not
+    evaluate; bb g-5: on filtered text the trees agree), sized by _estimate. If ast.parse fails, its exception is NOT
+    caught here (bb h-2: S never steps aside); parse_goal's try refuses it. Returns the estimate, or raises."""
+    return _estimate(ast.parse(text.replace("^", "**"), mode="eval"), text.replace("^", "**"))
 
 
 class ExpressionRefused(ValueError):
@@ -63,7 +180,9 @@ def parse_goal(expression: str, symbols: str) -> tuple[sp.Expr, tuple]:
     comma-separated nonnegative symbols, or ExpressionRefused. Used by plain `prove`, `prove --kernel` and each line of
     `prove --kernel --goals` (and K4-4's MCP tool).
 
-    The `try` covers the one call to safe_parse_expr and nothing after it. Every error raised there is refused:
+    The `try` covers the token filter, rule S's size check (K4-0c: check_size, before sympy evaluates anything) and
+    the one call to safe_parse_expr, and nothing after it. Every error raised there is refused (S's own refusals are
+    ExpressionTooLarge, a ValueError):
     - ValueError (UnsafeExpressionError included), SyntaxError and TypeError, as before, `the expression: <msg>`;
     - tokenize.TokenError (an unbalanced or lone `(`, nesting over 200) and RecursionError (a long power chain),
       named: `the expression: <Type>: <msg>`;
@@ -72,6 +191,8 @@ def parse_goal(expression: str, symbols: str) -> tuple[sp.Expr, tuple]:
     The symbols are split as the doors did before; a bad symbol name is still validate_input's to refuse (s-2)."""
     syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in symbols.split(","))
     try:
+        _check_tokens(expression, syms)
+        check_size(expression)
         expr = safe_parse_expr(expression, syms)
     except (ValueError, SyntaxError, TypeError) as exc:
         raise ExpressionRefused(f"the expression: {exc}") from None
