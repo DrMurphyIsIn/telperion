@@ -669,8 +669,10 @@ def _cmd_prove_kernel(args) -> int:
 
 def _kernel_outcome(expression: str, symbols: str, name: str, namespace, strict_vacuity: bool, *,
                     limits: dict | None = None, lock=None):
-    """(ProveOutcome, expr, syms): the one-goal kernel door's parse and pipeline call (K4-0b's parse step; K4-4: moved
-    out of _cmd_prove_kernel, with the MCP worker's `limits` for parse_goal and the door's `lock` policy)."""
+    """(ProveOutcome, expr, syms): the one-goal kernel door's parse and pipeline call for the MCP worker, with its
+    `limits` for parse_goal and the door's `lock` policy (K4-4). _cmd_prove_kernel keeps its own copy of these two
+    steps (K4-0b's test pins each door's own parse_goal call); a test compares kernel_prove_json with the CLI's --json
+    for a checked goal and a refused one, so the two copies cannot drift apart (K4-4b, bb m-1)."""
     import sympy as sp
 
     from .kernel.pipeline import KernelPipeline, ProveOutcome, ProveUnit
@@ -716,18 +718,21 @@ def kernel_infra_json(why: str) -> str:
 
 
 class _kernel_signals:
-    """K4-4 (bb r-8): while a CLI kernel door runs (main thread only), SIGTERM and SIGHUP raise SystemExit(128 + n), so
-    run_lean's reap on any exit runs and the lock is released after the running Lean is gone; the previous handlers
-    are restored after."""
+    """K4-4 (bb r-8), K4-4b (bb f-2): while a CLI kernel door runs (main thread only), SIGTERM, SIGHUP and SIGINT are
+    handled by lean_run.defer_or_exit: held inside a run's start window (from before its Popen until it is inside the
+    reaping try), else SystemExit(128 + n) (KeyboardInterrupt for SIGINT). So run_lean's reap on any exit runs and the
+    lock is released after the running Lean is gone; the previous handlers are restored after."""
 
     def __enter__(self):
         import signal
         import threading
 
+        from .checks.lean_run import defer_or_exit
+
         self.saved = {}
         if threading.current_thread() is threading.main_thread():
-            for sig in (signal.SIGTERM, signal.SIGHUP):
-                self.saved[sig] = signal.signal(sig, _raise_exit)
+            for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+                self.saved[sig] = signal.signal(sig, defer_or_exit)
         return self
 
     def __exit__(self, *exc):
@@ -736,10 +741,6 @@ class _kernel_signals:
         for sig, old in self.saved.items():
             signal.signal(sig, old)
         return False
-
-
-def _raise_exit(signum, _frame):
-    raise SystemExit(128 + signum)
 
 
 def _cmd_prove_goals(args) -> int:
@@ -4058,8 +4059,8 @@ def main(argv=None) -> int:
                         "MCP tool prove_kernel take the lock $TELPERION_HOME/kernel.lock; the other commands that run "
                         "Lean do not. A run waits for it up to TELPERION_KERNEL_LOCK_WAIT seconds (0 to 86400, default "
                         "600), then is INFRA (exit 9); a --goals run holds it for the whole batch. Ctrl-C, SIGTERM and "
-                        "SIGHUP end a run after its running Lean is reaped. leanlock, when present, serializes single "
-                        "Lean processes; this lock is for a whole run")
+                        "SIGHUP end a run after its running Lean is reaped (SIGKILL cannot). leanlock, when present, "
+                        "serializes single Lean processes; this lock is for a whole run")
     p.add_argument("--strict-vacuity", action="store_true",
                    help="with --kernel: an open vacuity column exits 8 (VACUITY_OPEN) instead of 0; refused "
                         "without --kernel (exit 10)")

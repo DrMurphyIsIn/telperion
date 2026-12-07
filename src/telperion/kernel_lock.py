@@ -66,13 +66,22 @@ def open_lock() -> int:
 
 
 def try_lock(fd: int) -> bool:
-    """One non-blocking try on `fd`."""
+    """One non-blocking try on `fd`: True, False if busy; LockRefused (K4-4b, bb m-2) on any other error of flock."""
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         return True
     except OSError as exc:
         if exc.errno in (errno.EWOULDBLOCK, errno.EAGAIN, errno.EACCES):
             return False
+        raise LockRefused(f"the kernel lock is unusable: flock failed ({exc.strerror})") from None
+
+
+def _try_or_close(fd: int) -> bool:
+    """try_lock, closing `fd` when it refuses."""
+    try:
+        return try_lock(fd)
+    except LockRefused:
+        os.close(fd)
         raise
 
 
@@ -93,7 +102,7 @@ class Held:
 def try_take() -> Held | None:
     """MCP's policy: one try; None if busy. LockRefused if unusable."""
     fd = open_lock()
-    if try_lock(fd):
+    if _try_or_close(fd):
         return Held(fd)
     os.close(fd)
     return None
@@ -112,14 +121,14 @@ def cli_lock(poll: float = 0.5) -> Held:
     """The CLI's policy (module docstring). LockRefused when it cannot be taken within the bound."""
     wait = read_wait()
     fd = open_lock()
-    if try_lock(fd):
+    if _try_or_close(fd):
         return Held(fd)
     if wait:
         print(f"telperion: {BUSY}; waiting up to {wait} s", file=sys.stderr)
         end = time.monotonic() + wait
         while time.monotonic() < end:
             time.sleep(min(poll, max(0.0, end - time.monotonic())))
-            if try_lock(fd):
+            if _try_or_close(fd):
                 return Held(fd)
     os.close(fd)
     raise LockRefused(f"{BUSY} (waited {wait} s)" if wait else BUSY)

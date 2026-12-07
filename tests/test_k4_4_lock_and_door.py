@@ -3,7 +3,12 @@ Lean and no mcp import (K4_4_NOTE v0.2 65c74a28; bb's reviews daa56a42 and 1742b
 
 Fake workers are small Python scripts run as real processes in their own sessions; a "Lean" is a sleeping Python child
 started through lean_run.run_lean (so in its own session, recorded when the record variable is set), which writes its
-pid to a side file. Tests assert events (a group empty, no build, a line present) and give clocks room (bb t-3)."""
+pid to a side file. Tests assert events (a group empty, no build, a line present) and give clocks room (bb t-3).
+
+K4-4b (bb review of 28a8532): anyio comes only with the mcp extra, and two of CI's three test jobs (Python 3.11) do not
+install it, so the 11 tests here that run mcp_kernel.call (directly or in a server child) or read anyio skip without it
+(bb f-1); in the (3.14, sympy) job, which installs the extra, they run, on Linux (bb f-3). Added: the start window for
+every run, in the worker and in both CLI kernel doors (bb f-2, t-1), and bb m-1, m-2, m-3, m-6."""
 from __future__ import annotations
 
 import ast
@@ -322,7 +327,7 @@ lean_run.run_lean([sys.executable, "-c", {sleeper!r}, {side!r}], ".", 600)
 
 
 def call(argv, **kw):
-    import anyio
+    anyio = pytest.importorskip("anyio")                # bb f-1: anyio comes with the mcp extra only
     return anyio.run(lambda: MK.call("1 + u", "u", "ga", argv=argv, **kw))
 
 
@@ -391,6 +396,7 @@ anyio.run(lambda: MK.call("1 + u", "u", "ga", argv=argv))
 
 def test_lock_not_free_while_the_worker_lives_after_the_server_is_killed(tmp_path):
     """bb r-1: SIGKILL the server mid-call; the worker still holds the lock's description."""
+    pytest.importorskip("anyio")                        # bb f-1: the SERVER child imports anyio
     side = tmp_path / "lean.pid"
     srv = subprocess.Popen([sys.executable, str(script(tmp_path, "srv.py", SERVER)),
                             json.dumps(lean_worker(tmp_path, side))], start_new_session=True)
@@ -403,6 +409,7 @@ def test_lock_not_free_while_the_worker_lives_after_the_server_is_killed(tmp_pat
 
 
 def test_worker_reaps_and_ends_on_stdin_eof(tmp_path):
+    pytest.importorskip("anyio")                        # bb f-1: the SERVER child imports anyio
     side = tmp_path / "lean.pid"
     srv = subprocess.Popen([sys.executable, str(script(tmp_path, "srv.py", SERVER)),
                             json.dumps(lean_worker(tmp_path, side))], start_new_session=True)
@@ -514,6 +521,58 @@ def test_worker_never_ends_between_a_start_and_its_record(how, tmp_path):
     assert wait_for(lambda: side.exists() and not alive(int(side.read_text())))
 
 
+GAP_WORKER = """
+import os, sys, time, types
+from telperion import mcp_kernel as MK
+from telperion.checks import lean_run
+rec, mark = os.environ[lean_run.PGID_VAR], {mark!r}
+real = time.monotonic
+def mono():
+    if not os.path.exists(mark) and os.path.exists(rec) and open(rec).read().startswith("start "):
+        open(mark, "w").write(open(rec).read().split()[1])
+        time.sleep(2)
+    return real()
+lean_run.time = types.SimpleNamespace(monotonic=mono, sleep=time.sleep)
+MK.read_request(sys.stdin.buffer)
+MK.install_worker_signals(sys.stdin.buffer)
+lean_run.run_lean([sys.executable, "-c", {sleeper!r}, {side!r}], ".", 600)
+"""
+
+
+def test_worker_eof_just_after_the_record_still_reaps(tmp_path):
+    """bb f-2: the server is gone (stdin EOF) just after the start line is written and before the reaping try: the
+    worker still reaps its Lean before it ends (no server is left to reap by the record)."""
+    rec, side, mark = tmp_path / "rec", tmp_path / "lean.pid", tmp_path / "mark"
+    w = script(tmp_path, "gw.py", GAP_WORKER.format(mark=str(mark), sleeper=SLEEPER, side=str(side)))
+    env = dict(os.environ, **{lean_run.PGID_VAR: str(rec)})
+    p = subprocess.Popen([sys.executable, str(w)], stdin=subprocess.PIPE, env=env, start_new_session=True)
+    p.stdin.write(json.dumps({"expression": "1", "symbols": "u", "name": "ga"}).encode() + b"\n")
+    p.stdin.flush()
+    assert wait_for(mark.exists)
+    p.stdin.close()
+    p.wait(timeout=30)
+    pid = int(mark.read_text())
+    assert wait_for(lambda: not alive(pid), 5)
+    assert rec.read_text().splitlines() == [f"start {pid}", f"end {pid}"]
+
+
+def test_popen_failure_acts_on_a_held_signal(monkeypatch, tmp_path):
+    """bb f-2: a signal held in the window while Popen raises is acted on at once, not left for a later run."""
+    monkeypatch.setattr(lean_run, "_WINDOW", {"open": False, "pending": None})
+    seen = {}
+
+    def popen(*a, **kw):
+        seen["open"] = lean_run._WINDOW["open"]          # the window covers the Popen of every run (f-2)
+        lean_run.defer_or_exit(signal.SIGTERM, None)    # so the signal is held here, not acted on inside Popen
+        seen["held"] = True
+        raise OSError("no such program")
+    monkeypatch.setattr(lean_run.subprocess, "Popen", popen)
+    with pytest.raises(SystemExit) as e:
+        lean_run.run_lean(["nothing"], tmp_path, 30)
+    assert seen == {"open": True, "held": True} and e.value.code == 128 + signal.SIGTERM
+    assert lean_run._WINDOW == {"open": False, "pending": None}
+
+
 def test_run_lean_reaps_on_keyboard_interrupt(monkeypatch, tmp_path):
     side = tmp_path / "s.pid"
     real = subprocess.Popen.wait
@@ -552,45 +611,95 @@ def test_worker_output_accepted_strictly(case):
 
 # ---------------------------------------------------------------- the CLI on SIGTERM and SIGHUP (r-8)
 CLI_CHILD = """
-import os, signal, sys, threading, time
+import os, signal, subprocess, sys, threading, time, types
 from telperion import cli
 from telperion import prove as prove_mod
 from telperion.checks import lean_run
+from telperion.kernel import batch as batch_mod
 from telperion.kernel.pipeline import KernelPipeline
-side, signum = sys.argv[1], int(sys.argv[2])
+side, signum, door, gap, goals = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5]
+mark = side + ".mark"                                   # the Lean's pid, written when the gap is reached
 before = signal.getsignal(signum)
-def fake_prove(unit, *, lock=None, **kw):
+state = {"pid": None}
+RealPopen = subprocess.Popen
+class GapPopen(RealPopen):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        state["pid"] = self.pid
+        if gap == "in_popen":                           # after the fork, before Popen returns
+            open(mark, "w").write(str(self.pid))
+            time.sleep(2)
+subprocess.Popen = GapPopen
+real = time.monotonic
+def mono():
+    if gap == "before_try" and state["pid"] is not None and not os.path.exists(mark):
+        open(mark, "w").write(str(state["pid"]))      # after Popen returned, before the reaping try (28a8532)
+        time.sleep(2)
+    return real()
+lean_run.time = types.SimpleNamespace(monotonic=mono, sleep=time.sleep)
+def lean_run_with_fire(lock):
     held = lock()
     try:
         def fire():
-            while not os.path.exists(side):
+            while not os.path.exists(side if gap == "none" else mark):
                 time.sleep(0.05)
             os.kill(os.getpid(), signum)
         threading.Thread(target=fire, daemon=True).start()
-        lean_run.run_lean([sys.executable, "-c", {sleeper!r}, side], ".", 60)
+        lean_run.run_lean([sys.executable, "-c", SLEEPER, side], ".", 60)
     finally:
         held.release()
+def fake_prove(unit, *, lock=None, **kw):
+    lean_run_with_fire(lock)
+def fake_batch(units, *, lock=None, **kw):
+    lean_run_with_fire(lock)
+    return []
 KernelPipeline.prove = staticmethod(fake_prove)
+batch_mod.prove_batch = fake_batch
 prove_mod.kernel_rungs = lambda expr, syms, name: None
+argv = (["prove", "1 + u", "--symbols", "u", "--name", "ga", "--kernel", "--json"] if door == "one" else
+        ["prove", "--kernel", "--goals", goals, "--json"])
 try:
-    cli.main(["prove", "1 + u", "--symbols", "u", "--name", "ga", "--kernel", "--json"])
-except SystemExit as e:
-    print("restored" if signal.getsignal(signum) == before else "not restored", flush=True)
+    cli.main(argv)
+except BaseException as e:
+    print("restored" if signal.getsignal(signum) == before else "not restored", type(e).__name__, flush=True)
     raise
 """
 
 
-@pytest.mark.parametrize("sig", ["SIGTERM", "SIGHUP"])
-def test_cli_signal_reaps_the_running_lean_and_frees_the_lock(sig, tmp_path):
-    """bb r-8, in a child process: SIGTERM or SIGHUP during a CLI kernel run ends it with 128 + n, after the running
-    Lean is reaped; the lock is then free and the previous handler restored."""
+def run_cli_child(tmp_path, sig, door, gap):
     signum = getattr(signal, sig)
     side = tmp_path / "s.pid"
-    child = script(tmp_path, "clichild.py", CLI_CHILD.format(sleeper=SLEEPER))
-    p = subprocess.run([sys.executable, str(child), str(side), str(signum)], capture_output=True, text=True,
-                       timeout=60)
-    assert p.returncode == 128 + signum and p.stdout.strip() == "restored", (p.returncode, p.stdout, p.stderr[-500:])
-    assert side.exists() and not alive(int(side.read_text())) and free_now()
+    goals = tmp_path / "g.jsonl"
+    goals.write_text(json.dumps({"expression": "1 + u", "symbols": "u", "name": "ga"}) + "\n", encoding="utf-8")
+    child = script(tmp_path, "clichild.py", CLI_CHILD.replace("SLEEPER, side]", repr(SLEEPER) + ", side]"))
+    p = subprocess.run([sys.executable, str(child), str(side), str(signum), door, gap, str(goals)],
+                       capture_output=True, text=True, timeout=60)
+    pid = int((side if gap == "none" else Path(str(side) + ".mark")).read_text())
+    return signum, p, pid
+
+
+@pytest.mark.parametrize("door", ["one", "goals"])
+@pytest.mark.parametrize("sig", ["SIGTERM", "SIGHUP"])
+def test_cli_signal_reaps_the_running_lean_and_frees_the_lock(sig, door, tmp_path):
+    """bb r-8, t-1, in a child process: SIGTERM or SIGHUP during a CLI kernel run (one goal, or --goals) ends it with
+    128 + n, after the running Lean is reaped; the lock is then free and the previous handler restored."""
+    signum, p, pid = run_cli_child(tmp_path, sig, door, "none")
+    assert p.returncode == 128 + signum and p.stdout.split() == ["restored", "SystemExit"], \
+        (p.returncode, p.stdout, p.stderr[-500:])
+    assert not alive(pid) and free_now()
+
+
+@pytest.mark.parametrize("case", ["one-in_popen-SIGTERM", "one-before_try-SIGTERM", "one-in_popen-SIGINT",
+                                  "goals-in_popen-SIGHUP"])
+def test_cli_signal_in_the_start_window_still_reaps(case, tmp_path):
+    """bb f-2, in a child process: a signal that lands after the fork inside Popen, or after Popen returned and before
+    the reaping try, still ends the run only after its Lean is reaped (SIGINT as KeyboardInterrupt)."""
+    door, gap, sig = case.split("-")
+    signum, p, pid = run_cli_child(tmp_path, sig, door, gap)
+    want = ["restored", "KeyboardInterrupt"] if sig == "SIGINT" else ["restored", "SystemExit"]
+    assert p.stdout.split() == want, (p.returncode, p.stdout, p.stderr[-500:])
+    assert sig == "SIGINT" or p.returncode == 128 + signum
+    assert wait_for(lambda: not alive(pid), 5) and free_now()
 
 
 # ---------------------------------------------------------------- s-1, s-2, s-3
@@ -622,6 +731,63 @@ def test_worker_stderr_bounded_and_off_the_server_stdout(monkeypatch, tmp_path, 
     out = json.loads(call([sys.executable, str(w)]))
     captured = capfd.readouterr()
     assert out["detail"] == "FAKE OK" and captured.out == "" and "xxxx" not in captured.err
+
+
+def test_flock_error_is_infra_not_a_traceback(door, monkeypatch, capsys):
+    """bb m-2: an flock error other than "busy" is the lock refusing (INFRA 9), not a traceback."""
+    import errno
+
+    def bad(fd, op):
+        raise OSError(errno.ENOLCK, "No locks available")
+    monkeypatch.setattr(KL.mod.fcntl, "flock", bad)
+    rc, j, _err = one_goal(capsys)
+    assert rc == 9 and "flock failed" in j["detail"] and door.builds == []
+
+
+def test_worker_start_failure_is_infra(tmp_path):
+    """bb m-2: a worker that cannot be started is INFRA 9 after the reap, and the lock is free after."""
+    out = json.loads(call([str(tmp_path / "no-such-worker")]))
+    assert out["verdict"] == "INFRA" and "could not be started" in out["detail"] and free_now()
+
+
+def test_worker_crash_stderr_tail_in_detail(tmp_path):
+    """bb m-3: the last of the worker's stderr is in the INFRA detail, with the home directory written as ~."""
+    home = os.path.expanduser("~")
+    w = script(tmp_path, "crash.py", f"""
+        import sys
+        from telperion import mcp_kernel as MK
+        MK.read_request(sys.stdin.buffer)
+        sys.stderr.write("x" * 5000 + " boom in " + {home!r} + "/w.py")
+        """)
+    out = json.loads(call([sys.executable, str(w)]))
+    assert out["verdict"] == "INFRA" and "; its stderr ends: xxxx" in out["detail"]
+    assert out["detail"].endswith("x boom in ~/w.py") and home not in out["detail"]
+
+
+def test_open_process_has_pass_fds():
+    """bb m-6: the anyio in use has pass_fds on open_process (mcp_kernel.call passes the lock's descriptor)."""
+    import inspect
+    anyio = pytest.importorskip("anyio")
+    assert "pass_fds" in inspect.signature(anyio.open_process).parameters
+
+
+@pytest.mark.parametrize("case", ["checked", "refused"])
+def test_mcp_json_matches_the_cli_json(case, door, capsys):
+    """bb m-1: _cmd_prove_kernel keeps its own parse and pipeline call; kernel_prove_json (the worker's) must give the
+    same telperion.prove/3 object (no limits, so nothing differs). Each run's own values aside: the timings, the fresh
+    TpK_<rand> names, and the digests of what holds them (module md5s, the olean sha256)."""
+    import re
+
+    def norm(o):
+        t = re.sub(r"TpK_[0-9a-f]{16}", "TpK_R", json.dumps(o))
+        return json.loads(re.sub(r"\b[0-9a-f]{64}\b", "H64", re.sub(r"\b[0-9a-f]{32}\b", "H32", t)))
+    expr = "1 + u" if case == "checked" else "1 + ("
+    rc, j, _err = one_goal(capsys, expr)
+    k = cli.kernel_prove_json(expr, "u", "ga")
+    assert (rc, j["verdict"]) == ((0, "KERNEL_CHECKED") if case == "checked" else (10, "INPUT_REFUSED"))
+    for o in (j, k):
+        o["kernel"].pop("timings")
+    assert norm(k) == norm(j)
 
 
 def test_worker_reads_one_request_line():

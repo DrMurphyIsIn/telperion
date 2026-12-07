@@ -15,18 +15,26 @@ daa56a42 and 1742bd7a). It imports nothing from mcp, so it is tested without the
    the Lean process record is read (bb r-3 a: only now, so no line can follow the read) and every started Lean group
    with no end line is reaped; only then is the lock descriptor closed;
 5. the answer: the worker's stdout only as exactly one JSON object of at most 1 MiB with the telperion.prove/3 keys;
-   anything else is INFRA 9 (bb t-2).
+   anything else is INFRA 9 (bb t-2), whose detail ends with the last 300 bytes of the worker's stderr, the home
+   directory written as ~ (K4-4b, bb m-3). A worker that cannot be started or sent its request is INFRA 9 too (bb
+   m-2), after the same reap.
 The record is read strictly (bb r-3 d): every line `start <digits>` or `end <digits>`, else the call is INFRA 9 after
 reaping what parses; group 0 or 1, the server's own group and its parent's are never signalled.
 
 The worker (`worker_main`) installs lean_run.defer_or_exit for SIGTERM in its main thread and starts one watcher thread
-that reads its stdin to end of file and then sends the worker SIGTERM. A SIGTERM inside a Lean's start window is
-deferred until its record line is written (bb r-7), so the worker never ends between starting a Lean and recording it;
-outside the window it ends the run through run_lean's reap on any exit.
+that reads its stdin to end of file and then sends the worker SIGTERM. A SIGTERM inside a Lean's start window (from
+before its Popen until run_lean is inside its reaping try, after the record line; bb r-7, f-2) is deferred until then,
+so the worker never ends between starting a Lean and recording or reaping it; outside the window it ends the run
+through run_lean's reap on any exit.
+
+`pass_fds` on anyio.open_process (bb m-6): present in the anyio we test with (4.15.1; mcp 1.30.0 asks anyio>=4.5);
+which anyio first had it is not checked here, and a test fails wherever the installed anyio lacks it.
 
 Limits, stated: a SIGKILL of BOTH the server and the worker while a Lean runs leaves that Lean alive to its own end,
-bounded by its --memory and with no timeout over it; a process that calls setsid leaves every group recorded. This is
-not a sandbox."""
+bounded by its --memory and with no timeout over it; a process that calls setsid leaves every group recorded; a
+process group id reused by the system between a group's end and a reap that names it (the worker's group after it was
+waited, or a recorded Lean whose end line was not written) would be signalled, which safe_groups cannot see (bb m-4).
+On Linux the reap of an unwaited leader waits out its grace (lean_run's docstring). This is not a sandbox."""
 from __future__ import annotations
 
 import json
@@ -104,6 +112,22 @@ def finish(pid: int | None, record: str, held) -> bool:
         held.release()
 
 
+def stderr_tail(stream, size: int = 300) -> str:
+    """The last `size` bytes of the worker's stderr for an INFRA detail (bb m-3): "" if empty, else "; its stderr ends:
+    ..." with the home directory written as ~."""
+    try:
+        stream.seek(0, os.SEEK_END)
+        n = stream.tell()
+        stream.seek(max(0, n - size))
+        text = stream.read().decode("utf-8", "replace").strip()
+    except OSError:
+        return ""
+    home = os.path.expanduser("~")
+    if home and home != "~":
+        text = text.replace(home, "~")
+    return f"; its stderr ends: {text}" if text else ""
+
+
 def accept_output(data: bytes, reference_keys: set) -> dict | None:
     """The worker's stdout as one prove/3 object, or None (bb t-2)."""
     if len(data) > OUT_MAX:
@@ -138,14 +162,19 @@ async def call(expression: str, symbols: str, name: str, *, argv: list[str] | No
     proc, answer, well_formed = None, None, True
     try:
         try:
-            proc = await anyio.open_process(argv or WORKER_ARGV, stdin=subprocess.PIPE, stdout=out_f, stderr=err_f,
-                                            env=env, start_new_session=True, pass_fds=(held.fd,))
-            request = json.dumps({"expression": expression, "symbols": symbols, "name": name}) + "\n"
-            await proc.stdin.send(request.encode("utf-8"))
-            with anyio.move_on_after(deadline) as scope:
-                await proc.wait()
-            if scope.cancelled_caught:
-                answer = kernel_infra_json(f"the call's deadline ({deadline} s) passed; its processes were killed")
+            try:
+                proc = await anyio.open_process(argv or WORKER_ARGV, stdin=subprocess.PIPE, stdout=out_f,
+                                                stderr=err_f, env=env, start_new_session=True, pass_fds=(held.fd,))
+                request = json.dumps({"expression": expression, "symbols": symbols, "name": name}) + "\n"
+                await proc.stdin.send(request.encode("utf-8"))
+            except Exception as exc:                     # bb m-2: INFRA after the reap, not a tool error
+                answer = kernel_infra_json(f"the worker could not be started or sent its request "
+                                           f"({type(exc).__name__})")
+            else:
+                with anyio.move_on_after(deadline) as scope:
+                    await proc.wait()
+                if scope.cancelled_caught:
+                    answer = kernel_infra_json(f"the call's deadline ({deadline} s) passed; its processes were killed")
         finally:
             with anyio.CancelScope(shield=True):
                 well_formed = await anyio.to_thread.run_sync(finish, proc.pid if proc else None, record, held)
@@ -161,7 +190,7 @@ async def call(expression: str, symbols: str, name: str, *, argv: list[str] | No
         out_f.seek(0)
         obj = accept_output(out_f.read(OUT_MAX + 1), reference)
         if obj is None:
-            return kernel_infra_json("the worker's output is not one prove/3 object")
+            return kernel_infra_json("the worker's output is not one prove/3 object" + stderr_tail(err_f))
         return json.dumps(obj)
     finally:
         out_f.close()

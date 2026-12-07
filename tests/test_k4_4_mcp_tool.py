@@ -1,5 +1,7 @@
-"""K-4 K4-4: the MCP tool prove_kernel (K4_4_NOTE v0.2 65c74a28; bb 1742bd7a). Needs the optional `mcp` extra, which CI
-does not install, so this whole module is one skipped item there (bb t-4: the K-4 block's B7 is its only real run).
+"""K-4 K4-4: the MCP tool prove_kernel (K4_4_NOTE v0.2 65c74a28; bb 1742bd7a). Needs the optional `mcp` extra, so this
+whole module is one skipped item without it. K4-4b (bb f-3, which corrects 28a8532's statement and bb's own t-4): CI's
+(3.14, sympy) job installs the extra, so this module runs in CI there, on Linux; the two 3.11 jobs skip it. These are
+fakes: the K-4 block's B7 stays the only run against real Lean.
 
 The tool is an `async def` (mcp 1.30.0 runs a plain-function tool on the server's event loop, F-c), so a second call
 to the same server is answered INFRA while the first is in flight; a cancelled call is killed and reaped."""
