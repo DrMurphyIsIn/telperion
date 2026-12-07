@@ -70,7 +70,8 @@ def _ns(section: Section, i: int) -> str:
 def _check(sections: Sequence[Section]) -> None:
     if not sections:
         raise ValueError("a composite needs at least one section")
-    if any(isinstance(s, WitnessedS3Section) for s in sections):   # K4-1: Q-1 d stands for every composite
+    if any(isinstance(s, WitnessedS3Section) or hasattr(s, "inner") for s in sections):   # K4-1, K4-1c: Q-1 d; plain
+                                                                                        # sections only, none wrapped
         raise ValueError("a witnessed section belongs to the round's witnessed replay only (K4-1 W-2), never to a "
                          "composite (sheet v0.3 Q-1 d)")
     keys = [s.key for s in sections]

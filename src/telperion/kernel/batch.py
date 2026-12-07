@@ -116,8 +116,8 @@ def batch_plan(groups) -> tuple[list, list]:
         raise ValueError("a batch composite needs at least two goals")
     flat: list = []
     for g in groups:
-        plan_of(g)
-        flat += g
+        plan_of([s.inner if isinstance(s, TiedSection) else s for s in g])   # K4-1c: composite's check, on the plain
+        flat += g                                                             # sections (a composite takes no wrapper)
     seen = [(s.key, s.subject) for s in flat]
     dup = sorted({x for x in seen if seen.count(x) > 1})
     if dup:
