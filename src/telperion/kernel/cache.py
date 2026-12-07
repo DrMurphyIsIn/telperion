@@ -92,11 +92,32 @@ class Cache:
         return os.path.join(self.path, f"{k}.entry")
 
     def mark_bad(self, k: str) -> None:
-        """Rename the entry aside (`.bad-<UTC>`) so it is never served again; the cache never deletes."""
-        try:
-            os.replace(self.entry(k), f"{self.entry(k)}.bad-{_utc()}")
-        except OSError:
-            pass
+        """Move the entry aside so it is never served again; the cache never deletes. The aside name is
+        `<entry>.bad-<UTC second>`, or that stamp followed by -1, -2, ..., the first that is free (K4-5d, bb Q-7: a
+        second mark_bad of one key in the same second used to replace the first aside file). Nothing is replaced: the
+        entry (a file or a symlink) is hard-linked to the free name and its own name then removed, so its bytes stay
+        under the aside name; an entry that cannot be hard-linked (a directory) is renamed to a name found free."""
+        src = self.entry(k)
+        stamp = f"{src}.bad-{_utc()}"
+        for i in range(10_000):
+            dst = stamp if i == 0 else f"{stamp}-{i}"
+            if os.path.lexists(dst):
+                continue
+            try:
+                os.link(src, dst, follow_symlinks=False)
+            except FileExistsError:
+                continue
+            except OSError:                             # not linkable (a directory), or gone: a rename to the name
+                try:                                    # found free above
+                    os.rename(src, dst)
+                except OSError:
+                    pass
+                return
+            try:
+                os.unlink(src)
+            except OSError:
+                pass
+            return
 
     def get(self, k: str, parts: dict) -> dict | None:
         """{suffix: bytes} for a valid entry, or None (a miss). A present but invalid entry is marked bad (r-1, r-3)."""
