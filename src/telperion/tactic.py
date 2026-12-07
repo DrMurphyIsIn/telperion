@@ -83,7 +83,7 @@ from typing import Sequence
 
 import sympy as sp
 
-from .parsing import safe_parse_expr
+from .parsing import check_symbols, safe_parse_expr
 from .prove import prove_goal
 from .trust.claims import Status
 
@@ -106,6 +106,10 @@ def discharge(
     docstring), wire form only; there ``aux_name`` names the certificate's lemma
     inside ``aux_lemma``, and the frontend applies the theorem named by
     ``theorem`` instead (K4-5b, bb d-1).
+
+    K4-5c: the symbol names, str or Symbol objects, pass parsing.check_symbols
+    (one component under trust.names' rule, once each, not True/False/None);
+    otherwise ExpressionRefused (a ValueError) is raised before anything runs.
     """
     if kernel:
         return _discharge_v2(target, symbols, aux_name)
@@ -195,6 +199,9 @@ def v2_from_prove3(k: dict) -> dict:
 
 
 def _resolve_symbols(symbols: str | Sequence[sp.Symbol]) -> tuple[sp.Symbol, ...]:
+    """The symbols, each name through parsing.check_symbols (K4-5c), for a str and for Symbol objects alike."""
     if isinstance(symbols, str):
-        return tuple(sp.Symbol(s.strip(), nonnegative=True) for s in symbols.split(","))
-    return tuple(symbols)
+        return tuple(sp.Symbol(n, nonnegative=True) for n in check_symbols(symbols.split(",")))
+    symbols = tuple(symbols)
+    check_symbols(symbols)
+    return symbols

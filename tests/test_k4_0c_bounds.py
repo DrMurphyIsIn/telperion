@@ -92,7 +92,10 @@ def test_s_accepts(case):
 FORMS = {"plain_int": ("123456789012345678901234567890", "u", None),
          "plain_decimal": ("3.14159", "u", None),
          "hex": ("0x10", "x10", FORM), "binary": ("0b1", "b1", FORM), "octal": ("0o7", "o7", FORM),
-         "exponent": ("1e5", "e5", FORM), "underscore": ("1_000", "_000", FORM), "complex": ("2j", "j", FORM),
+         "exponent": ("1e5", "e5", FORM), "complex": ("2j", "j", FORM),
+         # K4-5c: `_000` is refused as a symbol name (a leading underscore) before rule S is reached; rule S's own
+         # refusal of the form is held by the direct check_size call in the test
+         "underscore": ("1_000", "_000", "the symbols: "),
          "unicode_digit": ("٣", "u", "the expression")}
 
 
@@ -112,6 +115,10 @@ def test_s_number_forms(case, monkeypatch):
     msg = _refused(text, symbols)
     assert msg.startswith(want), msg[:160]
     assert reached == []
+    if case == "underscore":                            # K4-5c: the form at rule S itself
+        with pytest.raises(ValueError) as e:
+            parsing_mod.check_size(text, parsing_mod.CONST_BITS_MAX, parsing_mod.EXP_BITS_MAX)
+        assert ("the expression: " + str(e.value)).startswith(FORM), str(e.value)[:160]
 
 
 UNKNOWN = {"call": ("sqrt(u)", "sqrt,u"), "not_keyword": ("not u", "not,u"), "compare": ("u is not u", "is,not,u"),

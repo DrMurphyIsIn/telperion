@@ -97,9 +97,10 @@ def prove_goal(expression: str, symbols: str = "u", name: str = "Goal") -> str:
     sympy syntax; symbols: comma-separated, e.g. 'u,v'."""
     import sympy as sp
 
-    from .parsing import safe_parse_expr
+    from .parsing import check_symbols, safe_parse_expr
     from .prove import prove_goal as _prove_goal
 
+    check_symbols(symbols.split(","))                   # K4-5c: no unchecked name reaches an emitted binder
     syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in symbols.split(","))
     expr = safe_parse_expr(expression, syms)
     res = _prove_goal(expr, syms, name=name)
@@ -158,9 +159,10 @@ def discharge_goal(target: str, symbols: str = "u", aux_name: str = "telperion_a
 
     import sympy as sp
 
-    from .parsing import safe_parse_expr
+    from .parsing import check_symbols, safe_parse_expr
     from .tactic import discharge
 
+    check_symbols(symbols.split(","))                   # K4-5c: no unchecked name reaches an emitted binder
     syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in symbols.split(","))
     expr = safe_parse_expr(target, syms)
     return _json.dumps(discharge(expr, syms, aux_name=aux_name))

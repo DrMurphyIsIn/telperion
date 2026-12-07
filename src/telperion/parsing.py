@@ -175,6 +175,46 @@ class ExpressionRefused(ValueError):
     """`prove`'s input refused at the parse step (K4-0b): the caller makes it INPUT_REFUSED (exit 10)."""
 
 
+_NOT_NAMES = ("True", "False", "None")
+
+
+def check_symbols(names) -> tuple[str, ...]:
+    """K-4 K4-5c (O14_NOTE v0.2 section 2.3; bb 58ff3e9c): the one symbol-name check of every door that builds
+    symbols (parse_goal, tactic._resolve_symbols, the MCP tools prove_goal and discharge_goal). Each item is a str
+    (checked after .strip(), the name the Symbol gets) or a sympy Symbol (its .name, as it is); anything else, a bool
+    or an int included, is refused by type. Each name passes trust.names.check_name (ASCII, components
+    [A-Za-z][A-Za-z0-9_]*, no Lean keyword or term word, no __X__ placeholder, not empty), has exactly one component,
+    is not True, False or None, and appears once. The names, in order; ExpressionRefused `the symbols: <reason>`
+    otherwise. So no symbol text reaches an emitted binder unchecked, and a name sympy would read as a constant
+    (True as 1) is refused. An empty sequence is no symbols, as before."""
+    from .trust.names import check_name
+
+    if isinstance(names, (str, bytes)):
+        raise ExpressionRefused("the symbols: a sequence of names is needed, not one string")
+    out: list[str] = []
+    for item in names:
+        if isinstance(item, sp.Symbol):
+            n = item.name
+        elif isinstance(item, str):
+            n = item.strip()
+        else:
+            raise ExpressionRefused(f"the symbols: {item!r} is not a name (a str or a sympy Symbol)")
+        if not n:
+            raise ExpressionRefused("the symbols: an empty name")
+        try:
+            parts = check_name(n)
+        except ValueError as exc:
+            raise ExpressionRefused(f"the symbols: {exc}") from None
+        if len(parts) != 1:
+            raise ExpressionRefused(f"the symbols: {n!r} must be one component")
+        if n in _NOT_NAMES:
+            raise ExpressionRefused(f"the symbols: {n!r} is a Python constant, not a name")
+        if n in out:
+            raise ExpressionRefused(f"the symbols: {n!r} appears twice")
+        out.append(n)
+    return tuple(out)
+
+
 def parse_goal(expression: str, symbols: str, *, max_chars: int = 20_000, max_symbols: int | None = None,
                one_line: bool = False, const_bits: int = CONST_BITS_MAX,
                exp_bits: int = EXP_BITS_MAX) -> tuple[sp.Expr, tuple]:
@@ -190,16 +230,18 @@ def parse_goal(expression: str, symbols: str, *, max_chars: int = 20_000, max_sy
       named: `the expression: <Type>: <msg>`;
     - anything else, by the one last catch at this step: `the expression could not be parsed (<Type>: <msg>)`. That
       wording is its own on purpose: if it appears, the parser has started raising something new, worth a look.
-    The symbols are split as the doors did before; a bad symbol name is still validate_input's to refuse (s-2).
+    The symbols are split as the doors did before, then checked by check_symbols (K4-5c) before anything else is
+    done with them; on the kernel path validate_input checks them again (c-1).
     K4-4: the keyword limits default to today's (the CLI); the MCP tool passes tighter ones (mcp_kernel.MCP_LIMITS):
     at most `max_chars` characters, at most `max_symbols` symbols, one line when `one_line`, and rule S's two bounds."""
     if len(expression) > max_chars:
         raise ExpressionRefused(f"the expression: longer than {max_chars} characters")
     if one_line and ("\n" in expression or "\r" in expression):
         raise ExpressionRefused("the expression: more than one line")
-    if max_symbols is not None and len(symbols.split(",")) > max_symbols:
+    names = check_symbols(symbols.split(","))           # K4-5c: first, before the count and the Symbols
+    if max_symbols is not None and len(names) > max_symbols:
         raise ExpressionRefused(f"the expression: more than {max_symbols} symbols")
-    syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in symbols.split(","))
+    syms = tuple(sp.Symbol(n, nonnegative=True) for n in names)
     try:
         _check_tokens(expression, syms)
         check_size(expression, const_bits, exp_bits)
