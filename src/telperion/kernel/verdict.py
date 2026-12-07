@@ -81,6 +81,7 @@ class RungFacts:
     validate_refused: str | None = None
     no_tie_tactic: bool = False
     setup_error: str | None = None                      # the pipeline's own set-up (pinned env, manifest)
+    cert_module: str | None = None                      # K4-3: the Cert's module name (default TpK_<rand>_Cert)
     builds: dict = field(default_factory=dict)          # stage -> BuildResult | TimeoutExpired | OSError
     replay: ReplayResult | None = None
     protocol: str | None = None
@@ -234,7 +235,7 @@ def judge(f: RungFacts) -> RungVerdict:
         return v("13v", Status.GATE_ERROR, "vacuity", "; ".join(f.vacuity_section_errors)[:1500])
     if f.witness_infra is not None:                     # q-1: only once rows 4-13 and 13v have passed
         return v("3w", Status.INFRA, "replay_witness", f.witness_infra[:1500])
-    checked = dict(attributed=_attributed(a, f.rand, f.cert_theorem), axioms=tuple(sorted(t.axioms)))
+    checked = dict(attributed=_attributed(a, f.rand, f.cert_theorem, f.cert_module), axioms=tuple(sorted(t.axioms)))
     vo = f.vacuity
     if vo is None:
         return v("14", Status.KERNEL_CHECKED, "checked", "", **checked)

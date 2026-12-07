@@ -55,6 +55,8 @@ K-2 K2-8 adds `KernelPipeline.prove(unit)`, `prove --kernel` for one goal (K2_SH
 There is no parameter, environment variable or attribute that turns validation off (T-4)."""
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import subprocess
@@ -68,12 +70,13 @@ from ..checks import lean_replay, negation_probe, vacuity_sections
 from ..checks.audit import AuditResult, AuditSpec
 from ..checks.fingerprint import Fingerprints
 from ..checks.negation_probe import ProbeResult, ProbeSpec, TACTIC_IMPORTS
-from ..checks.build import build_module
+from ..checks.build import BuildResult, build_module
 from ..checks.lean_replay import (default_manifest_path, default_wrapper, pinned_env, run_replay,
                                   verify_trusted_manifest)
 from ..trust.claims import Status
 from ..trust.policy import BATCH_MAX, DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB, classify_axioms
 from . import assemble as _assemble
+from . import cache as _cache
 from .composite import render_composite, section_results, split_sections, plan_of
 from .prove_plan import prove_sections
 from .render_ref import r2_witness, render_stmt
@@ -157,6 +160,9 @@ class ProveOutcome:
     toolchain: str | None = None
     vacuity: dict | None = None                       # K3-6: the final rung's vacuity facts (null when not run)
     memory_mb: int | None = None                      # K4-2 (bb p-3): the Lean --memory bound this run used
+    cache_state: str | None = None                    # K4-3: "on" | "refused" | None (off, or no set-up ran)
+    cache_why: str | None = None                      # K4-3: why the cache was refused
+    cache: str | None = None                          # K4-3: the final rung's Cert: hit | miss | stored | discarded...
     final_timings: dict | None = None                 # K3-6: the final rung's timings, for the printed time line
 
 
@@ -307,10 +313,54 @@ def _bounds(memory_mb, round_max):
     return _lower(memory_mb, mem), _lower(round_max, rnd)
 
 
+@dataclass(frozen=True)
+class CacheCtx:
+    """K4-3: the run's build cache: the opened Cache (None: off or refused), its state, why it was refused, and the
+    key's run-level parts."""
+    cache: object = None
+    state: str | None = None
+    why: str | None = None
+    toolchain: str = ""
+    env_digest: str = ""
+    lean_sha256: str = ""
+
+    def parts(self, cert_text: str) -> dict:
+        return {"toolchain": self.toolchain, "env_digest": self.env_digest, "lean_sha256": self.lean_sha256,
+                "cert_sha256": hashlib.sha256(cert_text.encode("utf-8")).hexdigest()}
+
+
+def _env_parts(pinned, manifest) -> tuple[str, str]:
+    """(the trusted env's machine-independent digest, the pinned lean binary's sha256 as the verified manifest records
+    it). The manifest already pins the toolchain string, the lean binary and every trusted file under the toolchain's
+    lib/lean and the packages (lean_replay._trusted_files); the binary's sha256 in the key is belt and braces (bb r-3).
+    ValueError if either cannot be read."""
+    mpath = Path(manifest) if manifest is not None else default_manifest_path(pinned.root)
+    env = lean_replay.trusted_env_digest(pinned, mpath)
+    try:
+        lean = json.loads(mpath.read_text(encoding="utf-8"))["files"][pinned.lean]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f"the trusted manifest does not record the lean binary: {exc}") from None
+    return env, lean
+
+
+def _cache_ctx(pinned, manifest) -> CacheCtx:
+    """K4-3: the cache for this run. A refused directory (or unreadable key parts) is a reason and a cold run, never
+    INFRA: an ignored cache cannot change what runs (bb Q-3)."""
+    cache, state, why = _cache.open_cache()
+    if cache is None:
+        return CacheCtx(None, state, why)
+    try:
+        env, lean = _env_parts(pinned, manifest)
+    except ValueError as exc:
+        return CacheCtx(None, "refused", f"the cache key's parts cannot be read: {exc}"[:300])
+    return CacheCtx(cache, "on", None, pinned.toolchain, env, lean)
+
+
 def _setup(trusted_env, manifest, elan_home, memory_mb=DEFAULT_MEMORY_MB, round_max=None):
     """Step 2, the set-up (K4-0: moved from _prove): (the PinnedEnv, the effective memory bound, the effective round
-    size), or the INFRA verdict (row 3b). K4-2: the two environment bounds are read here, once per run and before
-    anything is built; a bad value is the set-up's INFRA, checked before the env."""
+    size, the CacheCtx), or the INFRA verdict (row 3b). K4-2: the two environment bounds are read here, once per run and
+    before anything is built; a bad value is the set-up's INFRA, checked before the env. K4-3: the cache is opened here
+    after the env is verified (a refused cache is not INFRA)."""
     try:
         mem, rnd = _bounds(memory_mb, round_max)
     except ValueError as exc:
@@ -320,7 +370,7 @@ def _setup(trusted_env, manifest, elan_home, memory_mb=DEFAULT_MEMORY_MB, round_
         verify_trusted_manifest(pinned, Path(manifest) if manifest is not None else default_manifest_path(pinned.root))
     except (OSError, ValueError) as exc:
         return judge(RungFacts(emitter="", setup_error=f"cannot set up the trusted env: {exc}"))
-    return pinned, mem, rnd
+    return pinned, mem, rnd, _cache_ctx(pinned, manifest)
 
 
 def _stage_error(e: RungEvent) -> RungVerdict:
@@ -366,7 +416,7 @@ class _GoalState:
         if final_info is not None:
             info = final_info
             for k in ("rand", "checked_modules", "reassembly", "olean_sha256", "trusted_env_sha256",
-                      "statement_fingerprint", "vacuity"):
+                      "statement_fingerprint", "vacuity", "cache"):
                 if k in info:
                     setattr(out, k, info[k])
             out.final_timings = info.get("timings")
@@ -385,12 +435,13 @@ def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, 
     if isinstance(setup, RungVerdict):
         out.final = setup
         return out
-    pinned, memory_mb, _rnd = setup                    # K4-2: the effective bound, for every Lean call below
+    pinned, memory_mb, _rnd, cache = setup             # K4-2: the effective bound, for every Lean call below
     out.toolchain, out.memory_mb = pinned.toolchain, memory_mb
+    out.cache_state, out.cache_why = cache.state, cache.why
     ns = f"TelperionK.{unit.name}"
     env = dict(pinned=pinned, prefix=default_wrapper() if wrapper is None else list(wrapper),
                trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper, timeout=timeout,
-               memory_mb=memory_mb, vacuity=vacuity, strict_vacuity=strict_vacuity)
+               memory_mb=memory_mb, vacuity=vacuity, strict_vacuity=strict_vacuity, cache=cache)
     g = _GoalState(unit, out)
     for e in unit.rungs((ns,)):
         if e.refused is not None:
@@ -484,9 +535,13 @@ class _Prepared:
     m: object
     full: str
     info: dict
+    ns: str = ""                                      # K4-3: for C-2's cold re-run of the same rung event
+    cache_key: str | None = None                      # K4-3: the Cert's cache key (cache on)
+    cache_parts: dict | None = None
+    cert_files: dict | None = None                    # K4-3: a cold Cert build's files, kept for a store
 
 
-def _prepare(e: RungEvent, stmt, ns: str):
+def _prepare(e: RungEvent, stmt, ns: str, cache: CacheCtx | None = None):
     """The rung's text stages, before any build (rows 3 and 3t; K4-0: moved from _prove_rung): a _Prepared, or
     (verdict, {})."""
     full = f"{ns}.{e.theorem}"
@@ -500,20 +555,31 @@ def _prepare(e: RungEvent, stmt, ns: str):
         except ValueError as exc:
             return judge(RungFacts(emitter=e.emitter, validate_refused=str(exc))), {}
         return judge(RungFacts(emitter=e.emitter, no_tie_tactic=True)), {}
+    key = parts = None
+    if cache is not None and cache.cache is not None:  # K4-3: the content-derived Cert name (C-1, F-4)
+        parts = cache.parts(e.lean)
+        key = _cache.key(e.lean, cache.toolchain, cache.env_digest, cache.lean_sha256)
     try:
-        m = _assemble.assemble(stmt.prop, e.lean, tactic)
-        for kind, text in (("stmt", m.stmt_text), ("cert", m.cert_text), ("tie", m.tie_text)):
+        m = _assemble.assemble(stmt.prop, e.lean, tactic, chash=key[:16] if key else None)
+        tie_seen = m.tie_text                           # K4-3: validate_module's signature is pinned (no bypass
+        if key:                                         # parameter); the Tie is assemble's own template, so its one
+            tie_seen = tie_seen.replace(f"import {m.cert_module}\n", f"import TpK_{m.rand}_Cert\n", 1)   # Cert line
+        for kind, text in (("stmt", m.stmt_text), ("cert", m.cert_text), ("tie", tie_seen)):
             validate_module(text, kind, rand=m.rand, **({"namespace": ns} if kind == "cert" else {}))
         require_cert_theorem(m.cert_text, full, namespace=ns)
     except ValueError as exc:
         return judge(RungFacts(emitter=e.emitter, validate_refused=str(exc))), {}
     info: dict = {"rand": m.rand, "checked_modules": m.checked_modules(), "timings": {}}
-    return _Prepared(e, m, full, info)
+    return _Prepared(e, m, full, info, ns, key, parts)
 
 
-def _build3(p: _Prepared, root, *, pinned, prefix, timeout, memory_mb) -> tuple[dict, dict, bool]:
+def _build3(p: _Prepared, root, *, pinned, prefix, timeout, memory_mb, cache: CacheCtx | None = None
+            ) -> tuple[dict, dict, bool]:
     """The three builds in order, each in its own folder under `root`, the Tie seeing the other two; a build that
-    fails or raises stops them (K4-0: moved from _prove_rung). (builds, dirs, all three built)."""
+    fails or raises stops them (K4-0: moved from _prove_rung). (builds, dirs, all three built). K4-3 (C-1): with the
+    cache on, the CERT ONLY may come from it (a hit writes the entry's files into its build folder and no Lean runs);
+    Stmt and Tie are built from this run's text, every run. A cold Cert build whose folder holds exactly the expected
+    files keeps them for a store after the verdict (r-3)."""
     m, info = p.m, p.info
     builds: dict = {}
     dirs: dict = {}
@@ -522,6 +588,17 @@ def _build3(p: _Prepared, root, *, pinned, prefix, timeout, memory_mb) -> tuple[
         wd.mkdir()
         search = list(pinned.entries) + ([str(dirs["stmt"]), str(dirs["cert"])] if kind == "tie" else [])
         t0 = time.monotonic()
+        if kind == "cert" and cache is not None and cache.cache is not None and p.cache_key:   # C-1: "cert" only
+            files = cache.cache.get(p.cache_key, p.cache_parts)
+            if files is not None:
+                (wd / "build").mkdir()
+                for suffix, data in files.items():
+                    (wd / "build" / f"{module}{suffix}").write_bytes(data)
+                info["timings"]["build_cert"] = round(time.monotonic() - t0, 3)
+                info["cache"] = "hit"
+                builds[kind], dirs[kind] = BuildResult(True, 0, wd / "build" / f"{module}.olean", "cache hit"), \
+                    wd / "build"
+                continue
         try:
             b = build_module(m.texts()[module], module, workdir=wd, search=search, prefix=prefix, lean=pinned.lean,
                              timeout=timeout, memory_mb=memory_mb)
@@ -531,6 +608,14 @@ def _build3(p: _Prepared, root, *, pinned, prefix, timeout, memory_mb) -> tuple[
         finally:
             info["timings"][f"build_{kind}"] = round(time.monotonic() - t0, 3)
         builds[kind], dirs[kind] = b, wd / "build"
+        if kind == "cert" and b.ok and cache is not None and cache.cache is not None and p.cache_key:
+            want = {f"{module}{suffix}" for suffix in _cache.CERT_FILES}
+            got = {f.name for f in (wd / "build").iterdir()}
+            if got == want:                                  # r-3: exactly the expected files, or nothing is stored
+                p.cert_files = {sfx: (wd / "build" / f"{module}{sfx}").read_bytes() for sfx in _cache.CERT_FILES}
+                info["cache"] = "miss"
+            else:
+                info["cache"] = f"miss (not storable: the build folder holds {sorted(got)})"[:300]
         if not b.ok:
             break
     else:
@@ -549,12 +634,18 @@ def _vacuity_after(p: _Prepared, builds: dict, facts: dict, vacuity: Callable, s
     return {}
 
 
+def cert_module_kw(m) -> dict:
+    """{"cert_module": ...} when the Cert's name is content-derived (K4-3), else {} (prove_sections' own name)."""
+    return {"cert_module": m.cert_module} if m.cert_module != f"TpK_{m.rand}_Cert" else {}
+
+
 def _single_replay(p: _Prepared, stmt, builds: dict, dirs: dict, *, trusted_env, manifest, elan_home, wrapper,
                    timeout, memory_mb, vacuity: Callable | None) -> dict:
     """One goal's composite replay of its three modules, and its vacuity stage (K4-0: moved from _prove_rung's
     for-else): the RungFacts fields."""
     m, info = p.m, p.info
-    sections = prove_sections(m.rand) if vacuity is None else prove_sections(m.rand, vacuity=True)
+    cm = cert_module_kw(m)
+    sections = prove_sections(m.rand, **cm) if vacuity is None else prove_sections(m.rand, vacuity=True, **cm)
     common = dict(untrusted_paths=[str(dirs[k]) for k in ("stmt", "cert", "tie")], trusted_imports=["Mathlib"],
                   trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper,
                   timeout=timeout, memory_mb=memory_mb, allow_sorry=True)
@@ -574,7 +665,7 @@ def _judge_from(p: _Prepared, builds: dict, facts: dict, strict_vacuity: bool) -
     _prove_rung). In a batch `facts["replay"]` is the goal's view of the round (its own entries and digest, bb c-1)."""
     e, m, info = p.e, p.m, p.info
     v = judge(RungFacts(emitter=e.emitter, rand=m.rand, cert_theorem=p.full, builds=builds,
-                        strict_vacuity=strict_vacuity, **facts))
+                        strict_vacuity=strict_vacuity, cert_module=m.cert_module, **facts))
     if v.vacuity_label is not None:
         vo = facts.get("vacuity")
         info["vacuity"] = {"label_version": "v3", "outcome": vo.kind if isinstance(vo, VacuityOutcome) else "ERROR",
@@ -592,28 +683,55 @@ def _judge_from(p: _Prepared, builds: dict, facts: dict, strict_vacuity: bool) -
     return v, info
 
 
+def _cache_after(p: _Prepared, v: RungVerdict, info: dict, stmt, env: dict) -> tuple[RungVerdict, dict]:
+    """K4-3, after an ALONE rung's verdict: C-2 and the store.
+    - C-2: the Cert came from a hit and the verdict is not KERNEL_CHECKED: the entry is marked bad, this result is
+      discarded (it is not an attempt, so no ledger line), and the same rung event is run again with the cache off;
+      only that result is returned. So a hit can only give KERNEL_CHECKED or be thrown away.
+    - Store: KERNEL_CHECKED from a cold Cert build whose files were kept: the entry is written (atomically).
+    A round never marks entries bad: a goal that does not pass in its round goes alone, and C-2 marks there (bb r-2)."""
+    ctx = env.get("cache")
+    if ctx is None or ctx.cache is None:
+        return v, info
+    if info.get("cache") == "hit" and v.status is not Status.KERNEL_CHECKED:
+        ctx.cache.mark_bad(p.cache_key)
+        v2, info2 = _prove_rung(p.e, stmt, p.ns, **dict(env, cache=None))
+        info2["cache"] = f"discarded hit (row {v.row}), re-run cold"
+        return v2, info2
+    if v.status is Status.KERNEL_CHECKED and p.cert_files is not None:
+        if ctx.cache.put(p.cache_key, p.cache_parts, p.cert_files):
+            info["cache"] = "stored"
+    return v, info
+
+
 def _prove_prepared(p: _Prepared, stmt, *, pinned, prefix, trusted_env, manifest, elan_home, wrapper, timeout,
-                    memory_mb, vacuity: Callable | None = None, strict_vacuity: bool = False) -> tuple[RungVerdict,
-                                                                                                    dict]:
+                    memory_mb, vacuity: Callable | None = None, strict_vacuity: bool = False,
+                    cache: CacheCtx | None = None) -> tuple[RungVerdict, dict]:
     """A prepared rung's builds, composite replay, vacuity stage and verdict, alone (K4-0): _prove_rung after
-    _prepare. A batch's round of one goal runs exactly this."""
+    _prepare. A batch's round of one goal runs exactly this. K4-3: then C-2 and the store (_cache_after)."""
     builds: dict = {}
     facts: dict = {}
     with tempfile.TemporaryDirectory(prefix="telperion_kernel_") as root:
-        builds, dirs, built = _build3(p, root, pinned=pinned, prefix=prefix, timeout=timeout, memory_mb=memory_mb)
+        builds, dirs, built = _build3(p, root, pinned=pinned, prefix=prefix, timeout=timeout, memory_mb=memory_mb,
+                                      cache=cache)
         if built:
             facts = _single_replay(p, stmt, builds, dirs, trusted_env=trusted_env, manifest=manifest,
                                    elan_home=elan_home, wrapper=wrapper, timeout=timeout, memory_mb=memory_mb,
                                    vacuity=vacuity)
-    return _judge_from(p, builds, facts, strict_vacuity)
+    v, info = _judge_from(p, builds, facts, strict_vacuity)
+    env = dict(pinned=pinned, prefix=prefix, trusted_env=trusted_env, manifest=manifest, elan_home=elan_home,
+               wrapper=wrapper, timeout=timeout, memory_mb=memory_mb, vacuity=vacuity, strict_vacuity=strict_vacuity,
+               cache=cache)
+    return _cache_after(p, v, info, stmt, env)
 
 
 def _prove_rung(e: RungEvent, stmt, ns: str, *, pinned, prefix, trusted_env, manifest, elan_home, wrapper, timeout,
-                memory_mb, vacuity: Callable | None = None, strict_vacuity: bool = False) -> tuple[RungVerdict, dict]:
+                memory_mb, vacuity: Callable | None = None, strict_vacuity: bool = False,
+                cache: CacheCtx | None = None) -> tuple[RungVerdict, dict]:
     """One rung's kernel stages (module docstring, step 3; K4-0: _prepare, then _prove_prepared)."""
-    p = _prepare(e, stmt, ns)
+    p = _prepare(e, stmt, ns, cache)
     if not isinstance(p, _Prepared):
         return p
     return _prove_prepared(p, stmt, pinned=pinned, prefix=prefix, trusted_env=trusted_env, manifest=manifest,
                            elan_home=elan_home, wrapper=wrapper, timeout=timeout, memory_mb=memory_mb,
-                           vacuity=vacuity, strict_vacuity=strict_vacuity)
+                           vacuity=vacuity, strict_vacuity=strict_vacuity, cache=cache)

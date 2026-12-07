@@ -18,12 +18,13 @@ from .telescope import TeleSection
 
 
 def prove_sections(rand: str, *, audit_nonce: str | None = None, fp_nonce: str | None = None,
-                   vacuity: bool = False) -> list:
+                   vacuity: bool = False, cert_module: str | None = None) -> list:
     """[AUDIT on main, TIE, FP of stmt in value mode] for the modules TpK_<rand>_*; with `vacuity` (K3-5), then S3 and
     TELE on main (the Tie module's), with no witness (K-1 Q-1 d: a witnessed probe is a separate replay)."""
     ns = f"TpK_{rand}"
     tie = TieSection(rand)                                    # refuses a malformed rand first
-    audit = AuditSection(AuditSpec(imports=(f"{ns}_Stmt", f"{ns}_Cert", f"{ns}_Tie"), targets=(f"{ns}.main",)),
+    audit = AuditSection(AuditSpec(imports=(f"{ns}_Stmt", cert_module or f"{ns}_Cert", f"{ns}_Tie"),   # K4-3
+                                   targets=(f"{ns}.main",)),
                          nonce=audit_nonce)
     plan = [audit, tie, FingerprintSection([f"{ns}.stmt"], mode="value", nonce=fp_nonce)]
     if vacuity:
@@ -32,8 +33,8 @@ def prove_sections(rand: str, *, audit_nonce: str | None = None, fp_nonce: str |
     return plan
 
 
-def attributed(audit: AuditResult, rand: str, cert_theorem: str) -> bool:
+def attributed(audit: AuditResult, rand: str, cert_theorem: str, cert_module: str | None = None) -> bool:
     """Whether the emitter's theorem `cert_theorem` is in main's closure, from the Cert module's constants."""
     if not isinstance(audit, AuditResult):
         raise ValueError(f"attributed needs the AUDIT section's AuditResult, not {audit!r}")
-    return cert_theorem in audit.nonlib_modules.get(f"TpK_{rand}_Cert", [])
+    return cert_theorem in audit.nonlib_modules.get(cert_module or f"TpK_{rand}_Cert", [])   # K4-3: by the module

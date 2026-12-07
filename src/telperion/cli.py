@@ -644,6 +644,7 @@ def _cmd_prove_kernel(args) -> int:
                                    strict_vacuity=bool(getattr(args, "strict_vacuity", False)))
     v = out.final
     res = _triage(expr, syms, args.trials, out.refusals) if v is None else None
+    _cache_refused_line(out)
     if getattr(args, "json", False):
         print(_json.dumps(_kernel_json(out, res)))
     elif v is None:
@@ -734,6 +735,9 @@ def _cmd_prove_goals(args) -> int:
                                    strict_vacuity=bool(getattr(args, "strict_vacuity", False)))
                        if units else []))
     codes = []
+    for out, _info in results.values():                   # K4-3: one stderr line for the run, not one per goal
+        if _cache_refused_line(out):
+            break
     for k in range(len(rows)):
         out, info = (pre[k], BatchInfo()) if k in pre else results[k]
         expr, syms = parsed[k]
@@ -744,6 +748,14 @@ def _cmd_prove_goals(args) -> int:
         print(_json.dumps(j))
         codes.append(_PROVE_EXIT.get(res.verdict, 4) if v is None else v.exit_code)
     return batch_exit(codes)
+
+
+def _cache_refused_line(out) -> bool:
+    """K4-3: a refused cache directory is one stderr line and a cold run (never INFRA)."""
+    if getattr(out, "cache_state", None) != "refused":
+        return False
+    print(f"telperion: the kernel build cache is refused ({out.cache_why}); this run is cold", file=sys.stderr)
+    return True
 
 
 def _gate_stage(v) -> str:
@@ -831,7 +843,8 @@ def _kernel_json(out, res) -> dict:
               "attempts": [a.to_json() for a in attempts], "timings": out.timings, "olean_sha256": out.olean_sha256,
               "checked_modules": out.checked_modules, "ledger_errors": list(out.ledger_errors),
               "vacuity": _vacuity_json(out.vacuity),
-              "memory_mb": out.memory_mb}                              # K4-2 (bb p-3): the bound this run used
+              "memory_mb": out.memory_mb,                              # K4-2 (bb p-3): the bound this run used
+              "cache": {"state": out.cache_state, "why": out.cache_why, "cert": out.cache}}   # K4-3
     return {**v1, **k0, "schema": "telperion.prove/3", "lean_block": block, "kernel": kernel}
 
 
@@ -3952,7 +3965,14 @@ def main(argv=None) -> int:
                         "so on such statements vacuity is at most probe-only. missions still read the old premise "
                         "split until K-5, so an arrow-style mission statement keeps an unexamined V3. V4 WITNESSED "
                         "at the origin is true of every prove goal by the template's construction: it says nothing "
-                        "about the particular goal; the goal-dependent columns are V6, V1 and V8")
+                        "about the particular goal; the goal-dependent columns are V6, V1 and V8. Build cache "
+                        "(K-4): TELPERION_KERNEL_CACHE=<dir> (an existing directory of yours, mode 0700) caches the "
+                        "Cert module's build only, never the statement or the tie; off by default; no size limit, the "
+                        "directory is yours to clear. The cache directory must be yours alone, because Lean loads what "
+                        "is in it; it cannot change a verdict, but it is not a place for files from anyone else. A "
+                        "refused directory is one line on stderr and a cold run, not INFRA, unlike a bad bound: a "
+                        "bound that is ignored could change what runs, a cache that is ignored cannot. There is no "
+                        "verdict cache: every KERNEL_CHECKED comes from a replay in the same run")
     p.add_argument("--strict-vacuity", action="store_true",
                    help="with --kernel: an open vacuity column exits 8 (VACUITY_OPEN) instead of 0; refused "
                         "without --kernel (exit 10)")

@@ -303,7 +303,7 @@ class _Goal:
     info: BatchInfo = field(default_factory=BatchInfo)
 
 
-def _next_prepared(g: _Goal):
+def _next_prepared(g: _Goal, cache=None):
     """Advance the goal's rung source to its next rung that needs Lean (a _Prepared), judging on the way what needs
     none; None when the goal is final or its rungs are exhausted."""
     for e in g.it:
@@ -315,7 +315,7 @@ def _next_prepared(g: _Goal):
                 g.done = True
                 return None
             continue
-        p = P._prepare(e, g.stmt, g.ns)
+        p = P._prepare(e, g.stmt, g.ns, cache)
         if isinstance(p, P._Prepared):
             return p
         v, info = p
@@ -338,7 +338,7 @@ def _run_round(chunk, env: dict) -> dict:
             groot = Path(root) / p.m.rand
             groot.mkdir()
             builds, dirs, ok = P._build3(p, groot, pinned=env["pinned"], prefix=env["prefix"], timeout=env["timeout"],
-                                         memory_mb=env["memory_mb"])
+                                         memory_mb=env["memory_mb"], cache=env.get("cache"))
             if ok:
                 built.append((g, p, builds, dirs))
             else:                                         # the goal's own builds: judged directly (B-1)
@@ -348,11 +348,16 @@ def _run_round(chunk, env: dict) -> dict:
         if len(built) == 1:                               # the single path over its own modules: alone
             g, p, builds, dirs = built[0]
             facts = P._single_replay(p, g.stmt, builds, dirs, vacuity=vacuity, **common_env)
-            out[g.idx] = (*P._judge_from(p, builds, facts, strict), False, None, None, False)
+            v, info = P._judge_from(p, builds, facts, strict)
+            out[g.idx] = (*P._cache_after(p, v, info, g.stmt, env), False, None, None, False)   # K4-3: as alone
+        elif built and len({mod for _g, p, _b, _d in built
+                            for mod in (p.m.stmt_module, p.m.cert_module, p.m.tie_module)}) != 3 * len(built):
+            for g, *_x in built:                          # bb t-2: a 16-hex name clash: alone, never a traceback
+                alone[g.idx] = "a module name repeats in the round (a 16-hex name clash)"
         elif built:
             # bb k-3: the round's sections, and their tie nonces, are made only now, after the round's builds
-            groups = [[TiedSection(s) for s in (P.prove_sections(p.m.rand) if vacuity is None
-                                                else P.prove_sections(p.m.rand, vacuity=True))]
+            groups = [[TiedSection(s) for s in P.prove_sections(p.m.rand, **P.cert_module_kw(p.m),
+                                                               **({} if vacuity is None else {"vacuity": True}))]
                       for _g, p, _b, _d in built]
             flat, plan = batch_plan(groups)
             common = dict(untrusted_paths=[str(d[k]) for *_x, d in built for k in ("stmt", "cert", "tie")],
@@ -383,6 +388,7 @@ def _run_round(chunk, env: dict) -> dict:
                         continue
                     v, info = P._judge_from(p, builds, facts, strict)
                     if passes(v, info, vacuity):          # rule B-1: only a pass is kept from a round
+                        v, info = P._cache_after(p, v, info, g.stmt, env)   # K4-3: a pass may store; never marks
                         out[g.idx] = (v, info, False, None, r.olean_sha256, g.idx in shared)
                     else:
                         alone[g.idx] = f"the round gave row {v.row} ({v.stage}): {v.status.name}"[:500]
@@ -399,7 +405,8 @@ def _witnessed_step(pend, vacuity, common: dict, alone: dict, shared: set, built
     need = []
     for item in pend:
         g, p, builds, dirs, facts, s3, tele, view = item
-        pre = judge(RungFacts(emitter=p.e.emitter, rand=p.m.rand, cert_theorem=p.full, builds=builds, **facts))
+        pre = judge(RungFacts(emitter=p.e.emitter, rand=p.m.rand, cert_theorem=p.full, builds=builds,
+                              cert_module=p.m.cert_module, **facts))
         if pre.row != "14":                               # q-1: only a goal that passed every row through 13 and 13v
             continue
         n = len(g.stmt.symbols)
@@ -482,12 +489,14 @@ def prove_batch(units, *, trusted_env=None, manifest=None, elan_home=None, wrapp
                 g.out.final = setup
             live = []
         else:
-            pinned, memory_mb, round_max = setup                  # K4-2: the effective bounds (lower-only)
+            pinned, memory_mb, round_max, cache = setup           # K4-2: the effective bounds; K4-3: the cache
             env = dict(pinned=pinned, prefix=default_wrapper() if wrapper is None else list(wrapper),
                        trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper,
-                       timeout=timeout, memory_mb=memory_mb, vacuity=vacuity, strict_vacuity=strict_vacuity)
+                       timeout=timeout, memory_mb=memory_mb, vacuity=vacuity, strict_vacuity=strict_vacuity,
+                       cache=cache)
             for g in live:
                 g.out.toolchain, g.out.memory_mb = pinned.toolchain, memory_mb
+                g.out.cache_state, g.out.cache_why = cache.state, cache.why
                 g.ns = f"TelperionK.{g.unit.name}"
                 g.state = P._GoalState(g.unit, g.out)
                 g.it = iter(g.unit.rungs((g.ns,)))
@@ -496,7 +505,7 @@ def prove_batch(units, *, trusted_env=None, manifest=None, elan_home=None, wrapp
                 ready = []
                 for g in live:
                     if not g.done:
-                        p = _next_prepared(g)
+                        p = _next_prepared(g, cache)
                         if p is not None:
                             ready.append((g, p))
                 if not ready:

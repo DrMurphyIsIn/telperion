@@ -29,7 +29,8 @@ KERNEL_KEYS = ("toolchain", "env_digest", "policy_digest", "statement_text", "st
                "attributed", "division_total", "axioms", "failure", "attempts", "timings", "olean_sha256",
                "checked_modules", "ledger_errors",       # K2-9b r-3
                "vacuity",                                # K3-6
-               "memory_mb")                              # K4-2 (bb p-3): the bound the run used
+               "memory_mb",                              # K4-2 (bb p-3): the bound the run used
+               "cache")                                  # K4-3: the build cache's state
 CLAIM = re.compile(r"kernel[- ]checked", re.IGNORECASE)
 
 
