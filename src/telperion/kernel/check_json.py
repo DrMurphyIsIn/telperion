@@ -27,6 +27,9 @@ TOP_KEYS: dict[str, tuple] = {
 THEOREM_KEYS: dict[str, tuple] = {
     "verdict": _STR, "passing": _BOOL, "detail": _STR, "audit_kind": _OPT_STR, "audit_axioms": _OPT_STR_LIST,
     "fingerprint": _OPT_STR, "probe_verdict": _OPT_STR, "probe_detail": _OPT_STR,
+    # K5-2 (K5_NOTE v0.4 3.2): label v3 under author None, read from check_built's vacuity facts
+    "label_v3": _STR, "label_kind": _STR, "examined": _STR, "examined_full": _STR, "V3FULL": _STR,
+    "open_columns": _OPT_STR_LIST,
 }
 
 
@@ -74,6 +77,19 @@ def read_check_json(doc) -> dict:
     return doc
 
 
+def _vacuity_keys(facts) -> dict:
+    """K5-2: the six vacuity keys of one theorem; when there are no facts (or they are malformed), ERROR values, so a
+    record without a label is never written (bb c-1)."""
+    f = facts if isinstance(facts, dict) else {}
+
+    def s(k):
+        return f.get(k) if type(f.get(k)) is str else "ERROR"
+    oc = f.get("open_columns")
+    return {"label_v3": s("label_v3") if f else "ERROR | no vacuity facts", "label_kind": s("label_kind"),
+            "examined": s("examined"), "examined_full": s("examined_full"), "V3FULL": s("V3FULL"),
+            "open_columns": list(oc) if type(oc) is list and all(type(x) is str for x in oc) else None}
+
+
 def to_check_json(cv, *, source_sha256: str | None = None) -> dict:
     """The `telperion.check/1` object of CheckVerdict `cv` (kernel.pipeline). Every key is present for every
     theorem; a part check_built did not produce for it is null."""
@@ -95,6 +111,7 @@ def to_check_json(cv, *, source_sha256: str | None = None) -> dict:
             "fingerprint": fps[t] if fps is not None and t in fps else None,
             "probe_verdict": probe.verdict if probe is not None else None,
             "probe_detail": probe.detail if probe is not None else None,
+            **_vacuity_keys(cv.vacuity.get(t)),
         }
     return {
         "schema": CHECK_SCHEMA, "module": cv.module, "source_sha256": source_sha256,

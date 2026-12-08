@@ -3819,6 +3819,8 @@ def cmd_probe_negation(args) -> int:
 
 #: K-5 K5-1 (bb Q-1): `check-built`'s exits. Never 1 for an answer (a traceback's code); 2 stays argparse's.
 CHECK_EXIT = {"PASS": 0, "INFRA": 9, "INPUT_REFUSED": 10, "GATE_ERROR": 11, "CHECK_NOT_PASSING": 13}
+#: K-5 K5-2 (K5_NOTE v0.4 3.2, c-4, e-2): at most this many theorems per composite (the largest island today)
+CHECK_MAX_THEOREMS = 12
 _WITNESS_MAX = 2000
 
 
@@ -3843,10 +3845,12 @@ def cmd_check_built(args) -> int:
     import shlex
 
     from .checks.negation_probe import name_components
+    from .door_b_vacuity import door_b_vacuity
     from .kernel.check_json import to_check_json
     from .kernel.pipeline import KernelPipeline
     from .kernel_lock import cli_lock
     from .trust.claims import Status, status_line
+    from .trust.names import check_name
 
     def refused(why: str) -> int:
         print(status_line(Status.INPUT_REFUSED, why=why), file=sys.stderr)
@@ -3857,9 +3861,12 @@ def cmd_check_built(args) -> int:
     except ValueError as exc:
         return refused(f"the module: {exc}")
     theorems = list(args.theorems)
+    if len(theorems) > CHECK_MAX_THEOREMS:              # K5-2 (c-4): the registered bound per composite
+        return refused(f"{len(theorems)} theorems: at most {CHECK_MAX_THEOREMS} per run; split the list")
     for t in theorems:
         try:
             name_components(t)
+            check_name(t)                               # K5-2: the S3 and TELE sections take only checked names
         except ValueError as exc:
             return refused(f"the theorem: {exc}")
     repeated = sorted({t for t in theorems if theorems.count(t) > 1})
@@ -3883,6 +3890,10 @@ def cmd_check_built(args) -> int:
     if stale.get("stale"):
         return refused(f"--file {args.file} is newer than the olean of {args.module}: a stale build; rebuild it")
     try:
+        source_text = Path(args.file).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return refused(f"--file {args.file}: {type(exc).__name__}")
+    try:
         held = cli_lock()
     except ValueError as exc:                           # kernel_lock.LockRefused
         print(status_line(Status.INFRA, why=str(exc)), file=sys.stderr)
@@ -3891,9 +3902,12 @@ def cmd_check_built(args) -> int:
         with _kernel_signals():
             cv = KernelPipeline.check_built(args.module, theorems, project=Path(args.project),
                                             wrapper=None if args.wrapper is None else shlex.split(args.wrapper),
-                                            timeout=args.timeout, witnesses=witnesses, **_trust_kwargs(args))
-    except ValueError as exc:                           # check_built's own input refusals (bb P-4)
-        return refused(str(exc))
+                                            timeout=args.timeout, witnesses=witnesses, vacuity=door_b_vacuity,
+                                            source_text=source_text, **_trust_kwargs(args))
+    except ValueError as exc:                           # bb n-1: the input was refused above, so this is the path's
+        print(status_line(Status.GATE_ERROR, stage="replay"), file=sys.stderr)
+        print(f"telperion: detail: {type(exc).__name__}: {exc}"[:500], file=sys.stderr)
+        return CHECK_EXIT["GATE_ERROR"]
     finally:
         held.release()
     doc = to_check_json(cv, source_sha256=_source_sha256(args.file))
@@ -4883,13 +4897,15 @@ def main(argv=None) -> int:
                    help="the Lake project in which the module is built (its .lake/build/lib/lean is untrusted)")
     p.add_argument("--import", dest="module", required=True, metavar="MODULE", help="the built module to check")
     p.add_argument("--theorem", dest="theorems", action="append", required=True, metavar="THEOREM",
-                   help="a fully qualified theorem of the module (repeatable; each at most once)")
+                   help="a fully qualified theorem of the module (repeatable; each at most once; at most 12)")
     p.add_argument("--witness", dest="witnesses", action="append", default=None, metavar="THEOREM=TERM",
                    help="a term proving the theorem's hypotheses satisfiable; run as its own replay, bound to the "
                         "composite's olean digests (repeatable, one per theorem)")
-    p.add_argument("--file", default=None,
-                   help="the module's source file; only hashed, into the --json `source_sha256`, and compared "
-                        "with the olean's age (a stale build is refused)")
+    p.add_argument("--file", required=True,
+                   help="the module's source file (required): hashed into the --json `source_sha256` and compared "
+                        "with the olean's age (a stale build is refused). The text columns of the vacuity label "
+                        "(V1, V5[text], V8[text]) are about THIS FILE, which is bound to the checked olean only by "
+                        "its sha and its age; the [elab] columns are about the checked constant itself")
     p.add_argument("--wrapper", default=None,
                    help="command prefix before the pinned `lean` (default: the Lean lock wrapper the other "
                         "replay commands use, when it exists; '' for none)")

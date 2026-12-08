@@ -19,6 +19,7 @@ from telperion import cli
 from telperion.checks import lean_replay
 from telperion.checks.lean_replay import ReplayResult
 
+import k3_world as KW
 import test_k1_pipeline as T
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,9 +56,54 @@ def lock(monkeypatch):
     return lk
 
 
+class Vac:
+    """K5-2: the stand-in's composite output gains an S3 and a TELE section per theorem (after the K5-1 sections, in
+    the plan's order), and the witnessed S3 callback is answered with S3's lines and a checked witness, at the
+    composite's digests. Every call is still recorded on the wrapped stand-in."""
+
+    def __init__(self, inner, theorems):
+        self.inner, self.theorems = inner, list(theorems)
+
+    def __call__(self, target, callback, **kw):
+        if "TelperionK.runSection" not in callback and "namespace TelperionS3" in callback:
+            getattr(self.inner, "calls", []).append((target, callback, kw))
+            rows = [f"{T.TAG}-REPLAY OK modules=[TpK] constants=3 declared=[] axioms=[propext]",
+                    *[f"{T.TAG}-{ln}" for ln in (*KW.S3_LINES, *KW.WITNESS_LINES)], f"{T.TAG}-DONE"]
+            out = "\n".join(rows) + "\n"
+            r = ReplayResult("OK", "modules=[TpK] constants=3 declared=[] axioms=[propext]",
+                             [ln[len(T.TAG) + 1:] for ln in rows][1:-1], out,
+                             ["propext"], [], T.OLEAN, T.CLOSURE, T.ENV)
+            r.tag = T.TAG
+            return r
+        r = self.inner(target, callback, **kw)
+        if "TelperionK.runSection" not in callback or r is None or r.status != "OK":
+            return r
+        rows = r.output.rstrip("\n").split("\n")
+        n = r.output.count(" BEGIN")
+        extra = []
+        for t in self.theorems:
+            tele = [f"TELE COUNTS {t} 1 0 1 2", f"TELE FALSE {t} FAILED", f"TELE TRIV {t} NONE",
+                    f"TELE V5 {t} DONE self= hyp= unknown= skipped="]
+            extra += [f"{T.TAG}-SEC S3 {n} BEGIN", *[f"{T.TAG}-{ln}" for ln in KW.S3_LINES], f"{T.TAG}-SEC S3 {n} END",
+                      f"{T.TAG}-SEC TELE {n + 1} BEGIN", *[f"{T.TAG}-{ln}" for ln in tele],
+                      f"{T.TAG}-SEC TELE {n + 1} END"]
+            n += 2
+        rows = rows[:-1] + extra + rows[-1:]
+        out = "\n".join(rows) + "\n"
+        lines = [ln[len(T.TAG) + 1:] for ln in rows if ln.startswith(T.TAG + "-")][1:-1]
+        r2 = ReplayResult(r.status, r.detail, lines, out, list(r.axioms or []), [], r.olean_sha256, r.olean_closure,
+                          r.trusted_env_sha256)
+        r2.tag = T.TAG
+        return r2
+
+
+SOURCE = Path(__file__).resolve().parent / "fixtures" / "k5_check_source.lean"
+
+
 def run(monkeypatch, fake, *extra, theorems=("TpK.t",), module="TpK"):
-    monkeypatch.setattr(lean_replay, "run_replay", fake)
-    argv = ["check-built", "--json", "--project", "/p", "--trusted-env", "/env", "--import", module]
+    monkeypatch.setattr(lean_replay, "run_replay", Vac(fake, theorems) if callable(fake) else fake)
+    argv = ["check-built", "--json", "--project", "/p", "--trusted-env", "/env", "--import", module,
+            "--file", str(SOURCE)]
     for t in theorems:
         argv += ["--theorem", t]
     argv += list(extra)
