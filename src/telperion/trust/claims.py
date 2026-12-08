@@ -65,8 +65,9 @@ KERNEL_EXIT: dict[Status, int] = {
 }
 RESERVED_EXIT: dict[int, str] = {}
 
-#: The stages a GATE_ERROR line may name: K-0b's certify and emit, and the --kernel stages of kernel/verdict (K2-9).
-GATE_STAGES: tuple[str, ...] = ("certify", "emit", "validate", "build_stmt", "build_cert", "build_tie", "replay", "tie",
+#: The stages a GATE_ERROR line may name: K-0b's certify and emit, K4-5f's family (the rung's family builder, before
+#: certify), and the --kernel stages of kernel/verdict (K2-9).
+GATE_STAGES: tuple[str, ...] = ("family", "certify", "emit", "validate", "build_stmt", "build_cert", "build_tie", "replay", "tie",
                                 "axioms", "audit", "fingerprint", "reassemble", "vacuity", "refuted", "inconsistent")
 
 # The format fields each sentence needs; a status line refuses a missing one and one the sentence does not take.
@@ -91,7 +92,7 @@ def status_line(status: Status, *, emitter: str | None = None, stage: str | None
         if stage not in GATE_STAGES:
             raise ValueError(f"GATE_ERROR needs a stage in {GATE_STAGES}, not {stage!r}")
         text = STAGE_SENTENCE.get(stage) or SENTENCE[status].format(stage=stage)
-        if stage not in ("certify", "emit"):            # bb s-3: at a kernel stage Lean was emitted, then not shown
+        if stage not in ("family", "certify", "emit"):  # bb s-3: at a kernel stage Lean was emitted, then not shown
             text = text.replace("no Lean emitted", "no Lean shown")
         return f"telperion: {status.value} at {stage} - {text}"
     via = " via the tie tactic; the certificate was not used" if not attributed else f" via {emitter}" if emitter else ""
