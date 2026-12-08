@@ -961,7 +961,8 @@ def _vacuity_json(vac) -> dict | None:
 # The fixed exit table (K-0b sheet v0.2, bb A-5): 0 CERTIFICATE_EMITTED / KERNEL_CHECKED, 2 FALSE, 3 NOT_POLYA,
 # 4 CERTIFIABLE (the default below), 11 GATE_ERROR. Reserved: 5 KERNEL_REJECTED, 6 NOT_TIED, 7 AXIOMS_UNCLEAN,
 # 8 VACUITY_OPEN, 9 INFRA, 10 INPUT_REFUSED. O-14: probe, diagnose, ties, hunt, sonc and psd use 10 for INPUT_REFUSED
-# too (the input refused at the parse; stdout empty, nothing run); their other exits are unchanged.
+# too (the input refused at the parse; stdout empty, nothing run); their other exits are unchanged. K-5 K5-1:
+# check-built uses 0, 9, 10, 11 and 13 CHECK_NOT_PASSING (a theorem does not pass; CHECK_EXIT), never 1.
 _PROVE_EXIT = {"FALSE": 2, "NOT_POLYA_IN_THIS_FORM": 3, "GATE_ERROR": 11}
 
 
@@ -3816,6 +3817,100 @@ def cmd_probe_negation(args) -> int:
     return {"PROBE_ONLY": 0, "WITNESSED": 0, "VACUOUS": 1, "REFUTED": 1}.get(res.verdict, 2)
 
 
+#: K-5 K5-1 (bb Q-1): `check-built`'s exits. Never 1 for an answer (a traceback's code); 2 stays argparse's.
+CHECK_EXIT = {"PASS": 0, "INFRA": 9, "INPUT_REFUSED": 10, "GATE_ERROR": 11, "CHECK_NOT_PASSING": 13}
+_WITNESS_MAX = 2000
+
+
+def cmd_check_built(args) -> int:
+    """K-5 K5-1 (K5_NOTE v0.3 section 3.1): ONE kernel replay of a built module (KernelPipeline.check_built): the
+    closure audit, the type-mode fingerprint and the negation probe of each --theorem, plus one separate replay per
+    --witness. With --json, stdout is one `telperion.check/1` object (kernel/check_json), which `mission
+    checks-record --check-json` reads strictly.
+
+    Before any Lean (c-6): the module and each theorem name are plain Lean names (negation_probe.name_components;
+    they reach Lean only as string literals); a theorem named twice, a --witness not of the form THEOREM=TERM, for a
+    theorem not given, given twice, empty, of more than one line, longer than 2000 characters or holding a NUL, and a
+    --file newer than the module's olean (a stale build) are INPUT_REFUSED (10). The witness reaches Lean only as a
+    string literal, parsed and elaborated against the theorem's statement; a witness holding `sorry` or a
+    metavariable is not counted. There is no switch for sorry (c-3): a module whose theorem uses sorryAx never passes
+    (its axioms are refused). It takes the kernel lock (one kernel check at a time per user and TELPERION_HOME) and
+    the Lean lock wrapper (c-7); a lock it cannot take is INFRA (9).
+
+    Exit (bb Q-1): 0 every theorem passes; 13 CHECK_NOT_PASSING a theorem does not pass; 9 INFRA; 10 INPUT_REFUSED;
+    11 GATE_ERROR (a replay, section or protocol error); 2 argparse's usage error."""
+    import json as _json
+    import shlex
+
+    from .checks.negation_probe import name_components
+    from .kernel.check_json import to_check_json
+    from .kernel.pipeline import KernelPipeline
+    from .kernel_lock import cli_lock
+    from .trust.claims import Status, status_line
+
+    def refused(why: str) -> int:
+        print(status_line(Status.INPUT_REFUSED, why=why), file=sys.stderr)
+        return CHECK_EXIT["INPUT_REFUSED"]
+
+    try:
+        name_components(args.module)
+    except ValueError as exc:
+        return refused(f"the module: {exc}")
+    theorems = list(args.theorems)
+    for t in theorems:
+        try:
+            name_components(t)
+        except ValueError as exc:
+            return refused(f"the theorem: {exc}")
+    repeated = sorted({t for t in theorems if theorems.count(t) > 1})
+    if repeated:
+        return refused(f"the theorem(s) {repeated} given twice")
+    witnesses: dict[str, str] = {}
+    for w in args.witnesses or []:
+        t, sep, term = w.partition("=")
+        t = t.strip()
+        if not sep:
+            return refused(f"--witness {w[:60]!r} is not THEOREM=TERM")
+        if t not in theorems:
+            return refused(f"--witness for {t!r}, which is not a --theorem")
+        if t in witnesses:
+            return refused(f"two --witness for {t!r}")
+        if not term.strip() or "\n" in term or "\r" in term or "\0" in term or len(term) > _WITNESS_MAX:
+            return refused(f"the witness for {t!r}: one non-empty line of at most {_WITNESS_MAX} characters, "
+                           "with no NUL, is needed")
+        witnesses[t] = term
+    stale = _staleness(args, args.module)
+    if stale.get("stale"):
+        return refused(f"--file {args.file} is newer than the olean of {args.module}: a stale build; rebuild it")
+    try:
+        held = cli_lock()
+    except ValueError as exc:                           # kernel_lock.LockRefused
+        print(status_line(Status.INFRA, why=str(exc)), file=sys.stderr)
+        return CHECK_EXIT["INFRA"]
+    try:
+        with _kernel_signals():
+            cv = KernelPipeline.check_built(args.module, theorems, project=Path(args.project),
+                                            wrapper=None if args.wrapper is None else shlex.split(args.wrapper),
+                                            timeout=args.timeout, witnesses=witnesses, **_trust_kwargs(args))
+    except ValueError as exc:                           # check_built's own input refusals (bb P-4)
+        return refused(str(exc))
+    finally:
+        held.release()
+    doc = to_check_json(cv, source_sha256=_source_sha256(args.file))
+    if args.json:
+        print(_json.dumps(doc))
+    else:
+        for t, v in doc["theorems"].items():
+            print(f"check-built {t}: {v['verdict']} ({'passing' if v['passing'] else 'not passing'})"
+                  + (f" -- {v['detail'][:300]}" if v["detail"] else ""))
+    verdicts = [v.verdict for v in cv.theorems.values()]
+    if any(v == "ERROR(INFRA)" for v in verdicts):
+        return CHECK_EXIT["INFRA"]
+    if any(v.startswith("ERROR") for v in verdicts):
+        return CHECK_EXIT["GATE_ERROR"]
+    return CHECK_EXIT["PASS"] if all(v.passing for v in cv.theorems.values()) else CHECK_EXIT["CHECK_NOT_PASSING"]
+
+
 def cmd_fingerprint(args) -> int:
     """Statement fingerprint of each target (checks/fingerprint.py): one `<target> <sha256>` line per target, or with
     --json {"fingerprints": {...}, "olean_sha256": <closure digest>, "olean_closure": [[module, part, sha256], ...],
@@ -4770,6 +4865,46 @@ def main(argv=None) -> int:
                         '"olean_sha256": ..., "olean_closure": ...} only')
     _add_island_arg(p)
     p.set_defaults(fn=cmd_probe_negation)
+
+    p = sub.add_parser("check-built",
+                       help="ONE kernel replay of a built module: the closure audit, the statement fingerprint and "
+                            "the negation probe of each theorem (Door B, K-5); --json is what `mission "
+                            "checks-record --check-json` reads",
+                       description="Lean runs on the module you name, which is replayed, never imported, into the "
+                                   "pinned trusted env; there is NO OS sandbox, so check untrusted code only inside "
+                                   "one. It takes the kernel lock (one kernel check at a time per user and "
+                                   "TELPERION_HOME) and the Lean lock wrapper. Its --json output is a file a caller "
+                                   "can write: `mission checks-record` trusts it as it trusted the three JSONs, and "
+                                   "its rules catch inconsistency, not fabrication.",
+                       epilog="exit 0 every theorem passes; 13 CHECK_NOT_PASSING a theorem does not pass; 9 INFRA; "
+                              "10 INPUT_REFUSED (a name, a repeated theorem, a --witness, a stale build); 11 "
+                              "GATE_ERROR (a replay, section or protocol error); 2 a usage error")
+    p.add_argument("--project", required=True,
+                   help="the Lake project in which the module is built (its .lake/build/lib/lean is untrusted)")
+    p.add_argument("--import", dest="module", required=True, metavar="MODULE", help="the built module to check")
+    p.add_argument("--theorem", dest="theorems", action="append", required=True, metavar="THEOREM",
+                   help="a fully qualified theorem of the module (repeatable; each at most once)")
+    p.add_argument("--witness", dest="witnesses", action="append", default=None, metavar="THEOREM=TERM",
+                   help="a term proving the theorem's hypotheses satisfiable; run as its own replay, bound to the "
+                        "composite's olean digests (repeatable, one per theorem)")
+    p.add_argument("--file", default=None,
+                   help="the module's source file; only hashed, into the --json `source_sha256`, and compared "
+                        "with the olean's age (a stale build is refused)")
+    p.add_argument("--wrapper", default=None,
+                   help="command prefix before the pinned `lean` (default: the Lean lock wrapper the other "
+                        "replay commands use, when it exists; '' for none)")
+    p.add_argument("--timeout", type=int, default=3600, help="seconds for each Lean run")
+    p.add_argument("--trusted-env", default=None, metavar="DIR",
+                   help="the PINNED Lean env whose toolchain and .lake packages are trusted (default: "
+                        "$TELPERION_LEAN_ENV). Nothing from --project is trusted")
+    p.add_argument("--trusted-manifest", default=None, metavar="FILE",
+                   help="the sha256 manifest of the trusted env's files, verified before every run")
+    p.add_argument("--olean-dir", dest="olean_dirs", action="append", default=None, metavar="DIR",
+                   help="an extra untrusted olean dir to replay modules from (repeatable)")
+    p.add_argument("--memory-mb", type=int, default=None, metavar="MB",
+                   help="Lean's --memory bound for each run (default 8192; 0 for none)")
+    p.add_argument("--json", action="store_true", help="print one telperion.check/1 object only")
+    p.set_defaults(fn=cmd_check_built)
 
     p = sub.add_parser("fingerprint",
                        help="sha256 of each theorem's statement, delta-unfolded past the library roots, "
