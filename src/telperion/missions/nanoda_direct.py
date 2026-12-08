@@ -334,7 +334,7 @@ class Tools:
 #: back SEPARATELY -- `run_direct` writes only stdout to `export.txt` (the file nanoda reads
 #: as `export_file_path`; stderr mixed in would not be valid ndjson), while the node LOG gets
 #: both, so a PANIC on stderr is still visible to a later re-parse. Production wiring (the
-#: queue script, not this module) supplies a `run` that applies leanlock/ARDA_LEAN_SLOTS and
+#: queue script, not this module) supplies a `run` that applies the Lean wrapper and
 #: `LEAN_ABORT_ON_PANIC=1` around a Lean invocation (`cmd[0] == "lake"`) and calls nanoda_bin
 #: straight.
 RunFn = Callable[..., Tuple[int, str, str]]

@@ -40,7 +40,7 @@ def fake_run_lean(monkeypatch):
 @pytest.mark.parametrize("memory_mb", [8192, None])
 @pytest.mark.parametrize("entry", ["build_module", "_compile_body"])
 def test_rendered_command_is_unchanged(tmp_path, fake_run_lean, entry, memory_mb):
-    search, prefix, lean = ["/t/a", "/t/b"], ["env", "ARDA_LEAN_SLOTS=1", "/x/leanlock.sh"], "/tc/bin/lean"
+    search, prefix, lean = ["/t/a", "/t/b"], ["env", "SLOTS=1", "/x/leanlock.sh"], "/tc/bin/lean"
     cdir = tmp_path / "c"
     cdir.mkdir()
     if entry == "build_module":

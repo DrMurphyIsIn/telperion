@@ -5,6 +5,9 @@ toolchain's (.elan), Telperion's own state (.telperion) and tools directories, t
 clone an example tells the reader to make, and the placeholders the tests use. Anything else (an account name, a
 local folder, a lock script's place) fails. The rule lists only what is allowed, so it names nothing private, and it
 runs in every CI job. A failure prints file:line only, never the text.
+
+Its limit: it reads home paths written out in TEXT. A path built in code (`Path.home() / "x"`, `os.path.expanduser("~")`
+joined with a name, pieces put together at run time) is not seen by it; review and the pre-push scan cover those.
 """
 from __future__ import annotations
 

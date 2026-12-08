@@ -383,10 +383,10 @@ declaring theorem `Demo.my_thm`.
    tactic module (default `Mathlib`), `--olean-dir DIR` adds another untrusted olean dir, `--memory-mb MB` sets
    Lean's `--memory` bound (default 8192, 0 for none), `--timeout` (default 1800 s), and `--wrapper` sets the command
    prefix before the pinned `lean` (default: the command in `TELPERION_LEAN_WRAPPER`, if set, nothing otherwise;
-   `''` for none). Until December 2026 the code found a lock script by itself and passed it a slot count of 1
-   (`ARDA_LEAN_SLOTS=1`). It no longer does either, so the setting must carry that variable itself, for example
-   `TELPERION_LEAN_WRAPPER='env ARDA_LEAN_SLOTS=1 /path/to/leanlock.sh'`; a wrapper path set without it runs with the
-   lock's own default slot count, which may not be 1.
+   `''` for none). Until December 2026 the code found a lock script by itself and passed it a slot count of 1, in
+   the lock's own slot variable. It no longer does either, so the setting must carry that variable itself, for
+   example `TELPERION_LEAN_WRAPPER='env <slot variable>=1 /path/to/leanlock.sh'`; a wrapper path set without it runs
+   with the lock's own default slot count, which may not be 1.
 2. **Statement fingerprint**, on the same build:
    ```bash
    telperion fingerprint --project path/to/project --import Demo.MyNode \
