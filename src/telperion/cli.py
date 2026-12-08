@@ -3678,7 +3678,8 @@ def cmd_island_replay(args) -> int:
 
     root = Path(args.root)
     try:
-        leanlock = None if args.leanlock == "none" else Path(args.leanlock)
+        leanlock = (islands.FROM_SETTING if args.leanlock is None
+                    else None if args.leanlock == "none" else Path(args.leanlock))
         res = islands.replay_island(root, args.name, run=islands.subprocess_run, tools=Path(args.tools),
                                     leanlock=leanlock)
         return _island_replay_report(islands, root, args.name, res)
@@ -3909,8 +3910,8 @@ def _add_statement_fingerprint_args(p) -> None:
     p.add_argument("--memory-mb", type=int, default=None, metavar="MB",
                    help="with --fingerprints: Lean's --memory bound (default 8192; 0 for none)")
     p.add_argument("--wrapper", default=None,
-                   help="with --fingerprints: command prefix before the pinned `lean` (default: leanlock with one "
-                        "slot when ~/hodge-engine/leanlock.sh exists; '' for none)")
+                   help="with --fingerprints: command prefix before the pinned `lean` (default: the command in "
+                        "TELPERION_LEAN_WRAPPER, if set; '' for none)")
     p.add_argument("--timeout", type=int, default=None, help="with --fingerprints: seconds for each Lean run")
 
 
@@ -4120,7 +4121,8 @@ def main(argv=None) -> int:
                         "Lean do not. A run waits for it up to TELPERION_KERNEL_LOCK_WAIT seconds (0 to 86400, default "
                         "600), then is INFRA (exit 9); a --goals run holds it for the whole batch. Ctrl-C, SIGTERM and "
                         "SIGHUP end a run after its running Lean is reaped (SIGKILL cannot). leanlock, when present, "
-                        "serializes single Lean processes; this lock is for a whole run")
+                        "(the wrapper named by TELPERION_LEAN_WRAPPER) serializes single Lean processes; this lock is "
+                        "for a whole run")
     p.add_argument("--strict-vacuity", action="store_true",
                    help="with --kernel: an open vacuity column exits 8 (VACUITY_OPEN) instead of 0; refused "
                         "without --kernel (exit 10)")
@@ -4198,8 +4200,8 @@ def main(argv=None) -> int:
                    help="write the full module<TAB>constant listing here (absolute path)")
     p.add_argument("--fail-on-scan-hit", dest="fail_on_scan_hit", action="store_true")
     p.add_argument("--wrapper", default=None,
-                   help="command prefix before the pinned `lean` (default: leanlock with one slot when "
-                        "~/hodge-engine/leanlock.sh exists; '' for none); with --legacy-import, before "
+                   help="command prefix before the pinned `lean` (default: the command in TELPERION_LEAN_WRAPPER, "
+                        "if set; '' for none); with --legacy-import, before "
                         "`lake env lean` (default: none)")
     p.add_argument("--timeout", type=int, default=3600)
     p.add_argument("--trusted-env", default=None, metavar="DIR",
@@ -4703,8 +4705,9 @@ def main(argv=None) -> int:
     p.add_argument("name")
     p.add_argument("--tools", default=str(Path.home() / "telperion-tools"),
                    help="tools directory: islands/<name>/src, comparator-<tag>, nanoda-<rev8>, bin/landrun")
-    p.add_argument("--leanlock", default=str(Path.home() / "hodge-engine" / "leanlock.sh"),
-                   help="leanlock.sh every lake/lean command goes through, or 'none' (a sandbox with no lock)")
+    p.add_argument("--leanlock", default=None,
+                   help="the wrapper every lake/lean command goes through: a script path, or 'none' (a sandbox with no "
+                        "lock); default: the command in TELPERION_LEAN_WRAPPER, if set")
     p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
     p.set_defaults(fn=cmd_island_replay)
     p = isp_sub.add_parser("record-replay", help="ingest a replay run in the sandbox: its Comparator log and the "
@@ -4749,8 +4752,8 @@ def main(argv=None) -> int:
     p.add_argument("--import", dest="imports", action="append", default=None, metavar="MODULE",
                    help="trusted tactic module imported before --module is replayed (repeatable; default: Mathlib)")
     p.add_argument("--wrapper", default=None,
-                   help="command prefix before the pinned `lean` (default: leanlock with one slot "
-                        "when ~/hodge-engine/leanlock.sh exists; '' for none)")
+                   help="command prefix before the pinned `lean` (default: the command in "
+                        "TELPERION_LEAN_WRAPPER, if set; '' for none)")
     p.add_argument("--timeout", type=int, default=1800, help="seconds for the Lean run")
     p.add_argument("--trusted-env", default=None, metavar="DIR",
                    help="the PINNED Lean env whose toolchain and .lake packages are trusted (default: "
@@ -4789,8 +4792,8 @@ def main(argv=None) -> int:
                    help="type (default): the target's TYPE, a theorem's statement; value: a `def … : Prop`'s VALUE, "
                         "which equals type mode of a `theorem t : S` (anything else is refused)")
     p.add_argument("--wrapper", default=None,
-                   help="command prefix before the pinned `lean` (default: leanlock with one slot "
-                        "when ~/hodge-engine/leanlock.sh exists; '' for none)")
+                   help="command prefix before the pinned `lean` (default: the command in "
+                        "TELPERION_LEAN_WRAPPER, if set; '' for none)")
     p.add_argument("--timeout", type=int, default=1800, help="seconds for each Lean run")
     p.add_argument("--trusted-env", default=None, metavar="DIR",
                    help="the PINNED Lean env whose toolchain and .lake packages are trusted (default: "
