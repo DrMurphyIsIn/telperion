@@ -113,9 +113,9 @@ def prove_goal(expression: str, symbols: str = "u", name: str = "Goal") -> str:
 async def prove_kernel(expression: str, symbols: str = "u", name: str = "Goal") -> str:
     """Have the Lean kernel check one goal `0 <= expression` over nonnegative `symbols` (K-4 K4-4): the same path as
     `telperion prove EXPR --symbols S --name N --kernel --json`, returning its telperion.prove/3 JSON as text. The
-    result is kernel-checked only when kernel_checked is true. About a minute per goal. Lean runs on generated text
-    with no OS sandbox. Expression input only (at most 2000 characters, 8 symbols, one line); no Lean, tactic,
-    witness, namespace or path is accepted.
+    result is kernel-checked only when kernel_checked is true. A minute or more per goal (measured on one machine;
+    less than half of that is Lean). Lean runs on generated text with no OS sandbox. Expression input only (at most
+    2000 characters, 8 symbols, one line); no Lean, tactic, witness, namespace or path is accepted.
     One kernel check at a time per user and TELPERION_HOME: a call made while one runs returns INFRA (exit 9) at
     once, before its input is read, so a malformed input then gets 9, not 10. A call has a deadline of at most 1200 s
     (TELPERION_MCP_DEADLINE in the server's environment can lower it), after which its processes are killed and it is

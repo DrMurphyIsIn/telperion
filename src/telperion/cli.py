@@ -4070,8 +4070,9 @@ def main(argv=None) -> int:
     p.add_argument("--goals", default=None, metavar="FILE",
                    help="with --kernel and --json: several goals, one JSON object per line, each exactly "
                         "{\"expression\", \"symbols\", \"name\"} (strings; symbols as --symbols), names distinct; "
-                        f"checked in rounds of at most {_BATCH_MAX} goals (BATCH_MAX, a value to be set by "
-                        "measurement), with one composite replay and one witnessed replay per round; a goal that "
+                        f"checked in rounds of at most {_BATCH_MAX} goals (BATCH_MAX, the largest round size measured "
+                        "through this door), with one composite replay and one witnessed replay per round; "
+                        "a goal that "
                         "does not pass in its round is re-run alone (K-4). stdout is one "
                         "telperion.prove/3 line per goal, in file order, each with a batch object; the exit is the "
                         "first of 9, 10, 11, 5, 6, 7, 12, 8, 2, 3, 4 among the goals' exits, else 0. Refused (exit "

@@ -73,7 +73,11 @@ def test_no_symbol_goal_discharge_v1():
 
 def test_no_symbol_unit_kernel_pipeline(monkeypatch, tmp_path):
     """(e) the no-symbol unit `2` through KernelPipeline.prove with the REAL kernel_rungs on the fake world, its first
-    rung's Tie failing to build (NOT_TIED, as on real Lean): no traceback; the SOS refusal is recorded."""
+    rung's Tie failing to build (NOT_TIED, as on real Lean): no traceback; the SOS refusal is recorded. K4-7 (bb
+    181c1726 e-1), pinned as the K-4 block's B8 showed it on real Lean: the final is the rung that got furthest,
+    DirectPolya's NOT_TIED (row 6, exit 6), not the later row-2 gate; the attempts in order; no vacuity run. The
+    gate attempt's own `stage` field is the judge's row-2 stage name ("emit", as for every row-2 gate since K-0b);
+    its step, "family", is in its detail and in gate_errors[].stage."""
     w = BatchWorld(monkeypatch, tmp_path, {"h2": {"build_rc": {(0, "tie"): 1}}})
     two = sp.Integer(2)
     o = KernelPipeline.prove(ProveUnit(name="h2", expression="2", expr=two, symbols=(), namespace=None,
@@ -81,6 +85,15 @@ def test_no_symbol_unit_kernel_pipeline(monkeypatch, tmp_path):
                              vacuity=vacuity_outcome)
     assert ("SOSEmitter", "ValueError") in [tuple(r) for r in o.refusals] and o.final is not None
     assert w.builds
+    assert (o.final.status.value, o.final.row, o.final.exit_code, o.final.emitter) == \
+        ("NOT_TIED", "6", 6, "DirectPolyaEmitter")
+    assert [(a.status.value, a.row, a.emitter) for a in o.attempts] == \
+        [("NOT_TIED", "6", "DirectPolyaEmitter"), ("GATE_ERROR", "2", "RationalSOSEmitter")]
+    assert o.attempts[1].detail.startswith("family step raised GeneratorsNeeded")
+    assert [tuple(r) for r in o.refusals] == [("SOSEmitter", "ValueError")]
+    j = cli._kernel_json(o, None)
+    assert [e["stage"] for e in j["gate_errors"]] == ["family"]
+    assert o.vacuity is None and j["kernel"].get("vacuity") is None
 
 
 def test_family_is_a_gate_stage():

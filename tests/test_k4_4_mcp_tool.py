@@ -171,7 +171,8 @@ def test_client_cancel_kills_and_reaps_the_run(monkeypatch, tmp_path):
 
 def test_prove_kernel_docstring():
     doc = " ".join((S.prove_kernel.__doc__ or "").split())
-    for phrase in ("kernel-checked only when kernel_checked is true", "About a minute per goal",
+    for phrase in ("kernel-checked only when kernel_checked is true",
+                   "A minute or more per goal (measured on one machine; less than half of that is Lean)",
                    "Lean runs on generated text with no OS sandbox",
                    "One kernel check at a time per user and TELPERION_HOME",
                    "before its input is read, so a malformed input then gets 9, not 10", "at most 1200 s",
