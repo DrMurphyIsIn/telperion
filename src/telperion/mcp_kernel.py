@@ -218,9 +218,20 @@ def read_request(stream) -> dict:
 
 
 def _watch_eof(stream) -> None:
-    """The worker's watcher: stdin's end of file means the server is gone; end through the SIGTERM path."""
-    while stream.read(4096):
-        pass
+    """The worker's watcher: stdin's end of file means the server is gone; end through the SIGTERM path.
+
+    K4-5e (bb c-1): it reads the DESCRIPTOR, taken once from the stream, with os.read, so it holds no reader lock. It
+    used to read the BufferedReader, and at interpreter shutdown, after worker_main had returned, finalization closed
+    that reader while this daemon thread was blocked in it holding its lock: the worker aborted after its answer was
+    written. An OSError on the descriptor counts as end of file. (bb c-4) Any bytes read_request's readline read ahead
+    stay in the reader; the server sends exactly one line, so the watcher only ever waits for the end of file."""
+    fd = stream.fileno()
+    while True:
+        try:
+            if not os.read(fd, 4096):
+                break
+        except OSError:
+            break
     os.kill(os.getpid(), signal.SIGTERM)
 
 
