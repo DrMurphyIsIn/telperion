@@ -265,7 +265,7 @@ class KernelPipeline:
                                        heartbeats=DEFAULT_HEARTBEATS * len(sections), callback_takes_closure=True,
                                        **common)
             if (r.status == "ERROR" and pinned_toolchain is not None
-                    and "is not the pinned toolchain" in (r.detail or "")):
+                    and lean_replay.NOT_PINNED_PHRASE in (r.detail or "")):
                 return "not-run", None, r.detail
             if r.status != "OK":
                 return error(f"the second replay {r.status}: {r.detail}")

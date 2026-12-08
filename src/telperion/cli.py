@@ -3764,8 +3764,6 @@ def _probe_full_reading(args, theorem: str, res) -> tuple[dict, str]:
     the full telescope, bound to the probe's replay. Not run (both null, the line says why) when the probe did not
     replay the module, under --island, or on a trusted env not on PINNED_TOOLCHAIN; an unbound or failed second
     replay gives the ERROR forms. Nothing here changes the verdict, the detail or the exit."""
-    import shlex
-
     from .door_b_vacuity import door_b_vacuity
     from .kernel.pipeline import KernelPipeline
     from .trust.policy import PINNED_TOOLCHAIN
@@ -3785,11 +3783,14 @@ def _probe_full_reading(args, theorem: str, res) -> tuple[dict, str]:
             text = Path(args.file).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             text = None
+    try:                                                # bb w-4: the same prefix helper as the probe's own run
+        prefix = _wrapper_arg(args.wrapper)
+    except ValueError as exc:
+        return not_run(f"the Lean wrapper setting: {exc}")
     kw = {k: v for k, v in _trust_kwargs(args).items() if k not in ("allow_excepted", "excepted_for")}
     status, facts, why = KernelPipeline.full_reading(
         args.module, theorem, vacuity=door_b_vacuity, bind=(res.olean_sha256, res.olean_closure or []),
-        witness=args.witness, source_text=text, project=Path(args.project),
-        wrapper=None if args.wrapper is None else shlex.split(args.wrapper), timeout=args.timeout,
+        witness=args.witness, source_text=text, project=Path(args.project), wrapper=prefix, timeout=args.timeout,
         pinned_toolchain=PINNED_TOOLCHAIN, **kw)
     if status == "not-run":
         return not_run(why)
@@ -3884,6 +3885,11 @@ def cmd_check_built(args) -> int:
         source_text = Path(args.file).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         return refused(f"--file {args.file}: {type(exc).__name__}")
+    try:                                                # bb w-4: the privacy step's prefix helper, before the lock
+        prefix = _wrapper_arg(args.wrapper)
+    except ValueError as exc:                           # a bad TELPERION_LEAN_WRAPPER: INFRA, no Lean, no lock
+        print(status_line(Status.INFRA, why=str(exc)), file=sys.stderr)
+        return CHECK_EXIT["INFRA"]
     try:
         held = cli_lock()
     except ValueError as exc:                           # kernel_lock.LockRefused
@@ -3892,7 +3898,7 @@ def cmd_check_built(args) -> int:
     try:
         with _kernel_signals():
             cv = KernelPipeline.check_built(args.module, theorems, project=Path(args.project),
-                                            wrapper=None if args.wrapper is None else shlex.split(args.wrapper),
+                                            wrapper=prefix,
                                             timeout=args.timeout, witnesses=witnesses, vacuity=door_b_vacuity,
                                             pinned_toolchain=PINNED_TOOLCHAIN,
                                             source_text=source_text, **_trust_kwargs(args))

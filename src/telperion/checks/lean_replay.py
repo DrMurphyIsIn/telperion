@@ -880,6 +880,9 @@ def parse_declared(detail: str) -> list[str]:
 #: The setting that names the command prefix every Lean run goes through (a lock wrapper), as a shell command line,
 #: e.g. `env <slot variable>=1 /path/to/leanlock.sh`. There is no default: unset or empty means no wrapper.
 WRAPPER_VAR = "TELPERION_LEAN_WRAPPER"
+#: K-5 (bb s-1): the phrase run_replay's set-up writes when a trusted env is not on `pinned_toolchain`; kernel.pipeline
+#: full_reading reads it to tell "not run" from an error. One constant, written and read.
+NOT_PINNED_PHRASE = "is not the pinned toolchain"
 _WARNED = [False]
 _ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*")
 
@@ -1071,7 +1074,7 @@ def run_replay(target_module, callback_src: str, *, project=None, untrusted_path
         pinned = pinned_env(trusted_env, elan_home, allow_excepted=allow_excepted, excepted_for=excepted_for)
         if pinned_toolchain is not None and pinned.toolchain != pinned_toolchain:
             # K-5 (bb Z-2 tie 1; Door B only): check-built's sections have run on one toolchain, before any Lean
-            raise ValueError(f"the trusted env's toolchain {pinned.toolchain} is not the pinned toolchain "
+            raise ValueError(f"the trusted env's toolchain {pinned.toolchain} {NOT_PINNED_PHRASE} "
                              f"{pinned_toolchain} that check-built's sections run on")
         # a project that IS the pinned env adds no submission dir: its own build dir is a trusted prefix
         proj = None if project is not None and _realpath(project) == pinned.root else project
