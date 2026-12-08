@@ -30,7 +30,7 @@ def _parse_ratio(src: str):
     (`parse_expression`, O-14: the token filter, rule S's size check, then the
     parse).  Raises `ExpressionRefused` on a refusal; both call sites treat that
     as a miss (artifact / `None`), never a crash."""
-    return parse_expression(src, [SYMBOL])
+    return parse_expression(src, [SYMBOL], powers="any")   # O-14b: a non-integer power stays a miss, as before
 
 
 def to_certificate(g: UnimodalGenome) -> tuple[UnimodalityCertificate | None, dict]:

@@ -63,14 +63,14 @@ def _cli(args: list[str]) -> tuple[int, str]:
     return code, buf.getvalue()
 
 
-def _refused(expression: str, symbols: str) -> str | None:
+def _refused(expression: str, symbols: str, powers: str = "integer") -> str | None:
     """O-14: the MCP tools' pre-check, parse_goal with parsing.MCP_LIMITS (its symbol-name check included). The
     INPUT_REFUSED status line on a refusal, None when the input passes."""
     from .parsing import MCP_LIMITS, ExpressionRefused, parse_goal
     from .trust.claims import Status, status_line
 
     try:
-        parse_goal(expression, symbols, **MCP_LIMITS)
+        parse_goal(expression, symbols, powers=powers, **MCP_LIMITS)
     except ExpressionRefused as exc:
         return status_line(Status.INPUT_REFUSED, why=str(exc))
     return None
@@ -289,7 +289,7 @@ def hunt(expression: str, symbols: str = "u", iters: int = 400) -> str:
     a theorem: the claim is false, witness attached. Run before designing a
     certificate family around a conjectured inequality. An input refused at
     the parse returns the INPUT_REFUSED status line."""
-    refused = _refused(expression, symbols)
+    refused = _refused(expression, symbols, powers="any")   # O-14b: as the CLI's hunt
     if refused:
         return refused
     code, out = _cli(["hunt", f"--symbols={symbols}", "--iters", str(iters), "--", expression])

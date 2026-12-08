@@ -359,3 +359,101 @@ def test_prove_doors_never_pass_real():
                 for c in ast.walk(f):
                     if isinstance(c, ast.Call) and getattr(c.func, "id", None) == "parse_goal":
                         assert "real" not in [k.arg for k in c.keywords], (path.name, f.name)
+
+
+# ---------------------------------------------------------------- T-19: O-14b, rule V (bb Q-6 (a))
+NON_FINITE = {"u/0": "u/0", "0/0": "0/0", "1/(u-u)": "1/(u - u)"}
+POWERS = {"u**0.5": "u**0.5", "u**(1/2)": "u**(1/2)", "2**u": "2**u"}
+RULE_V = {**NON_FINITE, **POWERS}
+
+
+@pytest.mark.parametrize("case", list(RULE_V))
+def test_rule_v_plain_prove(case):
+    """T-19: plain prove refuses with exit 10 and stdout empty. At e291dd7 `u/0`, `0/0` and `1/(u - u)` were GATE_ERROR
+    11 (a certify step raising on zoo or nan, since K4-5f; a traceback before it) and the three powers a traceback
+    (PolynomialError in the triage)."""
+    rc, out, err = run_cli(["prove", RULE_V[case], "--symbols", "u"])
+    assert (rc, out) == (10, "") and err.startswith(STATUS) and "the expression:" in err, (rc, err[:200])
+
+
+@pytest.mark.parametrize("case", list(RULE_V))
+def test_rule_v_discharge_v1(case):
+    from telperion import tactic
+    with pytest.raises(ExpressionRefused):
+        tactic.discharge(RULE_V[case], "u")
+
+
+@pytest.mark.parametrize("case", ["u/0", "0/0", "u**0.5", "2**u"])
+def test_rule_v_kernel_door(case, monkeypatch, tmp_path):
+    """T-19 kernel-door rows: `prove --kernel --json` still exits 10 with no Lean call (fakes); the message is now the
+    parse's, where R2's render refused before."""
+    monkeypatch.setenv("TELPERION_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("TELPERION_KERNEL_LEDGER", "off")
+    from k4_world import BatchWorld
+    w = BatchWorld(monkeypatch, tmp_path)
+    rc, out, _err = run_cli(["prove", RULE_V[case], "--symbols", "u", "--kernel", "--json"])
+    j = json.loads(out)
+    assert rc == 10 and j["verdict"] == "INPUT_REFUSED" and j["detail"].startswith("the expression:"), (rc, j)
+    assert w.builds == [] and w.replays == []
+
+
+@pytest.mark.parametrize("case", list(POWERS))
+@pytest.mark.parametrize("door", ["probe", "diagnose", "ties", "sonc"])
+def test_rule_v_powers_refused_where_they_raised(door, case):
+    """T-19, bb's RED table: probe, diagnose, ties and sonc raised PolynomialError on these powers at the base, so
+    they get the refusal."""
+    rc, out, err = run_cli([door, "--symbols=u", "--", POWERS[case]])
+    assert (rc, out) == (10, "") and "(rule V)" in err, (rc, err[:200])
+
+
+HUNT_AT_BASE = {"u**0.5": "adversarial minimum: 0 at u = 0  [12 exact evaluations]\n",
+                "u**(1/2)": "adversarial minimum: 0 at u = 0  [12 exact evaluations]\n",
+                "2**u": "adversarial minimum: 1 at u = 0  [12 exact evaluations]\n"}
+
+
+@pytest.mark.parametrize("case", list(POWERS))
+def test_rule_v_hunt_keeps_its_answer(case):
+    """T-19 control rows: hunt answered these powers at the base (numeric) and keeps the answer (powers="any")."""
+    rc, out, _err = run_cli(["hunt", "--symbols=u", "--iters", "5", "--restarts", "1", "--", POWERS[case]])
+    assert (rc, out) == (0, HUNT_AT_BASE[case])
+
+
+@pytest.mark.parametrize("case", ["s**0.5", "s**(1/2)", "2**s"])
+def test_rule_v_evolve_keeps_its_answer(case):
+    """T-19 control rows: evolve gave a miss from the certifier (not from the parse) at the base, and still does."""
+    from telperion.evolve.genome import UnimodalGenome, from_llm_text, to_certificate
+    assert from_llm_text(json.dumps({"ratio_src": case, "s0": 0, "lift_max": 1})) is not None
+    cert, art = to_certificate(UnimodalGenome(ratio_src=case, s0=0, lift_max=1))
+    assert cert is None and art["error"].startswith("PolynomialError"), art
+
+
+@pytest.mark.parametrize("door", CLI_DOORS)
+def test_rule_v_non_finite_on_every_cli_door(door):
+    """T-19: the non-finite part is on every door, hunt included."""
+    rc, out, err = run_cli([door, "--symbols=u", "--", "u/0"])
+    assert (rc, out) == (10, "") and "not a finite real number" in err, (rc, err[:200])
+
+
+def test_rule_v_non_finite_evolve_is_a_miss():
+    from telperion.evolve.genome import UnimodalGenome, to_certificate
+    cert, art = to_certificate(UnimodalGenome(ratio_src="s/0", s0=0, lift_max=1))
+    assert cert is None and art["error"].startswith("parse: ExpressionRefused"), art
+
+
+@pytest.mark.parametrize("tool", ["polya_probe", "diagnose", "ties", "hunt"])
+def test_rule_v_mcp_tools(tool):
+    """T-19 [mcp]: the MCP tools follow their CLI door: refused, but hunt answers as the CLI's hunt."""
+    S = _mcp()
+    text = MCP_TOOLS[tool](S, "u**0.5", "u")
+    if tool == "hunt":
+        rc, out, _err = run_cli(["hunt", "--symbols=u", "--iters", "5", "--", "u**0.5"])
+        assert text == out.strip()
+    else:
+        assert text.startswith(STATUS) and "(rule V)" in text, text[:200]
+
+
+def test_rule_v_mcp_prove_goal_and_discharge_goal():
+    S = _mcp()
+    assert S.prove_goal("u/0", "u").startswith(STATUS)
+    with pytest.raises(ExpressionRefused):
+        S.discharge_goal("u/0", "u")

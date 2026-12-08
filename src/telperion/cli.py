@@ -27,13 +27,13 @@ _EXIT10_EPILOG = ("exit 10: INPUT_REFUSED, the expression or the symbols were re
                   "and nothing ran (O-14)")
 
 
-def _door_parse(expression: str, symbols: str, *, real: bool = False):
+def _door_parse(expression: str, symbols: str, *, real: bool = False, powers: str = "integer"):
     """O-14: the doors' one parse step (parsing.parse_goal, with its symbol-name check). On a refusal the INPUT_REFUSED
     status line goes to stderr and the result is None: the door then returns 10 with stdout empty, nothing run."""
     from .parsing import ExpressionRefused, parse_goal
 
     try:
-        return parse_goal(expression, symbols, real=real)
+        return parse_goal(expression, symbols, real=real, powers=powers)
     except ExpressionRefused as exc:
         from .trust.claims import Status, status_line
         print(status_line(Status.INPUT_REFUSED, why=str(exc)), file=sys.stderr)
@@ -434,7 +434,7 @@ def cmd_hunt(args) -> int:
     the parse, O-14)."""
     from .hunt import hunt_diverse, hunt_evolve, hunt_minimum
 
-    parsed = _door_parse(args.expression, args.symbols)
+    parsed = _door_parse(args.expression, args.symbols, powers="any")   # O-14b: hunt answered such powers before
     if parsed is None:
         return 10
     expr, syms = parsed

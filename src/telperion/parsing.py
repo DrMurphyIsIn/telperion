@@ -248,19 +248,47 @@ def _parse_checked(expression: str, syms: tuple, const_bits: int, exp_bits: int)
     return expr
 
 
+#: O-14b, rule V: the values no door has an answer for (bb Q-6): complex infinity, the two infinities, NaN, and I.
+_NOT_FINITE_REAL = (sp.zoo, sp.oo, sp.S.NegativeInfinity, sp.nan, sp.I)
+POWERS = ("integer", "any")
+
+
+def check_value(expr, powers: str = "integer") -> None:
+    """O-14b, rule V, after the parse (O14_NOTE v0.3 2.6; bb Q-6 (a)). On every door: a value holding zoo, oo, -oo,
+    nan or I is refused (`u/0`, `0/0`, `1/(u - u)`). With powers="integer" (the prove doors, and the doors that
+    raised on such input before): any power whose exponent is not an Integer is refused, as R2, the kernel path's
+    render, writes it (`u**0.5`, `u**(1/2)`, `2**u`). powers="any" keeps such powers (hunt and evolve, which answered
+    them before). ExpressionRefused `the expression: <reason>`."""
+    if powers not in POWERS:
+        raise ValueError(f"powers must be one of {POWERS}, not {powers!r}")
+    for atom in _NOT_FINITE_REAL:
+        if expr.has(atom):
+            raise ExpressionRefused(f"the expression: its value is not a finite real number (it holds {atom})")
+    if powers == "integer":
+        for p in sorted(expr.atoms(sp.Pow), key=sp.default_sort_key):
+            if not p.exp.is_Integer:
+                raise ExpressionRefused(f"the expression: the power {p} has an exponent that is not an integer "
+                                        f"(rule V)")
+
+
 def parse_expression(expression: str, syms, *, max_chars: int = 20_000, one_line: bool = False,
-                     const_bits: int = CONST_BITS_MAX, exp_bits: int = EXP_BITS_MAX) -> sp.Expr:
+                     const_bits: int = CONST_BITS_MAX, exp_bits: int = EXP_BITS_MAX,
+                     powers: str = "integer") -> sp.Expr:
     """O-14 (O14_NOTE v0.3 2.1): parse_goal's checks and parse for ready Symbols (discharge v1 given Symbol objects,
     evolve's s, formalize's tuple, psd's entries with no symbols): the length and one-line checks, then the token
     filter, rule S and the parse, with parse_goal's messages. ExpressionRefused on any refusal. The Symbols' names
-    are not checked here: a caller that builds Symbols from text uses parse_goal, which checks them."""
+    are not checked here: a caller that builds Symbols from text uses parse_goal, which checks them. O-14b: then
+    rule V (check_value) with `powers`."""
     _check_lines(expression, max_chars, one_line)
-    return _parse_checked(expression, tuple(syms), const_bits, exp_bits)
+    expr = _parse_checked(expression, tuple(syms), const_bits, exp_bits)
+    check_value(expr, powers)
+    return expr
 
 
 def parse_goal(expression: str, symbols: str, *, max_chars: int = 20_000, max_symbols: int | None = None,
                one_line: bool = False, const_bits: int = CONST_BITS_MAX,
-               exp_bits: int = EXP_BITS_MAX, real: bool = False) -> tuple[sp.Expr, tuple]:
+               exp_bits: int = EXP_BITS_MAX, real: bool = False,
+               powers: str = "integer") -> tuple[sp.Expr, tuple]:
     """`prove`'s one parse step (K-4 K4-0b; bb d9890d2c): (expr, symbols) from the user's expression text and its
     comma-separated nonnegative symbols, or ExpressionRefused. Used by plain `prove`, `prove --kernel` and each line of
     `prove --kernel --goals` (and K4-4's MCP tool).
@@ -278,7 +306,9 @@ def parse_goal(expression: str, symbols: str, *, max_chars: int = 20_000, max_sy
     K4-4: the keyword limits default to today's (the CLI); the MCP tool passes tighter ones (mcp_kernel.MCP_LIMITS):
     at most `max_chars` characters, at most `max_symbols` symbols, one line when `one_line`, and rule S's two bounds.
     O-14: every door that takes an expression string parses here (probe, diagnose, ties, hunt, sonc, the MCP tools,
-    discharge v1). `real=True` (sonc alone; no prove door passes it) makes the Symbols real instead of nonnegative."""
+    discharge v1). `real=True` (sonc alone; no prove door passes it) makes the Symbols real instead of nonnegative.
+    O-14b: after the parse, rule V (check_value): a non-finite or non-real value is refused on every door, and with
+    the default powers="integer" any power whose exponent is not an Integer; hunt passes powers="any"."""
     _check_lines(expression, max_chars, one_line)
     if not isinstance(symbols, str):
         raise ExpressionRefused(f"the symbols: a comma-separated string is needed, not a {type(symbols).__name__}")
@@ -286,4 +316,6 @@ def parse_goal(expression: str, symbols: str, *, max_chars: int = 20_000, max_sy
     if max_symbols is not None and len(names) > max_symbols:
         raise ExpressionRefused(f"the expression: more than {max_symbols} symbols")
     syms = tuple(sp.Symbol(n, real=True) if real else sp.Symbol(n, nonnegative=True) for n in names)
-    return _parse_checked(expression, syms, const_bits, exp_bits), syms
+    expr = _parse_checked(expression, syms, const_bits, exp_bits)
+    check_value(expr, powers)
+    return expr, syms
