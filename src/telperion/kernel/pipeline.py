@@ -239,6 +239,60 @@ class KernelPipeline:
         return _merge(module, parts)
 
     @staticmethod
+    def full_reading(module: str, theorem: str, *, vacuity: Callable, bind: tuple, witness: str | None = None,
+                     source_text: str | None = None, project: Path | None = None, untrusted_paths=(),
+                     trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
+                     timeout: int = 3600, memory_mb: int | None = DEFAULT_MEMORY_MB,
+                     pinned_toolchain: str | None = None, sorry_ok: bool = True) -> tuple[str, dict | None, str]:
+        """K-5 K5-5 (K5_NOTE K5-5 v0.1 (B)): probe-negation's full-telescope reading of one theorem, from ONE more
+        replay holding its S3 and TELE sections (and, with a witness, the witnessed S3 callback), bound to the probe's
+        replay by `bind` = (olean_sha256, olean_closure) (the probe's JSON carries no trusted-env digest; the env is the
+        same argument, verified against the same manifest). Returns ("ok", facts, ""), ("not-run", None, why) when the
+        set-up refused a trusted env not on `pinned_toolchain`, or ("error", ERROR facts, why)."""
+        def error(why: str) -> tuple[str, dict, str]:
+            why = why[:300]
+            return "error", {"label_v3": f"ERROR | {why} | UNDECLARED", "label_kind": "ERROR",
+                             "examined": f"ERROR({why.replace('(', '[').replace(')', ']')})",
+                             "examined_full": "ERROR", "V3FULL": "ERROR", "open_columns": None}, why
+        sections = [S3Section(ProbeSpec(module, theorem)), TeleSection(ProbeSpec(module, theorem))]
+        common = dict(project=project, untrusted_paths=untrusted_paths, trusted_env=trusted_env, manifest=manifest,
+                      elan_home=elan_home, wrapper=wrapper, timeout=timeout, memory_mb=memory_mb,
+                      allow_sorry=sorry_ok)
+        if pinned_toolchain is not None:
+            common["pinned_toolchain"] = pinned_toolchain
+        try:
+            r = lean_replay.run_replay([module], render_composite(sections), trusted_imports=["Mathlib"],
+                                       heartbeats=DEFAULT_HEARTBEATS * len(sections), callback_takes_closure=True,
+                                       **common)
+            if (r.status == "ERROR" and pinned_toolchain is not None
+                    and "is not the pinned toolchain" in (r.detail or "")):
+                return "not-run", None, r.detail
+            if r.status != "OK":
+                return error(f"the second replay {r.status}: {r.detail}")
+            if not (r.olean_sha256 and r.olean_closure and r.trusted_env_sha256) or \
+                    (r.olean_sha256, [list(x) for x in r.olean_closure]) != (bind[0], [list(x) for x in bind[1]]):
+                return error("the second replay is not bound to the probe's (olean_sha256 or olean_closure differs)")
+            _, protocol = split_sections(r.output, r.tag, plan_of(sections), sections)
+            if protocol is not None:
+                return error(f"the second replay's sections: {protocol}")
+            s3, tele = section_results(sections, r)
+            wcols, wproblem = None, None
+            if witness is not None:
+                spec = ProbeSpec(module, theorem, witness, TACTIC_IMPORTS)
+                ws = lean_replay.run_replay(spec.module, vacuity_sections.render_callback(theorem, witness),
+                                            trusted_imports=spec.imports, **common)
+                if ws.status != "OK":
+                    wproblem = f"replay {ws.status}: {ws.detail}"[:300]
+                elif not _same_binding(ws, r):
+                    wproblem = "its olean_sha256, olean_closure or trusted_env_sha256 differs from the second replay's"
+                else:
+                    wcols = vacuity_sections.columns_from_replay(ws, spec)
+            return "ok", vacuity(theorem=theorem, s3=s3, tele=tele, witness=wcols, witness_problem=wproblem,
+                                 text=source_text), ""
+        except Exception as exc:                        # noqa: BLE001 -- information only: an ERROR form, never a raise
+            return error(f"{type(exc).__name__}: {exc}")
+
+    @staticmethod
     def _check_composite(module: str, theorems: list[str], *, project: Path | None = None, untrusted_paths=(),
                          trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
                          timeout: int = 3600, memory_mb: int | None = DEFAULT_MEMORY_MB, allow_sorry: bool = True,

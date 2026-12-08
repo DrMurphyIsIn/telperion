@@ -3706,8 +3706,10 @@ def cmd_probe_negation(args) -> int:
     Exit 0 PROBE_ONLY or WITNESSED, 1 VACUOUS or REFUTED, 2 ERROR (including an unbuilt module, no trusted env or
     manifest, or any unexpected failure). With --json, stdout is exactly {"verdict": ..., "detail": ...,
     "module": ..., "theorem": <the qualified name probed>, "source_sha256": <sha256 of --file, or null>,
-    "olean_sha256": ..., "olean_closure": [...]} (the last two when the module was replayed). --file only qualifies a
-    short --theorem and is hashed into source_sha256; the statement is never read from it."""
+    "olean_sha256": ..., "olean_closure": [...]} (the last two when the module was replayed), and from K-5 K5-5
+    "examined" and "label_v3" (`_probe_full_reading`: a second bound replay, information only; null when not run).
+    --file qualifies a short --theorem, is hashed into source_sha256, and is the text label v3's text columns read;
+    the statement is never read from it."""
     import json as _json
     import shlex
 
@@ -3731,15 +3733,65 @@ def cmd_probe_negation(args) -> int:
                                 timeout=args.timeout, **_trust_kwargs(args))
     except Exception as exc:  # any surprise is ERROR (exit 2), never a traceback or a failing verdict
         res = ProbeResult("ERROR", f"probe-negation failed: {type(exc).__name__}: {exc}")
+    fields, line = _probe_full_reading(args, theorem, res)       # K-5 K5-5: information only
     if args.json:
         # Ruling 12: name what was probed and the source it came from (`mission checks-record`).
         out = res.to_json()
         out.update(module=args.module, theorem=theorem, source_sha256=_source_sha256(args.file), **stale)
+        out.update(fields)
         print(_json.dumps(out))
     else:
         mark = f" [{excepted_label(res.excepted)}]" if getattr(res, "excepted", None) is not None else ""
         print(f"probe-negation {args.theorem}: {res.verdict}{mark} -- {res.detail}")
+    print(line, file=sys.stderr)                                # bb f-1: one line, both modes, never stdout
     return {"PROBE_ONLY": 0, "WITNESSED": 0, "VACUOUS": 1, "REFUTED": 1}.get(res.verdict, 2)
+
+
+def _probe_full_reading(args, theorem: str, res) -> tuple[dict, str]:
+    """K-5 K5-5 (K5_5_NOTE v0.1, bb 39066c62): probe-negation's `examined` and `label_v3` (`{key: value or None}`) and
+    its one stderr line. After the probe, ONE more kernel replay (kernel.pipeline.KernelPipeline.full_reading) reads
+    the full telescope, bound to the probe's replay. Not run (both null, the line says why) when the probe did not
+    replay the module, under --island, or on a trusted env not on PINNED_TOOLCHAIN; an unbound or failed second
+    replay gives the ERROR forms. Nothing here changes the verdict, the detail or the exit."""
+    import shlex
+
+    from .door_b_vacuity import door_b_vacuity
+    from .kernel.pipeline import KernelPipeline
+    from .trust.policy import PINNED_TOOLCHAIN
+    head = f"probe-negation {theorem}:"
+    gate = "a gate reads `telperion check-built`"
+
+    def not_run(why: str) -> tuple[dict, str]:
+        return {"examined": None, "label_v3": None}, f"{head} the full-telescope reading was not run ({why[:300]}); {gate}"
+    if res.verdict == "ERROR" or res.olean_sha256 is None:
+        return not_run(f"the probe did not replay the module: {res.verdict}")
+    if getattr(args, "island", None) is not None:
+        return not_run(f"--island {args.island}: a below-floor env under an exception; the full-telescope sections run "
+                       f"on the pinned toolchain {PINNED_TOOLCHAIN} only")
+    text = None
+    if args.file:
+        try:
+            text = Path(args.file).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            text = None
+    kw = {k: v for k, v in _trust_kwargs(args).items() if k not in ("allow_excepted", "excepted_for")}
+    status, facts, why = KernelPipeline.full_reading(
+        args.module, theorem, vacuity=door_b_vacuity, bind=(res.olean_sha256, res.olean_closure or []),
+        witness=args.witness, source_text=text, project=Path(args.project),
+        wrapper=None if args.wrapper is None else shlex.split(args.wrapper), timeout=args.timeout,
+        pinned_toolchain=PINNED_TOOLCHAIN, **kw)
+    if status == "not-run":
+        return not_run(why)
+    fields = {"examined": facts.get("examined"), "label_v3": facts.get("label_v3")}
+    kind = facts.get("label_kind", "ERROR")
+    line = (f"{head} its VACUOUS check examined {facts.get('examined')} (the full telescope: "
+            f"{facts.get('examined_full')}); the full telescope's label is {kind}")
+    if kind in ("VACUOUS", "REFUTED", "INCONSISTENT", "ERROR") and res.verdict in ("PROBE_ONLY", "WITNESSED"):
+        line += (f"; the old verdict {res.verdict} passes, but the full telescope's label is {kind}: the old verdict "
+                 "says nothing about it")
+    if status == "error":
+        line += f" ({why})"
+    return fields, f"{line}; {gate}"
 
 
 #: K-5 K5-1 (bb Q-1): `check-built`'s exits. Never 1 for an answer (a traceback's code); 2 stays argparse's.
@@ -4771,11 +4823,19 @@ def main(argv=None) -> int:
                             "prove False), REFUTED (plausible counterexample), WITNESSED, PROBE_ONLY or ERROR",
                        # S3c G-6: what this command does not examine (R-1 on a second door); help text only
                        description="The VACUOUS check reads as premises only the leading binders before the first "
-                                   "arrow: hypotheses written as arrows (`A → B → C`) are not examined by it, there is "
-                                   "no `examined` count, and PROBE_ONLY on such a statement says nothing about whether "
-                                   "they are contradictory. A --witness is checked against every hypothesis, arrows "
-                                   "included. `telperion prove --kernel` reads every hypothesis in its VACUOUS check; "
-                                   "this command does not yet.")
+                                   "arrow: hypotheses written as arrows (`A → B → C`) are not examined by it, and "
+                                   "PROBE_ONLY on such a statement says nothing about whether they are contradictory. "
+                                   "The exit is that OLD verdict's: exit 0 means the OLD probe did not refute the "
+                                   "premises before the first arrow; it is not the full-telescope reading. A --witness "
+                                   "is checked against every hypothesis, arrows included. K-5: after the probe the "
+                                   "command runs a second kernel replay for the full telescope, so it runs two kernel "
+                                   "replays (about twice the time, the same peak memory, one after the other; one more "
+                                   "with --witness): --json's `examined` says how many hypotheses it examined (k of n "
+                                   "over the full telescope) and `label_v3` is the full telescope's label, as "
+                                   "`telperion check-built` writes it; one stderr line says both, in both modes. "
+                                   "Information only: a gate reads `telperion check-built`, which reads every "
+                                   "hypothesis. Under --island, or on a trusted env not on the pinned toolchain, the "
+                                   "second replay is not run and both are null.")
     p.add_argument("--project", required=True,
                    help="the Lake project in which --module is built (its .lake/build/lib/lean is untrusted)")
     p.add_argument("--module", required=True,
@@ -4810,7 +4870,7 @@ def main(argv=None) -> int:
                         "sandbox")
     p.add_argument("--json", action="store_true",
                    help='print {"verdict": ..., "detail": ..., "module": ..., "theorem": ..., "source_sha256": ..., '
-                        '"olean_sha256": ..., "olean_closure": ...} only')
+                        '"olean_sha256": ..., "olean_closure": ..., "examined": ..., "label_v3": ...} only')
     _add_island_arg(p)
     p.set_defaults(fn=cmd_probe_negation)
 
