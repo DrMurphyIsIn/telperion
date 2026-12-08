@@ -34,11 +34,10 @@ from telperion.missions.schema import (  # noqa: E402
 from telperion.missions.statements import write_statement  # noqa: E402
 from telperion.missions.verify import GateError, grant_status  # noqa: E402
 
-OLEAN = "d" * 64
-FPRINT = "e" * 64
-#: The trusted env digest the fixtures' fingerprints were "computed under" (FREEZE.toml `fingerprints_env`, the
-#: fingerprint JSON's `trusted_env_sha256`; Task 6 fix round 1, M2).
-FP_ENV = "9" * 64
+# K5-3b (bb m-4): the digests, and the one helper that builds a check JSON, live in tests/k5_check_fixtures.py. A new
+# [checks] record is written only from `telperion check-built --json` (D-K5-1 (a)); `_write_jsons` and `_record` stay
+# for the tests that show the three-JSON form refused (exit 10).
+from k5_check_fixtures import FP_ENV, FPRINT, OLEAN, SIGNOFF, check_doc, check_record, entry  # noqa: E402
 
 
 def _fps(fps: dict, env: str = FP_ENV):
@@ -448,8 +447,7 @@ def _node(mroot: Path) -> Node:
 
 def test_cli_reads_verdicts_from_json(tmp_path):
     mroot = _cli_campaign(tmp_path)
-    paths = _write_jsons(tmp_path)
-    assert _record(mroot, paths) == 0
+    assert check_record(mroot, tmp_path, check_doc(mroot)) == 0
     n = _node(mroot)
     c = n.checks
     assert c is not None
@@ -461,77 +459,77 @@ def test_cli_reads_verdicts_from_json(tmp_path):
     assert n.status == "open"                 # checks-record never flips status itself
 
 
-@pytest.mark.parametrize("verdict", ["VACUOUS", "REFUTED", "ERROR", "PROBE_ONLY"])
-def test_cli_blocking_probe_recorded_exit1(tmp_path, verdict):
+@pytest.mark.parametrize("verdict,rc", [("VACUOUS", 1), ("REFUTED", 1), ("ERROR", 2), ("PROBE_ONLY", 1)])
+def test_cli_blocking_probe_recorded_exit1(tmp_path, verdict, rc):
+    """K5-3b: ERROR is a check that did not complete, refused with no record (Q-a), no longer recorded as failing."""
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path, verdict=verdict)) == 1
-    assert _node(mroot).checks.probe_verdict == verdict
+    assert check_record(mroot, tmp_path, check_doc(mroot, verdict=verdict, passing=False, probe_verdict=verdict)) == rc
+    c = _node(mroot).checks
+    assert (c.probe_verdict if c is not None else None) == (verdict if rc == 1 else None)
 
 
 def test_cli_probe_only_with_signoff_exit0(tmp_path):
     mroot = _cli_campaign(tmp_path)
-    paths = _write_jsons(tmp_path, verdict="PROBE_ONLY")
-    assert _record(mroot, paths, "--note", "signoff: bb reviewed the hypotheses") == 0
+    doc = check_doc(mroot, verdict="PROBE_ONLY", passing=False, probe_verdict="PROBE_ONLY")
+    assert check_record(mroot, tmp_path, doc, "--note", "signoff: bb reviewed the hypotheses") == 0
     assert "signoff:" in _node(mroot).checks.note
 
 
-@pytest.mark.parametrize("closure,lean_rc", [("FAIL", 1), ("", None), ("PASS", 1)])
-def test_cli_closure_not_ok_recorded_as_fail(tmp_path, closure, lean_rc):
-    """PASS needs both the verdict line AND `ok` (a clean Lean exit): AuditResult.ok."""
+def test_cli_closure_not_ok_recorded_as_fail(tmp_path):
+    """K5-3b (R-1): the three ways of the closure JSON (verdict FAIL, no verdict, PASS with a Lean error) are one
+    verdict on one JSON, AUDIT_FAIL, recorded as closure FAIL."""
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path, closure=closure, lean_exit_code=lean_rc)) == 1
+    assert check_record(mroot, tmp_path, check_doc(mroot, verdict="AUDIT_FAIL", passing=False)) == 1
     assert _node(mroot).checks.closure_verdict == "FAIL"
 
 
 def test_cli_olean_mismatch_refused(tmp_path, capsys):
+    """K5-3b (m-2): one JSON has one olean digest; a malformed one (a hand-written file) is refused."""
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path, fp_olean="c" * 64)) == 2
+    assert check_record(mroot, tmp_path, check_doc(mroot, top=dict(olean_sha256="C" * 64))) == 2
     assert _node(mroot).checks is None
     assert "olean_sha256" in capsys.readouterr().err
 
 
 def test_cli_probe_without_olean_refused(tmp_path):
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path, probe_olean=None)) == 2
+    assert check_record(mroot, tmp_path, check_doc(mroot, top=dict(olean_sha256=None))) == 2
     assert _node(mroot).checks is None
 
 
 def test_cli_fingerprint_error_json_refused(tmp_path):
+    """K5-3b: the target's fingerprint is null (the FP section gave none)."""
     mroot = _cli_campaign(tmp_path)
-    paths = _write_jsons(tmp_path)
-    paths["fp"].write_text(json.dumps({"error": "target not found"}))
-    assert _record(mroot, paths) == 2
+    assert check_record(mroot, tmp_path, check_doc(mroot, fingerprint=None)) == 2
     assert _node(mroot).checks is None
 
 
 def test_cli_unknown_probe_verdict_refused(tmp_path):
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path, verdict="PASS")) == 2
+    assert check_record(mroot, tmp_path, check_doc(mroot, probe_verdict="PASS")) == 2
     assert _node(mroot).checks is None
 
 
 def test_cli_several_fingerprints_need_target(tmp_path):
     # final review I1: the target is the node's registered theorem (lemma_ck), with or without
-    # --target, so several fingerprints are no longer ambiguous and a helper's are refused
+    # --target, so several fingerprints are no longer ambiguous and a helper's are refused.
+    # K5-3b (R-1): the old second case (the probe of the helper) is one theorem entry now: merged with the first.
+    # K5-3b (bb 79a5b046, the I1 row): `other` carries the FROZEN fingerprint, so that only I1 refuses it.
     mroot = _cli_campaign(tmp_path)
-    paths = _write_jsons(tmp_path, fingerprints={"lemma_ck": FPRINT, "other": "a" * 64},
-                         targets=("lemma_ck", "other"))
-    assert _record(mroot, paths, "--target", "other") == 2      # not the registered theorem
+    both = {"lemma_ck": entry(), "other": entry(fingerprint=FPRINT)}
+    assert check_record(mroot, tmp_path, check_doc(mroot, theorems=both), "--target", "other") == 2
     assert _node(mroot).checks is None
-    paths = _write_jsons(tmp_path, fingerprints={"lemma_ck": FPRINT, "other": "a" * 64},
-                         targets=("lemma_ck", "other"), probe_theorem="other")
-    assert _record(mroot, paths, "--target", "other") == 2      # a helper lemma's checks
-    assert _node(mroot).checks is None
-    paths = _write_jsons(tmp_path, fingerprints={"lemma_ck": FPRINT, "other": "a" * 64},
-                         targets=("lemma_ck", "other"))
-    assert _record(mroot, paths) == 0
+    assert check_record(mroot, tmp_path, check_doc(mroot, theorems=both)) == 0
     assert _node(mroot).checks.statement_fingerprint == FPRINT
 
 
-def test_cli_fingerprint_target_must_be_closure_audited(tmp_path):
+@pytest.mark.parametrize("kind", [None, "missing"])
+def test_cli_fingerprint_target_must_be_closure_audited(tmp_path, kind, capsys):
+    """K5-3b (m-2): the target's audit_kind is null or "missing" (not audited) beside a recorded verdict."""
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path, targets=("something_else",))) == 2
+    assert check_record(mroot, tmp_path, check_doc(mroot, audit_kind=kind)) == 2
     assert _node(mroot).checks is None
+    assert "audit" in capsys.readouterr().err
 
 
 def test_cli_no_verdict_flags():
@@ -540,12 +538,24 @@ def test_cli_no_verdict_flags():
         main(["mission", "checks-record", "X", "--campaign", "c", "--probe-verdict", "WITNESSED"])
 
 
+@pytest.mark.parametrize("flag", ["probe", "closure", "fp"])
+def test_cli_the_three_json_form_is_refused_with_exit_10(tmp_path, flag, capsys):
+    """K5-3b (D-K5-1 (a), m-2, m-3): any one of the three-JSON flags, with a real file, is refused with exit 10
+    naming --check-json, and writes no record; there is no override."""
+    mroot = _cli_campaign(tmp_path)
+    paths = _write_jsons(tmp_path)
+    opt = {"probe": "--probe-json", "closure": "--closure-json", "fp": "--fingerprint-json"}[flag]
+    assert _cli(mroot, "checks-record", "Demo_ck", "--campaign", "demo", opt, str(paths[flag])) == 10
+    assert _node(mroot).checks is None
+    assert "--check-json" in capsys.readouterr().err
+
+
 def test_checks_record_then_grant_closes_the_loop(tmp_path):
     mroot = _cli_campaign(tmp_path)
     croot = mroot / "demo"
     with pytest.raises(GateError, match=r"\[checks\]"):
         _grant(croot)
-    assert _record(mroot, _write_jsons(tmp_path)) == 0
+    assert check_record(mroot, tmp_path, check_doc(mroot)) == 0
     assert _grant(croot).status == "proved"
 
 
@@ -555,10 +565,10 @@ def test_checks_record_then_grant_closes_the_loop(tmp_path):
 
 def test_gate_version_bumped_for_checks(tmp_path):
     from telperion.missions import provenance as prov
-    assert prov.GATE_VERSION == "2026-10-31.1"           # step 5 (Ruling 16): bumped once for the step
+    assert prov.GATE_VERSION == "2026-12-08.1"           # K-5 K5-3b (Q-d): [checks] of source check-built
     root = _grant_campaign(tmp_path, created="2026-10-29")
     _with_checks(root, _rec(_art_sha(root, load_node(root / "nodes" / "Demo_ck.toml"))))
-    assert _grant(root).grant.gate_version == "2026-10-31.1"
+    assert _grant(root).grant.gate_version == "2026-12-08.1"
 
 
 def prov_gate_version() -> str:
@@ -672,31 +682,32 @@ def test_unknown_checks_key_rejected(tmp_path):
         _doc_to_node(doc, tmp_path / "n.toml")
 
 
-@pytest.mark.parametrize("which", ["probe_src", "fp_src"])
-def test_cli_stale_source_sha_refused(tmp_path, which, capsys):
+def test_cli_stale_source_sha_refused(tmp_path, capsys):
+    """K5-3b (R-1): probe_src and fp_src are one source_sha256 now: merged."""
     mroot = _cli_campaign(tmp_path)
-    paths = _write_jsons(tmp_path, **{which: "0" * 64})
-    assert _record(mroot, paths) == 2                             # a WRONG value is never allowed
+    assert check_record(mroot, tmp_path, check_doc(mroot, top=dict(source_sha256="0" * 64))) == 2   # a WRONG value
     assert _node(mroot).checks is None
     assert "source_sha256" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("kw", [dict(probe_src=None), dict(fp_src=None), dict(probe_theorem=None)])
-def test_cli_missing_source_or_theorem_needs_flag(tmp_path, kw, capsys):
-    # final review I2: --allow-missing-source is gone; an absent value is always refused
+def test_cli_missing_source_or_theorem_needs_flag(tmp_path, capsys):
+    # final review I2: --allow-missing-source is gone; an absent value is always refused.
+    # K5-3b (R-1): probe_src and fp_src are one source_sha256 (merged); probe_theorem is merged with
+    # test_cli_theorem_must_agree (the target is a key of `theorems`).
     mroot = _cli_campaign(tmp_path)
-    paths = _write_jsons(tmp_path, **kw)
-    assert _record(mroot, paths) == 2
+    doc = check_doc(mroot, top=dict(source_sha256=None))
+    assert check_record(mroot, tmp_path, doc) == 2
     assert _node(mroot).checks is None
     assert "--file" in capsys.readouterr().err
     with pytest.raises(SystemExit):
-        _record(mroot, paths, "--allow-missing-source")
+        check_record(mroot, tmp_path, doc, "--allow-missing-source")
 
 
-@pytest.mark.parametrize("kw", [dict(probe_theorem="other"), dict(fp_theorem="other")])
-def test_cli_theorem_must_agree(tmp_path, kw, capsys):
+def test_cli_theorem_must_agree(tmp_path, capsys):
+    """K5-3b (m-2, R-1): one theorem across the three checks holds by construction (one entry per theorem); what a
+    hand-written file can still do is key the entry by another name: refused. probe and fp merged."""
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path, **kw)) == 2
+    assert check_record(mroot, tmp_path, check_doc(mroot, theorems={"other": entry()})) == 2
     assert _node(mroot).checks is None
     assert "theorem" in capsys.readouterr().err
 
@@ -748,9 +759,7 @@ def test_helper_lemma_record_refused_by_checks_record(tmp_path, capsys):
     mroot = _cli_campaign(tmp_path)
     art = mroot / "demo" / "proof" / "Demo_ck.lean"
     art.write_text(art.read_text() + "theorem helper : True := trivial\n")
-    paths = _write_jsons(tmp_path, fingerprints={"helper": FPRINT}, targets=("helper",),
-                         probe_theorem="helper")
-    assert _record(mroot, paths) == 2
+    assert check_record(mroot, tmp_path, check_doc(mroot, theorems={"helper": entry()})) == 2
     assert _node(mroot).checks is None
     assert "registered theorem" in capsys.readouterr().err
 
@@ -778,31 +787,29 @@ def test_checks_problem_needs_clean_replay_axioms(tmp_path, axioms, why):
     assert why in checks_problem(root, dataclasses.replace(node, checks=_rec(_art_sha(root, node), axioms=axioms)))
 
 
-@pytest.mark.parametrize("kw,why", [
-    (dict(probe_axioms=None), "axioms"),
-    (dict(fp_axioms=None), "axioms"),
-    (dict(fp_axioms=("propext", "Quot.sound")), "differ"),
-    (dict(probe_axioms=("propext", "Lean.ofReduceBool"), fp_axioms=("propext", "Lean.ofReduceBool")),
-     "non-standard"),
-    (dict(closure_axioms=("propext", "Classical.choice")), "closure audit's axioms"),
+@pytest.mark.parametrize("top,ent,why", [
+    (dict(axioms=None), {}, "axioms"),                       # probe_axioms None; fp_axioms None merged (R-1)
+    (dict(axioms=["propext", "Lean.ofReduceBool"]), {}, "non-standard"),
+    ({}, dict(audit_axioms=["propext", "Classical.choice"]), "closure audit's axioms"),   # "differ" merged (R-1)
 ])
-def test_cli_replay_axioms_cross_check(tmp_path, kw, why, capsys):
+def test_cli_replay_axioms_cross_check(tmp_path, top, ent, why, capsys):
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path, **kw)) == 2
+    assert check_record(mroot, tmp_path, check_doc(mroot, top=top, **ent)) == 2
     assert _node(mroot).checks is None
     assert why in capsys.readouterr().err
 
 
 def test_cli_records_the_replay_axioms(tmp_path):
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path, probe_axioms=("propext", "Quot.sound"),
-                                       fp_axioms=("Quot.sound", "propext"))) == 0
+    assert check_record(mroot, tmp_path, check_doc(mroot, top=dict(axioms=["propext", "Quot.sound"]))) == 0
     assert _node(mroot).checks.axioms == ("Quot.sound", "propext")
 
 
 def test_cli_stale_json_refused(tmp_path, capsys):
+    """K5-3b: a stale build is check-built's own refusal before any JSON exists (test_k5_1_check_built); a `stale`
+    key in a check JSON is an unknown key."""
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path, stale=True)) == 2
+    assert check_record(mroot, tmp_path, check_doc(mroot, top=dict(stale=True))) == 2
     assert "stale" in capsys.readouterr().err
 
 
@@ -892,55 +899,56 @@ def test_post_cutoff_grant_refuses_a_non_isolated_closure(tmp_path):
     assert load_node(root / "nodes" / "Demo_ck.toml").status == "open"
 
 
-@pytest.mark.parametrize("isolated", [False, None])
-def test_cli_legacy_closure_json_refused_for_post_cutoff_node(tmp_path, isolated, capsys):
-    """`audit-closure --legacy-import` output (isolated false), or a closure JSON from before step 5 (no key), is
-    refused for a node created on or after the cutoff, with a message that says why."""
+@pytest.mark.parametrize("isolated,why", [(False, "not isolated"), (None, "isolated")])
+def test_cli_legacy_closure_json_refused_for_post_cutoff_node(tmp_path, isolated, why, capsys):
+    """A check JSON that is not isolated (false), or has no `isolated` key, is refused for a node created on or after
+    the cutoff (K5-3b: the strict read)."""
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path, isolated=isolated)) == 2
+    doc = check_doc(mroot, top=dict(isolated=isolated))
+    if isolated is None:
+        del doc["isolated"]
+    assert check_record(mroot, tmp_path, doc) == 2
     assert _node(mroot).checks is None
-    err = capsys.readouterr().err
-    assert "not isolated" in err and "--legacy-import" in err, err
+    assert why in capsys.readouterr().err
 
 
 def test_cli_closure_olean_must_match_probe_and_fingerprint(tmp_path, capsys):
+    """K5-3b (m-2): one olean digest by construction; a malformed or null one is refused."""
     mroot = _cli_campaign(tmp_path)
-    for olean in ("c" * 64, None):
-        assert _record(mroot, _write_jsons(tmp_path, closure_olean=olean)) == 2
+    for olean in ("c" * 63, None):
+        assert check_record(mroot, tmp_path, check_doc(mroot, top=dict(olean_sha256=olean))) == 2
         assert _node(mroot).checks is None
-        assert "same build" in capsys.readouterr().err
+        assert "olean_sha256" in capsys.readouterr().err
 
 
 def test_cli_records_closure_isolation(tmp_path):
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path)) == 0
+    assert check_record(mroot, tmp_path, check_doc(mroot)) == 0
     c = _node(mroot).checks
     assert c.closure_isolated is True and c.olean_sha256 == OLEAN
 
 
-def test_cli_legacy_closure_json_accepted_for_pre_cutoff_node(tmp_path):
-    """A pre-cutoff node needs no [checks]; a record made with the legacy audit is kept, marked not isolated."""
+def test_cli_non_isolated_check_json_refused_for_pre_cutoff_node(tmp_path, capsys):
+    """K5-3b (R-2): RETIRED test_cli_legacy_closure_json_accepted_for_pre_cutoff_node. The legacy, non-isolated form
+    went with the three-JSON form; a pre-cutoff node's new record also comes only from an isolated check JSON."""
     mroot = _cli_campaign(tmp_path, created="2026-10-01")
-    _record(mroot, _write_jsons(tmp_path, isolated=False))
-    c = _node(mroot).checks
-    assert c is not None and c.closure_isolated is False and c.closure_verdict == "PASS"
+    assert check_record(mroot, tmp_path, check_doc(mroot, top=dict(isolated=False))) == 2
+    assert _node(mroot).checks is None
+    assert "not isolated" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("how", ["null", "absent"])
-def test_cli_isolated_closure_without_olean_refused_as_missing(tmp_path, how, capsys):
-    """Cleanup M6: an isolated closure JSON with no olean_sha256 is refused, and the message says it is missing."""
+@pytest.mark.parametrize("how,why", [("null", "missing"), ("absent", "lacks key")])
+def test_cli_isolated_closure_without_olean_refused_as_missing(tmp_path, how, why, capsys):
+    """Cleanup M6: a check JSON with no olean_sha256 is refused, and the message says it is missing (K5-3b: null);
+    an absent key is the strict read's refusal."""
     mroot = _cli_campaign(tmp_path)
-    paths = _write_jsons(tmp_path)
-    doc = json.loads(paths["closure"].read_text())
-    if how == "null":
-        doc["olean_sha256"] = None
-    else:
+    doc = check_doc(mroot, top=dict(olean_sha256=None))
+    if how == "absent":
         del doc["olean_sha256"]
-    paths["closure"].write_text(json.dumps(doc))
-    assert _record(mroot, paths) == 2
+    assert check_record(mroot, tmp_path, doc) == 2
     assert _node(mroot).checks is None
     err = capsys.readouterr().err
-    assert "missing" in err and "None" not in err, err
+    assert why in err and "None" not in err, err
 
 
 # ---------------------------------------------------------------------------
@@ -1027,7 +1035,7 @@ def test_verify_flags_a_proved_node_whose_frozen_fingerprint_moved(tmp_path):
 
 def test_cli_record_refused_on_a_mismatched_frozen_fingerprint(tmp_path, capsys):
     mroot = _cli_campaign(tmp_path, fingerprints=_fps({"Demo_ck": "f" * 64}))
-    assert _record(mroot, _write_jsons(tmp_path)) == 2
+    assert check_record(mroot, tmp_path, check_doc(mroot)) == 2
     assert _node(mroot).checks is None
     assert "statement fingerprint mismatch" in capsys.readouterr().err
 
@@ -1039,34 +1047,32 @@ def test_cli_record_refused_without_a_frozen_fingerprint(tmp_path, capsys, fps):
         _grant_campaign(mroot, created="2026-10-29", campaign="demo")
     else:                                                   # frozen without --fingerprints
         mroot = _cli_campaign(tmp_path, fingerprints=fps)
-    assert _record(mroot, _write_jsons(tmp_path)) == 2
+    assert check_record(mroot, tmp_path, check_doc(mroot)) == 2
     assert _node(mroot).checks is None
     assert "statement fingerprint not frozen" in capsys.readouterr().err
 
 
 def test_cli_record_refuses_a_value_mode_fingerprint_json(tmp_path, capsys):
+    """K5-3b: check-built fingerprints in type mode by construction; a `mode` key is an unknown key."""
     mroot = _cli_campaign(tmp_path)
-    paths = _write_jsons(tmp_path)
-    doc = json.loads(paths["fp"].read_text())
-    paths["fp"].write_text(json.dumps({**doc, "mode": "value"}))
-    assert _record(mroot, paths) == 2
+    assert check_record(mroot, tmp_path, check_doc(mroot, top=dict(mode="value"))) == 2
     assert _node(mroot).checks is None
-    assert "'value'-mode fingerprint" in capsys.readouterr().err
-    paths["fp"].write_text(json.dumps({**doc, "mode": "type"}))
-    assert _record(mroot, paths) == 0
+    assert "mode" in capsys.readouterr().err
+    assert check_record(mroot, tmp_path, check_doc(mroot)) == 0
 
 
 def test_cli_record_pre_cutoff_node_has_no_fingerprint_tie(tmp_path):
     mroot = tmp_path / "missions"
     _grant_campaign(mroot, created="2026-10-01", campaign="demo")    # pre-cutoff, never frozen
-    assert _record(mroot, _write_jsons(tmp_path)) == 0
+    assert check_record(mroot, tmp_path, check_doc(mroot)) == 0
     assert _node(mroot).checks.statement_fingerprint == FPRINT
 
 
 # Task 6 fix round 1 (M2): the fingerprint JSON must name the trusted env the campaign's fingerprints were frozen under.
-@pytest.mark.parametrize("env", ["8" * 64, None])
-def test_cli_record_refuses_a_fingerprint_from_another_trusted_env(tmp_path, capsys, env):
+@pytest.mark.parametrize("env,why", [("8" * 64, "fingerprint computed under a different trusted env"),
+                                     (None, "trusted_env_sha256 is missing")])   # None: R-1, the read's refusal
+def test_cli_record_refuses_a_fingerprint_from_another_trusted_env(tmp_path, capsys, env, why):
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path, fp_env=env)) == 2
+    assert check_record(mroot, tmp_path, check_doc(mroot, top=dict(trusted_env_sha256=env))) == 2
     assert _node(mroot).checks is None
-    assert "fingerprint computed under a different trusted env" in capsys.readouterr().err
+    assert why in capsys.readouterr().err

@@ -67,10 +67,14 @@ def target_entry(doc: dict, target: str) -> dict:
     """The target's entry of a check JSON that `kernel.check_json.read_check_json` has already read, after the
     checks a record needs (n-2, e-3, w-2, w-3); CheckJsonRefused on the first miss."""
     if target not in doc["theorems"]:
-        raise CheckJsonRefused(f"the check JSON has no theorem {target!r} (has {sorted(doc['theorems'])})")
+        raise CheckJsonRefused(f"the check JSON has no theorem {target!r}, the node's registered theorem (has "
+                               f"{sorted(doc['theorems'])})")
     e = doc["theorems"][target]
     for name, value in (("olean_sha256", doc["olean_sha256"]), ("trusted_env_sha256", doc["trusted_env_sha256"]),
                         ("source_sha256", doc["source_sha256"]), (f"{target}'s fingerprint", e["fingerprint"])):
+        if value is None:                               # K5-3b (cleanup M6's rule): say MISSING, never "None"
+            raise CheckJsonRefused(f"{name} is missing" + ("; re-run check-built with --file <the artifact>"
+                                                           if name == "source_sha256" else ""))
         if type(value) is not str or not _HEX64.fullmatch(value):
             raise CheckJsonRefused(f"{name} is not 64 lowercase hex characters: {value!r}")
     if e["passing"] is not (e["verdict"] == "WITNESSED"):
@@ -85,6 +89,16 @@ def target_entry(doc: dict, target: str) -> dict:
     p = open_columns_problem(e["label_v3"], e["open_columns"])
     if p:
         raise CheckJsonRefused(f"{target}: {p}")
+    if e["verdict"] in RECORDED + ("AUDIT_FAIL",) and doc["replay_status"] != "OK":
+        # y-1 (bb 63399a9f): check_built gives a recordable verdict only when the composite ended OK
+        # (kernel/pipeline.py _verdict, rows 1-3b)
+        raise CheckJsonRefused(f"{target}: verdict {e['verdict']} beside replay_status {doc['replay_status']!r}: a "
+                               "recordable verdict comes only from a replay that ended OK")
+    if e["verdict"] in RECORDED and (type(e["audit_kind"]) is not str or e["audit_kind"] == "missing"
+                                     or e["audit_axioms"] is None):
+        # K5-3b (m-2): a recorded verdict past check_built's audit row needs the target closure-audited
+        raise CheckJsonRefused(f"{target}: verdict {e['verdict']} but the target was not closure audited "
+                               f"(audit_kind {e['audit_kind']!r})")
     if not _EXAMINED_FORMS.fullmatch(e["examined_full"]):
         raise CheckJsonRefused(f"{target}: examined_full {e['examined_full']!r} is none of the registered forms "
                                "(n/n, N/A(no hypotheses), ERROR, ERROR(<why>))")

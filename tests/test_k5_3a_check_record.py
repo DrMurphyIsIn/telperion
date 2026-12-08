@@ -1,27 +1,28 @@
 """K-5 K5-3a: `mission checks-record --check-json` and the pass table of a check-built [checks] record (K5_NOTE v0.4
 sections 3.3 and 3.4; K5_3a_NOTE v0.1; bb n-2, e-3, w-1, w-2, w-3, c-2; bb's split ruling bba79e67). No Lean.
 
-The three-JSON form is still accepted here (K5-3b refuses it). Every rule of the join is held on the one-JSON path
+K5-3b: the three-JSON form is refused (exit 10); the helper moved to tests/k5_check_fixtures.py (bb m-4); the
+tests that used the three-JSON path as a baseline compare with the record it wrote (test_missions_checks._rec, the
+same values; K5_3b RED console). Every rule of the join is held on the one-JSON path
 by its own test, and every row of the pass table. The vacuity keys of the check JSONs below are door_b_vacuity's
 real output on the corpus' recorded S3 and TELE results (tests/k3_corpus_v3.py), not hand-written labels, except
 where a test names a synthetic label."""
 from __future__ import annotations
 
 import dataclasses
-import hashlib
 import importlib
-import json
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-import k3_corpus_v3 as kc
-from telperion.door_b_vacuity import door_b_vacuity
-from telperion.kernel.check_json import CHECK_SCHEMA, read_check_json
+from k5_check_fixtures import (BERN, FPRINT, HANDELMAN, OLEAN, PADIC, REAL, REFL, SIGNOFF, SOSREF,  # noqa: F401
+                               art_path as _art, check_doc, facts)
+from k5_check_fixtures import check_record as rec  # noqa: F401
+from k5_check_fixtures import write_doc as _write  # noqa: F401
+from telperion.kernel.check_json import read_check_json
 from telperion.missions.schema import ChecksRecord, SchemaError, load_node, save_node
-from test_missions_checks import (FP_ENV, FPRINT, OLEAN, _cli, _cli_campaign, _fps, _grant, _grant_campaign,
-                                  _node, _record, _write_jsons)
+from test_missions_checks import (_art_sha, _cli, _cli_campaign, _grant, _grant_campaign, _node, _rec,  # noqa: F401
+                                  _with_checks, _write_jsons)
 
 
 def M():
@@ -29,63 +30,11 @@ def M():
     return importlib.import_module("telperion.missions.check_record")
 
 
-REAL = "(x : Nat) (h : 0 < x) : 0 < x := h"
-REFL = "(x : Nat) : x = x := rfl"
-BERN = "BernoulliInequality.bernoulli_k2"
-HANDELMAN = "G1.Handelman.handelman_1_minus_x2"          # examined UNEXAMINED(0 of 2), examined_full 2/2
-PADIC = "G1.Padic.v23_root_num"                          # examined_full N/A(no hypotheses)
-SOSREF = "G1.SOSRef.sos_ref_x2_plus_1"                   # a refutation shape: OPEN, open_columns null
-
-
-def facts(corpus_theorem: str = BERN, *, decl: str | None = REAL, witnessed: bool = True) -> dict:
-    """door_b_vacuity's six facts for a corpus theorem, its declaration in the text as `decl` (None: no text, so
-    V1 stays open), with a tied witnessed run unless `witnessed` is False."""
-    ns, short = corpus_theorem.rsplit(".", 1)
-    text = f"namespace {ns}\ntheorem {short} {decl}\nend {ns}\n" if decl is not None else None
-    s3 = kc.s3_of(corpus_theorem)
-    return door_b_vacuity(theorem=corpus_theorem, s3=s3, tele=kc.tele_of(corpus_theorem),
-                          witness=replace(s3, V4="WITNESSED") if witnessed else None, text=text)
-
-
-def _art(mroot: Path) -> Path:
-    return mroot / "demo" / "proof" / "Demo_ck.lean"
-
-
-def check_doc(mroot: Path, *, top: dict | None = None, vac: dict | None = None, **entry) -> dict:
-    """bb m-4: a COMPLETE, strictly valid `telperion.check/1` object for the CLI campaign's node (every key, the
-    vacuity keys included), its target lemma_ck WITNESSED and row 5 by default; `entry` and `top` override."""
-    e = dict(verdict="WITNESSED", passing=True, detail="synthetic", audit_kind="theorem", audit_axioms=["propext"],
-             fingerprint=FPRINT, probe_verdict="WITNESSED", probe_detail="synthetic",
-             **(vac if vac is not None else facts()))
-    e.update(entry)
-    doc = dict(schema=CHECK_SCHEMA, module="Demo.Proof",
-               source_sha256=hashlib.sha256(_art(mroot).read_bytes()).hexdigest(), replay_status="OK",
-               replay_detail="", axioms=["propext"], olean_sha256=OLEAN,
-               olean_closure=[["Demo.Proof", "olean", "f" * 64]], trusted_env_sha256=FP_ENV, isolated=True,
-               theorems={"lemma_ck": e})
-    doc.update(top or {})
-    return doc
-
-
-def _write(tmp_path: Path, doc) -> Path:
-    p = tmp_path / "check.json"
-    p.write_text(json.dumps(doc) + "\n")
-    return p
-
-
-def rec(mroot: Path, tmp_path: Path, doc, *extra: str) -> int:
-    return _cli(mroot, "checks-record", "Demo_ck", "--campaign", "demo", "--check-json", str(_write(tmp_path, doc)),
-                *extra)
-
-
 def _problem(mroot: Path, **change) -> str:
     """checks_problem of the node with its recorded [checks] changed by `change`."""
     from telperion.missions.provenance import checks_problem
     n = _node(mroot)
     return checks_problem(mroot / "demo", dataclasses.replace(n, checks=dataclasses.replace(n.checks, **change)))
-
-
-SIGNOFF = ("--note", "signoff: bb read the hypotheses")
 
 
 # ---------------------------------------------------------------- m-4: the helper's default
@@ -116,8 +65,9 @@ def test_check_json_records_a_check_built_record(tmp_path):
 @pytest.mark.parametrize("extra", [("--probe-json", "x.json"), ("--closure-json", "x.json"),
                                    ("--fingerprint-json", "x.json")], ids=["probe", "closure", "fingerprint"])
 def test_a_mixed_form_is_refused(tmp_path, extra, capsys):
+    """K5-3b: any three-JSON flag, with --check-json too, is the old form: exit 10 naming --check-json."""
     mroot = _cli_campaign(tmp_path)
-    assert rec(mroot, tmp_path, check_doc(mroot), *extra) == 2
+    assert rec(mroot, tmp_path, check_doc(mroot), *extra) == 10
     assert _node(mroot).checks is None and "--check-json" in capsys.readouterr().err
 
 
@@ -125,7 +75,7 @@ def test_a_partial_three_json_form_is_refused(tmp_path):
     mroot = _cli_campaign(tmp_path)
     paths = _write_jsons(tmp_path)
     assert _cli(mroot, "checks-record", "Demo_ck", "--campaign", "demo", "--probe-json", str(paths["probe"]),
-                "--fingerprint-json", str(paths["fp"])) == 2
+                "--fingerprint-json", str(paths["fp"])) == 10                  # K5-3b: the old form, refused
     assert _node(mroot).checks is None
 
 
@@ -135,10 +85,12 @@ def test_no_form_is_refused(tmp_path, capsys):
     assert _node(mroot).checks is None and "--check-json" in capsys.readouterr().err
 
 
-def test_the_three_json_form_is_still_accepted_in_k5_3a(tmp_path):
+def test_the_three_json_form_is_refused_from_k5_3b(tmp_path, capsys):
+    """K5-3b (D-K5-1 (a)): the three-JSON form, complete and valid, writes no new record (it was accepted in K5-3a)."""
+    from test_missions_checks import _record
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path)) == 0
-    assert _node(mroot).checks.source == ""
+    assert _record(mroot, _write_jsons(tmp_path)) == 10
+    assert _node(mroot).checks is None and "--check-json" in capsys.readouterr().err
 
 
 def test_a_check_json_that_is_not_json_is_refused(tmp_path):
@@ -167,12 +119,14 @@ def test_the_strict_read_refuses(tmp_path, capsys, change, why):
     _refused(tmp_path, capsys, lambda m: change(check_doc(m)), why)
 
 
-@pytest.mark.parametrize("top,entry", [
-    (dict(olean_sha256="D" * 64), {}), (dict(trusted_env_sha256=None), {}), (dict(source_sha256=None), {}),
-    ({}, dict(fingerprint="e" * 63)),
+@pytest.mark.parametrize("top,entry,why", [
+    (dict(olean_sha256="D" * 64), {}, "64 lowercase hex"),
+    (dict(trusted_env_sha256=None), {}, "trusted_env_sha256 is missing"),      # K5-3b (m-2, M6): null = MISSING
+    (dict(source_sha256=None), {}, "source_sha256 is missing"),               # K5-3b (m-2, M6): null = MISSING
+    ({}, dict(fingerprint="e" * 63), "64 lowercase hex"),
 ], ids=["olean-upper", "env-null", "source-null", "fingerprint-short"])
-def test_a_malformed_digest_is_refused(tmp_path, capsys, top, entry):
-    _refused(tmp_path, capsys, lambda m: check_doc(m, top=top, **entry), "64 lowercase hex")
+def test_a_malformed_digest_is_refused(tmp_path, capsys, top, entry, why):
+    _refused(tmp_path, capsys, lambda m: check_doc(m, top=top, **entry), why)
 
 
 @pytest.mark.parametrize("verdict,passing,probe", [("WITNESSED", False, "WITNESSED"),
@@ -376,7 +330,8 @@ def test_a_full_label_is_row_6_with_a_disagreement_line(tmp_path, capsys):
 def test_old_checks_record_bytes_unchanged(tmp_path):
     """A pre-K-5 [checks] table loads, reads as source three-replays (""), and saves byte-identically."""
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path)) == 0
+    root = mroot / "demo"
+    _with_checks(root, _rec(_art_sha(root, _node(mroot))))           # K5-3b: the record the three-JSON path wrote
     p = mroot / "demo" / "nodes" / "Demo_ck.toml"
     before = p.read_bytes()
     for key in ("source", "label_v3", "examined_full", "open_columns"):
@@ -409,16 +364,16 @@ def test_a_source_other_than_check_built_is_refused():
 
 # ---------------------------------------------------------------- the control (v0.4 section 4)
 def test_the_record_equals_the_three_json_record_field_by_field(tmp_path):
-    """From the same values, the record from one check JSON equals the record from the three JSONs, every field
-    except the four new ones."""
-    a, b = tmp_path / "a", tmp_path / "b"
-    ma, mb = _cli_campaign(a), _cli_campaign(b)
-    assert _record(ma, _write_jsons(a)) == 0
-    assert rec(mb, b, check_doc(mb)) == 0
-    ra, rb = dataclasses.asdict(_node(ma).checks), dataclasses.asdict(_node(mb).checks)
-    new = ("source", "label_v3", "examined_full", "open_columns")
+    """From the same values, the record from one check JSON equals the record the three-JSON path wrote (K5-3b:
+    test_missions_checks._rec, whose values the K5_3b RED console shows equal to that path's output at 73b9ca8),
+    every field except the date and the four new ones."""
+    mroot = _cli_campaign(tmp_path)
+    assert rec(mroot, tmp_path, check_doc(mroot)) == 0
+    rb = dataclasses.asdict(_node(mroot).checks)
+    ra = dataclasses.asdict(_rec(_art_sha(mroot / "demo", _node(mroot))))
+    new = ("date", "source", "label_v3", "examined_full", "open_columns")
     assert {k: v for k, v in ra.items() if k not in new} == {k: v for k, v in rb.items() if k not in new}
-    assert [ra[k] for k in new] == ["", "", "", None]
+    assert [ra[k] for k in new[1:]] == ["", "", "", None]
 
 
 # ---------------------------------------------------------------- bb 6e92b655: Q-c in words, x-2, x-4 (K5-3a2)
@@ -457,6 +412,28 @@ def test_x_4_the_grant_decision_equals_where_both_paths_can_pass(tmp_path, probe
     row 5; PROBE_ONLY with a signoff against row 6 signed), `proved` is granted on both."""
     a, b = tmp_path / "a", tmp_path / "b"
     ma, mb = _cli_campaign(a), _cli_campaign(b)
-    assert _record(ma, _write_jsons(a, verdict=probe), *note) == 0
+    _with_checks(ma / "demo", _rec(_art_sha(ma / "demo", _node(ma)), probe=probe,     # K5-3b: the old path's record
+                                   note=note[1] if note else ""))
     assert rec(mb, b, check_doc(mb, verdict=probe, passing=probe == "WITNESSED", probe_verdict=probe), *note) == 0
     assert (_grant(ma / "demo").status, _grant(mb / "demo").status) == ("proved", "proved")
+
+
+# ---------------------------------------------------------------- y-1 (bb 63399a9f), K5-3b's first item
+@pytest.mark.parametrize("status,verdict", [("FAILED", "WITNESSED"), ("TIMEOUT", "AUDIT_FAIL")],
+                         ids=["failed-witnessed", "timeout-audit-fail"])
+def test_y_1_a_recorded_verdict_beside_a_replay_that_did_not_end_ok_is_refused(tmp_path, capsys, status, verdict):
+    """check_built gives a recordable verdict only when the composite ended OK (pipeline._verdict rows 1-3b)."""
+    _refused(tmp_path, capsys, lambda m: check_doc(m, top=dict(replay_status=status), verdict=verdict,
+                                                   passing=verdict == "WITNESSED"), "replay_status")
+
+
+def test_y_1_mirror_a_verdict_of_the_refused_classes_is_still_refused_for_its_verdict(tmp_path, capsys):
+    _refused(tmp_path, capsys, lambda m: check_doc(m, top=dict(replay_status="ERROR"), verdict="ERROR(INFRA)",
+                                                   passing=False), "verdict ERROR(INFRA)")
+
+
+def test_y_1_mirror_the_default_object_with_replay_status_ok_records(tmp_path):
+    mroot = _cli_campaign(tmp_path)
+    doc = check_doc(mroot)
+    assert doc["replay_status"] == "OK"
+    assert rec(mroot, tmp_path, doc) == 0 and _node(mroot).checks.source == "check-built"

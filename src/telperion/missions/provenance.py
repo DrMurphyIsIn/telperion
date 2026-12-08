@@ -57,7 +57,10 @@ from .statements import statement_path
 #:                   statement fingerprint (the semantic theorem tie; FREEZE.toml
 #:                   [fingerprints]).
 #:                 `checks_required = true` in [grant] keeps meaning what it did (Ruling 13).
-GATE_VERSION = "2026-10-31.1"
+#:   2026-12-08.1  K-5 (K5-3b): a [checks] record of source check-built (one kernel replay, `mission checks-record
+#:                 --check-json`) follows the pass table (check_record: label v3, examined_full, open_columns);
+#:                 the three-JSON form writes no new record. Records on disk, and existing grants, keep theirs.
+GATE_VERSION = "2026-12-08.1"
 
 #: A read-back shorter than this is not a rendering of a formal statement; it is a label.
 #: The shortest genuine read-back in the live registry on 2026-09-23 was 262 characters.

@@ -17,6 +17,12 @@
 
 Every artifact is compiled with the PINNED `lean` into a private temp dir (no lake), as the fingerprint's own body
 compile does (`fingerprint._compile_body`), and replayed from there.
+
+K-5 K5-3b (D-K5-1 (a); bb bba79e67, b-4): a new [checks] record comes only from `telperion check-built --json`. The
+three old commands stay and every assertion about their own output stays; only the record step moved: each test runs
+`check-built --json` on the same compiled module beside them and records from that (`_check_built_json`,
+`_checks_record`). These four call sites were moved by READING; the twelve tests of this file had NOT been run since
+the change when it was committed, and are twelve named rows of the K-5 Lean block (a failure there stops the merge).
 """
 from __future__ import annotations
 
@@ -163,10 +169,23 @@ def _synthetic_probe_and_closure(tmp_path: Path, fp: dict, target: str, art: Pat
     return paths
 
 
-def _checks_record(mroot: Path, paths: dict, *extra: str) -> int:
+def _check_built_json(capsys, tmp_path: Path, olean_dir: Path, target: str, art: Path) -> Path:
+    """K5-3b: the real `telperion check-built --json` of `target` in the compiled artifact module, written to a file.
+    Exit 0 (passing) or 13 (not passing, e.g. PROBE_ONLY); anything else is this test's failure."""
+    capsys.readouterr()
+    rc = main(["check-built", "--project", str(olean_dir), "--olean-dir", str(olean_dir), "--import", ART_MODULE,
+               "--theorem", target, "--file", str(art), "--json"])
+    out = capsys.readouterr().out
+    assert rc in (0, 13), (rc, out)
+    path = tmp_path / "check.json"
+    path.write_text(out)
+    return path
+
+
+def _checks_record(mroot: Path, check_json: Path, *extra: str) -> int:
+    """K5-3b: `mission checks-record --check-json`, the only form that writes a new record."""
     return main(["mission", "--missions-root", str(mroot), "checks-record", "Demo_ck", "--campaign", "demo",
-                 "--probe-json", str(paths["probe"]), "--closure-json", str(paths["closure"]),
-                 "--fingerprint-json", str(paths["fp"]), *extra])
+                 "--check-json", str(check_json), *extra])
 
 
 @pytest.fixture(scope="module")
@@ -383,7 +402,9 @@ def test_decoy_stating_the_frozen_proposition_is_accepted(tmp_path, capsys, froz
     fp = _fingerprint_json(capsys, olean_dir, "Helper.main_thm", art)
     assert fp["fingerprints"]["Helper.main_thm"] == frozen_statement_fp
     paths = _synthetic_probe_and_closure(tmp_path, fp, "Helper.main_thm", art)
-    assert _checks_record(mroot, paths, "--note", "signoff: test") == 0, capsys.readouterr().err
+    assert {"probe", "closure", "fp"} <= set(paths)                  # the three commands' JSONs, kept (not recorded)
+    check = _check_built_json(capsys, tmp_path, olean_dir, "Helper.main_thm", art)
+    assert _checks_record(mroot, check, "--note", "signoff: test") == 0, capsys.readouterr().err
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -409,7 +430,9 @@ def test_evasion_refused_by_fingerprint_inequality(tmp_path, capsys, case, froze
     fp = _fingerprint_json(capsys, olean_dir, "Helper.main_thm", art)
     assert fp["fingerprints"]["Helper.main_thm"] != frozen_statement_fp
     paths = _synthetic_probe_and_closure(tmp_path, fp, "Helper.main_thm", art)
-    assert _checks_record(mroot, paths, "--note", "signoff: test") == 2
+    assert {"probe", "closure", "fp"} <= set(paths)                  # the three commands' JSONs, kept (not recorded)
+    check = _check_built_json(capsys, tmp_path, olean_dir, "Helper.main_thm", art)
+    assert _checks_record(mroot, check, "--note", "signoff: test") == 2
     err = capsys.readouterr().err
     assert "statement fingerprint mismatch" in err, err
     assert load_node(root / "nodes" / "Demo_ck.toml").checks is None
@@ -425,7 +448,9 @@ def test_honest_artifact_passes_the_fingerprint_tie(tmp_path, capsys, frozen_sta
     fp = _fingerprint_json(capsys, olean_dir, "main_thm", art)
     assert fp["fingerprints"]["main_thm"] == frozen_statement_fp
     paths = _synthetic_probe_and_closure(tmp_path, fp, "main_thm", art)
-    assert _checks_record(mroot, paths, "--note", "signoff: test") == 0, capsys.readouterr().err
+    assert {"probe", "closure", "fp"} <= set(paths)                  # the three commands' JSONs, kept (not recorded)
+    check = _check_built_json(capsys, tmp_path, olean_dir, "main_thm", art)
+    assert _checks_record(mroot, check, "--note", "signoff: test") == 0, capsys.readouterr().err
     assert load_node(root / "nodes" / "Demo_ck.toml").checks.statement_fingerprint == frozen_statement_fp
 
 
@@ -485,7 +510,8 @@ def test_lean_e2e_freeze_checks_and_grant(tmp_path, capsys):
     paths["fp"].write_text(json.dumps(fp))
     assert json.loads(probe)["verdict"] == "PROBE_ONLY", probe
     capsys.readouterr()
-    rc = _checks_record(mroot, paths, "--note", "signoff: bb read the statement")
+    check = _check_built_json(capsys, tmp_path, olean_dir, "lemma_ck", art)
+    rc = _checks_record(mroot, check, "--note", "signoff: bb read the statement")
     assert rc == 0, capsys.readouterr()
 
     assert cli("deviations-readback", "demo", "--identity", DEVIATIONS_AUDITOR[0], "--session",
@@ -497,6 +523,6 @@ def test_lean_e2e_freeze_checks_and_grant(tmp_path, capsys):
     node = load_node(croot / "nodes" / "Demo_ck.toml")
     assert node.status == "proved" and node.grant.checks_required is True
     from telperion.missions.provenance import GATE_VERSION
-    assert node.grant.gate_version == GATE_VERSION == "2026-10-31.1"
+    assert node.grant.gate_version == GATE_VERSION == "2026-12-08.1"          # K5-3b (Q-d)
     assert node.checks.statement_fingerprint == frozen and node.checks.closure_isolated is True
     shutil.rmtree(tmp_path / "lib", ignore_errors=True)
