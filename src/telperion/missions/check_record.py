@@ -28,6 +28,13 @@ _OPEN_PREFIX = "kernel-checked; open: "
 RECORDED = ("WITNESSED", "PROBE_ONLY", "VACUOUS", "REFUTED")
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _N_OF_N = re.compile(r"([1-9][0-9]*)/([1-9][0-9]*)")
+NO_HYPOTHESES = "N/A(no hypotheses)"
+#: x-2 (bb 6e92b655): the forms examined_full is registered to take on this path (kernel.telescope.full_columns:
+#: n/n or N/A(no hypotheses) by construction; ERROR(<why>, no parentheses inside) from its ties; door_b_vacuity's
+#: bare ERROR). Any other value is refused at the strict read.
+_EXAMINED_FORMS = re.compile(r"([1-9][0-9]*)/\1|N/A\(no hypotheses\)|ERROR|ERROR\([^()]*\)")
+#: Q-c (bb 6e92b655): why N/A(no hypotheses) is not row 5, in words
+NO_HYPOTHESES_WHY = "no hypotheses counted; a signoff is needed until this case is shown on Lean"
 
 
 def label_kind(label: str) -> str:
@@ -78,6 +85,9 @@ def target_entry(doc: dict, target: str) -> dict:
     p = open_columns_problem(e["label_v3"], e["open_columns"])
     if p:
         raise CheckJsonRefused(f"{target}: {p}")
+    if not _EXAMINED_FORMS.fullmatch(e["examined_full"]):
+        raise CheckJsonRefused(f"{target}: examined_full {e['examined_full']!r} is none of the registered forms "
+                               "(n/n, N/A(no hypotheses), ERROR, ERROR(<why>))")
     return e
 
 
@@ -108,6 +118,8 @@ def rows_5_6(k) -> str:
         return ""
     if re.search(r"signoff:\s*\S", k.note or ""):
         return ""
+    if k.examined_full == NO_HYPOTHESES:
+        return f"{NO_HYPOTHESES_WHY} (examined {k.examined_full}; row 6)"
     return (f"the check-built record is not row 5 (old verdict {k.probe_verdict}, label "
             f"{label_kind(k.label_v3)}, open {list(k.open_columns) if k.open_columns is not None else None}, "
             f"examined {k.examined_full}); it needs a reviewer's 'signoff: <who>' in the [checks] note (row 6)")

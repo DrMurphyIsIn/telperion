@@ -419,3 +419,44 @@ def test_the_record_equals_the_three_json_record_field_by_field(tmp_path):
     new = ("source", "label_v3", "examined_full", "open_columns")
     assert {k: v for k, v in ra.items() if k not in new} == {k: v for k, v in rb.items() if k not in new}
     assert [ra[k] for k in new] == ["", "", "", None]
+
+
+# ---------------------------------------------------------------- bb 6e92b655: Q-c in words, x-2, x-4 (K5-3a2)
+@pytest.mark.parametrize("value", ["3/4", "1/1 examined", "0/0", ""], ids=["3of4", "trailing-word", "0of0", "empty"])
+def test_x_2_the_strict_read_refuses_an_unregistered_examined_full(tmp_path, capsys, value):
+    _refused(tmp_path, capsys, lambda m: check_doc(m, examined_full=value), "examined_full")
+
+
+@pytest.mark.parametrize("value", ["ERROR", "ERROR(TELE FAILED)"], ids=["bare", "with-why"])
+def test_x_2_the_registered_error_forms_pass_the_read_and_are_not_row_5(tmp_path, value):
+    mroot = _cli_campaign(tmp_path)
+    assert rec(mroot, tmp_path, check_doc(mroot, examined_full=value)) == 1
+    assert _node(mroot).checks.examined_full == value
+
+
+@pytest.mark.parametrize("value", ["N/A(no hypotheses)", "ERROR", "3/4", "1/1 examined"],
+                         ids=["NA", "ERROR", "3of4", "trailing-word"])
+def test_x_2_row_5_takes_only_n_of_n(tmp_path, value):
+    """On a record (a file a caller can edit too), row 5 takes examined_full only as a whole n/n, n >= 1."""
+    mroot = _cli_campaign(tmp_path)
+    assert rec(mroot, tmp_path, check_doc(mroot)) == 0
+    n = _node(mroot)
+    assert not M().is_row_5(dataclasses.replace(n.checks, examined_full=value))
+    assert "row 6" in _problem(mroot, examined_full=value)
+
+
+def test_q_c_says_why_in_words(tmp_path, capsys):
+    mroot = _cli_campaign(tmp_path)
+    assert rec(mroot, tmp_path, check_doc(mroot, vac=facts(PADIC))) == 1
+    assert "no hypotheses counted; a signoff is needed until this case is shown on Lean" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("probe,note", [("WITNESSED", ()), ("PROBE_ONLY", SIGNOFF)], ids=["witnessed", "signed"])
+def test_x_4_the_grant_decision_equals_where_both_paths_can_pass(tmp_path, probe, note):
+    """The control's second half: on the rows where both paths can pass (WITNESSED under the old rule against
+    row 5; PROBE_ONLY with a signoff against row 6 signed), `proved` is granted on both."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    ma, mb = _cli_campaign(a), _cli_campaign(b)
+    assert _record(ma, _write_jsons(a, verdict=probe), *note) == 0
+    assert rec(mb, b, check_doc(mb, verdict=probe, passing=probe == "WITNESSED", probe_verdict=probe), *note) == 0
+    assert (_grant(ma / "demo").status, _grant(mb / "demo").status) == ("proved", "proved")
