@@ -1,0 +1,262 @@
+{
+ "cli": {
+  "diagnose": {
+   "C-1": {
+    "argv": [
+     "diagnose",
+     "(1 + u)/(u + 1) - 1/(u + 2)",
+     "--symbols",
+     "u",
+     "--trials",
+     "50"
+    ],
+    "rc": 0,
+    "stdout": "CERTIFIABLE: 0 <= (u + 1) / (u + 2)\n"
+   },
+   "C-2": {
+    "argv": [
+     "diagnose",
+     "u - 1",
+     "--symbols",
+     "u",
+     "--trials",
+     "50"
+    ],
+    "rc": 1,
+    "stdout": "FALSE: the claim itself is false \u2014 no certificate shape can work\n  witness: u = 1/2\n"
+   },
+   "C-3": {
+    "argv": [
+     "diagnose",
+     "(u - 1)**2",
+     "--symbols",
+     "u",
+     "--trials",
+     "50"
+    ],
+    "rc": 1,
+    "stdout": "NOT_POLYA_IN_THIS_FORM: numerator not all-nonneg-integer: [((1,), -2)]\n  hint: exact SOS certificate exists: numerator = 1*(u - 1)^2 \u2014 an interior-tie claim certifiable by squares (SOS emitter: named-open; use a custom skeleton meanwhile)\n  hint: P\u00f3lya lifting does not converge by N=8 \u2014 the claim touches an equality case; ties at u = 1. Lifting certifies strict positivity only; subdivide to isolate the tie region (auto_subdivide / force_subdivide)\n  hint: 1 negative numerator coefficient(s), at monomial(s): u\n  hint: numerator is an even power \u2014 certifiable via a squared spelling\n  hint: if the claim lives on a box: tightening/subdividing the box moves the corners \u2014 a corner failing here can pass on a half-box (bisect the axis)\n"
+   }
+  },
+  "hunt": {
+   "C-1": {
+    "argv": [
+     "hunt",
+     "(1 + u)/(u + 1) - 1/(u + 2)",
+     "--symbols",
+     "u",
+     "--iters",
+     "5",
+     "--restarts",
+     "1"
+    ],
+    "rc": 0,
+    "stdout": "adversarial minimum: 1/2 at u = 0  [12 exact evaluations]\n"
+   },
+   "C-2": {
+    "argv": [
+     "hunt",
+     "u - 1",
+     "--symbols",
+     "u",
+     "--iters",
+     "5",
+     "--restarts",
+     "1"
+    ],
+    "rc": 1,
+    "stdout": "DISPROOF (exact witness): -1 at u = 0  [12 exact evaluations]\n"
+   },
+   "C-3": {
+    "argv": [
+     "hunt",
+     "(u - 1)**2",
+     "--symbols",
+     "u",
+     "--iters",
+     "5",
+     "--restarts",
+     "1"
+    ],
+    "rc": 0,
+    "stdout": "adversarial minimum: 0 at u = 1  [12 exact evaluations]\n"
+   }
+  },
+  "probe": {
+   "C-1": {
+    "argv": [
+     "probe",
+     "(1 + u)/(u + 1) - 1/(u + 2)",
+     "--symbols",
+     "u"
+    ],
+    "rc": 0,
+    "stdout": "certifiable: 0 <= (u + 1) / (u + 2)\n"
+   },
+   "C-2": {
+    "argv": [
+     "probe",
+     "u - 1",
+     "--symbols",
+     "u"
+    ],
+    "rc": 1,
+    "stdout": "NOT CERTIFIABLE in this form: numerator not all-nonneg-integer: [((0,), -1)]\n"
+   },
+   "C-3": {
+    "argv": [
+     "probe",
+     "(u - 1)**2",
+     "--symbols",
+     "u"
+    ],
+    "rc": 1,
+    "stdout": "NOT CERTIFIABLE in this form: numerator not all-nonneg-integer: [((1,), -2)]\n"
+   }
+  },
+  "sonc": {
+   "C-1": {
+    "argv": [
+     "sonc",
+     "(1 + u)/(u + 1) - 1/(u + 2)",
+     "--symbols",
+     "u"
+    ],
+    "raises": "PolynomialError"
+   },
+   "C-2": {
+    "argv": [
+     "sonc",
+     "u - 1",
+     "--symbols",
+     "u"
+    ],
+    "rc": 1,
+    "stdout": "not a nonnegative circuit polynomial (not a single circuit, or |c_\u03b2| > \u0398)\n"
+   },
+   "C-3": {
+    "argv": [
+     "sonc",
+     "(u - 1)**2",
+     "--symbols",
+     "u"
+    ],
+    "rc": 0,
+    "stdout": "nonnegative circuit: exact AM-GM 4 <= 4 [tight (=)], \u03bb=[1/2, 1/2], q=2\n"
+   }
+  },
+  "ties": {
+   "C-1": {
+    "argv": [
+     "ties",
+     "(1 + u)/(u + 1) - 1/(u + 2)",
+     "--symbols",
+     "u"
+    ],
+    "rc": 0,
+    "stdout": "no ties on the orthant (positive constant term)\n"
+   },
+   "C-2": {
+    "argv": [
+     "ties",
+     "u - 1",
+     "--symbols",
+     "u"
+    ],
+    "rc": 0,
+    "stdout": "tie point: u = 1\n"
+   },
+   "C-3": {
+    "argv": [
+     "ties",
+     "(u - 1)**2",
+     "--symbols",
+     "u"
+    ],
+    "rc": 0,
+    "stdout": "tie point: u = 1\n"
+   }
+  }
+ },
+ "generated_at_commit": "e291dd79a01293b7a88bebfa55c776a267a0cd5b",
+ "mcp": {
+  "diagnose": {
+   "C-1": {
+    "kwargs": {
+     "symbols": "u",
+     "target": "(1 + u)/(u + 1) - 1/(u + 2)",
+     "trials": 50
+    },
+    "text": "CERTIFIABLE: 0 <= (u + 1) / (u + 2)",
+    "tool": "diagnose"
+   },
+   "C-2": {
+    "kwargs": {
+     "symbols": "u",
+     "target": "u - 1",
+     "trials": 50
+    },
+    "text": "FALSE: the claim itself is false \u2014 no certificate shape can work\n  witness: u = 1/2",
+    "tool": "diagnose"
+   }
+  },
+  "hunt": {
+   "C-1": {
+    "kwargs": {
+     "expression": "(1 + u)/(u + 1) - 1/(u + 2)",
+     "iters": 5,
+     "symbols": "u"
+    },
+    "text": "adversarial minimum: 1/2 at u = 0  [177 exact evaluations]",
+    "tool": "hunt"
+   },
+   "C-2": {
+    "kwargs": {
+     "expression": "u - 1",
+     "iters": 5,
+     "symbols": "u"
+    },
+    "text": "DISPROOF (exact witness): -1 at u = 0  [177 exact evaluations]",
+    "tool": "hunt"
+   }
+  },
+  "polya_probe": {
+   "C-1": {
+    "kwargs": {
+     "expression": "(1 + u)/(u + 1) - 1/(u + 2)",
+     "symbols": "u"
+    },
+    "text": "certifiable: 0 <= (u + 1) / (u + 2)",
+    "tool": "polya_probe"
+   },
+   "C-2": {
+    "kwargs": {
+     "expression": "u - 1",
+     "symbols": "u"
+    },
+    "text": "NOT CERTIFIABLE in this form: numerator not all-nonneg-integer: [((0,), -1)]",
+    "tool": "polya_probe"
+   }
+  },
+  "ties": {
+   "C-1": {
+    "kwargs": {
+     "expression": "(1 + u)/(u + 1) - 1/(u + 2)",
+     "symbols": "u"
+    },
+    "text": "no ties on the orthant (positive constant term)",
+    "tool": "ties"
+   },
+   "C-2": {
+    "kwargs": {
+     "expression": "u - 1",
+     "symbols": "u"
+    },
+    "text": "tie point: u = 1",
+    "tool": "ties"
+   }
+  }
+ },
+ "python": "3.14.6",
+ "sympy": "1.14.0"
+}

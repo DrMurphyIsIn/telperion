@@ -55,6 +55,9 @@ def safe_parse_expr(text: str, symbols) -> sp.Expr:
     Rejects any token that is not a number, a declared symbol name, or an
     arithmetic operator/parenthesis — before parsing.  '^' is accepted as
     exponentiation (Lean habit) and rewritten to '**'.
+
+    O-14: not length-bounded and not sized, so a tower of powers hangs it, and the literal forms (0x10 with a symbol
+    x10) are not checked: no door may call it. Every door parses through parse_goal or parse_expression.
     """
     _check_tokens(text, symbols)
     local = {str(s): s for s in symbols}
@@ -175,6 +178,11 @@ class ExpressionRefused(ValueError):
     """`prove`'s input refused at the parse step (K4-0b): the caller makes it INPUT_REFUSED (exit 10)."""
 
 
+#: O-14: the MCP tools' input limits, equal to mcp_kernel.MCP_LIMITS (a test pins the two equal; mcp_kernel keeps its
+#: own copy, since its imports are pinned).
+MCP_LIMITS = {"max_chars": 2000, "max_symbols": 8, "one_line": True, "exp_bits": 16, "const_bits": 100_000}
+
+
 _NOT_NAMES = ("True", "False", "None")
 
 
@@ -215,9 +223,44 @@ def check_symbols(names) -> tuple[str, ...]:
     return tuple(out)
 
 
+def _check_lines(expression, max_chars: int, one_line: bool) -> None:
+    if not isinstance(expression, str):
+        raise ExpressionRefused(f"the expression: a string is needed, not a {type(expression).__name__}")
+    if len(expression) > max_chars:
+        raise ExpressionRefused(f"the expression: longer than {max_chars} characters")
+    if one_line and ("\n" in expression or "\r" in expression):
+        raise ExpressionRefused("the expression: more than one line")
+
+
+def _parse_checked(expression: str, syms: tuple, const_bits: int, exp_bits: int) -> sp.Expr:
+    """parse_goal's try (K4-0b, K4-0c), moved here unchanged with every message (O-14): the token filter, rule S's
+    size check and the one call to safe_parse_expr, and nothing after it."""
+    try:
+        _check_tokens(expression, syms)
+        check_size(expression, const_bits, exp_bits)
+        expr = safe_parse_expr(expression, syms)
+    except (ValueError, SyntaxError, TypeError) as exc:
+        raise ExpressionRefused(f"the expression: {exc}") from None
+    except (tokenize.TokenError, RecursionError) as exc:
+        raise ExpressionRefused(f"the expression: {type(exc).__name__}: {exc}") from None
+    except Exception as exc:                            # noqa: BLE001 -- the one last catch, at this step only
+        raise ExpressionRefused(f"the expression could not be parsed ({type(exc).__name__}: {exc})"[:500]) from None
+    return expr
+
+
+def parse_expression(expression: str, syms, *, max_chars: int = 20_000, one_line: bool = False,
+                     const_bits: int = CONST_BITS_MAX, exp_bits: int = EXP_BITS_MAX) -> sp.Expr:
+    """O-14 (O14_NOTE v0.3 2.1): parse_goal's checks and parse for ready Symbols (discharge v1 given Symbol objects,
+    evolve's s, formalize's tuple, psd's entries with no symbols): the length and one-line checks, then the token
+    filter, rule S and the parse, with parse_goal's messages. ExpressionRefused on any refusal. The Symbols' names
+    are not checked here: a caller that builds Symbols from text uses parse_goal, which checks them."""
+    _check_lines(expression, max_chars, one_line)
+    return _parse_checked(expression, tuple(syms), const_bits, exp_bits)
+
+
 def parse_goal(expression: str, symbols: str, *, max_chars: int = 20_000, max_symbols: int | None = None,
                one_line: bool = False, const_bits: int = CONST_BITS_MAX,
-               exp_bits: int = EXP_BITS_MAX) -> tuple[sp.Expr, tuple]:
+               exp_bits: int = EXP_BITS_MAX, real: bool = False) -> tuple[sp.Expr, tuple]:
     """`prove`'s one parse step (K-4 K4-0b; bb d9890d2c): (expr, symbols) from the user's expression text and its
     comma-separated nonnegative symbols, or ExpressionRefused. Used by plain `prove`, `prove --kernel` and each line of
     `prove --kernel --goals` (and K4-4's MCP tool).
@@ -233,23 +276,14 @@ def parse_goal(expression: str, symbols: str, *, max_chars: int = 20_000, max_sy
     The symbols are split as the doors did before, then checked by check_symbols (K4-5c) before anything else is
     done with them; on the kernel path validate_input checks them again (c-1).
     K4-4: the keyword limits default to today's (the CLI); the MCP tool passes tighter ones (mcp_kernel.MCP_LIMITS):
-    at most `max_chars` characters, at most `max_symbols` symbols, one line when `one_line`, and rule S's two bounds."""
-    if len(expression) > max_chars:
-        raise ExpressionRefused(f"the expression: longer than {max_chars} characters")
-    if one_line and ("\n" in expression or "\r" in expression):
-        raise ExpressionRefused("the expression: more than one line")
+    at most `max_chars` characters, at most `max_symbols` symbols, one line when `one_line`, and rule S's two bounds.
+    O-14: every door that takes an expression string parses here (probe, diagnose, ties, hunt, sonc, the MCP tools,
+    discharge v1). `real=True` (sonc alone; no prove door passes it) makes the Symbols real instead of nonnegative."""
+    _check_lines(expression, max_chars, one_line)
+    if not isinstance(symbols, str):
+        raise ExpressionRefused(f"the symbols: a comma-separated string is needed, not a {type(symbols).__name__}")
     names = check_symbols(symbols.split(","))           # K4-5c: first, before the count and the Symbols
     if max_symbols is not None and len(names) > max_symbols:
         raise ExpressionRefused(f"the expression: more than {max_symbols} symbols")
-    syms = tuple(sp.Symbol(n, nonnegative=True) for n in names)
-    try:
-        _check_tokens(expression, syms)
-        check_size(expression, const_bits, exp_bits)
-        expr = safe_parse_expr(expression, syms)
-    except (ValueError, SyntaxError, TypeError) as exc:
-        raise ExpressionRefused(f"the expression: {exc}") from None
-    except (tokenize.TokenError, RecursionError) as exc:
-        raise ExpressionRefused(f"the expression: {type(exc).__name__}: {exc}") from None
-    except Exception as exc:                            # noqa: BLE001 -- the one last catch, at this step only
-        raise ExpressionRefused(f"the expression could not be parsed ({type(exc).__name__}: {exc})"[:500]) from None
-    return expr, syms
+    syms = tuple(sp.Symbol(n, real=True) if real else sp.Symbol(n, nonnegative=True) for n in names)
+    return _parse_checked(expression, syms, const_bits, exp_bits), syms

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import io
 import json
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 try:
@@ -46,15 +46,34 @@ mcp = FastMCP(
 
 
 def _cli(args: list[str]) -> tuple[int, str]:
+    """Run one CLI command in-process; (exit code, text). The text is stdout, as before, except on exit 10 or 2 when
+    stderr is a Telperion status line or argparse's usage text: then that is the answer (O-14, bb r-3). Any other
+    stderr is not returned, and an exception is not caught here."""
     from .cli import main
 
-    buf = io.StringIO()
-    with redirect_stdout(buf):
+    buf, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(buf), redirect_stderr(err):
         try:
             code = main(args)
         except SystemExit as e:
             code = int(e.code) if e.code is not None else 0
+    e_text = err.getvalue()
+    if code in (10, 2) and (e_text.startswith("telperion: ") or e_text.startswith("usage:")):
+        return code, e_text
     return code, buf.getvalue()
+
+
+def _refused(expression: str, symbols: str) -> str | None:
+    """O-14: the MCP tools' pre-check, parse_goal with parsing.MCP_LIMITS (its symbol-name check included). The
+    INPUT_REFUSED status line on a refusal, None when the input passes."""
+    from .parsing import MCP_LIMITS, ExpressionRefused, parse_goal
+    from .trust.claims import Status, status_line
+
+    try:
+        parse_goal(expression, symbols, **MCP_LIMITS)
+    except ExpressionRefused as exc:
+        return status_line(Status.INPUT_REFUSED, why=str(exc))
+    return None
 
 
 @mcp.tool()
@@ -63,8 +82,11 @@ def polya_probe(expression: str, symbols: str = "u") -> str:
     Polya certificate (all-nonneg-integer numerator / positive-factored
     denominator). expression: sympy syntax, e.g. '(1 + u)/(2 + u) - 1/(u + 3)'.
     symbols: comma-separated, e.g. 'u,v'. Returns the certificate or the
-    refusal reason."""
-    code, out = _cli(["probe", expression, "--symbols", symbols])
+    refusal reason; an input refused at the parse returns the INPUT_REFUSED status line."""
+    refused = _refused(expression, symbols)
+    if refused:
+        return refused
+    code, out = _cli(["probe", f"--symbols={symbols}", "--", expression])
     return out.strip() or f"exit {code}"
 
 
@@ -73,10 +95,13 @@ def diagnose(target: str, symbols: str = "u", trials: int = 400) -> str:
     """Triage a refused inequality: distinguishes FALSE (returns an exact
     rational counterexample — a proof of falsity), NOT_POLYA_IN_THIS_FORM
     (with remedy hints naming the negative monomials and cheap
-    transformations), and CERTIFIABLE. target: 'path/to/family.py:factory'
-    to triage every failing instance of a family, or a raw sympy expression
-    with the symbols argument."""
-    args = ["diagnose", target, "--symbols", symbols, "--trials", str(trials)]
+    transformations), and CERTIFIABLE. target: a raw sympy expression with
+    the symbols argument; an input refused at the parse returns the
+    INPUT_REFUSED status line."""
+    refused = _refused(target, symbols)                 # O-14 (A-3): always, so no module is imported from here
+    if refused:
+        return refused
+    args = ["diagnose", f"--symbols={symbols}", "--trials", str(trials), "--", target]
     code, out = _cli(args)
     return out.strip() or f"exit {code}"
 
@@ -94,15 +119,17 @@ def prove_goal(expression: str, symbols: str = "u", name: str = "Goal") -> str:
     primitive an LLM prover loop calls to discharge a certificate-shaped
     subgoal: deterministic, no sampling; its soundness is the kernel's, when
     the emitted Lean is built. expression:
-    sympy syntax; symbols: comma-separated, e.g. 'u,v'."""
-    import sympy as sp
-
-    from .parsing import check_symbols, safe_parse_expr
+    sympy syntax; symbols: comma-separated, e.g. 'u,v'. An input refused at
+    the parse (the symbol names included) returns the INPUT_REFUSED status
+    line (O-14)."""
+    from .parsing import MCP_LIMITS, ExpressionRefused, parse_goal
     from .prove import prove_goal as _prove_goal
+    from .trust.claims import Status, status_line
 
-    check_symbols(symbols.split(","))                   # K4-5c: no unchecked name reaches an emitted binder
-    syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in symbols.split(","))
-    expr = safe_parse_expr(expression, syms)
+    try:
+        expr, syms = parse_goal(expression, symbols, **MCP_LIMITS)
+    except ExpressionRefused as exc:
+        return status_line(Status.INPUT_REFUSED, why=str(exc))
     res = _prove_goal(expr, syms, name=name)
     if res.proved:
         return res.lean
@@ -157,14 +184,10 @@ def discharge_goal(target: str, symbols: str = "u", aux_name: str = "telperion_a
     or a prover's tool call hits; the kernel remains the sole arbiter of truth."""
     import json as _json
 
-    import sympy as sp
-
-    from .parsing import check_symbols, safe_parse_expr
+    from .parsing import MCP_LIMITS, parse_goal
     from .tactic import discharge
 
-    check_symbols(symbols.split(","))                   # K4-5c: no unchecked name reaches an emitted binder
-    syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in symbols.split(","))
-    expr = safe_parse_expr(target, syms)
+    expr, syms = parse_goal(target, symbols, **MCP_LIMITS)   # O-14: a refusal raises ExpressionRefused, as before
     return _json.dumps(discharge(expr, syms, aux_name=aux_name))
 
 
@@ -250,8 +273,12 @@ def margins(family: str, samples: int = 60) -> str:
 def ties(expression: str, symbols: str = "u") -> str:
     """Exact equality cases of a single 0 <= expression claim on the orthant:
     combinatorial tie faces for nonneg-coefficient numerators, exact real
-    roots for univariate mixed-sign numerators."""
-    code, out = _cli(["ties", expression, "--symbols", symbols])
+    roots for univariate mixed-sign numerators. An input refused at the parse
+    returns the INPUT_REFUSED status line."""
+    refused = _refused(expression, symbols)
+    if refused:
+        return refused
+    code, out = _cli(["ties", f"--symbols={symbols}", "--", expression])
     return out.strip() or f"exit {code}"
 
 
@@ -260,8 +287,12 @@ def hunt(expression: str, symbols: str = "u", iters: int = 400) -> str:
     """Adversarially minimize 0 <= expression over the nonneg orthant in EXACT
     rational arithmetic (coordinate descent + restarts). A negative minimum is
     a theorem: the claim is false, witness attached. Run before designing a
-    certificate family around a conjectured inequality."""
-    code, out = _cli(["hunt", expression, "--symbols", symbols, "--iters", str(iters)])
+    certificate family around a conjectured inequality. An input refused at
+    the parse returns the INPUT_REFUSED status line."""
+    refused = _refused(expression, symbols)
+    if refused:
+        return refused
+    code, out = _cli(["hunt", f"--symbols={symbols}", "--iters", str(iters), "--", expression])
     return out.strip() or f"exit {code}"
 
 

@@ -151,6 +151,10 @@ def test_mcp_tools_refuse_bad_symbols(case, tool, monkeypatch):
     monkeypatch.setattr(prove_mod, "prove_goal", reached)
     monkeypatch.setattr(tactic, "discharge", reached)
     s = "" if case == "B8_empty" else BAD[case][0]
+    if tool == "prove_goal":                            # O-14 (a-5): prove_goal returns the INPUT_REFUSED line now
+        text = S.prove_goal("1 + u", s)
+        assert text.startswith("telperion: INPUT_REFUSED") and "the symbols:" in text, text
+        return
     with pytest.raises(ValueError) as e:
         getattr(S, tool)("1 + u", s)
     if case != "B8_empty":                              # s-2: the empty row was refused at the base too

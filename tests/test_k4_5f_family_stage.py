@@ -121,7 +121,9 @@ def test_rung_labels():
 
 
 def test_mcp_tools_cannot_reach_no_symbols(monkeypatch):
-    """(i) the MCP tools refuse an empty symbols string (K4-5c, an empty name) before any rung."""
+    """(i) the MCP tools refuse an empty symbols string (K4-5c, an empty name) before any rung. O-14 (a-5): MCP
+    prove_goal now returns the INPUT_REFUSED status line for every refusal, a name refusal included (it raised
+    before); discharge_goal still raises ExpressionRefused."""
     pytest.importorskip("mcp")
     from telperion import mcp_server as S
     from telperion.parsing import ExpressionRefused
@@ -130,9 +132,10 @@ def test_mcp_tools_cannot_reach_no_symbols(monkeypatch):
         raise AssertionError("a rung was reached")
     monkeypatch.setattr(prove_mod, "prove_goal", reached)
     monkeypatch.setattr(tactic, "discharge", reached)
-    for tool in (S.prove_goal, S.discharge_goal):
-        with pytest.raises(ExpressionRefused):
-            tool("2", "")
+    text = S.prove_goal("2", "")
+    assert text.startswith("telperion: INPUT_REFUSED") and "the symbols: an empty name" in text, text
+    with pytest.raises(ExpressionRefused):
+        S.discharge_goal("2", "")
 
 
 def test_kernel_door_family_stage(monkeypatch, tmp_path):

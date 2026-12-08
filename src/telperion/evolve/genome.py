@@ -6,7 +6,8 @@ from dataclasses import dataclass
 
 import sympy as sp
 
-from .. import safe_parse_expr, unimodal_certificate, UnimodalityCertificate
+from .. import unimodal_certificate, UnimodalityCertificate
+from ..parsing import parse_expression
 
 SYMBOL = sp.Symbol("s", nonnegative=True)
 
@@ -26,10 +27,10 @@ def _parse_ratio(src: str):
     """Parse a ratio over the single symbol s through Telperion's token
     whitelist — the LLM-proposed `ratio_src` is untrusted string input, and the
     project's rule is that sympy's evaluating parser never sees raw text
-    (`safe_parse_expr` rejects any non-number/non-`s`/non-operator token before
-    parsing).  Raises `UnsafeExpressionError` on a disallowed token; both call
-    sites treat that as a miss (artifact / `None`), never a crash."""
-    return safe_parse_expr(src, [SYMBOL])
+    (`parse_expression`, O-14: the token filter, rule S's size check, then the
+    parse).  Raises `ExpressionRefused` on a refusal; both call sites treat that
+    as a miss (artifact / `None`), never a crash."""
+    return parse_expression(src, [SYMBOL])
 
 
 def to_certificate(g: UnimodalGenome) -> tuple[UnimodalityCertificate | None, dict]:
