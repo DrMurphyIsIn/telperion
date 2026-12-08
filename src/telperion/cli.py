@@ -2632,6 +2632,16 @@ def cmd_mission_checks_record(args) -> int:
         return refuse(f"status is {node.status!r}; checks are recorded for a node that is or "
                       "may become proved")
 
+    three = (args.probe_json, args.fingerprint_json, args.closure_json)
+    if args.check_json is not None and any(x is not None for x in three):
+        return refuse("give --check-json alone, or the three JSONs (--probe-json, --closure-json, "
+                      "--fingerprint-json) together, never both forms")
+    if args.check_json is not None:
+        return _checks_record_from_check_json(args, camp_root, node, slug, art, refuse)
+    if any(x is None for x in three):
+        return refuse("give --check-json (`telperion check-built --json` output), or all three of --probe-json, "
+                      "--closure-json and --fingerprint-json")
+
     docs = {}
     for name, path in (("probe", args.probe_json), ("fingerprint", args.fingerprint_json),
                        ("closure", args.closure_json)):
@@ -2786,6 +2796,113 @@ def cmd_mission_checks_record(args) -> int:
     print(f"CHECKS PASS {slug}: probe {rec.probe_verdict}, closure {rec.closure_verdict}, "
           f"fingerprint {rec.statement_fingerprint[:12]}... artifact {rec.artifact_sha256[:12]}... "
           f"olean {rec.olean_sha256[:12]}..." + (f" [{rec.toolchain_status}]" if rec.toolchain_status else ""))
+    return 0
+
+
+def _checks_record_from_check_json(args, camp_root, node, slug, art, refuse) -> int:
+    """K-5 K5-3a (K5_NOTE v0.4 3.3, 3.4; K5_3a_NOTE v0.1): `mission checks-record --check-json`, the [checks]
+    record from ONE `telperion check-built --json` object.
+
+    Read strictly (kernel.check_json: exactly the registered keys and types, `isolated` true), then missions.
+    check_record.target_entry (digests 64 lowercase hex, `passing` recomputed from `verdict`, the old verdict one of
+    the five, label_kind one of the six and equal to the kind of label_v3, open_columns agreeing with the label).
+    Then the join's rules, as on the three-JSON form: I1 (the target is the node's registered theorem), Ruling 12
+    (source_sha256 is the artifact on disk), Task 6 (the frozen fingerprint and fingerprints_env, for a node that
+    needs checks), I3 (the replay axioms clean, the target's audit axioms among them). Ruling 9 and Task 7 hold by
+    construction (one replay, `isolated` true) and their digests are still required. Only a check that completed
+    is recorded: WITNESSED, PROBE_ONLY, VACUOUS or REFUTED equal to the old verdict, or AUDIT_FAIL (closure FAIL);
+    any other verdict is refused. The record's source is "check-built" and it carries label_v3, examined_full and
+    open_columns, which provenance.checks_problem's pass table reads. Exits as the three-JSON form: 2 refused (no
+    record), 1 recorded and not passing, 0 recorded and passing."""
+    import dataclasses as _dc
+    import json as _json
+    from datetime import date as _date
+
+    from .comparator import CLEAN_AXIOMS
+    from .kernel.check_json import CheckJsonRefused, read_check_json
+    from .missions import check_record as _cr
+    from .missions import judge as _judge
+    from .missions.provenance import checks_problem, checks_required, sha256_file
+    from .missions.schema import ChecksRecord, SchemaError, save_node
+    from .missions.statements import statement_path
+
+    try:
+        doc = _json.loads(Path(args.check_json).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return refuse(f"cannot read the check JSON {args.check_json}: {exc}")
+    try:
+        read_check_json(doc)
+    except CheckJsonRefused as exc:
+        return refuse(f"the check JSON {args.check_json}: {exc}")
+    # Final review I1: the node's OWN theorem.
+    ga = _judge._guard_anchors()
+    try:
+        want = ga.resolve_theorem(art.read_text(encoding="utf-8"),
+                                  statement_path(camp_root, node).read_text(encoding="utf-8"))
+    except (OSError, ga.RegistryError) as exc:
+        return refuse(f"cannot resolve the node's registered theorem ({exc})")
+    target = args.target if args.target is not None else want
+    if target != want:
+        return refuse(f"--target {target!r} is not the node's registered theorem {want!r}; checks of a "
+                      "helper lemma do not cover the node")
+    try:
+        e = _cr.target_entry(doc, target)
+    except CheckJsonRefused as exc:
+        return refuse(f"the check JSON {args.check_json}: {exc}")
+    verdict = e["verdict"]
+    if verdict == "AUDIT_FAIL":
+        closure_verdict = "FAIL"
+    elif verdict in _cr.RECORDED:
+        if verdict != e["probe_verdict"]:
+            return refuse(f"the check's verdict {verdict} is not its probe_verdict {e['probe_verdict']}")
+        closure_verdict = "PASS"
+    else:
+        return refuse(f"the check's verdict {verdict} for {target!r} is a check that did not complete "
+                      f"({e['detail'][:200]}); re-run `telperion check-built`")
+    # Ruling 12: the check ran on the artifact's CURRENT source.
+    cur_sha = sha256_file(art)
+    if doc["source_sha256"] != cur_sha:
+        return refuse(f"the check ran on source_sha256 {doc['source_sha256'][:12]}..., but the artifact on disk is "
+                      f"{cur_sha[:12]}...; re-run check-built on the current artifact")
+    # Step 5 Task 6: the SEMANTIC tie.
+    if checks_required(node):
+        from .missions.process import statement_fingerprint_problem
+        fp_problem = statement_fingerprint_problem(camp_root, node, e["fingerprint"],
+                                                   trusted_env_sha256=doc["trusted_env_sha256"])
+        if fp_problem:
+            return refuse(fp_problem)
+    # Final review I3: the replay's axioms.
+    axioms, c_ax = doc["axioms"], e["audit_axioms"]
+    if axioms is None:
+        return refuse("the check JSON carries no replay `axioms` list")
+    bad = [a for a in axioms if a not in CLEAN_AXIOMS]
+    if bad:
+        return refuse(f"the replayed module uses non-standard axioms {bad}")
+    if c_ax is None or not set(c_ax) <= set(axioms):
+        return refuse(f"the closure audit's axioms for {target!r} ({c_ax!r}) are not among the replay's "
+                      f"{sorted(axioms)}")
+    try:
+        rec = ChecksRecord(
+            date=_date.today().isoformat(), artifact_sha256=cur_sha, olean_sha256=doc["olean_sha256"],
+            probe_verdict=e["probe_verdict"], closure_verdict=closure_verdict,
+            statement_fingerprint=e["fingerprint"], theorem=target, note=args.note, axioms=tuple(sorted(axioms)),
+            closure_isolated=True, toolchain_status="", source="check-built", label_v3=e["label_v3"],
+            examined_full=e["examined_full"],
+            open_columns=tuple(e["open_columns"]) if e["open_columns"] is not None else None)
+    except SchemaError as exc:
+        return refuse(str(exc))
+    new = _dc.replace(node, checks=rec, updated=rec.date)
+    save_node(new, camp_root / "nodes" / f"{slug}.toml")
+    if e["label_kind"] == "FULL":
+        print(f"{slug}: label FULL under author None: not expected on this path (K5_NOTE v0.4 3.4); read as row 6",
+              file=sys.stderr)
+    problem = checks_problem(camp_root, new)
+    if problem:
+        print(f"CHECKS NOT PASSING {slug}: {problem}", file=sys.stderr)
+        return 1
+    print(f"CHECKS PASS {slug}: check-built, probe {rec.probe_verdict}, label {_cr.label_kind(rec.label_v3)}, "
+          f"examined {rec.examined_full}, closure {rec.closure_verdict}, fingerprint {rec.statement_fingerprint[:12]}... "
+          f"artifact {rec.artifact_sha256[:12]}... olean {rec.olean_sha256[:12]}...")
     return 0
 
 
@@ -4694,19 +4811,22 @@ def main(argv=None) -> int:
     p.add_argument("--note", default="")
     p.set_defaults(mission_fn=cmd_mission_rejudge_record)
 
-    # checks-record SLUG --campaign C --probe-json F --closure-json F --fingerprint-json F
+    # checks-record SLUG --campaign C (--check-json F | --probe-json F --closure-json F --fingerprint-json F)
     #               [--target NAME] [--note S]
     p = msub.add_parser("checks-record",
                         help="record the negation probe, closure audit and statement fingerprint "
                              "(read from their JSON output) for a node")
     p.add_argument("slug")
     p.add_argument("--campaign", required=True)
-    p.add_argument("--probe-json", required=True, type=Path, dest="probe_json",
-                   help="`telperion probe-negation --json` output")
-    p.add_argument("--closure-json", required=True, type=Path, dest="closure_json",
-                   help="the file `telperion audit-closure --json FILE` wrote")
-    p.add_argument("--fingerprint-json", required=True, type=Path, dest="fingerprint_json",
-                   help="`telperion fingerprint --json` output")
+    p.add_argument("--check-json", default=None, type=Path, dest="check_json",
+                   help="`telperion check-built --json` output: the three checks from ONE kernel replay, with label "
+                        "v3 (K-5); give it alone, never with the three JSONs below")
+    p.add_argument("--probe-json", default=None, type=Path, dest="probe_json",
+                   help="`telperion probe-negation --json` output (the three-JSON form: all three together)")
+    p.add_argument("--closure-json", default=None, type=Path, dest="closure_json",
+                   help="the file `telperion audit-closure --json FILE` wrote (the three-JSON form)")
+    p.add_argument("--fingerprint-json", default=None, type=Path, dest="fingerprint_json",
+                   help="`telperion fingerprint --json` output (the three-JSON form)")
     p.add_argument("--target", default=None,
                    help="the fingerprinted theorem (default and only allowed value: the node's registered "
                         "theorem, the artifact declaration the grant gate matches)")

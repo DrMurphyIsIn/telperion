@@ -966,7 +966,15 @@ def checks_problem(campaign_root: Path, node: Node) -> str:
     k = node.checks
     if k is None:
         return "no [checks] record (`mission checks-record`)"
-    if k.probe_verdict == "PROBE_ONLY":
+    # K-5 K5-3a: a record of source check-built follows the pass table (K5_NOTE v0.4 3.4): rows 1-3 here, row 4 is
+    # the closure, isolation and currency checks below, rows 5-6 after them. A record of source "" (three-replays,
+    # every record written before K-5) follows the rule below, unchanged.
+    from . import check_record as _cr
+    if k.source == "check-built":
+        p = _cr.rows_1_to_3(k)
+        if p:
+            return p
+    elif k.probe_verdict == "PROBE_ONLY":
         if not re.search(r"signoff:\s*\S", k.note or ""):
             return ("negation probe is PROBE_ONLY (one-sided: nothing witnessed the hypotheses); "
                     "it needs a reviewer's 'signoff: <who>' in the [checks] note")
@@ -987,6 +995,10 @@ def checks_problem(campaign_root: Path, node: Node) -> str:
     if cur != k.artifact_sha256:
         return (f"[checks] of {k.date} were on artifact sha256 {k.artifact_sha256[:12]}..., but "
                 f"the artifact on disk is {cur[:12]}...; re-run the checks on the current artifact")
+    if k.source == "check-built":                         # K5-3a: rows 5 and 6
+        p = _cr.rows_5_6(k)
+        if p:
+            return p
     # Final review I3 (interim): the replay's own axiom list, which no imported module can forge.
     from ..comparator import CLEAN_AXIOMS
     if k.axioms is None:

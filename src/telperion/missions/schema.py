@@ -468,10 +468,29 @@ class ChecksRecord:
     #: floor under that exceptions-file entry (their JSONs' `toolchain_status`, which must agree); "" otherwise.
     #: Written only when set.
     toolchain_status: str = ""
+    #: K-5 K5-3a: "check-built" for a record written from one `telperion check-built --json` object (`mission
+    #: checks-record --check-json`); "" for the three-replay records written before it, which read as
+    #: "three-replays". Written only when set, as are the three below, so an older [checks] table loads and saves
+    #: byte-identically (bb c-2).
+    source: str = ""
+    #: K5-3a: label v3 under author None (check-built's `label_v3`); pass table rows 1, 2 and 5.
+    label_v3: str = ""
+    #: K5-3a (bb w-1): the FULL telescope's examined count (check-built's `examined_full`), which row 5 reads.
+    examined_full: str = ""
+    #: K5-3a (bb w-3): label v3's open columns when the label is the ordinary rule's; None otherwise (never row 5).
+    open_columns: Optional[Tuple[str, ...]] = None
 
     def __post_init__(self):
         if not str(self.date).strip():
             raise SchemaError("checks.date must be non-empty")
+        if self.source not in ("", "check-built"):
+            raise SchemaError(f"checks.source must be empty (three-replays) or 'check-built', not {self.source!r}")
+        for f in ("label_v3", "examined_full"):
+            if not isinstance(getattr(self, f), str):
+                raise SchemaError(f"checks.{f} must be a string, not {getattr(self, f)!r}")
+        if self.open_columns is not None and (not isinstance(self.open_columns, tuple)
+                                              or not all(isinstance(c, str) for c in self.open_columns)):
+            raise SchemaError(f"checks.open_columns must be a list of strings, not {self.open_columns!r}")
         if self.toolchain_status and not re.fullmatch(r"BELOW_FLOOR\(excepted: [^()\s]+\)", self.toolchain_status):
             raise SchemaError(f"checks.toolchain_status must be empty or BELOW_FLOOR(excepted: <project>), "
                               f"not {self.toolchain_status!r}")
@@ -798,6 +817,11 @@ def _node_to_doc(node: Node) -> dict:
             doc["checks"]["closure_isolated"] = True
         if k.toolchain_status:
             doc["checks"]["toolchain_status"] = k.toolchain_status
+        for f in ("source", "label_v3", "examined_full"):        # K5-3a (c-2): written only when set
+            if getattr(k, f):
+                doc["checks"][f] = getattr(k, f)
+        if k.open_columns is not None:
+            doc["checks"]["open_columns"] = list(k.open_columns)
     return doc
 
 
@@ -890,7 +914,11 @@ def _doc_to_node(doc: dict, path: Path) -> Node:
                 theorem=k.get("theorem", ""), note=k.get("note", ""),
                 axioms=tuple(k["axioms"]) if isinstance(k.get("axioms"), list) else k.get("axioms"),
                 closure_isolated=k.get("closure_isolated", False),
-                toolchain_status=k.get("toolchain_status", ""))
+                toolchain_status=k.get("toolchain_status", ""),
+                source=k.get("source", ""), label_v3=k.get("label_v3", ""),
+                examined_full=k.get("examined_full", ""),
+                open_columns=tuple(k["open_columns"]) if isinstance(k.get("open_columns"), list)
+                else k.get("open_columns"))
         compose = None
         if "compose" in doc:
             c = doc["compose"]

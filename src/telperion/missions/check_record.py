@@ -1,0 +1,113 @@
+"""K-5 K5-3a (K5_NOTE v0.4 sections 3.3 and 3.4; K5_3a_NOTE v0.1; bb n-2, e-3, w-1, w-2, w-3): what `mission
+checks-record --check-json` reads from a `telperion.check/1` object beyond its strict key read, and the pass table
+of a [checks] record of source "check-built".
+
+The JSON is a file a caller can write. Nothing here trusts a value that can be recomputed from another: `passing`
+is recomputed from `verdict` (check_built's table: only WITNESSED passes), `label_kind` from `label_v3` (the same
+function that wrote it), and the open-columns list must agree with the label's text. Row 5 is read from the list
+AND the text, never from a boolean: a label that is not the ordinary rule's has a null list (w-3), and a
+refutation shape's label can read like the ordinary rule's."""
+from __future__ import annotations
+
+import re
+
+from ..kernel.check_json import CheckJsonRefused
+from ..kernel_vacuity import _kind
+from .schema import PROBE_VERDICTS
+
+#: the six label kinds (kernel_vacuity._kind)
+LABEL_KINDS = ("FULL", "OPEN", "VACUOUS", "REFUTED", "INCONSISTENT", "ERROR")
+#: pass table row 2: a label of one of these kinds fails, whatever the old verdict says
+FAILING_KINDS = ("VACUOUS", "REFUTED", "INCONSISTENT", "ERROR")
+#: pass table row 3: an old (probe) verdict that fails
+FAILING_PROBE = ("VACUOUS", "REFUTED", "ERROR")
+#: row 5's open columns, exactly
+ROW5_OPEN = ("V9=UNDECLARED",)
+_OPEN_PREFIX = "kernel-checked; open: "
+#: composite verdicts that make a record (K5_3a_NOTE 3, Q-a); AUDIT_FAIL is recorded with closure FAIL
+RECORDED = ("WITNESSED", "PROBE_ONLY", "VACUOUS", "REFUTED")
+_HEX64 = re.compile(r"[0-9a-f]{64}")
+_N_OF_N = re.compile(r"([1-9][0-9]*)/([1-9][0-9]*)")
+
+
+def label_kind(label: str) -> str:
+    return _kind(label)
+
+
+def open_columns_problem(label: str, open_columns) -> str:
+    """"" when `open_columns` agrees with `label` (or is null: a label that is not the ordinary rule's)."""
+    if open_columns is None:
+        return ""
+    cols = list(open_columns)
+    if cols:
+        want = _OPEN_PREFIX + ", ".join(cols) + " | "
+        if not label.startswith(want):
+            return f"open_columns {cols} disagree with label_v3 {label[:120]!r}"
+        return ""
+    if label_kind(label) != "FULL" and not label.startswith("verified; non-vacuity CONDITIONAL"):
+        return f"open_columns [] disagree with label_v3 {label[:120]!r}"
+    return ""
+
+
+def examined_all(examined_full: str) -> bool:
+    """Row 5's "examined n of n": the full telescope's count, n/n with n >= 1 (w-1; Q-c: N/A(no hypotheses) is
+    not n of n)."""
+    m = _N_OF_N.fullmatch(examined_full or "")
+    return m is not None and m.group(1) == m.group(2)
+
+
+def target_entry(doc: dict, target: str) -> dict:
+    """The target's entry of a check JSON that `kernel.check_json.read_check_json` has already read, after the
+    checks a record needs (n-2, e-3, w-2, w-3); CheckJsonRefused on the first miss."""
+    if target not in doc["theorems"]:
+        raise CheckJsonRefused(f"the check JSON has no theorem {target!r} (has {sorted(doc['theorems'])})")
+    e = doc["theorems"][target]
+    for name, value in (("olean_sha256", doc["olean_sha256"]), ("trusted_env_sha256", doc["trusted_env_sha256"]),
+                        ("source_sha256", doc["source_sha256"]), (f"{target}'s fingerprint", e["fingerprint"])):
+        if type(value) is not str or not _HEX64.fullmatch(value):
+            raise CheckJsonRefused(f"{name} is not 64 lowercase hex characters: {value!r}")
+    if e["passing"] is not (e["verdict"] == "WITNESSED"):
+        raise CheckJsonRefused(f"{target}: passing {e['passing']} disagrees with verdict {e['verdict']!r}")
+    if e["probe_verdict"] not in PROBE_VERDICTS:
+        raise CheckJsonRefused(f"{target}: probe_verdict {e['probe_verdict']!r} is not one of {PROBE_VERDICTS}")
+    if e["label_kind"] not in LABEL_KINDS:
+        raise CheckJsonRefused(f"{target}: label_kind {e['label_kind']!r} is not one of {LABEL_KINDS}")
+    if e["label_kind"] != label_kind(e["label_v3"]):
+        raise CheckJsonRefused(f"{target}: label_kind {e['label_kind']!r} disagrees with label_v3, whose kind is "
+                               f"{label_kind(e['label_v3'])!r}")
+    p = open_columns_problem(e["label_v3"], e["open_columns"])
+    if p:
+        raise CheckJsonRefused(f"{target}: {p}")
+    return e
+
+
+def rows_1_to_3(k) -> str:
+    """Pass table rows 1-3 for a record `k` of source check-built: why it fails, or ""."""
+    if not k.label_v3 or not k.examined_full:
+        return "the check-built [checks] record has no label_v3 or examined_full (row 1)"
+    p = open_columns_problem(k.label_v3, k.open_columns)
+    if p:
+        return f"the check-built [checks] record's {p} (row 1)"
+    kind = label_kind(k.label_v3)
+    if kind in FAILING_KINDS:
+        return f"vacuity label v3 is {kind}: {k.label_v3[:300]} (recorded {k.date}; row 2)"
+    if k.probe_verdict in FAILING_PROBE:
+        return f"negation probe verdict is {k.probe_verdict} (recorded {k.date}; row 3)"
+    return ""
+
+
+def is_row_5(k) -> bool:
+    return (k.probe_verdict == "WITNESSED" and label_kind(k.label_v3) == "OPEN"
+            and k.open_columns is not None and tuple(k.open_columns) == ROW5_OPEN
+            and k.label_v3.startswith(_OPEN_PREFIX + ROW5_OPEN[0] + " | ") and examined_all(k.examined_full))
+
+
+def rows_5_6(k) -> str:
+    """Rows 5 and 6, after rows 1-4: "" for row 5, or for row 6 with a `signoff:` in the note; else why not."""
+    if is_row_5(k):
+        return ""
+    if re.search(r"signoff:\s*\S", k.note or ""):
+        return ""
+    return (f"the check-built record is not row 5 (old verdict {k.probe_verdict}, label "
+            f"{label_kind(k.label_v3)}, open {list(k.open_columns) if k.open_columns is not None else None}, "
+            f"examined {k.examined_full}); it needs a reviewer's 'signoff: <who>' in the [checks] note (row 6)")
