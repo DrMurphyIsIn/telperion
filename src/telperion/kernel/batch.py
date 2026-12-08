@@ -58,7 +58,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from ..checks.lean_replay import closure_digest, default_wrapper
+from ..checks.lean_replay import closure_digest
 from ..checks.negation_probe import ProbeSpec
 from ..trust.claims import Status
 from ..trust.policy import BATCH_MAX, DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB
@@ -492,13 +492,18 @@ def prove_batch(units, *, trusted_env=None, manifest=None, elan_home=None, wrapp
             live = []
         else:
             pinned, memory_mb, round_max, cache = setup           # K4-2: the effective bounds; K4-3: the cache
-            held, refused = P._take_lock(lock)                    # K4-4: once, for the whole batch (sheet 4)
+            prefix, bad = P._wrapper_prefix(wrapper)              # r-1: a bad wrapper setting is the set-up's INFRA
+            if bad is not None:
+                for g in live:
+                    g.out.final = bad
+                live = []
+            held, refused = P._take_lock(lock) if live else (None, None)   # K4-4: once, for the whole batch (sheet 4)
             if refused is not None:
                 for g in live:
                     g.out.final = refused
                 live = []
             try:
-                env = dict(pinned=pinned, prefix=default_wrapper() if wrapper is None else list(wrapper),
+                env = dict(pinned=pinned, prefix=prefix,
                            trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper,
                            timeout=timeout, memory_mb=memory_mb, vacuity=vacuity, strict_vacuity=strict_vacuity,
                            cache=cache)

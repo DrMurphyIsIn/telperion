@@ -2366,6 +2366,10 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
     COMPARATOR_CONFIG line (the sha256 of our comparator.json, which the verdict then requires) and ends with the
     exit line. The verdict is `evaluate_replay`'s, plus a failed build; `_conclude` writes it."""
     from .missions.schema import atomic_write_text
+    try:                                    # bb r-1: the wrapper first, so a bad setting runs nothing and is refused
+        lock = replay_lock(leanlock)
+    except ValueError as exc:
+        raise IslandError(f"island {name!r}: {exc}") from None
     isl = _registered(root, name)
     date = date or datetime.date.today().isoformat()
     _check_date(name, date)
@@ -2421,21 +2425,25 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
     if isl.is_overlay:
         _place_overlay(run, src, root, isl)          # the one added file; refused unless the tree is then exactly that
 
-    lock = replay_lock(leanlock)
     lock_env = dict(REPLAY_ENV)
     cfg = (Path(root) / ISLANDS_DIR / name / COMPARATOR_FILE).resolve()
     py = [python or sys.executable, "-m", "telperion.cli"]
     # what the log and REPLAY.md show: no machine paths (both end up in a public repo); the argv itself is unchanged
     shown = [(str(cfg), f"{ISLANDS_DIR}/{name}/{COMPARATOR_FILE}"), (str(src), "<clone>"), (str(tools), "<tools>"),
-             (py[0], "python"), *[(w, "<wrapper>") for w in lock if os.sep in w]]
+             (py[0], "python")]
 
     def show(argv) -> str:
+        """The shown command: the wrapper prefix, whatever its words, as the one token <wrapper> (bb r-2)."""
+        argv = [str(a) for a in argv]
+        head = ""
+        if lock and argv[:len(lock)] == lock:
+            head, argv = "<wrapper> ", argv[len(lock):]
         out = []
-        for a in map(str, argv):
+        for a in argv:
             for full, short in shown:
                 a = a.replace(full, short)
             out.append(a)
-        return shlex.join(out)
+        return head + shlex.join(out)
 
     log = [f"ISLAND-HEADER island={name} commit={isl.commit} {isl.sha_key}={isl.challenge_sha256}",
            f"== telperion island replay {name} {date} (Comparator {tag}; this command must run inside a sandbox)",
