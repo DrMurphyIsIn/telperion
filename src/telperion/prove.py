@@ -112,6 +112,10 @@ def _rational_sos_rung(target: sp.Expr, syms: tuple, name: str):
     # positive multiplier q with `q·p = Σ dᵢℓᵢ²`.  Strictly more general than the
     # plain SOS rung, so it sits after it.  Needs the SDP finder (cvxpy); absent
     # it, find_rational_sos returns None and this rung is skipped.
+    # O-14c (bb Q-7): no symbols is refused before sympy, as the SOS builder refuses it (a ValueError, so the rung
+    # refuses by the certify rule); sympy's GeneratorsNeeded made it a gate error at family before.
+    if not syms:
+        raise ValueError("rational-SOS families require at least one symbol")
     if not target.is_polynomial(*syms):
         return None
     from .emit_rational_sos import (

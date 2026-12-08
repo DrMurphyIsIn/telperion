@@ -457,3 +457,36 @@ def test_rule_v_mcp_prove_goal_and_discharge_goal():
     assert S.prove_goal("u/0", "u").startswith(STATUS)
     with pytest.raises(ExpressionRefused):
         S.discharge_goal("u/0", "u")
+
+
+# ---------------------------------------------------------------- T-21, T-22: O-14c (bb Q-7)
+def test_no_symbols_rational_sos_refuses():
+    """T-21 (Q-7): with no symbols the RationalSOS builder refuses (a ValueError before sympy), so prove_goal(-1, ())
+    has no gate error and gets the triage's FALSE; it was GATE_ERROR at family (sympy's GeneratorsNeeded)."""
+    from telperion.prove import prove_goal
+    r = prove_goal(sp.Integer(-1), ())
+    assert ("RationalSOSEmitter", "ValueError") in r.refusals and not r.gate_errors and r.verdict == "FALSE", r
+
+
+def test_first_attempt_not_row_2_speaks(monkeypatch, tmp_path):
+    """T-22: the rungs' rule (pipeline docstring, step 4) with a row-2 gate after a NOT_TIED: the final is the
+    NOT_TIED. Test (e) held this until O-14c left the no-symbol unit with one attempt; here the second rung is a
+    planted builder that raises, on the fake world, with the first rung's Tie failing."""
+    monkeypatch.setenv("TELPERION_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("TELPERION_KERNEL_LEDGER", "off")
+    from k4_world import BatchWorld
+    from telperion import prove as prove_mod
+    from telperion.kernel.pipeline import KernelPipeline, ProveUnit
+    from telperion.kernel_vacuity import vacuity_outcome
+
+    def boom(t, s, n):
+        raise RuntimeError("planted")
+    boom.label = "BoomEmitter"
+    BatchWorld(monkeypatch, tmp_path, {"ga": {"build_rc": {(0, "tie"): 1}}})
+    monkeypatch.setattr(prove_mod, "_DEFAULT_RUNGS", (prove_mod._direct_polya_rung, boom))
+    u = sp.Symbol("u", nonnegative=True)
+    o = KernelPipeline.prove(ProveUnit(name="ga", expression="1 + u", expr=1 + u, symbols=(u,), namespace=None,
+                                       rungs=prove_mod.kernel_rungs(1 + u, (u,), name="ga")), trusted_env="/env",
+                             vacuity=vacuity_outcome)
+    assert [(a.status.value, a.row) for a in o.attempts] == [("NOT_TIED", "6"), ("GATE_ERROR", "2")]
+    assert (o.final.status.value, o.final.row, o.final.exit_code) == ("NOT_TIED", "6", 6)
