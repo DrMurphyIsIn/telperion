@@ -63,6 +63,7 @@ import subprocess
 import tempfile
 import time
 from dataclasses import dataclass, field
+from dataclasses import replace as _dc_replace
 from pathlib import Path
 from typing import Callable
 
@@ -168,14 +169,81 @@ class ProveOutcome:
     final_timings: dict | None = None                 # K3-6: the final rung's timings, for the printed time line
 
 
+#: K-5 (K5-2 c-4, K5-4a z-3): the most theorems in ONE composite replay (e-2's registered bound, measured in the
+#: block) and the most in one check-built run (four composites, bb z-3).
+COMPOSITE_MAX = 12
+RUN_MAX = 48
+
+
+def composites(theorems: list[str]) -> list[list[str]]:
+    """K5-4a: the theorem list in order, in composites of at most COMPOSITE_MAX."""
+    return [list(theorems[i:i + COMPOSITE_MAX]) for i in range(0, len(theorems), COMPOSITE_MAX)]
+
+
+def _merge(module: str, parts: list[CheckVerdict]) -> CheckVerdict:
+    """K5-4a: one CheckVerdict from the composites of one run. The composites that ended OK must be BOUND: the same
+    olean_sha256, olean_closure, trusted_env_sha256 (all present) and axioms; else every theorem of those composites is
+    ERROR(binding). A composite that did not end OK keeps its own verdicts (ERROR forms); the run's replay_status is
+    then the first such composite's."""
+    if len(parts) == 1:
+        return parts[0]
+    ok = [c for c in parts if c.replay_status == "OK"]
+    bound = all(_same_binding(c, ok[0]) and c.axioms == ok[0].axioms for c in ok)
+    theorems: dict[str, TheoremVerdict] = {}
+    for c in parts:
+        for t, v in c.theorems.items():
+            if c.replay_status == "OK" and not bound:
+                v = TheoremVerdict(t, "ERROR(binding)", False,
+                                   "the run's composites differ in olean_sha256, olean_closure, trusted_env_sha256 or "
+                                   "axioms (one run must replay one build)")
+            theorems[t] = v
+    bad = next((c for c in parts if c.replay_status != "OK"), None)
+    head = ok[0] if ok and bad is None else (bad or parts[0])
+    audits = [c.audit for c in parts if isinstance(c.audit, AuditResult)]
+    audit = (_dc_replace(audits[0], targets=[x for a in audits for x in a.targets])
+             if audits else parts[0].audit)
+    fpl = [c.fingerprints for c in parts if isinstance(c.fingerprints, Fingerprints)]
+    fps = (Fingerprints({k: v for f in fpl for k, v in f.items()}, fpl[0].olean_sha256, fpl[0].olean_closure,
+                        fpl[0].axioms, fpl[0].mode, fpl[0].trusted_env_sha256) if fpl else parts[0].fingerprints)
+    probes = {t: r for c in parts for t, r in c.probes.items()}
+    vacuity = {t: f for c in parts for t, f in c.vacuity.items()}
+    return CheckVerdict(module, theorems, head.replay_status, head.replay_detail, head.axioms, head.olean_sha256,
+                        list(head.olean_closure), head.trusted_env_sha256, audit, fps, probes, vacuity)
+
+
 class KernelPipeline:
     @staticmethod
     def check_built(module: str, theorems: list[str], *, project: Path | None = None, untrusted_paths=(),
                     trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
                     timeout: int = 3600, memory_mb: int | None = DEFAULT_MEMORY_MB, allow_sorry: bool = True,
                     witnesses: dict[str, str] | None = None, vacuity: Callable | None = None,
-                    source_text: str | None = None) -> CheckVerdict:
-        """See the module docstring. K-5 K5-2 (K5_NOTE v0.4 3.2): with `vacuity` (injected from above the kernel layer,
+                    source_text: str | None = None, pinned_toolchain: str | None = None) -> CheckVerdict:
+        """K5-4a (z-3): at most RUN_MAX theorems, checked in composites of at most COMPOSITE_MAX
+        (`_check_composite` each, one after another, with these arguments), bound into one CheckVerdict by
+        `_merge`."""
+        kw = dict(project=project, untrusted_paths=untrusted_paths, trusted_env=trusted_env, manifest=manifest,
+                  elan_home=elan_home, wrapper=wrapper, timeout=timeout, memory_mb=memory_mb, allow_sorry=allow_sorry,
+                  witnesses=witnesses, vacuity=vacuity, source_text=source_text, pinned_toolchain=pinned_toolchain)
+        if not theorems:
+            raise ValueError("check_built needs at least one theorem")
+        if len(theorems) > RUN_MAX:
+            raise ValueError(f"check_built: {len(theorems)} theorems; at most {RUN_MAX} in one run")
+        repeated = sorted({t for t in theorems if list(theorems).count(t) > 1})
+        if repeated:
+            raise ValueError(f"check_built: repeated theorem(s) {repeated}")
+        witnesses = dict(kw.pop("witnesses", None) or {})
+        parts = [KernelPipeline._check_composite(module, chunk, witnesses={t: w for t, w in witnesses.items()
+                                                                           if t in chunk}, **kw)
+                 for chunk in composites(list(theorems))]
+        return _merge(module, parts)
+
+    @staticmethod
+    def _check_composite(module: str, theorems: list[str], *, project: Path | None = None, untrusted_paths=(),
+                         trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
+                         timeout: int = 3600, memory_mb: int | None = DEFAULT_MEMORY_MB, allow_sorry: bool = True,
+                         witnesses: dict[str, str] | None = None, vacuity: Callable | None = None,
+                         source_text: str | None = None, pinned_toolchain: str | None = None) -> CheckVerdict:
+        """ONE composite (at most COMPOSITE_MAX theorems). See the module docstring. K-5 K5-2 (K5_NOTE v0.4 3.2): with `vacuity` (injected from above the kernel layer,
         as on the --kernel path: telperion.door_b_vacuity), every theorem also gets an S3 and a TELE section in the
         composite, a witnessed theorem a second separate replay (the witnessed S3 callback) bound to the composite by
         the three digests, and its facts are `vacuity(theorem=, s3=, tele=, witness=, witness_problem=,
@@ -198,6 +266,8 @@ class KernelPipeline:
         common = dict(project=project, untrusted_paths=untrusted_paths, trusted_env=trusted_env, manifest=manifest,
                       elan_home=elan_home, wrapper=wrapper, timeout=timeout, memory_mb=memory_mb,
                       allow_sorry=allow_sorry)
+        if pinned_toolchain is not None:                # K5-4a (bb Z-2 tie 1): Door B's set-up checks the env
+            common["pinned_toolchain"] = pinned_toolchain
         r = lean_replay.run_replay([module], render_composite(sections), trusted_imports=["Mathlib"],
                                    heartbeats=DEFAULT_HEARTBEATS * len(sections), callback_takes_closure=True,
                                    **common)

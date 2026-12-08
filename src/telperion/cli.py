@@ -3620,7 +3620,8 @@ def cmd_island_record_replay(args) -> int:
                                     probe_jsons=[Path(p) for p in args.probe_json or ()],
                                     fingerprint_json=Path(args.fingerprint_json) if args.fingerprint_json else None,
                                     date=args.date, comparator_tag=args.comparator_tag,
-                                    scratch_prefix=args.scratch_prefix)
+                                    scratch_prefix=args.scratch_prefix,
+                                    check_json=Path(args.check_json) if args.check_json else None)
         return _island_replay_report(islands, root, args.name, res)
     except Exception as exc:  # the CLI never prints a traceback (fail closed)
         print(f"island record-replay: {type(exc).__name__}: {exc}", file=sys.stderr)
@@ -3739,8 +3740,10 @@ def cmd_probe_negation(args) -> int:
 
 #: K-5 K5-1 (bb Q-1): `check-built`'s exits. Never 1 for an answer (a traceback's code); 2 stays argparse's.
 CHECK_EXIT = {"PASS": 0, "INFRA": 9, "INPUT_REFUSED": 10, "GATE_ERROR": 11, "CHECK_NOT_PASSING": 13}
-#: K-5 K5-2 (K5_NOTE v0.4 3.2, c-4, e-2): at most this many theorems per composite (the largest island today)
+#: K-5 K5-2 (K5_NOTE v0.4 3.2, c-4, e-2): at most this many theorems per composite (the largest island today);
+#: K5-4a (z-3): a run splits a longer list into bound composites, at most CHECK_MAX_RUN theorems in one run
 CHECK_MAX_THEOREMS = 12
+CHECK_MAX_RUN = 48
 _WITNESS_MAX = 2000
 
 
@@ -3771,6 +3774,7 @@ def cmd_check_built(args) -> int:
     from .kernel_lock import cli_lock
     from .trust.claims import Status, status_line
     from .trust.names import check_name
+    from .trust.policy import PINNED_TOOLCHAIN
 
     def refused(why: str) -> int:
         print(status_line(Status.INPUT_REFUSED, why=why), file=sys.stderr)
@@ -3781,8 +3785,9 @@ def cmd_check_built(args) -> int:
     except ValueError as exc:
         return refused(f"the module: {exc}")
     theorems = list(args.theorems)
-    if len(theorems) > CHECK_MAX_THEOREMS:              # K5-2 (c-4): the registered bound per composite
-        return refused(f"{len(theorems)} theorems: at most {CHECK_MAX_THEOREMS} per run; split the list")
+    if len(theorems) > CHECK_MAX_RUN:                   # K5-4a (z-3): four composites of CHECK_MAX_THEOREMS
+        return refused(f"{len(theorems)} theorems: at most {CHECK_MAX_RUN} per run (composites of at most "
+                       f"{CHECK_MAX_THEOREMS}); split the list")
     for t in theorems:
         try:
             name_components(t)
@@ -3823,6 +3828,7 @@ def cmd_check_built(args) -> int:
             cv = KernelPipeline.check_built(args.module, theorems, project=Path(args.project),
                                             wrapper=None if args.wrapper is None else shlex.split(args.wrapper),
                                             timeout=args.timeout, witnesses=witnesses, vacuity=door_b_vacuity,
+                                            pinned_toolchain=PINNED_TOOLCHAIN,
                                             source_text=source_text, **_trust_kwargs(args))
     except ValueError as exc:                           # bb n-1: the input was refused above, so this is the path's
         print(status_line(Status.GATE_ERROR, stage="replay"), file=sys.stderr)
@@ -4745,6 +4751,10 @@ def main(argv=None) -> int:
                    help="`telperion probe-negation --json --file <challenge>` output, one per theorem (repeat)")
     p.add_argument("--fingerprint-json", default=None, metavar="FILE",
                    help="`telperion fingerprint --json --file <challenge>` output covering every theorem")
+    p.add_argument("--check-json", default=None, metavar="FILE",
+                   help="`telperion check-built --json --file <challenge>` output for all the island's theorems "
+                        "(K-5; alone, never with --probe-json or --fingerprint-json); the island must be on the "
+                        "pinned toolchain")
     p.add_argument("--scratch-prefix", default=None, metavar="PATH",
                    help="the sandbox's session scratch path (absolute, no whitespace): replaced by $SCRATCH in the "
                         "log before it is judged and archived, so the public archive does not carry it")
@@ -4818,7 +4828,8 @@ def main(argv=None) -> int:
                    help="the Lake project in which the module is built (its .lake/build/lib/lean is untrusted)")
     p.add_argument("--import", dest="module", required=True, metavar="MODULE", help="the built module to check")
     p.add_argument("--theorem", dest="theorems", action="append", required=True, metavar="THEOREM",
-                   help="a fully qualified theorem of the module (repeatable; each at most once; at most 12)")
+                   help="a fully qualified theorem of the module (repeatable; each at most once; at most 48, "
+                        "checked in composites of at most 12, bound by their digests)")
     p.add_argument("--witness", dest="witnesses", action="append", default=None, metavar="THEOREM=TERM",
                    help="a term proving the theorem's hypotheses satisfiable; run as its own replay, bound to the "
                         "composite's olean digests (repeatable, one per theorem)")

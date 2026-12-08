@@ -30,6 +30,8 @@ THEOREM_KEYS: dict[str, tuple] = {
     # K5-2 (K5_NOTE v0.4 3.2): label v3 under author None, read from check_built's vacuity facts
     "label_v3": _STR, "label_kind": _STR, "examined": _STR, "examined_full": _STR, "V3FULL": _STR,
     "open_columns": _OPT_STR_LIST,
+    # K5-4a (bb Z-1): the elaborated V1 reading, recorded beside the label; it gates nothing (S3a)
+    "V1elab": _STR,
 }
 
 
@@ -74,7 +76,16 @@ def read_check_json(doc) -> dict:
         raise CheckJsonRefused("the check JSON is not isolated (it must come from one kernel replay)")
     for t, entry in doc["theorems"].items():
         _exact(entry, THEOREM_KEYS, f"the check JSON's theorem {t!r}")
+        if entry["V1elab"] not in v1elab_values():
+            raise CheckJsonRefused(f"the check JSON's theorem {t!r}: V1elab {entry['V1elab']!r} is not one of "
+                                   f"{sorted(v1elab_values())}")
     return doc
+
+
+def v1elab_values() -> frozenset:
+    """K5-4a: the registered V1elab values: the S3 section's (vacuity_sections.V1_ELAB_VALUES), or ERROR."""
+    from ..checks.vacuity_sections import V1_ELAB_VALUES
+    return frozenset(V1_ELAB_VALUES.values()) | {"ERROR"}
 
 
 def _vacuity_keys(facts) -> dict:
@@ -87,7 +98,8 @@ def _vacuity_keys(facts) -> dict:
     oc = f.get("open_columns")
     return {"label_v3": s("label_v3") if f else "ERROR | no vacuity facts", "label_kind": s("label_kind"),
             "examined": s("examined"), "examined_full": s("examined_full"), "V3FULL": s("V3FULL"),
-            "open_columns": list(oc) if type(oc) is list and all(type(x) is str for x in oc) else None}
+            "open_columns": list(oc) if type(oc) is list and all(type(x) is str for x in oc) else None,
+            "V1elab": s("V1elab")}
 
 
 def to_check_json(cv, *, source_sha256: str | None = None) -> dict:

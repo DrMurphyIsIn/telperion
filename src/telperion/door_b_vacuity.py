@@ -35,7 +35,7 @@ V9_DOOR_B = "UNDECLARED"
 
 def _error(why: str) -> dict:
     return {"label_v3": f"ERROR | {why} | {V9_DOOR_B}"[:1500], "label_kind": "ERROR", "examined": "ERROR",
-            "examined_full": "ERROR", "V3FULL": "ERROR", "open_columns": None}
+            "examined_full": "ERROR", "V3FULL": "ERROR", "open_columns": None, "V1elab": "ERROR"}
 
 
 def door_b_vacuity(*, theorem: str, s3, tele, witness=None, witness_problem: str | None = None,
@@ -62,4 +62,5 @@ def door_b_vacuity(*, theorem: str, s3, tele, witness=None, witness_problem: str
     label, open_cols = vb.label_v3_parts(vb.LabelV3Input(row=row, examined=examined, full=full,
                                                          same=T.same_telescope(tele, s3), head=s3.HEAD, author=None))
     return {"label_v3": label, "label_kind": _kind(label), "examined": examined,
-            "examined_full": full.examined_full, "V3FULL": full.V3FULL, "open_columns": open_cols}
+            "examined_full": full.examined_full, "V3FULL": full.V3FULL, "open_columns": open_cols,
+            "V1elab": s3.V1elab}

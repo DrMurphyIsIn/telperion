@@ -182,11 +182,13 @@ def test_file_is_required(monkeypatch):
 
 
 def test_more_than_12_theorems_is_refused(monkeypatch):
+    """K5-4a (K5_4_NOTE v0.2 z-3, FIT): the K5-2 deviation (more than 12 refused) is lifted; a run splits into
+    composites of at most 12 and refuses more than 48 (exit 10, before the lock). The test keeps its name."""
     lock = K1.Lock()
     monkeypatch.setattr(KL, "cli_lock", lock)
     fake = T.Fake(T._good())
-    rc, out, err = K1.run(monkeypatch, fake, theorems=[f"TpK.t{i}" for i in range(13)])
-    assert rc == 10 and "at most 12" in err and fake.calls == [] and lock.taken == 0
+    rc, out, err = K1.run(monkeypatch, fake, theorems=[f"TpK.t{i}" for i in range(49)])
+    assert rc == 10 and "at most 48" in err and fake.calls == [] and lock.taken == 0
 
 
 def test_a_theorem_name_check_name_refuses_is_refused(monkeypatch):

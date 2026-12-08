@@ -1012,7 +1012,7 @@ def run_replay(target_module, callback_src: str, *, project=None, untrusted_path
                allow_axioms: bool = False, allow_sorry: bool = False, expect_oleans=None,
                prefixes_override=None, memory_mb: int | None = DEFAULT_MEMORY_MB,
                callback_takes_closure: bool = False, allow_excepted: bool = False,
-               excepted_for: ExceptedFor | None = None) -> ReplayResult:
+               excepted_for: ExceptedFor | None = None, pinned_toolchain: str | None = None) -> ReplayResult:
     """Replay `target_module` (a name, or a list of names) from the submission's olean dirs (see `submission_paths`)
     into a process that imports only `trusted_imports` from the pinned `trusted_env`, then run `callback_src` (see
     render_replay_script).
@@ -1041,6 +1041,10 @@ def run_replay(target_module, callback_src: str, *, project=None, untrusted_path
     targets = _targets(target_module)
     try:
         pinned = pinned_env(trusted_env, elan_home, allow_excepted=allow_excepted, excepted_for=excepted_for)
+        if pinned_toolchain is not None and pinned.toolchain != pinned_toolchain:
+            # K-5 (bb Z-2 tie 1; Door B only): check-built's sections have run on one toolchain, before any Lean
+            raise ValueError(f"the trusted env's toolchain {pinned.toolchain} is not the pinned toolchain "
+                             f"{pinned_toolchain} that check-built's sections run on")
         # a project that IS the pinned env adds no submission dir: its own build dir is a trusted prefix
         proj = None if project is not None and _realpath(project) == pinned.root else project
         untrusted = submission_paths(proj, untrusted_paths)

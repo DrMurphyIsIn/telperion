@@ -85,6 +85,8 @@ REPLAY_FILE = "REPLAY.md"
 REPLAY_DIR = "replay"
 LOG_ARCHIVE = "comparator.log.xz"
 FINGERPRINT_ARCHIVE = "fingerprint.json"
+#: K-5 K5-4a: the one `telperion check-built --json` object of a check-built record (source "check-built")
+CHECK_ARCHIVE = "check.json"
 
 #: Upper bound on every registry file. A real one is a few kilobytes; refusing anything larger before decoding keeps
 #: a hostile file from costing more than a stat.
@@ -149,6 +151,13 @@ _OVERLAY_TOP_KEYS = ("name", "source", "commit", "toolchain", "licence", "challe
 _REPLAY_KEYS = ("date", "commit", "challenge_sha256", "nanoda_rev", "comparator_tag", "log_sha256", "probe_sha256",
                 "fingerprint_sha256", "verdict", "checks")
 _CHECK_KEYS = ("probe", "fingerprint")
+#: K5-4a: a check-built record's [replay] keys (no probe_sha256 / fingerprint_sha256: one archived check JSON), and
+#: each theorem's [replay.checks] keys (open_columns written only when it is a list)
+_CB_REPLAY_KEYS = ("date", "commit", "challenge_sha256", "nanoda_rev", "comparator_tag", "log_sha256", "verdict",
+                   "checks", "source", "check_sha256")
+_CB_CHECK_KEYS = ("probe", "fingerprint", "label_v3", "examined_full", "V1elab")
+#: D-K5-4 (the user's, K5_4_NOTE v0.2): the open columns of label v3 an island accepts; any other open column fails.
+ISLAND_OPEN_OK = ("V9=UNDECLARED", "V4=PROBE_ONLY", "V1=NOT_RUN")
 _COMPARATOR_KEYS = ("challenge_module", "solution_module", "theorem_names", "permitted_axioms", "enable_nanoda")
 
 
@@ -160,6 +169,11 @@ class IslandError(Exception):
 class TheoremCheck:
     probe: str
     fingerprint: str
+    # K5-4a: a check-built record's per-theorem facts (empty / None on a three-replays record)
+    label_v3: str = ""
+    examined_full: str = ""
+    open_columns: Optional[tuple] = None
+    V1elab: str = ""
 
 
 @dataclass(frozen=True)
@@ -174,6 +188,8 @@ class Replay:
     checks: tuple[tuple[str, TheoremCheck], ...]
     probe_sha256: tuple[tuple[str, str], ...] = ()
     fingerprint_sha256: str = ""
+    source: str = ""                                    # K5-4a: "check-built", or "" (three-replays, every older one)
+    check_sha256: str = ""                              # K5-4a: sha256 of replay/check.json (check-built only)
 
 
 @dataclass(frozen=True)
@@ -365,7 +381,8 @@ def _replay_schema(rep, sha_key: str = "challenge_sha256") -> tuple[Optional[Rep
     """[replay], whose challenge-file sha256 is under *sha_key* (`overlay_sha256` for an overlay island)."""
     if not isinstance(rep, dict):
         return None, ["[replay] must be a table"]
-    keys = tuple(sha_key if k == "challenge_sha256" else k for k in _REPLAY_KEYS)
+    cb = rep.get("source") == "check-built"             # K5-4a: a check-built record's shape
+    keys = tuple(sha_key if k == "challenge_sha256" else k for k in (_CB_REPLAY_KEYS if cb else _REPLAY_KEYS))
     probs = _unknown_keys("[replay]", rep, keys)
     probs += [f"[replay] is missing {k!r}" for k in keys if k not in rep]
     if probs:
@@ -373,7 +390,7 @@ def _replay_schema(rep, sha_key: str = "challenge_sha256") -> tuple[Optional[Rep
     if not _date_ok(rep["date"]):
         probs.append("[replay] date must be an ISO date string (YYYY-MM-DD)")
     for key, pattern, n in (("commit", _HEX40, 40), ("nanoda_rev", _HEX40, 40), (sha_key, _HEX64, 64),
-                            ("log_sha256", _HEX64, 64), ("fingerprint_sha256", _HEX64, 64)):
+                            ("log_sha256", _HEX64, 64), ("check_sha256" if cb else "fingerprint_sha256", _HEX64, 64)):
         p = _hex_problem(f"[replay] {key}", rep[key], pattern, n)
         if p:
             probs.append(p)
@@ -382,7 +399,9 @@ def _replay_schema(rep, sha_key: str = "challenge_sha256") -> tuple[Optional[Rep
     if rep["verdict"] not in ("pass", "fail"):
         probs.append("[replay] verdict must be \"pass\" or \"fail\"")
     probe_sha: list[tuple[str, str]] = []
-    if not isinstance(rep["probe_sha256"], dict):
+    if cb:
+        pass                                            # one archived check JSON, no per-probe files
+    elif not isinstance(rep["probe_sha256"], dict):
         probs.append("[replay.probe_sha256] must be a table { <theorem> = <sha256 of its probe JSON> }")
     else:
         for thm, sha in rep["probe_sha256"].items():
@@ -406,8 +425,15 @@ def _replay_schema(rep, sha_key: str = "challenge_sha256") -> tuple[Optional[Rep
             if not isinstance(entry, dict):
                 probs.append(f"[replay.checks] {thm!r} must be a table {{ probe, fingerprint }}")
                 continue
-            sub = _unknown_keys(f"[replay.checks] {thm!r}", entry, _CHECK_KEYS)
-            sub += [f"[replay.checks] {thm!r} is missing {k!r}" for k in _CHECK_KEYS if k not in entry]
+            want = _CB_CHECK_KEYS if cb else _CHECK_KEYS
+            sub = _unknown_keys(f"[replay.checks] {thm!r}", entry, want + (("open_columns",) if cb else ()))
+            sub += [f"[replay.checks] {thm!r} is missing {k!r}" for k in want if k not in entry]
+            if cb and not sub:
+                oc = entry.get("open_columns")
+                if not all(isinstance(entry[k], str) for k in ("label_v3", "examined_full", "V1elab")):
+                    sub.append(f"[replay.checks] {thm!r}: label_v3, examined_full and V1elab must be strings")
+                if oc is not None and not (isinstance(oc, list) and all(isinstance(c, str) for c in oc)):
+                    sub.append(f"[replay.checks] {thm!r} open_columns must be a list of strings")
             if not sub:
                 if entry["probe"] not in VERDICTS:
                     sub.append(f"[replay.checks] {thm!r} probe {entry['probe']!r} is not one of {', '.join(VERDICTS)}")
@@ -416,13 +442,17 @@ def _replay_schema(rep, sha_key: str = "challenge_sha256") -> tuple[Optional[Rep
                     sub.append(p)
             probs += sub
             if not sub:
-                entries.append((thm, TheoremCheck(entry["probe"], entry["fingerprint"])))
+                extra = {} if not cb else dict(
+                    label_v3=entry["label_v3"], examined_full=entry["examined_full"], V1elab=entry["V1elab"],
+                    open_columns=tuple(entry["open_columns"]) if "open_columns" in entry else None)
+                entries.append((thm, TheoremCheck(entry["probe"], entry["fingerprint"], **extra)))
     if probs:
         return None, probs
     return Replay(date=rep["date"], commit=rep["commit"], challenge_sha256=rep[sha_key],
                   nanoda_rev=rep["nanoda_rev"], comparator_tag=rep["comparator_tag"], log_sha256=rep["log_sha256"],
                   verdict=rep["verdict"], checks=tuple(sorted(entries)), probe_sha256=tuple(sorted(probe_sha)),
-                  fingerprint_sha256=rep["fingerprint_sha256"]), []
+                  fingerprint_sha256=rep.get("fingerprint_sha256", ""), source=rep.get("source", ""),
+                  check_sha256=rep.get("check_sha256", "")), []
 
 
 def _schema(doc: dict, name: str) -> tuple[Optional[Island], list[str]]:
@@ -1249,6 +1279,81 @@ def evaluate_replay(isl: Island, *, log_text: str, probe_docs: Sequence, fingerp
     return ReplayVerdict(problems=tuple(probs), checks=checks)
 
 
+def island_table_problem(e: dict) -> Optional[str]:
+    """K5-4a: why one theorem's check-JSON entry fails an island, or None (D-K5-2, D-K5-4, D-K5-5 provisional; no
+    signoff exists on an island): the check's verdict one of PASSING_PROBES and equal to its probe_verdict; label
+    kind OPEN (FULL cannot occur under author None); examined_full n/n with n >= 1 (N/A(no hypotheses) and every
+    ERROR form fail); open_columns a list (null fails) of ISLAND_OPEN_OK columns only."""
+    from .missions import check_record as cr
+    v, pv = e["verdict"], e["probe_verdict"]
+    if v not in PASSING_PROBES:
+        return f"verdict {v} is not one of {', '.join(PASSING_PROBES)} (an island has no signoff)"
+    if v != pv:
+        return f"verdict {v} is not its probe_verdict {pv}"
+    kind = cr.label_kind(e["label_v3"])
+    if kind not in ("OPEN", "FULL"):
+        return f"label v3 is {kind}: {e['label_v3'][:200]}"
+    ex = e["examined_full"]
+    if ex == cr.NO_HYPOTHESES:
+        return (f"examined_full {ex}: no hypotheses counted, which fails an island (D-K5-5, provisional: revisited "
+                "with the K-5 block's evidence)")
+    if not cr.examined_all(ex):
+        return f"examined_full {ex} is not n/n"
+    oc = e["open_columns"]
+    if oc is None:
+        return "open_columns is null (a label that is not the ordinary rule's)"
+    bad = [c for c in oc if c not in ISLAND_OPEN_OK]
+    if bad:
+        return f"open column(s) {bad} fail an island (accepted: {', '.join(ISLAND_OPEN_OK)})"
+    return None
+
+
+def evaluate_check_replay(isl: Island, *, log_text: str, check_doc, nanoda_rev: Optional[str], comparator_tag: str,
+                          config_sha256: Optional[str] = None) -> ReplayVerdict:
+    """K-5 K5-4a: THE verdict on a check-built replay's evidence: the Comparator log as in `evaluate_replay`, and ONE
+    `telperion check-built --json` object for all the island's theorems, read strictly (kernel.check_json), then per
+    theorem missions.check_record.target_entry's checks (digests, passing, the old verdict, label kind, open columns,
+    examined_full's forms, replay_status, audited), then the island's own: the challenge module and file, exactly the
+    island's theorems, and the island table (`island_table_problem`). PASS iff the problem list is empty."""
+    from .kernel.check_json import CheckJsonRefused, read_check_json
+    from .missions import check_record as cr
+    probs = comparator_log_problems(log_text, isl, nanoda_rev, comparator_tag, config_sha256)
+    want_tag = isl.toolchain[len(_TOOLCHAIN_PREFIX):]
+    if comparator_tag != want_tag:
+        probs.append(f"comparator_tag {comparator_tag} differs from the island toolchain's {want_tag}")
+    try:
+        read_check_json(check_doc)
+    except CheckJsonRefused as exc:
+        return ReplayVerdict(problems=tuple(probs + [f"the check JSON: {exc}"]), checks={})
+    if check_doc["module"] != isl.challenge_module:
+        probs.append(f"the check JSON is of module {_short(check_doc['module'])}, not the challenge module "
+                     f"{isl.challenge_module!r}")
+    if check_doc["source_sha256"] != isl.challenge_sha256:
+        probs.append(f"the check JSON ran on source_sha256 {_short(check_doc['source_sha256'])}, not the registered "
+                     f"challenge {isl.challenge_sha256} (run check-built with --file <the challenge file>)")
+    got = check_doc["theorems"]
+    probs += [f"the check JSON has no theorem {t!r}" for t in isl.theorems if t not in got]
+    probs += [f"the check JSON checks {_short(t)}, which is not one of the island's theorems"
+              for t in sorted(set(got) - set(isl.theorems))]
+    checks: dict[str, TheoremCheck] = {}
+    for thm in isl.theorems:
+        if thm not in got:
+            continue
+        try:
+            e = cr.target_entry(check_doc, thm)
+        except CheckJsonRefused as exc:
+            probs.append(f"theorem {thm!r}: {exc}")
+            continue
+        why = island_table_problem(e)
+        if why is not None:
+            probs.append(f"theorem {thm!r}: {why}")
+            continue
+        checks[thm] = TheoremCheck(e["probe_verdict"], e["fingerprint"], label_v3=e["label_v3"],
+                                   examined_full=e["examined_full"], V1elab=e["V1elab"],
+                                   open_columns=tuple(e["open_columns"]))
+    return ReplayVerdict(problems=tuple(probs), checks=checks)
+
+
 # --- validation -------------------------------------------------------------------------------------------------------
 
 def _comparator_problems(root: Path, isl: Island) -> list[str]:
@@ -1330,8 +1435,9 @@ def _evidence_problems(root: Path, isl: Island, nanoda_rev: Optional[str]) -> li
         present = set(os.listdir(d))
     except OSError as exc:
         return [f"{REPLAY_DIR}/ could not be listed ({exc.strerror or exc})"]
-    probs = [f"{REPLAY_DIR}/{n} is an unexpected file in the archived evidence"
-             for n in sorted(present - {LOG_ARCHIVE, FINGERPRINT_ARCHIVE, *probe_files})]
+    cb = rep.source == "check-built"
+    expected = {LOG_ARCHIVE, CHECK_ARCHIVE} if cb else {LOG_ARCHIVE, FINGERPRINT_ARCHIVE, *probe_files}
+    probs = [f"{REPLAY_DIR}/{n} is an unexpected file in the archived evidence" for n in sorted(present - expected)]
 
     def evidence(fname: str, max_bytes: int) -> Optional[bytes]:
         label = f"{REPLAY_DIR}/{fname}"
@@ -1368,6 +1474,20 @@ def _evidence_problems(root: Path, isl: Island, nanoda_rev: Optional[str]) -> li
                 log_text = data.decode("utf-8")
             except UnicodeDecodeError:
                 probs.append(f"{REPLAY_DIR}/{LOG_ARCHIVE} holds a log that is not valid UTF-8")
+    if cb:                                              # K5-4a: judged again by evaluate_check_replay
+        _, check_doc = as_json(CHECK_ARCHIVE, evidence(CHECK_ARCHIVE, MAX_BYTES), "check_sha256", rep.check_sha256)
+        if probs or log_text is None:
+            return probs
+        v = evaluate_check_replay(isl, log_text=log_text, check_doc=check_doc, nanoda_rev=nanoda_rev,
+                                  comparator_tag=rep.comparator_tag, config_sha256=_config_sha256(root, isl.name))
+        probs += [f"archived evidence: {p}" for p in v.problems]
+        recorded = dict(rep.checks)
+        for thm in isl.theorems:
+            got, want = v.checks.get(thm), recorded.get(thm)
+            if got is not None and want is not None and got != want:
+                probs.append(f"[replay.checks] {thm!r} differs from what the archived {CHECK_ARCHIVE} says "
+                             f"({want} vs {got})"[:600])
+        return probs
     _, fp_doc = as_json(FINGERPRINT_ARCHIVE, evidence(FINGERPRINT_ARCHIVE, MAX_BYTES), "fingerprint_sha256",
                         rep.fingerprint_sha256)
     if fp_doc is None and not probs:
@@ -1524,7 +1644,21 @@ def _dumps_island(isl: Island, rep: Optional[Replay]) -> str:
         return q(isl.challenge_sha256 if k == "overlay_sha256" else getattr(isl, k))
 
     lines = [f"{k} = {value(k)}" for k in (_OVERLAY_TOP_KEYS if isl.is_overlay else _TOP_KEYS)]
-    if rep is not None:
+    if rep is not None and rep.source == "check-built":   # K5-4a: a check-built record
+        lines += ["", "[replay]"]
+        lines += [f"{isl.sha_key if k == 'challenge_sha256' else k} = {q(getattr(rep, k))}"
+                  for k in ("date", "commit", "challenge_sha256", "nanoda_rev", "comparator_tag", "verdict",
+                            "log_sha256", "source", "check_sha256")]
+        checks = dict(rep.checks)
+
+        def row(c: TheoremCheck) -> str:
+            cells = [f"probe = {q(c.probe)}", f"fingerprint = {q(c.fingerprint)}", f"label_v3 = {q(c.label_v3)}",
+                     f"examined_full = {q(c.examined_full)}", f"V1elab = {q(c.V1elab)}"]
+            if c.open_columns is not None:
+                cells.append(f"open_columns = {q(list(c.open_columns))}")
+            return "{ " + ", ".join(cells) + " }"
+        lines += ["", "[replay.checks]"] + [f"{q(t)} = {row(checks[t])}" for t in isl.theorems if t in checks]
+    elif rep is not None:
         lines += ["", "[replay]"]
         lines += [f"{isl.sha_key if k == 'challenge_sha256' else k} = {q(getattr(rep, k))}"
                   for k in ("date", "commit", "challenge_sha256", "nanoda_rev", "comparator_tag", "verdict",
@@ -2065,8 +2199,9 @@ def _remove_evidence(d: Path) -> None:
 
 
 def _archive_evidence(d: Path, log_bytes: bytes, log_xz: bytes, probes: Sequence[tuple[str, bytes]],
-                      fp_raw: bytes) -> dict:
-    """Write replay/ whole (staged, then renamed into place) and return the sha256s for [replay]."""
+                      fp_raw: Optional[bytes], check_raw: Optional[bytes] = None) -> dict:
+    """Write replay/ whole (staged, then renamed into place) and return the sha256s for [replay]. K5-4a: with
+    *check_raw*, the log and check.json only."""
     stage = Path(tempfile.mkdtemp(dir=d, prefix=".replay-new-"))
     try:
         (stage / LOG_ARCHIVE).write_bytes(log_xz)
@@ -2075,7 +2210,10 @@ def _archive_evidence(d: Path, log_bytes: bytes, log_xz: bytes, probes: Sequence
             sha = hashlib.sha256(raw).hexdigest()
             probe_sha[thm] = sha
             (stage / f"probe-{sha}.json").write_bytes(raw)
-        (stage / FINGERPRINT_ARCHIVE).write_bytes(fp_raw)
+        if check_raw is not None:
+            (stage / CHECK_ARCHIVE).write_bytes(check_raw)
+        else:
+            (stage / FINGERPRINT_ARCHIVE).write_bytes(fp_raw)
         for f in stage.iterdir():
             os.chmod(f, 0o644)
         os.chmod(stage, 0o755)
@@ -2084,6 +2222,9 @@ def _archive_evidence(d: Path, log_bytes: bytes, log_xz: bytes, probes: Sequence
     except BaseException:
         shutil.rmtree(stage, ignore_errors=True)
         raise
+    if check_raw is not None:
+        return {"log_sha256": hashlib.sha256(log_bytes).hexdigest(), "probe_sha256": {},
+                "fingerprint_sha256": "", "check_sha256": hashlib.sha256(check_raw).hexdigest()}
     return {"log_sha256": hashlib.sha256(log_bytes).hexdigest(), "probe_sha256": probe_sha,
             "fingerprint_sha256": hashlib.sha256(fp_raw).hexdigest()}
 
@@ -2091,7 +2232,8 @@ def _archive_evidence(d: Path, log_bytes: bytes, log_xz: bytes, probes: Sequence
 def _conclude(root: Path, isl: Island, problems: Sequence[str], checks: dict, *, how: str, date: str, tag: str,
               nanoda_rev: str, log_bytes: bytes, probes: Sequence[tuple[str, bytes]], fp_raw: Optional[bytes],
               commands: Sequence[tuple[str, RunResult]] = (), raw_log: Optional[bytes] = None,
-              scratch_hits: int = 0, toolchain_status: Optional[str] = None) -> ReplayResult:
+              scratch_hits: int = 0, toolchain_status: Optional[str] = None,
+              check_raw: Optional[bytes] = None) -> ReplayResult:
     """Write the outcome, shared by both replay commands. *log_bytes* is the log as judged and archived (normalized,
     when a scratch prefix was given; *raw_log* is then the log as received). PASS: archive the evidence, then write
     [replay] (in that order, so a crash between leaves an old [replay] whose evidence no longer matches:
@@ -2111,11 +2253,12 @@ def _conclude(root: Path, isl: Island, problems: Sequence[str], checks: dict, *,
     passed = not problems
     prior = isl.replay
     if passed:
-        shas = _archive_evidence(d, log_bytes, log_xz, probes, fp_raw)
+        shas = _archive_evidence(d, log_bytes, log_xz, probes, fp_raw, check_raw)
         rep = Replay(date=date, commit=isl.commit, challenge_sha256=isl.challenge_sha256, nanoda_rev=nanoda_rev,
                      comparator_tag=tag, log_sha256=log_sha, verdict="pass",
                      checks=tuple(sorted(checks.items())), probe_sha256=tuple(sorted(shas["probe_sha256"].items())),
-                     fingerprint_sha256=shas["fingerprint_sha256"])
+                     fingerprint_sha256=shas["fingerprint_sha256"],
+                     source="check-built" if check_raw is not None else "", check_sha256=shas.get("check_sha256", ""))
         atomic_write_text(d / ISLAND_TOML, _dumps_island(isl, rep))
     else:
         if prior is not None:
@@ -2133,7 +2276,13 @@ def _conclude(root: Path, isl: Island, problems: Sequence[str], checks: dict, *,
                      "archived (Ruling 7)")
     for thm in isl.theorems:
         if thm in checks:
-            lines.append(f"- `{thm}`: probe {checks[thm].probe}, fingerprint {checks[thm].fingerprint}")
+            c = checks[thm]
+            lines.append(f"- `{thm}`: probe {c.probe}, fingerprint {c.fingerprint}" + (
+                f", examined {c.examined_full}, open {list(c.open_columns or ())}, V1[elab] {c.V1elab}"
+                if check_raw is not None else ""))
+    if check_raw is not None:
+        lines.append(f"- one `telperion check-built --json` object, sha256 {hashlib.sha256(check_raw).hexdigest()}"
+                     + (f"; archived as {REPLAY_DIR}/{CHECK_ARCHIVE}" if passed else ""))
     if toolchain_status:
         lines.append(f"- toolchain {toolchain_status}: the probe and fingerprint ran on a trusted env below the "
                      "floor, let in by the island's entry in the reviewed exceptions file")
@@ -2211,8 +2360,22 @@ def _scratch_prefix_problem(prefix) -> Optional[str]:
     return None
 
 
+def _check_built_toolchain(isl: Island) -> None:
+    """K5-4a (D-K5-3; bb z-1), before judging: refuse a new check-built record for an island below the floor (its
+    own message, first), then for one not on the pinned toolchain (check-built replays into one pinned env, whose
+    toolchain trust.policy.PINNED_TOOLCHAIN names)."""
+    from .trust.policy import PINNED_TOOLCHAIN, TOOLCHAIN_FLOOR, below_floor
+    if below_floor(isl.toolchain):
+        raise IslandError(f"island {isl.name!r}: its toolchain {isl.toolchain} is below the floor {TOOLCHAIN_FLOOR}: "
+                          "no new record comes from a below-floor toolchain (D-K5-3); its earlier record, if any, "
+                          "stays")
+    if isl.toolchain != PINNED_TOOLCHAIN:
+        raise IslandError(f"island {isl.name!r}: its toolchain {isl.toolchain} is not the pinned toolchain "
+                          f"{PINNED_TOOLCHAIN} that check-built's sections run on; check-built cannot check it")
+
+
 def record_replay(root: Path, name: str, *, log, probe_jsons: Sequence = (), fingerprint_json=None, date: str,
-                  comparator_tag: str, scratch_prefix: Optional[str] = None) -> ReplayResult:
+                  comparator_tag: str, scratch_prefix: Optional[str] = None, check_json=None) -> ReplayResult:
     """Ingest a replay run elsewhere (Ruling 1): the Comparator log *log* (its first line the ISLAND-HEADER), one
     `probe-negation --json` output per theorem and one `fingerprint --json` output, all produced in the sandbox.
     Judged by `evaluate_replay`, exactly as `replay_island` judges its own run; on PASS the files are archived
@@ -2225,7 +2388,17 @@ def record_replay(root: Path, name: str, *, log, probe_jsons: Sequence = (), fin
     log_sha256; REPLAY.md records the raw log's md5 and sha256 (never the prefix). The prefix must occur in the
     log. The probe and fingerprint JSONs get the same replacement, and their normalized bytes are what is judged and
     archived. N2: a log or JSON that still holds a Claude session scratch path (`/claude-<n>/.../<uuid>`), because
-    the flag was forgotten or a second session's path is in it, is refused."""
+    the flag was forgotten or a second session's path is in it, is refused.
+
+    K-5 K5-4a: with *check_json* (one `telperion check-built --json` object, alone: never with the probe or
+    fingerprint JSONs), the island's toolchain is checked first (`_check_built_toolchain`: below the floor, then not
+    the pinned toolchain; nothing written), and the evidence is judged by `evaluate_check_replay` and archived as
+    the log and check.json."""
+    if check_json is not None:
+        if probe_jsons or fingerprint_json is not None:
+            raise IslandError(f"island {name!r}: give --check-json alone, never with --probe-json or "
+                              "--fingerprint-json")
+        _check_built_toolchain(load_island(root, name))
     isl = _registered(root, name)
     _check_date_tag(name, date, comparator_tag)
     if scratch_prefix is not None:
@@ -2244,6 +2417,17 @@ def record_replay(root: Path, name: str, *, log, probe_jsons: Sequence = (), fin
             raise IslandError(f"island {name!r}: --scratch-prefix does not occur in the Comparator log {log}")
     log_text = _normalized(name, log_text, scratch_prefix, f"the Comparator log {log}")
     log_bytes = log_text.encode("utf-8")
+    if check_json is not None:
+        check_raw, check_doc = _input_json(name, check_json, "the check JSON", scratch_prefix)
+        pinned, problem = pinned_nanoda_rev()
+        if pinned is None:
+            raise IslandError(f"island {name!r}: cannot read the pinned nanoda rev: {problem}")
+        v = evaluate_check_replay(isl, log_text=log_text, check_doc=check_doc, nanoda_rev=pinned,
+                                  comparator_tag=comparator_tag, config_sha256=_config_sha256(root, name))
+        return _conclude(root, isl, v.problems, v.checks, how="island record-replay", date=date, tag=comparator_tag,
+                         nanoda_rev=pinned, log_bytes=log_bytes, fp_raw=None, probes=[],
+                         raw_log=raw_log if scratch_prefix is not None else None, scratch_hits=hits,
+                         check_raw=check_raw)
     probes = [_input_json(name, p, "the probe JSON", scratch_prefix) for p in probe_jsons]
     fp = (_input_json(name, fingerprint_json, "the fingerprint JSON", scratch_prefix)
           if fingerprint_json is not None else None)
