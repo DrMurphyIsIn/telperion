@@ -183,6 +183,8 @@ ALLOWED = (
      "the build sentence: it goes on to say the kernel re-proves every theorem when you run `lake build` (sheet C-4)"),
     ("src/telperion/cli.py", "0 = certificate emitted (not kernel-checked)",
      "a negation: cmd_prove's exit-code doc says the check did NOT happen (sheet C-4)"),
+    ("src/telperion/mcp_server.py", "result is kernel-checked only when kernel_checked is true",
+     "a condition on the JSON field, the K-4 sheet's required words for prove_kernel's docstring (K4_SHEET v0.4 4)"),
 )
 
 

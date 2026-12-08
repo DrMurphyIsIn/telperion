@@ -560,6 +560,10 @@ def cmd_prove(args) -> int:
     11 = GATE_ERROR (Telperion's own certify or emit step failed and no rung closed; no Lean emitted).
     The table is fixed for every milestone (sheet v0.2, bb A-5); 5-10 are reserved.
     """
+    if getattr(args, "goals", None) is not None:          # K4-0: the batch door
+        return _cmd_prove_goals(args)
+    if args.expression is None:                           # K4-0: optional only for --goals (usage error, exit 2)
+        args._prove_parser.error("the following arguments are required: expression")
     if getattr(args, "kernel", False):
         return _cmd_prove_kernel(args)
     if getattr(args, "strict_vacuity", False):         # K3-6 u-1: never ignored; nothing runs; stdout empty
@@ -567,13 +571,15 @@ def cmd_prove(args) -> int:
         print(status_line(Status.INPUT_REFUSED, why="--strict-vacuity needs --kernel"), file=sys.stderr)
         return 10
 
-    import sympy as sp
-
-    from .parsing import safe_parse_expr
+    from .parsing import ExpressionRefused, parse_goal
     from .prove import prove_goal
 
-    syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in args.symbols.split(","))
-    expr = safe_parse_expr(args.expression, syms)
+    try:                                                # K4-0b (bb d-1): one parse step; a refusal is 10
+        expr, syms = parse_goal(args.expression, args.symbols)
+    except ExpressionRefused as exc:
+        from .trust.claims import Status, status_line
+        print(status_line(Status.INPUT_REFUSED, why=str(exc)), file=sys.stderr)
+        return 10
 
     if getattr(args, "json", False):
         # the backend-bridge wire form: the full discharge contract on stdout,
@@ -620,24 +626,28 @@ def _cmd_prove_kernel(args) -> int:
 
     from .kernel.pipeline import KernelPipeline, ProveOutcome, ProveUnit
     from .kernel.verdict import RungFacts, judge
-    from .parsing import safe_parse_expr
+    from .parsing import ExpressionRefused, parse_goal
     from .prove import _triage, kernel_rungs
 
-    syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in args.symbols.split(","))
+    from .kernel_lock import cli_lock
+
     expr = None
-    try:
-        expr = safe_parse_expr(args.expression, syms)
-    except (ValueError, SyntaxError, TypeError) as exc:
-        out = ProveOutcome(final=judge(RungFacts(emitter="", input_refused=f"the expression: {exc}")))
+    try:                                                # K4-0b: the one parse step
+        expr, syms = parse_goal(args.expression, args.symbols)
+    except ExpressionRefused as exc:
+        out = ProveOutcome(final=judge(RungFacts(emitter="", input_refused=str(exc))))
+        syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in args.symbols.split(","))   # f-1
     else:
         from .kernel_vacuity import vacuity_outcome          # K3-5: the vacuity stage, computed above the kernel
-        out = KernelPipeline.prove(ProveUnit(name=args.name, expression=args.expression, expr=expr, symbols=syms,
-                                             namespace=args.namespace or None,
-                                             rungs=kernel_rungs(expr, syms, name=args.name)),
-                                   vacuity=vacuity_outcome,
-                                   strict_vacuity=bool(getattr(args, "strict_vacuity", False)))
+        with _kernel_signals():                          # K4-4 (bb r-8): SIGTERM/SIGHUP reap the running Lean
+            out = KernelPipeline.prove(ProveUnit(name=args.name, expression=args.expression, expr=expr, symbols=syms,
+                                                 namespace=args.namespace or None,
+                                                 rungs=kernel_rungs(expr, syms, name=args.name)),
+                                       vacuity=vacuity_outcome,
+                                       strict_vacuity=bool(getattr(args, "strict_vacuity", False)), lock=cli_lock)
     v = out.final
     res = _triage(expr, syms, args.trials, out.refusals) if v is None else None
+    _cache_refused_line(out)
     if getattr(args, "json", False):
         print(_json.dumps(_kernel_json(out, res)))
     elif v is None:
@@ -655,6 +665,182 @@ def _cmd_prove_kernel(args) -> int:
         print(f"telperion: ledger: could not record the attempt ({'; '.join(out.ledger_errors)}); the verdict is "
               "unchanged", file=sys.stderr)
     return _PROVE_EXIT.get(res.verdict, 4) if v is None else v.exit_code
+
+
+def _kernel_outcome(expression: str, symbols: str, name: str, namespace, strict_vacuity: bool, *,
+                    limits: dict | None = None, lock=None):
+    """(ProveOutcome, expr, syms): the one-goal kernel door's parse and pipeline call for the MCP worker, with its
+    `limits` for parse_goal and the door's `lock` policy (K4-4). _cmd_prove_kernel keeps its own copy of these two
+    steps (K4-0b's test pins each door's own parse_goal call); a test compares kernel_prove_json with the CLI's --json
+    for a checked goal and a refused one, so the two copies cannot drift apart (K4-4b, bb m-1)."""
+    import sympy as sp
+
+    from .kernel.pipeline import KernelPipeline, ProveOutcome, ProveUnit
+    from .kernel.verdict import RungFacts, judge
+    from .parsing import ExpressionRefused, parse_goal
+    from .prove import kernel_rungs
+
+    expr = None
+    try:                                                # K4-0b: the one parse step
+        expr, syms = parse_goal(expression, symbols, **(limits or {}))
+    except ExpressionRefused as exc:
+        out = ProveOutcome(final=judge(RungFacts(emitter="", input_refused=str(exc))))
+        syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in symbols.split(","))   # f-1
+    else:
+        from .kernel_vacuity import vacuity_outcome          # K3-5: the vacuity stage, computed above the kernel
+        out = KernelPipeline.prove(ProveUnit(name=name, expression=expression, expr=expr, symbols=syms,
+                                             namespace=namespace, rungs=kernel_rungs(expr, syms, name=name)),
+                                   vacuity=vacuity_outcome, strict_vacuity=strict_vacuity, lock=lock)
+    return out, expr, syms
+
+
+def kernel_prove_json(expression: str, symbols: str, name: str, *, limits: dict | None = None, lock=None,
+                      trials: int = 400) -> dict:
+    """K4-4: prove's kernel door as one `telperion.prove/3` object, for the MCP worker (mcp_kernel): the same parse
+    step and pipeline call as `prove --kernel --json`, with MCP's tighter `limits` and (in the worker) no lock of its
+    own, because the worker already holds the description its server took."""
+    from .prove import _triage
+
+    out, expr, syms = _kernel_outcome(expression, symbols, name, None, False, limits=limits, lock=lock)
+    res = _triage(expr, syms, trials, out.refusals) if out.final is None else None
+    return _kernel_json(out, res)
+
+
+def kernel_infra_json(why: str) -> str:
+    """K4-4: an INFRA (exit 9) `telperion.prove/3` object as text, for the MCP door's own refusals (busy, unusable
+    lock, deadline, a bad worker output)."""
+    import json as _json
+
+    from .kernel.pipeline import ProveOutcome
+    from .kernel.verdict import RungFacts, judge
+
+    return _json.dumps(_kernel_json(ProveOutcome(final=judge(RungFacts(emitter="", setup_error=why[:500]))), None))
+
+
+class _kernel_signals:
+    """K4-4 (bb r-8), K4-4b (bb f-2): while a CLI kernel door runs (main thread only), SIGTERM, SIGHUP and SIGINT are
+    handled by lean_run.defer_or_exit: held inside a run's start window (from before its Popen until it is inside the
+    reaping try), else SystemExit(128 + n) (KeyboardInterrupt for SIGINT). So run_lean's reap on any exit runs and the
+    lock is released after the running Lean is gone; the previous handlers are restored after."""
+
+    def __enter__(self):
+        import signal
+        import threading
+
+        from .checks.lean_run import defer_or_exit
+
+        from .checks import lean_run
+
+        self.saved = {}
+        if threading.current_thread() is threading.main_thread():
+            lean_run._WINDOW["open"], lean_run._WINDOW["pending"] = False, None     # K4-5 (bb n-2): no stale window
+            for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+                self.saved[sig] = signal.signal(sig, defer_or_exit)
+        return self
+
+    def __exit__(self, *exc):
+        import signal
+
+        for sig, old in self.saved.items():
+            signal.signal(sig, old)
+        return False
+
+
+def _cmd_prove_goals(args) -> int:
+    """`prove --kernel --goals FILE --json` (K-4 K4-0; K4_SHEET v0.3 section 2.5): several goals, each line one goal
+    built exactly as `_cmd_prove_kernel` builds one, checked by kernel.batch.prove_batch in rounds. Refused with exit
+    10 before anything runs: --goals without --kernel or --json, with an expression or --namespace; an unreadable or
+    empty file; a line that is not a JSON object with exactly the string keys expression, symbols and name (a blank
+    line included); a name repeated in the file. A line whose expression does not parse is that goal's INPUT_REFUSED;
+    the others run. stdout: one telperion.prove/3 line per goal, in file order, each `_kernel_json` plus `batch`; the
+    exit is kernel.batch.batch_exit of the goals' exits."""
+    import json as _json
+
+    import sympy as sp
+
+    from .kernel.batch import BatchInfo, batch_exit, prove_batch
+    from .kernel.pipeline import ProveOutcome, ProveUnit
+    from .kernel.verdict import RungFacts, judge
+    from .parsing import ExpressionRefused, parse_goal
+    from .prove import _triage, kernel_rungs
+    from .trust.claims import Status, status_line
+
+    def refuse(why: str) -> int:
+        print(status_line(Status.INPUT_REFUSED, why=why), file=sys.stderr)
+        return 10
+
+    if not getattr(args, "kernel", False):
+        return refuse("--goals needs --kernel")
+    if not getattr(args, "json", False):
+        return refuse("--goals needs --json (stdout is one JSON line per goal)")
+    if args.expression is not None:
+        return refuse("--goals takes no expression argument")
+    if args.namespace:
+        return refuse("--goals cannot be used with --namespace (each goal's namespace is TelperionK.<name>)")
+    try:
+        text = Path(args.goals).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return refuse(f"--goals: cannot read the file: {type(exc).__name__}")
+    lines = text.splitlines()
+    if not lines:
+        return refuse("--goals: the file holds no goal")
+    rows = []
+    for k, ln in enumerate(lines, start=1):
+        try:
+            obj = _json.loads(ln) if ln.strip() else None
+        except ValueError:
+            obj = None
+        if not isinstance(obj, dict) or set(obj) != {"expression", "symbols", "name"} or \
+                not all(isinstance(v, str) for v in obj.values()):
+            return refuse(f"--goals: line {k} is not a JSON object with exactly the string keys expression, symbols "
+                          "and name")
+        rows.append(obj)
+    names = [r["name"] for r in rows]
+    repeated = sorted({n for n in names if names.count(n) > 1})
+    if repeated:
+        return refuse(f"--goals: repeated name(s) {repeated}")
+    from .kernel_vacuity import vacuity_outcome          # K3-5: the vacuity stage, computed above the kernel
+    parsed, pre, units = [], {}, []
+    for k, obj in enumerate(rows):
+        try:                                            # K4-0b: the one parse step
+            expr, syms = parse_goal(obj["expression"], obj["symbols"])
+        except ExpressionRefused as exc:
+            pre[k] = ProveOutcome(final=judge(RungFacts(emitter="", input_refused=str(exc))))
+            syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in obj["symbols"].split(","))   # f-1
+            parsed.append((None, syms))
+            continue
+        parsed.append((expr, syms))
+        units.append((k, ProveUnit(name=obj["name"], expression=obj["expression"], expr=expr, symbols=syms,
+                                   namespace=None, rungs=kernel_rungs(expr, syms, name=obj["name"]))))
+    from .kernel_lock import cli_lock
+
+    with _kernel_signals():                              # K4-4 (bb r-8)
+        results = dict(zip([k for k, _u in units],
+                           prove_batch([u for _k, u in units], vacuity=vacuity_outcome,
+                                       strict_vacuity=bool(getattr(args, "strict_vacuity", False)), lock=cli_lock)
+                           if units else []))
+    codes = []
+    for out, _info in results.values():                   # K4-3: one stderr line for the run, not one per goal
+        if _cache_refused_line(out):
+            break
+    for k in range(len(rows)):
+        out, info = (pre[k], BatchInfo()) if k in pre else results[k]
+        expr, syms = parsed[k]
+        v = out.final
+        res = _triage(expr, syms, args.trials, out.refusals) if v is None else None
+        j = _kernel_json(out, res)
+        j["batch"] = info.to_json()
+        print(_json.dumps(j))
+        codes.append(_PROVE_EXIT.get(res.verdict, 4) if v is None else v.exit_code)
+    return batch_exit(codes)
+
+
+def _cache_refused_line(out) -> bool:
+    """K4-3: a refused cache directory is one stderr line and a cold run (never INFRA)."""
+    if getattr(out, "cache_state", None) != "refused":
+        return False
+    print(f"telperion: the kernel build cache is refused ({out.cache_why}); this run is cold", file=sys.stderr)
+    return True
 
 
 def _gate_stage(v) -> str:
@@ -699,6 +885,9 @@ def _kernel_status_line(out) -> str:
     return status_line(v.status, emitter=v.emitter or None)
 
 
+from .trust.policy import BATCH_MAX as _BATCH_MAX, DEFAULT_MEMORY_MB as _MEMORY_MB  # noqa: E402  K4-2 help
+
+
 def _kernel_json(out, res) -> dict:
     """The `telperion.prove/3` object (K3-6, the user's Q-2; /2 before): every v1 key, K-0a's and K-0b's, plus schema,
     lean_block and kernel{}, kernel.vacuity included. `proved` is true only on KERNEL_CHECKED; `kernel_checked` is true
@@ -738,7 +927,9 @@ def _kernel_json(out, res) -> dict:
               "axioms": list(v.axioms) if v is not None and v.axioms is not None else None, "failure": failure,
               "attempts": [a.to_json() for a in attempts], "timings": out.timings, "olean_sha256": out.olean_sha256,
               "checked_modules": out.checked_modules, "ledger_errors": list(out.ledger_errors),
-              "vacuity": _vacuity_json(out.vacuity)}
+              "vacuity": _vacuity_json(out.vacuity),
+              "memory_mb": out.memory_mb,                              # K4-2 (bb p-3): the bound this run used
+              "cache": {"state": out.cache_state, "why": out.cache_why, "cert": out.cache}}   # K4-3
     return {**v1, **k0, "schema": "telperion.prove/3", "lean_block": block, "kernel": kernel}
 
 
@@ -3835,7 +4026,8 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("prove",
                        help="single-goal backend: emit Lean for 0 <= <expr>, or triage")
-    p.add_argument("expression")
+    p.add_argument("expression", nargs="?", default=None,
+                   help="the goal 0 <= <expression> (required unless --goals is given)")
     p.add_argument("--symbols", default="u", help="comma-separated nonneg symbols")
     p.add_argument("--name", default="Goal", help="theorem/namespace base name")
     p.add_argument("--namespace", default="", help="dotted Lean namespace (default: --name)")
@@ -3858,11 +4050,41 @@ def main(argv=None) -> int:
                         "so on such statements vacuity is at most probe-only. missions still read the old premise "
                         "split until K-5, so an arrow-style mission statement keeps an unexamined V3. V4 WITNESSED "
                         "at the origin is true of every prove goal by the template's construction: it says nothing "
-                        "about the particular goal; the goal-dependent columns are V6, V1 and V8")
+                        "about the particular goal; the goal-dependent columns are V6, V1 and V8. Build cache "
+                        "(K-4): TELPERION_KERNEL_CACHE=<dir> (an existing directory of yours, mode 0700) caches the "
+                        "Cert module's build only, never the statement or the tie; off by default; no size limit, the "
+                        "directory is yours to clear. The cache directory must be yours alone, because Lean loads what "
+                        "is in it; it cannot change a verdict, but it is not a place for files from anyone else. A "
+                        "refused directory is one line on stderr and a cold run, not INFRA, unlike a bad bound: a "
+                        "bound that is ignored could change what runs, a cache that is ignored cannot. There is no "
+                        "verdict cache: every KERNEL_CHECKED comes from a replay in the same run. One kernel check "
+                        "at a time per user and TELPERION_HOME (K-4): prove --kernel, with or without --goals, and the "
+                        "MCP tool prove_kernel take the lock $TELPERION_HOME/kernel.lock; the other commands that run "
+                        "Lean do not. A run waits for it up to TELPERION_KERNEL_LOCK_WAIT seconds (0 to 86400, default "
+                        "600), then is INFRA (exit 9); a --goals run holds it for the whole batch. Ctrl-C, SIGTERM and "
+                        "SIGHUP end a run after its running Lean is reaped (SIGKILL cannot). leanlock, when present, "
+                        "serializes single Lean processes; this lock is for a whole run")
     p.add_argument("--strict-vacuity", action="store_true",
                    help="with --kernel: an open vacuity column exits 8 (VACUITY_OPEN) instead of 0; refused "
                         "without --kernel (exit 10)")
-    p.set_defaults(fn=cmd_prove)
+    p.add_argument("--goals", default=None, metavar="FILE",
+                   help="with --kernel and --json: several goals, one JSON object per line, each exactly "
+                        "{\"expression\", \"symbols\", \"name\"} (strings; symbols as --symbols), names distinct; "
+                        f"checked in rounds of at most {_BATCH_MAX} goals (BATCH_MAX, the largest round size measured "
+                        "through this door), with one composite replay and one witnessed replay per round; "
+                        "a goal that "
+                        "does not pass in its round is re-run alone (K-4). stdout is one "
+                        "telperion.prove/3 line per goal, in file order, each with a batch object; the exit is the "
+                        "first of 9, 10, 11, 5, 6, 7, 12, 8, 2, 3, 4 among the goals' exits, else 0. Refused (exit "
+                        "10, nothing runs): without --kernel or --json, with an expression or --namespace, an empty "
+                        "or unreadable file, a line that is not such an object (a blank line included), a repeated "
+                        "name. --symbols, --name and --namespace's default are not used with --goals: each line "
+                        "carries its own. Bounds, for the kernel pipeline only: TELPERION_LEAN_MEMORY_MB lowers "
+                        f"Lean's --memory bound (MB, an integer from 1 to {_MEMORY_MB}; default {_MEMORY_MB}) for every "
+                        "Lean run of --kernel, and TELPERION_KERNEL_ROUND_MAX lowers the round size (an integer from "
+                        f"1 to {_BATCH_MAX}); each can only lower, and any other value is INFRA (exit 9) before "
+                        "anything is built")
+    p.set_defaults(fn=cmd_prove, _prove_parser=p)
 
     p = sub.add_parser("lint-lean",
                        help="static soundness pre-check of an emitted Lean file "

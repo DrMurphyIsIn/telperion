@@ -37,9 +37,10 @@ mcp = FastMCP(
         "project's CI -> diff_family to detect drift. Use polya_probe first to "
         "test whether a single inequality is certifiable at all. A refusal "
         "names the failing (grid point, corner) — fix the family, never the "
-        "emitted Lean. No tool here compiles Lean: the Lean they return is "
-        "emitted, not yet checked. Do not report it as verified or proved "
-        "until it has been built with Lean."
+        "emitted Lean. prove_kernel alone runs Lean (the kernel check of one "
+        "goal); no other tool builds: the Lean they return is emitted, not yet "
+        "checked. Do not report it as verified or proved until it has been "
+        "built with Lean."
     ),
 )
 
@@ -96,15 +97,34 @@ def prove_goal(expression: str, symbols: str = "u", name: str = "Goal") -> str:
     sympy syntax; symbols: comma-separated, e.g. 'u,v'."""
     import sympy as sp
 
-    from .parsing import safe_parse_expr
+    from .parsing import check_symbols, safe_parse_expr
     from .prove import prove_goal as _prove_goal
 
+    check_symbols(symbols.split(","))                   # K4-5c: no unchecked name reaches an emitted binder
     syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in symbols.split(","))
     expr = safe_parse_expr(expression, syms)
     res = _prove_goal(expr, syms, name=name)
     if res.proved:
         return res.lean
     return res.render()
+
+
+@mcp.tool()
+async def prove_kernel(expression: str, symbols: str = "u", name: str = "Goal") -> str:
+    """Have the Lean kernel check one goal `0 <= expression` over nonnegative `symbols` (K-4 K4-4): the same path as
+    `telperion prove EXPR --symbols S --name N --kernel --json`, returning its telperion.prove/3 JSON as text. The
+    result is kernel-checked only when kernel_checked is true. A minute or more per goal (measured on one machine;
+    less than half of that is Lean). Lean runs on generated text with no OS sandbox. Expression input only (at most
+    2000 characters, 8 symbols, one line); no Lean, tactic, witness, namespace or path is accepted.
+    One kernel check at a time per user and TELPERION_HOME: a call made while one runs returns INFRA (exit 9) at
+    once, before its input is read, so a malformed input then gets 9, not 10. A call has a deadline of at most 1200 s
+    (TELPERION_MCP_DEADLINE in the server's environment can lower it), after which its processes are killed and it is
+    INFRA. If the client cancels the call (notifications/cancelled), the run is killed and its processes reaped; a
+    client that stops waiting without cancelling leaves the run to finish, holding the lock, until its end or its
+    deadline. INPUT_REFUSED (10) and GATE_ERROR (11) are not kernel results."""
+    from .mcp_kernel import call
+
+    return await call(expression, symbols, name)
 
 
 @mcp.tool()
@@ -139,9 +159,10 @@ def discharge_goal(target: str, symbols: str = "u", aux_name: str = "telperion_a
 
     import sympy as sp
 
-    from .parsing import safe_parse_expr
+    from .parsing import check_symbols, safe_parse_expr
     from .tactic import discharge
 
+    check_symbols(symbols.split(","))                   # K4-5c: no unchecked name reaches an emitted binder
     syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in symbols.split(","))
     expr = safe_parse_expr(target, syms)
     return _json.dumps(discharge(expr, syms, aux_name=aux_name))

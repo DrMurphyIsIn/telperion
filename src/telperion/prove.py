@@ -132,6 +132,12 @@ def _rational_sos_rung(target: sp.Expr, syms: tuple, name: str):
     return fam, RationalSOSEmitter()
 
 
+#: K4-5f: each rung's fixed label, the class name of the emitter it builds, so a rung whose builder raises (no emitter
+#: exists yet) still has the event field the others have.
+_direct_polya_rung.label = "DirectPolyaEmitter"
+_sos_rung.label = "SOSEmitter"
+_rational_sos_rung.label = "RationalSOSEmitter"
+
 _DEFAULT_RUNGS = (_direct_polya_rung, _sos_rung, _rational_sos_rung)
 
 
@@ -179,9 +185,13 @@ def prove_goal(
 
 def _select_rungs(emitters):
     if emitters is not None:
-        return [
-            (lambda t, s, n, e=e: (_base_family(t, s, n), e)) for e in emitters
-        ]
+        out = []
+        for e in emitters:
+            def rung(t, s, n, e=e):
+                return _base_family(t, s, n), e
+            rung.label = type(e).__name__                      # K4-5f
+            out.append(rung)
+        return out
     return _DEFAULT_RUNGS
 
 
@@ -195,8 +205,19 @@ def _rung_attempts(target, syms: tuple, name: str, profile: LeanProfile, rungs):
     # CertificationError or ValueError is the rung refusing; any other type there,
     # and any exception inside emit (LintError etc. are ValueErrors too), is a
     # gate error. Either way the next rung is tried.
+    # K4-5f (bb c-1): the family builder is a stage too, by the certify rule: a CertificationError or ValueError
+    # while building the family is the rung refusing, any other exception a gate error at stage "family"; the event
+    # carries the rung's fixed label (its emitter's class name), since no emitter exists yet.
     for rung in rungs:
-        built = rung(target, syms, name)
+        label = getattr(rung, "label", getattr(rung, "__name__", "rung"))
+        try:
+            built = rung(target, syms, name)
+        except (CertificationError, ValueError) as exc:
+            yield ("refused", label, type(exc).__name__)
+            continue
+        except Exception as exc:
+            yield ("gate", label, "family", type(exc).__name__, str(exc))
+            continue
         if built is None:
             continue
         fam, emitter = built
