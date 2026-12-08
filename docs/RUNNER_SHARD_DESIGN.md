@@ -104,9 +104,9 @@ overwrite deterministically).
    asserting identical values on key collisions (deterministic, so collisions
    agree). No entry is lost.
 
-### Merge with the LIVE root-owned state in `~/arda-million`
+### Merge with the LIVE root-owned state directory
 
-The production climb runs as root from `~/arda-million` and writes the monolithic
+The production climb runs as root from its live state directory and writes the monolithic
 `campaign_state.json` there. Integration path (spelled out for the operator):
 
 - `merge-shards --into <path>` folds journals INTO an existing legacy state file

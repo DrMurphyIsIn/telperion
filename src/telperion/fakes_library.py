@@ -24,8 +24,9 @@ LABELS.  P = PROVED in the memo named; ARB = python-flint ball arithmetic (not k
 C = CITED; FROM MEMORY = the memo's own label.  A registered zero box is ARB only once ``certify_entry_box`` has been
 run on it (tests/test_fakes_library.py does this at 128 bits; the slow ones are opt-in, TELPERION_ARB_SLOW=1).
 
-PROVENANCE PATHS are written "<prefix>:<path>".  ``resolve_provenance`` maps the two known prefixes to the directories
-$TELPERION_RH_TEAM and $TELPERION_E9_RESEARCH (private working directories; a public reader has neither).
+PROVENANCE PATHS are written "<prefix>:<path>".  ``resolve_provenance`` maps the two known prefixes, ``notes:`` and
+``research:``, to the directories $TELPERION_NOTES_ROOT and $TELPERION_RESEARCH_ROOT (private working directories; a
+public reader has neither); with the setting unset the reference does not resolve.
 
 rho0.  Every twist object uses rho0 = 0.85 + 14.134725141734693 i, the decimal string read EXACTLY (memo S
 section 3.4).  Track B's runs and the earlier T certificates used gamma0 = 14.134725, and S's SYM script used 14.1347;
@@ -844,7 +845,8 @@ def calibrate(mechanism, entries=None, recertify: bool = False, prec: int = 128)
 
 
 # ------------------------------------------------------------------------------------------------ provenance
-_ROOTS = {"rh-team": ("TELPERION_RH_TEAM", "~/rh-team"), "e9-research": ("TELPERION_E9_RESEARCH", "~/e9-research")}
+#: provenance prefix -> (the setting naming its directory,). No default: unset, a reference does not resolve.
+_ROOTS = {"notes": ("TELPERION_NOTES_ROOT",), "research": ("TELPERION_RESEARCH_ROOT",)}
 
 
 def resolve_provenance(ref: str) -> Path | None:
@@ -854,8 +856,8 @@ def resolve_provenance(ref: str) -> Path | None:
     if ":" in ref.split(" ")[0]:
         root, rest = ref.split(":", 1)
         if root in _ROOTS:
-            env, default = _ROOTS[root]
-            return Path(os.environ.get(env, default)).expanduser() / rest.split(" ")[0]
+            base = os.environ.get(_ROOTS[root][0])
+            return Path(base).expanduser() / rest.split(" ")[0] if base else None
     if ref.startswith("telperion/"):
         from . import paths
         return paths.project_root() / ref.split(" ")[0][len("telperion/"):]

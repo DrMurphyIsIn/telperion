@@ -382,8 +382,11 @@ declaring theorem `Demo.my_thm`.
    identifier is ERROR, never spliced into the check. Other options: `--import MODULE` adds a trusted
    tactic module (default `Mathlib`), `--olean-dir DIR` adds another untrusted olean dir, `--memory-mb MB` sets
    Lean's `--memory` bound (default 8192, 0 for none), `--timeout` (default 1800 s), and `--wrapper` sets the command
-   prefix before the pinned `lean` (default: leanlock with one slot when `~/hodge-engine/leanlock.sh` exists, nothing
-   otherwise; `''` for none).
+   prefix before the pinned `lean` (default: the command in `TELPERION_LEAN_WRAPPER`, if set, nothing otherwise;
+   `''` for none). Until December 2026 the code found a lock script by itself and passed it a slot count of 1, in
+   the lock's own slot variable. It no longer does either, so the setting must carry that variable itself, for
+   example `TELPERION_LEAN_WRAPPER='env <slot variable>=1 /path/to/leanlock.sh'`; a wrapper path set without it runs
+   with the lock's own default slot count, which may not be 1.
 2. **Statement fingerprint**, on the same build:
    ```bash
    telperion fingerprint --project path/to/project --import Demo.MyNode \
@@ -533,7 +536,7 @@ definition, a vacuous and a refuted statement, a declared axiom, a lemma the ker
 evasions and the freeze-side attack chain), and they skip without an env, so a step fails if any of its tests is
 skipped. It first checks that the runner has at least
 10 GB free, so a full disk fails in seconds rather than an hour in. There is no leanlock on the runner and none is
-needed: the default wrapper is used only when `~/hodge-engine/leanlock.sh` exists. The CI runner is still not a sandbox
+needed: the runner does not set `TELPERION_LEAN_WRAPPER`, so Lean runs with no wrapper. The CI runner is still not a sandbox
 for third-party submissions; it runs only this repository's own test modules.
 
 A full run builds Mathlib's env and takes a long time, so it does not run on every push. It runs when you start it by

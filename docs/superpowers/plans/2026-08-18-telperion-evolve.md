@@ -71,7 +71,7 @@ def test_from_toml_reads_evolve_table(tmp_path):
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cd ~/repos/Arda/telperion && python3 -m pytest tests/evolve/test_config.py -v`
+Run (from the engine's directory): `python3 -m pytest tests/evolve/test_config.py -v`
 Expected: FAIL with `ModuleNotFoundError: telperion.evolve`.
 
 - [ ] **Step 3: Write minimal implementation**

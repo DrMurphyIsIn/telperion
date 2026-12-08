@@ -83,8 +83,8 @@ jobs:
     # control (the evil-module, shadowed-definition, axiom and vacuous-statement cases) would sit skipped in CI and
     # ci.yml's test job would still be green. The env is built the way ~/telperion-tools/lean-env is built locally: a
     # bare Lake project that requires Mathlib v4.35.0 on Lean v4.35.0, with Mathlib's oleans from `lake exe cache get`.
-    # There is no leanlock on the Linux runner, and none is needed: lean_replay.default_wrapper() uses
-    # ~/hodge-engine/leanlock.sh only when that file exists, and runs the pinned lean with no prefix otherwise.
+    # There is no leanlock on the Linux runner, and none is needed: lean_replay.default_wrapper() takes the prefix
+    # from TELPERION_LEAN_WRAPPER, which the runner does not set, so the pinned lean runs with no prefix.
     runs-on: ubuntu-latest
     # CI fix sheet v0.2 F-3: five shards, one per test file group, each in its own job with its own env (built by the
     # same pinned steps below, the elan cache shared) and its own 60 minutes. The single job of 180 minutes ran the

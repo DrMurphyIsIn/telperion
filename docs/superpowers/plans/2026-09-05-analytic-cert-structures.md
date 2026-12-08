@@ -12,8 +12,8 @@
 
 ## Global Constraints
 
-- **Worktree:** `~/telperion-analytic`, branch `telperion/analytic-cert-structures` (off `origin/main`). Do NOT switch branches; do NOT touch other worktrees.
-- **Python invocation:** from `~/telperion-analytic/telperion`, use `PYTHONPATH=src python3 -m pytest …` (Python 3.14.6; has `python-flint` 0.9.0, `mpmath` 1.3.0, `sympy` 1.14.0; telperion imports via `src/` layout). Bare `python`/`pytest` do NOT work.
+- **Worktree:** a worktree of its own, branch `telperion/analytic-cert-structures` (off `origin/main`). Do NOT switch branches; do NOT touch other worktrees.
+- **Python invocation:** from that worktree's `telperion/` directory, use `PYTHONPATH=src python3 -m pytest …` (Python 3.14.6; has `python-flint` 0.9.0, `mpmath` 1.3.0, `sympy` 1.14.0; telperion imports via `src/` layout). Bare `python`/`pytest` do NOT work.
 - **Certificate path is exact-rational only** (`Fraction`/`sympy.Rational`); `float`/`mpmath`/`flint` appear only in enclosure computation and test oracles, never in emitted Lean literals.
 - **First-class emitter pattern** (per `src/telperion/emit_interlacing.py`): certificate dataclass + `certify_<kind>_point` (raises `ValueError` to refuse) + `<Name>Emitter(Emitter)` with `__post_init__` setting `self.kind` + `emit_body` + `<kind>_family` + register in `certify.py` `_SPECIAL_KINDS` and `_SPECIAL_DISPATCH` + export from `__init__.py`.
 - **Lean = local warm verify:** copy `lean-toolchain` + `lakefile.toml` + `lake-manifest.json` from an existing example (`examples/interlacing/lean` or similar), run `~/.elan/bin/lake exe cache get` FIRST (downloads prebuilt Mathlib oleans — SoC-safe), then `~/.elan/bin/lake build`. NEVER trigger a from-scratch Mathlib compile.

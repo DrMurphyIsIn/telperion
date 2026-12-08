@@ -58,7 +58,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from ..checks.lean_replay import closure_digest, default_wrapper
+from ..checks.lean_replay import closure_digest
 from ..checks.negation_probe import ProbeSpec
 from ..trust.claims import Status
 from ..trust.policy import BATCH_MAX, DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB
@@ -485,6 +485,12 @@ def prove_batch(units, *, trusted_env=None, manifest=None, elan_home=None, wrapp
         if g.stmt is not None:
             live.append(g)
     if live:
+        prefix, bad = P._wrapper_prefix(wrapper)                  # r-1, z-4: a bad wrapper setting is INFRA, first
+        if bad is not None:
+            for g in live:
+                g.out.final = bad
+            live = []
+    if live:
         setup = P._setup(trusted_env, manifest, elan_home, memory_mb, round_max)
         if isinstance(setup, RungVerdict):                        # bb c-2: INFRA for every goal not already final
             for g in live:
@@ -498,7 +504,7 @@ def prove_batch(units, *, trusted_env=None, manifest=None, elan_home=None, wrapp
                     g.out.final = refused
                 live = []
             try:
-                env = dict(pinned=pinned, prefix=default_wrapper() if wrapper is None else list(wrapper),
+                env = dict(pinned=pinned, prefix=prefix,
                            trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper,
                            timeout=timeout, memory_mb=memory_mb, vacuity=vacuity, strict_vacuity=strict_vacuity,
                            cache=cache)

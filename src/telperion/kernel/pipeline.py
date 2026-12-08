@@ -435,12 +435,29 @@ def _take_lock(lock):
         return None, judge(RungFacts(emitter="", setup_error=str(exc)[:500]))
 
 
+def _wrapper_prefix(wrapper):
+    """The Lean command prefix (the caller's, else the TELPERION_LEAN_WRAPPER setting) as (prefix, None), or (None, the
+    set-up's INFRA verdict, row 3b) when the setting names a program that is not there (bb r-1): resolved after the
+    input step and before the set-up, the lock and any build (z-4), so a mistyped setting is INFRA, never a
+    traceback, whatever the env."""
+    if wrapper is not None:
+        return list(wrapper), None
+    try:
+        return default_wrapper(), None
+    except ValueError as exc:
+        return None, judge(RungFacts(emitter="", setup_error=str(exc)[:500]))
+
+
 def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
            timeout: int = 1800, memory_mb: int | None = DEFAULT_MEMORY_MB, vacuity: Callable | None = None,
            strict_vacuity: bool = False, lock=None) -> ProveOutcome:
     out = ProveOutcome(final=None)
     stmt = _input(unit, out)
     if stmt is None:
+        return out
+    prefix, bad = _wrapper_prefix(wrapper)             # r-1, z-4: a bad wrapper setting is INFRA, before the set-up
+    if bad is not None:
+        out.final = bad
         return out
     setup = _setup(trusted_env, manifest, elan_home, memory_mb)
     if isinstance(setup, RungVerdict):
@@ -454,7 +471,8 @@ def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, 
         out.final = refused
         return out
     try:
-        return _prove_locked(unit, out, stmt, pinned, memory_mb, cache, wrapper=wrapper, trusted_env=trusted_env,
+        return _prove_locked(unit, out, stmt, pinned, memory_mb, cache, prefix=prefix, wrapper=wrapper,
+                             trusted_env=trusted_env,
                              manifest=manifest, elan_home=elan_home, timeout=timeout, vacuity=vacuity,
                              strict_vacuity=strict_vacuity)
     finally:
@@ -462,11 +480,11 @@ def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, 
             held.release()
 
 
-def _prove_locked(unit, out, stmt, pinned, memory_mb, cache, *, wrapper, trusted_env, manifest, elan_home, timeout,
-                  vacuity, strict_vacuity) -> ProveOutcome:
+def _prove_locked(unit, out, stmt, pinned, memory_mb, cache, *, prefix, wrapper, trusted_env, manifest, elan_home,
+                  timeout, vacuity, strict_vacuity) -> ProveOutcome:
     """_prove's rungs, with the lock (if any) held by the caller (K4-4: moved out of _prove as written)."""
     ns = f"TelperionK.{unit.name}"
-    env = dict(pinned=pinned, prefix=default_wrapper() if wrapper is None else list(wrapper),
+    env = dict(pinned=pinned, prefix=prefix,
                trusted_env=trusted_env, manifest=manifest, elan_home=elan_home, wrapper=wrapper, timeout=timeout,
                memory_mb=memory_mb, vacuity=vacuity, strict_vacuity=strict_vacuity, cache=cache)
     g = _GoalState(unit, out)
