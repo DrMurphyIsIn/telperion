@@ -37,6 +37,12 @@ _EXAMINED_FORMS = re.compile(r"([1-9][0-9]*)/\1|N/A\(no hypotheses\)|ERROR|ERROR
 NO_HYPOTHESES_WHY = "no hypotheses counted; a signoff is needed until this case is shown on Lean"
 
 
+def _cut(value, n: int = 80) -> str:
+    """K5-4b: a value from a file a caller can write, quoted and cut, so that an odd value never floods a message."""
+    r = repr(value)
+    return r if len(r) <= n else r[:n] + f"...({len(r)} chars)"
+
+
 def label_kind(label: str) -> str:
     return _kind(label)
 
@@ -68,7 +74,7 @@ def target_entry(doc: dict, target: str) -> dict:
     checks a record needs (n-2, e-3, w-2, w-3); CheckJsonRefused on the first miss."""
     if target not in doc["theorems"]:
         raise CheckJsonRefused(f"the check JSON has no theorem {target!r}, the node's registered theorem (has "
-                               f"{sorted(doc['theorems'])})")
+                               f"{_cut(sorted(doc['theorems']), 200)})")
     e = doc["theorems"][target]
     for name, value in (("olean_sha256", doc["olean_sha256"]), ("trusted_env_sha256", doc["trusted_env_sha256"]),
                         ("source_sha256", doc["source_sha256"]), (f"{target}'s fingerprint", e["fingerprint"])):
@@ -76,15 +82,15 @@ def target_entry(doc: dict, target: str) -> dict:
             raise CheckJsonRefused(f"{name} is missing" + ("; re-run check-built with --file <the artifact>"
                                                            if name == "source_sha256" else ""))
         if type(value) is not str or not _HEX64.fullmatch(value):
-            raise CheckJsonRefused(f"{name} is not 64 lowercase hex characters: {value!r}")
+            raise CheckJsonRefused(f"{name} is not 64 lowercase hex characters: {_cut(value)}")
     if e["passing"] is not (e["verdict"] == "WITNESSED"):
-        raise CheckJsonRefused(f"{target}: passing {e['passing']} disagrees with verdict {e['verdict']!r}")
+        raise CheckJsonRefused(f"{target}: passing {e['passing']} disagrees with verdict {_cut(e['verdict'])}")
     if e["probe_verdict"] not in PROBE_VERDICTS:
-        raise CheckJsonRefused(f"{target}: probe_verdict {e['probe_verdict']!r} is not one of {PROBE_VERDICTS}")
+        raise CheckJsonRefused(f"{target}: probe_verdict {_cut(e['probe_verdict'])} is not one of {PROBE_VERDICTS}")
     if e["label_kind"] not in LABEL_KINDS:
-        raise CheckJsonRefused(f"{target}: label_kind {e['label_kind']!r} is not one of {LABEL_KINDS}")
+        raise CheckJsonRefused(f"{target}: label_kind {_cut(e['label_kind'])} is not one of {LABEL_KINDS}")
     if e["label_kind"] != label_kind(e["label_v3"]):
-        raise CheckJsonRefused(f"{target}: label_kind {e['label_kind']!r} disagrees with label_v3, whose kind is "
+        raise CheckJsonRefused(f"{target}: label_kind {_cut(e['label_kind'])} disagrees with label_v3, whose kind is "
                                f"{label_kind(e['label_v3'])!r}")
     p = open_columns_problem(e["label_v3"], e["open_columns"])
     if p:
@@ -92,15 +98,15 @@ def target_entry(doc: dict, target: str) -> dict:
     if e["verdict"] in RECORDED + ("AUDIT_FAIL",) and doc["replay_status"] != "OK":
         # y-1 (bb 63399a9f): check_built gives a recordable verdict only when the composite ended OK
         # (kernel/pipeline.py _verdict, rows 1-3b)
-        raise CheckJsonRefused(f"{target}: verdict {e['verdict']} beside replay_status {doc['replay_status']!r}: a "
+        raise CheckJsonRefused(f"{target}: verdict {_cut(e['verdict'])} beside replay_status {_cut(doc['replay_status'])}: a "
                                "recordable verdict comes only from a replay that ended OK")
     if e["verdict"] in RECORDED and (type(e["audit_kind"]) is not str or e["audit_kind"] == "missing"
                                      or e["audit_axioms"] is None):
         # K5-3b (m-2): a recorded verdict past check_built's audit row needs the target closure-audited
-        raise CheckJsonRefused(f"{target}: verdict {e['verdict']} but the target was not closure audited "
-                               f"(audit_kind {e['audit_kind']!r})")
+        raise CheckJsonRefused(f"{target}: verdict {_cut(e['verdict'])} but the target was not closure audited "
+                               f"(audit_kind {_cut(e['audit_kind'])})")
     if not _EXAMINED_FORMS.fullmatch(e["examined_full"]):
-        raise CheckJsonRefused(f"{target}: examined_full {e['examined_full']!r} is none of the registered forms "
+        raise CheckJsonRefused(f"{target}: examined_full {_cut(e['examined_full'])} is none of the registered forms "
                                "(n/n, N/A(no hypotheses), ERROR, ERROR(<why>))")
     return e
 

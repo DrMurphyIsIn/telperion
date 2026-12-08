@@ -75,7 +75,8 @@ from ..checks.build import BuildResult, build_module
 from ..checks.lean_replay import (default_manifest_path, default_wrapper, pinned_env, run_replay,
                                   verify_trusted_manifest)
 from ..trust.claims import Status
-from ..trust.policy import BATCH_MAX, DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB, classify_axioms
+from ..trust.policy import (BATCH_MAX, CHECK_COMPOSITE_MAX, CHECK_RUN_MAX, DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB,
+                            classify_axioms)
 from . import assemble as _assemble
 from . import cache as _cache
 from .composite import render_composite, section_results, split_sections, plan_of
@@ -170,9 +171,9 @@ class ProveOutcome:
 
 
 #: K-5 (K5-2 c-4, K5-4a z-3): the most theorems in ONE composite replay (e-2's registered bound, measured in the
-#: block) and the most in one check-built run (four composites, bb z-3).
-COMPOSITE_MAX = 12
-RUN_MAX = 48
+#: block) and the most in one check-built run (four composites, bb z-3); defined once, in trust.policy (bb v-3).
+COMPOSITE_MAX = CHECK_COMPOSITE_MAX
+RUN_MAX = CHECK_RUN_MAX
 
 
 def composites(theorems: list[str]) -> list[list[str]]:

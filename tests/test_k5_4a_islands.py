@@ -183,20 +183,18 @@ ISL_MODULE = "Challenge.Basic"
 
 
 def _isl_entry(**over):
-    """An island theorem: PROBE_ONLY (no witness), its declaration keyed (V1 PASS): open V4=PROBE_ONLY, V9."""
-    vac = over.pop("vac", None)
-    kw = dict(verdict="PROBE_ONLY", passing=False, probe_verdict="PROBE_ONLY")
-    kw.update(over)
-    return entry(vac=vac if vac is not None else facts(witnessed=False), **kw)
+    """An island theorem: PROBE_ONLY (no witness), its declaration keyed (V1 PASS): open V4=PROBE_ONLY, V9.
+    K5-4b (bb m-4): built by the shared helper, tests/k5_check_fixtures.island_entry."""
+    from k5_check_fixtures import island_entry
+    return island_entry(**over)
 
 
 def _isl_doc(*, theorems=None, top=None, **over):
-    from telperion.kernel.check_json import CHECK_SCHEMA
-    doc = dict(schema=CHECK_SCHEMA, module=ISL_MODULE, source_sha256=CHALLENGE_SHA, replay_status="OK",
-               replay_detail="", axioms=["propext"], olean_sha256=T.OLEAN, olean_closure=[["X", "olean", "f" * 64]],
-               trusted_env_sha256=T.ENV, isolated=True,
-               theorems=theorems if theorems is not None else {t: _isl_entry(**over) for t in THEOREMS})
-    doc.update(top or {})
+    """K5-4b (bb m-4): built by the shared helper, tests/k5_check_fixtures.island_doc."""
+    from k5_check_fixtures import island_doc
+    doc = island_doc(THEOREMS, module=ISL_MODULE, source_sha256=CHALLENGE_SHA, top=top, **over)
+    if theorems is not None:
+        doc["theorems"] = theorems
     return doc
 
 
@@ -372,10 +370,12 @@ def test_the_cli_takes_check_json(tmp_path):
 
 # ---------------------------------------------------------------- records on disk untouched (c-2's pattern)
 def test_an_old_island_record_loads_dumps_byte_for_byte_and_verifies(tmp_path):
-    from test_islands import _record as _old_record
-    root, res = _old_record(tmp_path)                   # an old-form [replay], written and archived by the writer
-    assert res.verdict == "pass", res.problems
+    """K5-4b: the old form no longer writes a record, so the old-form [replay] is the fixture's (archived evidence
+    included), written once through the writer as record-replay wrote it before K-5."""
+    root = tmp_path / "repo"
+    _island(root)
     p = root / "islands" / "demo" / "island.toml"
+    p.write_text(islands._dumps_island(islands.load_island(root, "demo"), islands.load_island(root, "demo").replay))
     isl = islands.load_island(root, "demo")
     assert isl.replay.source == "" and islands._dumps_island(isl, isl.replay) == p.read_text()
     assert islands.island_problems(root, "demo") == []

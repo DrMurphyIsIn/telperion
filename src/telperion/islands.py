@@ -1216,6 +1216,7 @@ def _fingerprint_problems(doc, isl: Island) -> list[str]:
 class ReplayVerdict:
     problems: tuple[str, ...]                 # empty iff the evidence passes
     checks: dict                              # theorem -> TheoremCheck, for each theorem fully evidenced
+    notes: tuple[str, ...] = ()               # K5-4b (bb v-1): lines for REPLAY.md and stderr, not problems
 
 
 def evaluate_replay(isl: Island, *, log_text: str, probe_docs: Sequence, fingerprint_doc,
@@ -1287,9 +1288,9 @@ def island_table_problem(e: dict) -> Optional[str]:
     from .missions import check_record as cr
     v, pv = e["verdict"], e["probe_verdict"]
     if v not in PASSING_PROBES:
-        return f"verdict {v} is not one of {', '.join(PASSING_PROBES)} (an island has no signoff)"
+        return f"verdict {cr._cut(v)} is not one of {', '.join(PASSING_PROBES)} (an island has no signoff)"
     if v != pv:
-        return f"verdict {v} is not its probe_verdict {pv}"
+        return f"verdict {cr._cut(v)} is not its probe_verdict {cr._cut(pv)}"
     kind = cr.label_kind(e["label_v3"])
     if kind not in ("OPEN", "FULL"):
         return f"label v3 is {kind}: {e['label_v3'][:200]}"
@@ -1298,13 +1299,13 @@ def island_table_problem(e: dict) -> Optional[str]:
         return (f"examined_full {ex}: no hypotheses counted, which fails an island (D-K5-5, provisional: revisited "
                 "with the K-5 block's evidence)")
     if not cr.examined_all(ex):
-        return f"examined_full {ex} is not n/n"
+        return f"examined_full {cr._cut(ex)} is not n/n"
     oc = e["open_columns"]
     if oc is None:
         return "open_columns is null (a label that is not the ordinary rule's)"
     bad = [c for c in oc if c not in ISLAND_OPEN_OK]
     if bad:
-        return f"open column(s) {bad} fail an island (accepted: {', '.join(ISLAND_OPEN_OK)})"
+        return f"open column(s) {cr._cut(bad, 300)} fail an island (accepted: {', '.join(ISLAND_OPEN_OK)})"
     return None
 
 
@@ -1335,7 +1336,17 @@ def evaluate_check_replay(isl: Island, *, log_text: str, check_doc, nanoda_rev: 
     probs += [f"the check JSON has no theorem {t!r}" for t in isl.theorems if t not in got]
     probs += [f"the check JSON checks {_short(t)}, which is not one of the island's theorems"
               for t in sorted(set(got) - set(isl.theorems))]
+    # K5-4b (bb v-2): the mission read's two axiom lines; the Comparator log judges the island's axioms, and a check
+    # JSON that disagrees with them is an inconsistent file
+    from .comparator import CLEAN_AXIOMS
+    axioms = check_doc["axioms"]
+    if axioms is None:
+        probs.append("the check JSON carries no replay `axioms` list")
+    elif [a for a in axioms if a not in CLEAN_AXIOMS]:
+        probs.append(f"the check JSON's replay axioms include non-standard ones "
+                     f"{cr._cut([a for a in axioms if a not in CLEAN_AXIOMS], 300)}")
     checks: dict[str, TheoremCheck] = {}
+    notes: list[str] = []
     for thm in isl.theorems:
         if thm not in got:
             continue
@@ -1344,6 +1355,14 @@ def evaluate_check_replay(isl: Island, *, log_text: str, check_doc, nanoda_rev: 
         except CheckJsonRefused as exc:
             probs.append(f"theorem {thm!r}: {exc}")
             continue
+        c_ax = e["audit_axioms"]
+        if axioms is not None and (c_ax is None or not set(c_ax) <= set(axioms)):
+            probs.append(f"theorem {thm!r}: the closure audit's axioms ({cr._cut(c_ax, 200)}) are not among the "
+                         f"replay's {cr._cut(sorted(axioms), 200)}")
+            continue
+        if e["label_kind"] == "FULL":
+            notes.append(f"theorem {thm!r}: label FULL under author None: not expected on this path (K5_NOTE v0.4 "
+                         "3.4); read as OPEN's row")
         why = island_table_problem(e)
         if why is not None:
             probs.append(f"theorem {thm!r}: {why}")
@@ -1351,7 +1370,7 @@ def evaluate_check_replay(isl: Island, *, log_text: str, check_doc, nanoda_rev: 
         checks[thm] = TheoremCheck(e["probe_verdict"], e["fingerprint"], label_v3=e["label_v3"],
                                    examined_full=e["examined_full"], V1elab=e["V1elab"],
                                    open_columns=tuple(e["open_columns"]))
-    return ReplayVerdict(problems=tuple(probs), checks=checks)
+    return ReplayVerdict(problems=tuple(probs), checks=checks, notes=tuple(notes))
 
 
 # --- validation -------------------------------------------------------------------------------------------------------
@@ -2233,7 +2252,7 @@ def _conclude(root: Path, isl: Island, problems: Sequence[str], checks: dict, *,
               nanoda_rev: str, log_bytes: bytes, probes: Sequence[tuple[str, bytes]], fp_raw: Optional[bytes],
               commands: Sequence[tuple[str, RunResult]] = (), raw_log: Optional[bytes] = None,
               scratch_hits: int = 0, toolchain_status: Optional[str] = None,
-              check_raw: Optional[bytes] = None) -> ReplayResult:
+              check_raw: Optional[bytes] = None, notes: Sequence[str] = ()) -> ReplayResult:
     """Write the outcome, shared by both replay commands. *log_bytes* is the log as judged and archived (normalized,
     when a scratch prefix was given; *raw_log* is then the log as received). PASS: archive the evidence, then write
     [replay] (in that order, so a crash between leaves an old [replay] whose evidence no longer matches:
@@ -2283,6 +2302,9 @@ def _conclude(root: Path, isl: Island, problems: Sequence[str], checks: dict, *,
     if check_raw is not None:
         lines.append(f"- one `telperion check-built --json` object, sha256 {hashlib.sha256(check_raw).hexdigest()}"
                      + (f"; archived as {REPLAY_DIR}/{CHECK_ARCHIVE}" if passed else ""))
+    for note in notes:                                  # K5-4b (bb v-1): said, as checks-record says it
+        lines.append(f"- note: {note}")
+        print(f"island {isl.name}: {note}", file=sys.stderr)
     if toolchain_status:
         lines.append(f"- toolchain {toolchain_status}: the probe and fingerprint ran on a trusted env below the "
                      "floor, let in by the island's entry in the reviewed exceptions file")
@@ -2394,11 +2416,13 @@ def record_replay(root: Path, name: str, *, log, probe_jsons: Sequence = (), fin
     fingerprint JSONs), the island's toolchain is checked first (`_check_built_toolchain`: below the floor, then not
     the pinned toolchain; nothing written), and the evidence is judged by `evaluate_check_replay` and archived as
     the log and check.json."""
-    if check_json is not None:
-        if probe_jsons or fingerprint_json is not None:
-            raise IslandError(f"island {name!r}: give --check-json alone, never with --probe-json or "
-                              "--fingerprint-json")
-        _check_built_toolchain(load_island(root, name))
+    if probe_jsons or fingerprint_json is not None:
+        # K5-4b (D-K5-1 (a); m-3: no override): the three-JSON form writes no new record
+        raise IslandError(f"island {name!r}: the probe/fingerprint JSON form no longer records a replay (K-5, "
+                          "D-K5-1 (a)); run `telperion check-built --json` and give it with --check-json")
+    if check_json is None:
+        raise IslandError(f"island {name!r}: give --check-json (`telperion check-built --json` output)")
+    _check_built_toolchain(load_island(root, name))
     isl = _registered(root, name)
     _check_date_tag(name, date, comparator_tag)
     if scratch_prefix is not None:
@@ -2417,31 +2441,16 @@ def record_replay(root: Path, name: str, *, log, probe_jsons: Sequence = (), fin
             raise IslandError(f"island {name!r}: --scratch-prefix does not occur in the Comparator log {log}")
     log_text = _normalized(name, log_text, scratch_prefix, f"the Comparator log {log}")
     log_bytes = log_text.encode("utf-8")
-    if check_json is not None:
-        check_raw, check_doc = _input_json(name, check_json, "the check JSON", scratch_prefix)
-        pinned, problem = pinned_nanoda_rev()
-        if pinned is None:
-            raise IslandError(f"island {name!r}: cannot read the pinned nanoda rev: {problem}")
-        v = evaluate_check_replay(isl, log_text=log_text, check_doc=check_doc, nanoda_rev=pinned,
-                                  comparator_tag=comparator_tag, config_sha256=_config_sha256(root, name))
-        return _conclude(root, isl, v.problems, v.checks, how="island record-replay", date=date, tag=comparator_tag,
-                         nanoda_rev=pinned, log_bytes=log_bytes, fp_raw=None, probes=[],
-                         raw_log=raw_log if scratch_prefix is not None else None, scratch_hits=hits,
-                         check_raw=check_raw)
-    probes = [_input_json(name, p, "the probe JSON", scratch_prefix) for p in probe_jsons]
-    fp = (_input_json(name, fingerprint_json, "the fingerprint JSON", scratch_prefix)
-          if fingerprint_json is not None else None)
+    check_raw, check_doc = _input_json(name, check_json, "the check JSON", scratch_prefix)
     pinned, problem = pinned_nanoda_rev()
     if pinned is None:
         raise IslandError(f"island {name!r}: cannot read the pinned nanoda rev: {problem}")
-    v = evaluate_replay(isl, log_text=log_text, probe_docs=[doc for _, doc in probes],
-                        fingerprint_doc=None if fp is None else fp[1], nanoda_rev=pinned, comparator_tag=comparator_tag,
-                        config_sha256=_config_sha256(root, name))
+    v = evaluate_check_replay(isl, log_text=log_text, check_doc=check_doc, nanoda_rev=pinned,
+                              comparator_tag=comparator_tag, config_sha256=_config_sha256(root, name))
     return _conclude(root, isl, v.problems, v.checks, how="island record-replay", date=date, tag=comparator_tag,
-                     nanoda_rev=pinned, log_bytes=log_bytes, fp_raw=None if fp is None else fp[0],
-                     probes=[(doc.get("theorem"), raw) for raw, doc in probes if isinstance(doc, dict)],
+                     nanoda_rev=pinned, log_bytes=log_bytes, fp_raw=None, probes=[],
                      raw_log=raw_log if scratch_prefix is not None else None, scratch_hits=hits,
-                     toolchain_status=_toolchain_status([*(doc for _, doc in probes), None if fp is None else fp[1]]))
+                     check_raw=check_raw, notes=v.notes)
 
 
 def _md5_file(path: Path) -> str:
@@ -2535,9 +2544,14 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
     supply.
     The log `<tools>/islands/<name>/comparator.log` starts with the ISLAND-HEADER, the COMPARATOR_NANODA line and the
     COMPARATOR_CONFIG line (the sha256 of our comparator.json, which the verdict then requires) and ends with the
-    exit line. The verdict is `evaluate_replay`'s, plus a failed build; `_conclude` writes it."""
+    exit line. The verdict is `evaluate_replay`'s, plus a failed build; `_conclude` writes it.
+
+    K-5 K5-4b (D-K5-1 (a)): the checks are ONE `telperion check-built --json` for all the theorems (in place of
+    probe-negation per theorem and fingerprint), judged by `evaluate_check_replay`; an island below the floor or not
+    on the pinned toolchain is refused first (`_check_built_toolchain`), before anything runs."""
     from .missions.schema import atomic_write_text
     isl = _registered(root, name)
+    _check_built_toolchain(isl)
     date = date or datetime.date.today().isoformat()
     _check_date(name, date)
     tools = Path(tools or DEFAULT_TOOLS)
@@ -2633,9 +2647,8 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
         if r.rc != 0:
             run_probs.append(f"`{shlex.join(argv[len(lock):])}` failed (exit {r.rc})")
             break
-    probes: list[tuple[str, bytes]] = []
-    probe_docs: list = []
-    fp_raw = fp_doc = None
+    check_doc: Optional[dict] = None
+    check_raw: Optional[bytes] = None
     prebuild: dict[str, str] = {}
     if not run_probs:
         # the challenge's build as it stood before any solution code ran; it must be unchanged after everything
@@ -2652,29 +2665,22 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
         r = step(argv, env, timeout)
         log += ["== comparator", *r.output.rstrip("\n").splitlines(), f"ISLAND-replay-EXIT {r.rc}"]
         extra = [x for d in _package_olean_dirs(src) for x in ("--olean-dir", str(d))]
-        for thm in isl.theorems:
-            r = step([*lock, *py, "probe-negation", "--project", str(src), "--module", isl.challenge_module,
-                      "--theorem", thm, "--file", str(src / rel), *extra, *_island_flag(isl.name, isl.toolchain),
-                      "--json"], lock_env, check_timeout)
-            doc, raw = _json_output(r.output)
-            if doc is None:
-                run_probs.append(f"probe-negation of {thm!r} printed no JSON object (exit {r.rc})")
-            else:
-                probe_docs.append(doc)
-                probes.append((doc.get("theorem"), raw))
-        targets = [x for t in isl.theorems for x in ("--target", t)]
-        r = step([*lock, *py, "fingerprint", "--project", str(src), "--import", isl.challenge_module, *targets,
-                  "--file", str(src / rel), *extra, *_island_flag(isl.name, isl.toolchain), "--json"], lock_env,
-                 check_timeout)
-        fp_doc, fp_raw = _json_output(r.output)
-        if fp_doc is None:
-            run_probs.append(f"fingerprint printed no JSON object (exit {r.rc})")
+        # K5-4b: ONE check-built for every theorem (its exit is 0 or 13 on an answer; the JSON is what is judged)
+        thms = [x for t in isl.theorems for x in ("--theorem", t)]
+        r = step([*lock, *py, "check-built", "--project", str(src), "--import", isl.challenge_module, *thms,
+                  "--file", str(src / rel), *extra, "--json"], lock_env, check_timeout)
+        check_doc, check_raw = _json_output(r.output)
+        if check_doc is None:
+            run_probs.append(f"check-built printed no JSON object (exit {r.rc})")
         run_probs += _snapshot_problems(prebuild, _build_snapshot(src))
     log_bytes = ("\n".join(log) + "\n").encode("utf-8")
     atomic_write_text(tools / ISLANDS_DIR / name / "comparator.log", log_bytes.decode("utf-8"))
-    v = evaluate_replay(isl, log_text=log_bytes.decode("utf-8"), probe_docs=probe_docs, fingerprint_doc=fp_doc,
-                        nanoda_rev=pinned, comparator_tag=tag, config_sha256=_config_sha256(root, name))
+    if check_doc is None:
+        v = ReplayVerdict(problems=(), checks={})
+    else:
+        v = evaluate_check_replay(isl, log_text=log_bytes.decode("utf-8"), check_doc=check_doc, nanoda_rev=pinned,
+                                  comparator_tag=tag, config_sha256=_config_sha256(root, name))
     problems = run_probs + list(v.problems)
     return _conclude(root, isl, problems, v.checks, how="island replay", date=date, tag=tag, nanoda_rev=pinned,
-                     log_bytes=log_bytes, probes=probes, fp_raw=fp_raw, commands=commands,
-                     toolchain_status=_toolchain_status([*probe_docs, fp_doc]))
+                     log_bytes=log_bytes, probes=[], fp_raw=None, commands=commands, check_raw=check_raw,
+                     notes=v.notes)

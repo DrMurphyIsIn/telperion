@@ -93,6 +93,15 @@ def _fp_doc(theorems=THEOREMS, fp=FP, **patch) -> dict:
     return doc
 
 
+def _check_doc(theorems=THEOREMS, *, module="Challenge.Basic", source_sha256=CHALLENGE_SHA, **kw) -> dict:
+    """K5-4b (D-K5-1 (a); bb m-4): the ONE `telperion check-built --json` object for the island's theorems, built by
+    the shared helper (tests/k5_check_fixtures.island_doc), every fingerprint FP. `kw` as island_doc's (`top`, `per`,
+    and any entry key for every theorem)."""
+    from k5_check_fixtures import island_doc
+    kw.setdefault("fingerprint", FP)
+    return island_doc(theorems, module=module, source_sha256=source_sha256, **kw)
+
+
 def _dump(doc) -> bytes:
     return (json.dumps(doc) + "\n").encode()
 
@@ -784,7 +793,8 @@ class FakeRun:
     """The injected `run`: canned outputs by command, every argv recorded."""
 
     def __init__(self, *, head=COMMIT, nanoda_head=NANODA, comparator=None, comparator_rc=0, probes=None, fp=None,
-                 build_rc=0, status="", status_rc=0, ls_files="H Challenge/Basic.lean\nH lean-toolchain\n"):
+                 build_rc=0, status="", status_rc=0, ls_files="H Challenge/Basic.lean\nH lean-toolchain\n",
+                 check=None):
         self.calls = []
         self.status, self.status_rc, self.ls_files = status, status_rc, ls_files
         self.head, self.nanoda_head = head, nanoda_head
@@ -792,6 +802,7 @@ class FakeRun:
         self.comparator_rc, self.build_rc = comparator_rc, build_rc
         self.probes = probes or {}
         self.fp = fp
+        self.check = check                       # K5-4b: the `check-built --json` object (default _check_doc())
 
     def __call__(self, argv, *, cwd, env=None, timeout):
         assert isinstance(argv, list) and all(isinstance(a, str) for a in argv)
@@ -807,6 +818,8 @@ class FakeRun:
             return islands.RunResult(self.build_rc, "Build completed successfully.\n", 1.5, 1000)
         if "comparator" in argv:
             return islands.RunResult(self.comparator_rc, self.comparator, 60.0, 2000)
+        if "check-built" in argv:                # K5-4b: one check for every theorem (13: an answer, not passing)
+            return islands.RunResult(13, json.dumps(self.check or _check_doc()) + "\n", 4.0, 700)
         if "probe-negation" in argv:
             thm = argv[argv.index("--theorem") + 1]
             doc = self.probes.get(thm) or _probe_doc(thm)
@@ -840,15 +853,19 @@ def _replay(tmp_path, run, **kw):
 
 
 def test_replay_pass_writes_replay_table(tmp_path):
-    run = FakeRun(probes={THEOREMS[1]: _probe_doc(THEOREMS[1], "WITNESSED")})
+    from k5_check_fixtures import facts
+    # K5-4b: one check-built for both theorems; THEOREMS[1] WITNESSED (a tied witness: V4 passes, only V9 open)
+    run = FakeRun(check=_check_doc(per={THEOREMS[1]: dict(verdict="WITNESSED", passing=True,
+                                                          probe_verdict="WITNESSED", vac=facts())}))
     root, res = _replay(tmp_path, run)
     assert res.verdict == "pass", res.problems
     isl = islands.load_island(root, "demo")
     rep = isl.replay
     assert rep.verdict == "pass" and rep.commit == COMMIT and rep.challenge_sha256 == CHALLENGE_SHA
     assert rep.nanoda_rev == NANODA and rep.comparator_tag == "v4.35.0" and rep.date == "2026-10-31"
-    assert dict(rep.checks) == {THEOREMS[0]: islands.TheoremCheck("PROBE_ONLY", FP),
-                                THEOREMS[1]: islands.TheoremCheck("WITNESSED", FP)}
+    assert {t: (c.probe, c.fingerprint) for t, c in rep.checks} == {THEOREMS[0]: ("PROBE_ONLY", FP),
+                                                                  THEOREMS[1]: ("WITNESSED", FP)}
+    assert rep.source == "check-built"
     log = (tmp_path / "tools" / "islands" / "demo" / "comparator.log").read_text()
     assert log.splitlines()[0] == f"ISLAND-HEADER island=demo commit={COMMIT} challenge_sha256={CHALLENGE_SHA}"
     assert rep.log_sha256 == _sha(log.encode()) == res.log_sha256
@@ -868,8 +885,9 @@ def test_replay_pass_writes_replay_table(tmp_path):
     # the runner binds the log to our comparator.json
     cfg_sha = _sha((root / "islands" / "demo" / "comparator.json").read_bytes())
     assert f"COMPARATOR_CONFIG sha256 {cfg_sha}" in log.splitlines()
-    probes = [c for c in run.calls if "probe-negation" in c]
-    assert [c[c.index("--theorem") + 1] for c in probes] == THEOREMS
+    checks = [c for c in run.calls if "check-built" in c]          # K5-4b: ONE check-built, every theorem
+    assert len(checks) == 1 and [c for i, c in enumerate(checks[0]) if i and checks[0][i - 1] == "--theorem"] == THEOREMS
+    assert not any("probe-negation" in c or "fingerprint" in c for c in run.calls)
     cmp = next(c for c in run.calls if "comparator" in c)
     assert cmp[-1] == str((root / "islands" / "demo" / "comparator.json").resolve())
 
@@ -889,7 +907,7 @@ def test_sorry_axiom_fails(tmp_path):
 
 
 def test_probe_vacuous_fails(tmp_path):
-    run = FakeRun(probes={THEOREMS[1]: _probe_doc(THEOREMS[1], "VACUOUS")})
+    run = FakeRun(check=_check_doc(per={THEOREMS[1]: dict(verdict="VACUOUS", probe_verdict="VACUOUS")}))
     root, res = _replay(tmp_path, run)
     assert res.verdict == "fail" and any("VACUOUS" in p and THEOREMS[1] in p for p in res.problems), res.problems
     assert islands.load_island(root, "demo").replay is None
@@ -954,19 +972,16 @@ def test_subprocess_run_passes_argv_as_data(tmp_path):
 
 # --- Task 2: island record-replay (Ruling 1) --------------------------------------------------------------------------
 
-def _inputs(tmp_path, *, log=None, probes=None, fp="default") -> dict:
-    """Externally produced evidence, as the sandbox operator hands it over: files outside the registry."""
+def _inputs(tmp_path, *, log=None, check="default") -> dict:
+    """Externally produced evidence, as the sandbox operator hands it over: files outside the registry. K5-4b: the
+    Comparator log and ONE `check-built --json` object (`check`; None gives no --check-json)."""
     ext = tmp_path / "ext"
     ext.mkdir(exist_ok=True)
     (ext / "comparator.out").write_text(_log() if log is None else log)
-    paths = []
-    for i, doc in enumerate([_probe_doc(t) for t in THEOREMS] if probes is None else probes):
-        (ext / f"probe{i}.json").write_bytes(_dump(doc))
-        paths.append(ext / f"probe{i}.json")
-    kw = {"log": ext / "comparator.out", "probe_jsons": paths, "fingerprint_json": None}
-    if fp is not None:
-        (ext / "fp.json").write_bytes(_dump(_fp_doc() if fp == "default" else fp))
-        kw["fingerprint_json"] = ext / "fp.json"
+    kw = {"log": ext / "comparator.out"}
+    if check is not None:
+        (ext / "check.json").write_bytes(_dump(_check_doc() if isinstance(check, str) else check))
+        kw["check_json"] = ext / "check.json"
     return kw
 
 
@@ -986,40 +1001,31 @@ def test_record_replay_pass_archives_evidence_and_verifies(tmp_path):
     log = (tmp_path / "ext" / "comparator.out").read_bytes()
     assert lzma.decompress((rd / "comparator.log.xz").read_bytes()) == log and rep.log_sha256 == _sha(log)
     doc = tomllib.loads((root / "islands" / "demo" / "island.toml").read_text())
-    probe_sha = doc["replay"]["probe_sha256"]
-    assert set(probe_sha) == set(THEOREMS)
-    for i, t in enumerate(THEOREMS):
-        raw = (tmp_path / "ext" / f"probe{i}.json").read_bytes()
-        assert probe_sha[t] == _sha(raw) and (rd / f"probe-{_sha(raw)}.json").read_bytes() == raw
-    raw = (tmp_path / "ext" / "fp.json").read_bytes()
-    assert doc["replay"]["fingerprint_sha256"] == _sha(raw) and (rd / "fingerprint.json").read_bytes() == raw
-    assert sorted(p.name for p in rd.iterdir()) == sorted(
-        ["comparator.log.xz", "fingerprint.json"] + [f"probe-{s}.json" for s in probe_sha.values()])
+    raw = (tmp_path / "ext" / "check.json").read_bytes()               # K5-4b: one archived check JSON
+    assert doc["replay"]["check_sha256"] == _sha(raw) and (rd / "check.json").read_bytes() == raw
+    assert doc["replay"]["source"] == "check-built" and "probe_sha256" not in doc["replay"]
+    assert sorted(p.name for p in rd.iterdir()) == ["check.json", "comparator.log.xz"]
     md = (root / "islands" / "demo" / "REPLAY.md").read_text()
     assert "record-replay" in md and "PASS" in md and rep.log_sha256 in md
 
 
 @pytest.mark.parametrize("inputs,needle", [
-    ({"probes": []}, "no negation-probe JSON"),
-    ({"probes": [_probe_doc(THEOREMS[0])]}, THEOREMS[1]),
-    ({"probes": [_probe_doc(THEOREMS[0]), _probe_doc(THEOREMS[0])]}, "more than one"),
-    ({"probes": [_probe_doc(THEOREMS[0]), _probe_doc(THEOREMS[1], "REFUTED")]}, "REFUTED"),
-    ({"probes": [_probe_doc(THEOREMS[0]), _probe_doc(THEOREMS[1], "ERROR")]}, "ERROR"),
-    ({"probes": [_probe_doc(THEOREMS[0]), _probe_doc("Demo.Challenge.other")]}, "not one of the island's"),
-    ({"probes": [_probe_doc(THEOREMS[0]), _probe_doc(THEOREMS[1], module="Solution.Basic")]}, "module"),
-    ({"probes": [_probe_doc(THEOREMS[0]), _probe_doc(THEOREMS[1], source_sha256="ee" * 32)]}, "source_sha256"),
-    ({"probes": [_probe_doc(THEOREMS[0]), _probe_doc(THEOREMS[1], source_sha256=None)]}, "source_sha256"),
-    ({"probes": [_probe_doc(THEOREMS[0]), _probe_doc(THEOREMS[1], stale=True)]}, "stale"),
-    ({"probes": [_probe_doc(THEOREMS[0]), _probe_doc(THEOREMS[1], olean_sha256="ff" * 32)]}, "olean_sha256"),
-    ({"probes": [_probe_doc(THEOREMS[0]), ["not", "an", "object"]]}, "object"),
-    ({"fp": None}, "no fingerprint JSON"),
-    ({"fp": _fp_doc(THEOREMS[:1])}, THEOREMS[1]),
-    ({"fp": _fp_doc(THEOREMS + ["Demo.Challenge.other"])}, "Demo.Challenge.other"),
-    ({"fp": _fp_doc(fp="CD" * 32)}, "fingerprint"),
-    ({"fp": _fp_doc(mode="value")}, "mode"),
-    ({"fp": _fp_doc(module=None)}, "module"),
-    ({"fp": _fp_doc(source_sha256="ee" * 32)}, "source_sha256"),
-    ({"fp": {"error": "refused: axiom"}}, "error"),
+    ({"check": _check_doc(top=dict(theorems={}))}, "'theorems'"),                    # was: probes [] (no checks)
+    ({"check": _check_doc(THEOREMS[:1])}, THEOREMS[1]),                               # was: probes for one theorem
+    ({"check": _check_doc(per={THEOREMS[1]: dict(verdict="REFUTED", probe_verdict="REFUTED")})}, "REFUTED"),
+    ({"check": _check_doc(per={THEOREMS[1]: dict(verdict="ERROR", probe_verdict="ERROR")})}, "ERROR"),
+    ({"check": _check_doc(THEOREMS + ["Demo.Challenge.other"])}, "not one of the island's"),
+    ({"check": _check_doc(top=dict(module="Solution.Basic"))}, "module"),
+    ({"check": _check_doc(top=dict(source_sha256="ee" * 32))}, "source_sha256"),
+    ({"check": _check_doc(top=dict(source_sha256=None))}, "source_sha256"),
+    ({"check": _check_doc(top=dict(stale=True))}, "stale"),
+    ({"check": _check_doc(top=dict(olean_sha256="FF" * 32))}, "olean_sha256"),
+    ({"check": _check_doc(per={THEOREMS[1]: dict(entry=["not", "an", "object"])})}, "object"),
+    ({"check": _check_doc(per={THEOREMS[1]: dict(fingerprint=None)})}, THEOREMS[1]),  # was: fp missing a theorem
+    ({"check": _check_doc(fingerprint="CD" * 32)}, "fingerprint"),
+    ({"check": _check_doc(top=dict(mode="value"))}, "mode"),
+    ({"check": _check_doc(top=dict(module=None))}, "module"),
+    ({"check": {"error": "refused: axiom"}}, "error"),
     ({"log": _log(sha="ee" * 32)}, "challenge_sha256"),
     ({"log": _log(commit="1d7edeb4e67096f9da1b37cd4b763e8b73886655")}, "commit"),
     ({"log": _log(before_exit=['unpermitted axiom "sorryAx"'])}, "axiom"),
@@ -1028,6 +1034,9 @@ def test_record_replay_pass_archives_evidence_and_verifies(tmp_path):
     ({"tag": "v4.34.0"}, "comparator_tag"),
 ])
 def test_record_replay_fail_writes_no_replay(tmp_path, inputs, needle):
+    """K5-4b (m-1 rows in the RED console): the probe and fingerprint JSON cases are the one check JSON's; "more than
+    one probe JSON", "no fingerprint JSON" and the fingerprint's own module/source are merged (one object, one key per
+    theorem, one module and source)."""
     root, res = _record(tmp_path, **inputs)
     assert res.verdict == "fail" and any(needle in p for p in res.problems), res.problems
     assert islands.load_island(root, "demo").replay is None
@@ -1090,10 +1099,11 @@ def test_record_replay_refuses_a_broken_registration(tmp_path):
 
 
 def test_replay_and_record_replay_share_one_verdict(tmp_path, monkeypatch):
-    # Ruling 1: one verdict function behind both commands ...
+    # Ruling 1: one verdict function behind both commands ... (K5-4b: evaluate_check_replay)
     seen = []
-    real = islands.evaluate_replay
-    monkeypatch.setattr(islands, "evaluate_replay", lambda *a, **k: seen.append(k.get("log_text")) or real(*a, **k))
+    real = islands.evaluate_check_replay
+    monkeypatch.setattr(islands, "evaluate_check_replay",
+                        lambda *a, **k: seen.append(k.get("log_text")) or real(*a, **k))
     _replay(tmp_path / "a", FakeRun())
     _record(tmp_path / "b")
     assert len(seen) >= 2
@@ -1101,15 +1111,15 @@ def test_replay_and_record_replay_share_one_verdict(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("defect", ["vacuous", "sorry", "fp-missing", "refuted"])
 def test_replay_and_record_replay_agree_on_each_defect(tmp_path, defect):
-    # ... and it reads the same evidence the same way, whichever command fed it
-    probes = {THEOREMS[1]: _probe_doc(THEOREMS[1], {"vacuous": "VACUOUS", "refuted": "REFUTED"}.get(defect,
-                                                                                                    "PROBE_ONLY"))}
+    # ... and it reads the same evidence the same way, whichever command fed it (K5-4b: one check JSON)
+    per = {"vacuous": {THEOREMS[1]: dict(verdict="VACUOUS", probe_verdict="VACUOUS")},
+           "refuted": {THEOREMS[1]: dict(verdict="REFUTED", probe_verdict="REFUTED")},
+           "fp-missing": {THEOREMS[1]: dict(fingerprint=None)}}.get(defect, {})
+    check = _check_doc(per=per)
     before = ['unpermitted axiom "sorryAx" used by Demo.Challenge.aux'] if defect == "sorry" else []
-    fp = _fp_doc(THEOREMS[:1]) if defect == "fp-missing" else _fp_doc()
     (tmp_path / "a").mkdir()
-    _, a = _replay(tmp_path / "a", FakeRun(probes=probes, fp=fp, comparator=_cmp_output(before_exit=before)))
-    _, b = _record(tmp_path / "b", log=_log(before_exit=before), fp=fp,
-                   probes=[_probe_doc(THEOREMS[0]), probes[THEOREMS[1]]])
+    _, a = _replay(tmp_path / "a", FakeRun(check=check, comparator=_cmp_output(before_exit=before)))
+    _, b = _record(tmp_path / "b", log=_log(before_exit=before), check=check)
     assert a.verdict == b.verdict == "fail"
     assert sorted(a.problems) == sorted(b.problems)
 
@@ -1118,24 +1128,23 @@ def test_cli_record_replay(tmp_path):
     root = _island(tmp_path / "repo", replay=None)
     kw = _inputs(tmp_path)
     argv = ["island", "record-replay", "demo", "--root", str(root), "--log", str(kw["log"]),
-            "--fingerprint-json", str(kw["fingerprint_json"]), "--date", "2026-10-31", "--comparator-tag", "v4.35.0"]
-    for p in kw["probe_jsons"]:
-        argv += ["--probe-json", str(p)]
+            "--check-json", str(kw["check_json"]), "--date", "2026-10-31", "--comparator-tag", "v4.35.0"]
     r = _cli(*argv)
     assert r.returncode == 0, r.stdout + r.stderr
     assert "PASS" in r.stdout and "verified" in r.stdout
     assert _cli("island", "check", "demo", "--root", str(root)).returncode == 0
-    # no probes: FAIL, exit 1, nothing recorded, no traceback
+    # no check JSON (K5-4b: was "no probes", a FAIL): refused, exit 1, nothing recorded, no traceback
     root2 = _island(tmp_path / "repo2", replay=None)
     r = _cli("island", "record-replay", "demo", "--root", str(root2), "--log", str(kw["log"]),
              "--date", "2026-10-31", "--comparator-tag", "v4.35.0")
-    assert r.returncode == 1 and "FAIL" in r.stdout and "Traceback" not in r.stderr
+    assert r.returncode == 1 and "--check-json" in r.stderr and "Traceback" not in r.stderr
+    assert islands.load_island(root2, "demo").replay is None
     # an unreadable log: refused, exit 1, no traceback
     r = _cli("island", "record-replay", "demo", "--root", str(root2), "--log", str(tmp_path / "nope"),
-             "--date", "2026-10-31", "--comparator-tag", "v4.35.0")
+             "--check-json", str(kw["check_json"]), "--date", "2026-10-31", "--comparator-tag", "v4.35.0")
     assert r.returncode == 1 and "Traceback" not in r.stderr and "record-replay" in r.stderr
     r = _cli("island", "record-replay", "../x", "--root", str(root2), "--log", str(kw["log"]),
-             "--date", "2026-10-31", "--comparator-tag", "v4.35.0")
+             "--check-json", str(kw["check_json"]), "--date", "2026-10-31", "--comparator-tag", "v4.35.0")
     assert r.returncode == 1 and "Traceback" not in r.stderr
 
 
@@ -1255,11 +1264,12 @@ def test_strict_replay_evidence_schema(tmp_path, patch):
 
 
 def test_record_replay_writes_toml_island_check_reads(tmp_path):
-    # the writer's island.toml round-trips through the strict schema: every key, nothing else
+    # the writer's island.toml round-trips through the strict schema: every key, nothing else (K5-4b: a check-built
+    # record's key set)
     root, res = _record(tmp_path)
     doc = tomllib.loads((root / "islands" / "demo" / "island.toml").read_text())
     assert set(doc["replay"]) == {"date", "commit", "challenge_sha256", "nanoda_rev", "comparator_tag", "log_sha256",
-                                  "probe_sha256", "fingerprint_sha256", "verdict", "checks"}
+                                  "verdict", "checks", "source", "check_sha256"}
     assert doc["name"] == "demo" and doc["theorems"] == THEOREMS
 
 
@@ -1268,12 +1278,15 @@ def test_record_replay_writes_toml_island_check_reads(tmp_path):
 def test_hostile_archived_json_never_raises(tmp_path, patch):
     # odd JSON values (unhashable, huge) in archived or ingested evidence are problems, never exceptions or floods
     probes = [_probe_doc(THEOREMS[0], **patch), _probe_doc(THEOREMS[1])]
-    root = _island(tmp_path, evidence={"probes": probes})
+    root = _island(tmp_path, evidence={"probes": probes})            # archived OLD-form evidence (still re-verified)
     probs = islands.island_problems(root, "demo")
     assert probs and all(len(p) < 600 for p in probs), probs
     root2 = _island(tmp_path / "b", replay=None)
-    _, res = _record(tmp_path / "b", probes=probes)
+    # K5-4b: the same odd values in an ingested check JSON (top-level keys at the top, the verdict per theorem)
+    check = (_check_doc(per={THEOREMS[0]: patch}) if "verdict" in patch else _check_doc(top=patch))
+    _, res = _record(tmp_path / "b", check=check)
     assert res.verdict == "fail" and islands.status(root2, "demo") == "self-reported"
+    assert all(len(p) < 600 for p in res.problems), res.problems
 
 
 @pytest.mark.parametrize("which", ["fingerprint", "probe"])
@@ -1424,10 +1437,7 @@ def test_cli_record_replay_scratch_prefix(tmp_path):
     root = _island(tmp_path / "repo", replay=None)
     kw = _inputs(tmp_path, log=_log(before_exit=[f"project {SCRATCH}/island"]))
     argv = ["island", "record-replay", "demo", "--root", str(root), "--log", str(kw["log"]), "--scratch-prefix",
-            SCRATCH, "--fingerprint-json", str(kw["fingerprint_json"]), "--date", "2026-10-31",
-            "--comparator-tag", "v4.35.0"]
-    for p in kw["probe_jsons"]:
-        argv += ["--probe-json", str(p)]
+            SCRATCH, "--check-json", str(kw["check_json"]), "--date", "2026-10-31", "--comparator-tag", "v4.35.0"]
     r = _cli(*argv)
     assert r.returncode == 0, r.stdout + r.stderr
     archived = lzma.decompress((root / "islands" / "demo" / "replay" / "comparator.log.xz").read_bytes()).decode()
@@ -1464,8 +1474,8 @@ def test_deeply_nested_json_never_raises(tmp_path):
     assert islands.island_problems(root, "demo")
     root2 = _island(tmp_path / "b", replay=None)
     kw = _inputs(tmp_path / "b")
-    kw["fingerprint_json"].write_bytes(deep)
-    with pytest.raises(islands.IslandError, match="JSON"):
+    kw["check_json"].write_bytes(deep)                  # K5-4b: the one ingested JSON is the check JSON
+    with pytest.raises(islands.IslandError, match="not valid JSON"):
         islands.record_replay(root2, "demo", date="2026-10-31", comparator_tag="v4.35.0", **kw)
 
 
@@ -1634,36 +1644,38 @@ def test_plain_tmp_paths_are_not_session_paths(tmp_path):
 
 
 def test_record_replay_normalizes_the_jsons_too(tmp_path):
-    # out of scope item (Ruling 9): the probe and fingerprint JSONs get the same normalization, judged as archived
-    probes = [_probe_doc(THEOREMS[0], detail=f"no counterexample ({SCRATCH}/env)"), _probe_doc(THEOREMS[1])]
-    fp = _fp_doc(trusted_env=f"{SCRATCH}/lean-env")
+    # out of scope item (Ruling 9): the check JSON gets the same normalization, judged as archived (K5-4b: one JSON)
+    check = _check_doc(top=dict(replay_detail=f"modules=[Challenge.Basic] env {SCRATCH}/lean-env"),
+                       per={THEOREMS[0]: dict(detail=f"no counterexample ({SCRATCH}/env)")})
     root = _island(tmp_path / "repo", replay=None)
-    kw = _inputs(tmp_path, log=_log(before_exit=[f"project {SCRATCH}/island"]), probes=probes, fp=fp)
+    kw = _inputs(tmp_path, log=_log(before_exit=[f"project {SCRATCH}/island"]), check=check)
     res = islands.record_replay(root, "demo", date="2026-10-31", comparator_tag="v4.35.0", scratch_prefix=SCRATCH, **kw)
     assert res.verdict == "pass", res.problems
     rd = root / "islands" / "demo" / "replay"
     for f in rd.iterdir():
         text = (lzma.decompress(f.read_bytes()) if f.suffix == ".xz" else f.read_bytes()).decode()
         assert SCRATCH not in text and "/tmp/claude-0" not in text, f.name
-    assert "$SCRATCH/lean-env" in (rd / "fingerprint.json").read_text()
+    assert "$SCRATCH/lean-env" in (rd / "check.json").read_text()
     assert islands.status(root, "demo") == "verified"
     # and without the prefix, a JSON carrying the session path is refused like the log
     root_b = _island(tmp_path / "b" / "repo", replay=None)
-    kw = _inputs(tmp_path / "b", probes=probes)
+    kw = _inputs(tmp_path / "b", check=check)
     with pytest.raises(islands.IslandError, match="--scratch-prefix"):
         islands.record_replay(root_b, "demo", date="2026-10-31", comparator_tag="v4.35.0", **kw)
 
 
 def test_replay_refuses_a_tag_without_export_set_before_building(tmp_path):
-    # N3: v4.34.0 has a Comparator tag but no COMPARATOR_EXPORTS entry: refuse before hours of building
+    # N3: v4.34.0 has a Comparator tag but no COMPARATOR_EXPORTS entry: refuse before hours of building. K5-4b: that
+    # toolchain is below the floor, so the D-K5-3 refusal now speaks first, still before anything runs; the export-set
+    # rule itself stays held by test_add_refuses_a_toolchain_without_export_set
     root = tmp_path / "repo"
     _island(root, replay=None, toolchain="leanprover/lean4:v4.34.0")
     tools = _tools(tmp_path)
     (tools / "islands" / "demo" / "src" / "lean-toolchain").write_text("leanprover/lean4:v4.34.0\n")
     run = FakeRun()
-    with pytest.raises(islands.IslandError, match="export set"):
+    with pytest.raises(islands.IslandError, match="D-K5-3"):
         islands.replay_island(root, "demo", run=run, tools=tools, date="2026-10-31", leanlock=None)
-    assert not any("lake" in c for c in run.calls)
+    assert run.calls == []
 
 
 @pytest.mark.parametrize("tc", ["leanprover/lean4:v4.32.0\n", "leanprover/lean4:v4.36.0\n"])
@@ -1761,16 +1773,17 @@ def _ov_log(*, header="overlay_sha256", sha=OVERLAY_SHA, commit=OV_COMMIT, **kw)
             .replace("Challenge.Basic", OV_MODULE).replace("Solution.Basic", OV_SOLUTION))
 
 
+def _ov_check(sha=OVERLAY_SHA) -> dict:
+    """K5-4b: the overlay island's check JSON (its module, its overlay's sha, its theorems)."""
+    return _check_doc(OV_THEOREMS, module=OV_MODULE, source_sha256=sha)
+
+
 def _ov_evidence(tmp_path: Path, *, log=None, sha=OVERLAY_SHA) -> dict:
     ext = tmp_path / "ext"
     ext.mkdir(exist_ok=True)
     (ext / "comparator.out").write_text(_ov_log() if log is None else log)
-    paths = []
-    for i, t in enumerate(OV_THEOREMS):
-        (ext / f"probe{i}.json").write_bytes(_dump(_probe_doc(t, module=OV_MODULE, source_sha256=sha)))
-        paths.append(ext / f"probe{i}.json")
-    (ext / "fp.json").write_bytes(_dump(_fp_doc(OV_THEOREMS, module=OV_MODULE, source_sha256=sha)))
-    return {"log": ext / "comparator.out", "probe_jsons": paths, "fingerprint_json": ext / "fp.json"}
+    (ext / "check.json").write_bytes(_dump(_ov_check(sha)))
+    return {"log": ext / "comparator.out", "check_json": ext / "check.json"}
 
 
 def test_overlay_add_writes_registration(tmp_path):
@@ -1956,9 +1969,7 @@ def _ov_tools(tmp_path) -> Path:
 def test_overlay_replay_places_the_overlay_and_builds_it(tmp_path):
     root = _ov_island(tmp_path / "repo")
     tools = _ov_tools(tmp_path)
-    probes = {t: _probe_doc(t, module=OV_MODULE, source_sha256=OVERLAY_SHA) for t in OV_THEOREMS}
-    run = OverlayRun(head=OV_COMMIT, comparator="\n".join(_ov_log().splitlines()[4:-1]) + "\n", probes=probes,
-                     fp=_fp_doc(OV_THEOREMS, module=OV_MODULE, source_sha256=OVERLAY_SHA))
+    run = OverlayRun(head=OV_COMMIT, comparator="\n".join(_ov_log().splitlines()[4:-1]) + "\n", check=_ov_check())
     res = islands.replay_island(root, "demo", run=run, tools=tools, date="2026-11-06", leanlock=None)
     assert res.verdict == "pass", res.problems
     assert (tools / "islands" / "demo" / "src" / OV_PATH).read_text() == OVERLAY
@@ -1966,8 +1977,8 @@ def test_overlay_replay_places_the_overlay_and_builds_it(tmp_path):
     assert log.splitlines()[0] == f"ISLAND-HEADER island=demo commit={OV_COMMIT} overlay_sha256={OVERLAY_SHA}"
     build = next(c for c in run.calls if "build" in c and "lake" in c)
     assert build[build.index("build") + 1:] == [OV_MODULE]                     # R-1: the challenge only
-    probe = next(c for c in run.calls if "probe-negation" in c)
-    assert probe[probe.index("--module") + 1] == OV_MODULE and probe[probe.index("--file") + 1].endswith(OV_PATH)
+    check = next(c for c in run.calls if "check-built" in c)                   # K5-4b: the one check
+    assert check[check.index("--import") + 1] == OV_MODULE and check[check.index("--file") + 1].endswith(OV_PATH)
     assert islands.status(root, "demo") == "verified"
     # a second replay on the same clone is refused: the overlay is already there, so it is not a fresh copy
     run2 = OverlayRun(head=OV_COMMIT)
@@ -2127,7 +2138,9 @@ def test_replay_snapshots_the_challenge_build_and_refuses_a_change(tmp_path):
 def test_replay_hands_non_env_packages_to_the_checks(tmp_path):
     run = TouchingRun()
     _replay(tmp_path, run)
-    for c in (c for c in run.calls if "probe-negation" in c or "fingerprint" in c):
+    checks = [c for c in run.calls if "check-built" in c]                     # K5-4b: the one check
+    assert len(checks) == 1
+    for c in checks:
         dirs = [c[i + 1] for i, a in enumerate(c) if a == "--olean-dir"]
         assert len(dirs) == 1 and dirs[0].endswith(".lake/packages/Stacks/.lake/build/lib/lean"), c
 
@@ -2154,9 +2167,7 @@ def _replay_calls(tmp_path, kind):
         return run.calls, "Solution.Basic", "Challenge.Basic"
     root = _ov_island(tmp_path / "repo")
     tools = _ov_tools(tmp_path)
-    probes = {t: _probe_doc(t, module=OV_MODULE, source_sha256=OVERLAY_SHA) for t in OV_THEOREMS}
-    run = OverlayRun(head=OV_COMMIT, comparator="\n".join(_ov_log().splitlines()[4:-1]) + "\n", probes=probes,
-                     fp=_fp_doc(OV_THEOREMS, module=OV_MODULE, source_sha256=OVERLAY_SHA))
+    run = OverlayRun(head=OV_COMMIT, comparator="\n".join(_ov_log().splitlines()[4:-1]) + "\n", check=_ov_check())
     res = islands.replay_island(root, "demo", run=run, tools=tools, date="2026-11-06", leanlock=None)
     assert res.verdict == "pass", res.problems
     return run.calls, OV_SOLUTION, OV_MODULE

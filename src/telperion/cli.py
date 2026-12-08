@@ -3614,6 +3614,10 @@ def cmd_island_record_replay(args) -> int:
     Exit 0 iff PASS and verified; 1 on FAIL (recorded in REPLAY.md only) or a refusal (nothing written)."""
     from . import islands
 
+    if args.probe_json or args.fingerprint_json:        # K5-4b (D-K5-1 (a), m-3): the old form, refused
+        print(f"island record-replay: the probe/fingerprint JSON form no longer records a replay (K-5); run "
+              "`telperion check-built --json` and give it with --check-json. Refusing.", file=sys.stderr)
+        return 10
     root = Path(args.root)
     try:
         res = islands.record_replay(root, args.name, log=Path(args.log),
@@ -3742,8 +3746,7 @@ def cmd_probe_negation(args) -> int:
 CHECK_EXIT = {"PASS": 0, "INFRA": 9, "INPUT_REFUSED": 10, "GATE_ERROR": 11, "CHECK_NOT_PASSING": 13}
 #: K-5 K5-2 (K5_NOTE v0.4 3.2, c-4, e-2): at most this many theorems per composite (the largest island today);
 #: K5-4a (z-3): a run splits a longer list into bound composites, at most CHECK_MAX_RUN theorems in one run
-CHECK_MAX_THEOREMS = 12
-CHECK_MAX_RUN = 48
+from .trust.policy import CHECK_COMPOSITE_MAX as CHECK_MAX_THEOREMS, CHECK_RUN_MAX as CHECK_MAX_RUN  # noqa: E402 v-3
 _WITNESS_MAX = 2000
 
 

@@ -81,3 +81,28 @@ def check_record(mroot: Path, tmp_path: Path, doc, *extra: str) -> int:
     """`mission checks-record Demo_ck --campaign demo --check-json <doc>`."""
     return main(["mission", "--missions-root", str(mroot), "checks-record", "Demo_ck", "--campaign", "demo",
                  "--check-json", str(write_doc(tmp_path, doc)), *extra])
+
+
+# ---------------------------------------------------------------- K5-4b (bb m-4): the island check JSON, one helper
+def island_entry(*, vac: dict | None = None, **over) -> dict:
+    """One island theorem's entry: PROBE_ONLY (an island has no witness), its declaration keyed (V1 PASS), open
+    V4=PROBE_ONLY and V9=UNDECLARED: the island table's passing row (D-K5-4). `over` changes any key."""
+    kw = dict(verdict="PROBE_ONLY", passing=False, probe_verdict="PROBE_ONLY")
+    kw.update(over)
+    return entry(vac=vac if vac is not None else facts(witnessed=False), **kw)
+
+
+def island_doc(theorems, *, module: str, source_sha256: str, top: dict | None = None,
+               per: dict | None = None, **over) -> dict:
+    """A COMPLETE, strictly valid `telperion.check/1` object for an island: one island_entry(**over) per theorem,
+    `per[theorem]` (a dict of overrides, or a whole entry under key "entry") changing one theorem; `top` changes
+    top-level keys."""
+    ents = {}
+    for t in theorems:
+        p = dict((per or {}).get(t, {}))
+        ents[t] = p.pop("entry") if "entry" in p else island_entry(**{**over, **p})
+    doc = dict(schema=CHECK_SCHEMA, module=module, source_sha256=source_sha256, replay_status="OK", replay_detail="",
+               axioms=["propext"], olean_sha256=OLEAN, olean_closure=[[module, "olean", "f" * 64]],
+               trusted_env_sha256=FP_ENV, isolated=True, theorems=ents)
+    doc.update(top or {})
+    return doc
