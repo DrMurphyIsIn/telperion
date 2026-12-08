@@ -1391,7 +1391,7 @@ def test_comparator_json_rewritten_after_replay_is_seen(tmp_path):
     assert any("COMPARATOR_CONFIG" in p for p in probs), probs
 
 
-SCRATCH = "/tmp/claude-0/-home-user-Arda/00000000-1111-4222-8333-444444444444/scratchpad"
+SCRATCH = "/tmp/claude-0/-home-user-proj/00000000-1111-4222-8333-444444444444/scratchpad"
 
 
 def test_record_replay_normalizes_the_scratch_prefix(tmp_path):
@@ -1618,7 +1618,7 @@ def test_record_replay_refuses_a_session_scratch_path_without_prefix(tmp_path):
 
 
 def test_record_replay_refuses_a_second_session_path_after_normalizing(tmp_path):
-    other = "/tmp/claude-0/-home-user-Arda/9d2b7a61-0000-4c4c-8b8b-0123456789ab/scratchpad"
+    other = "/tmp/claude-0/-home-user-proj/9d2b7a61-0000-4c4c-8b8b-0123456789ab/scratchpad"
     root = _island(tmp_path / "repo", replay=None)
     kw = _inputs(tmp_path, log=_log(before_exit=[f"project {SCRATCH}/island", f"tools {other}/tools35"]))
     with pytest.raises(islands.IslandError, match="session scratch path"):

@@ -96,7 +96,7 @@ LOG_MAX_BYTES = 32 << 20
 XZ_MEMLIMIT = 64 << 20
 #: What `record-replay --scratch-prefix` puts in the archived log in place of the sandbox's session scratch path.
 SCRATCH_TOKEN = "$SCRATCH"
-#: N2: what a Claude session scratch path looks like (`/tmp/claude-0/-home-user-Arda/<session uuid>/scratchpad`): a
+#: N2: what a Claude session scratch path looks like (`/tmp/claude-0/-home-user-proj/<session uuid>/scratchpad`): a
 #: `/claude-<digits>/` component followed, later in the same path, by a UUID-shaped component. record-replay refuses
 #: to archive one: without --scratch-prefix (it was forgotten), or left over after it (a second session's path).
 _SESSION_PATH_RE = re.compile(r"/claude-\d+/(?:[^/\s]*/)*?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"

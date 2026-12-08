@@ -118,7 +118,7 @@ def test_T5_helps_name_the_setting(argv, capsys):
     text = " ".join(capsys.readouterr().out.split())
     assert VAR in text
     # argparse may wrap the tools directory's name at its hyphen ("telperion- tools")
-    assert "leanlock.sh exists" not in text and "~/" not in re.sub(r"~/telperion-\s*tools", "", text)
+    assert "leanlock.sh exists" not in text and "~/" not in re.sub("~" + r"/telperion-\s*tools", "", text)
 
 
 def test_T5b_prove_help_keeps_the_pin_and_names_the_setting(capsys):

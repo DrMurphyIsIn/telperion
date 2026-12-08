@@ -78,8 +78,7 @@ copies were made by hand: the public repositories listed below each carry a
 full copy of version 0.1.6, with no record of the commit it came from. The plan
 is for every vendored copy to come from a tagged release of this repository,
 with a manifest that the consumer's CI checks for drift. That is not built
-yet: see `VENDORING.md`, added in step 7 of the
-[standalone plan](docs/superpowers/specs/2026-10-27-telperion-standalone-design.md).
+yet; `VENDORING.md` will describe it (planned).
 
 ## Where the research lives
 
