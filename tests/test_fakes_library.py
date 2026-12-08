@@ -342,7 +342,7 @@ def test_count_entry_adds_poles():
 
 
 def test_resolve_provenance_uses_env(monkeypatch, tmp_path):
-    monkeypatch.setenv("TELPERION_RH_TEAM", str(tmp_path))
-    p = L.resolve_provenance("rh-team:memo/S.md 3.2")
+    monkeypatch.setenv("TELPERION_NOTES_ROOT", str(tmp_path))
+    p = L.resolve_provenance("notes:memo/S.md 3.2")
     assert p == tmp_path / "memo/S.md"
     assert L.resolve_provenance("independent review") is None

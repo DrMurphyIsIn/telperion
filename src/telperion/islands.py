@@ -98,7 +98,7 @@ LOG_MAX_BYTES = 32 << 20
 XZ_MEMLIMIT = 64 << 20
 #: What `record-replay --scratch-prefix` puts in the archived log in place of the sandbox's session scratch path.
 SCRATCH_TOKEN = "$SCRATCH"
-#: N2: what a Claude session scratch path looks like (`/tmp/claude-0/-home-user-Arda/<session uuid>/scratchpad`): a
+#: N2: what a Claude session scratch path looks like (`/tmp/claude-0/-home-user-proj/<session uuid>/scratchpad`): a
 #: `/claude-<digits>/` component followed, later in the same path, by a UUID-shaped component. record-replay refuses
 #: to archive one: without --scratch-prefix (it was forgotten), or left over after it (a second session's path).
 _SESSION_PATH_RE = re.compile(r"/claude-\d+/(?:[^/\s]*/)*?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
@@ -126,7 +126,19 @@ PASSING_PROBES = ("PROBE_ONLY", "WITNESSED")
 
 #: Where `island add` clones and `island replay` finds its tools, unless told otherwise.
 DEFAULT_TOOLS = Path.home() / "telperion-tools"
-DEFAULT_LEANLOCK = Path.home() / "hodge-engine" / "leanlock.sh"
+#: `replay_island(leanlock=FROM_SETTING)` (the default): the Lean wrapper is the TELPERION_LEAN_WRAPPER setting, as
+#: for every other Lean run (checks.lean_replay.default_wrapper); a Path names one script; None is no wrapper.
+FROM_SETTING = object()
+#: The environment every replay step adds. The wrapper's own variables (a lock's slot count) belong in its setting.
+REPLAY_ENV = {"OPENBLAS_NUM_THREADS": "1"}
+
+
+def replay_lock(leanlock) -> list[str]:
+    """The command prefix of a replay step: the setting's words (FROM_SETTING), [str(path)] (a Path), or [] (None)."""
+    if leanlock is FROM_SETTING:
+        from .checks.lean_replay import default_wrapper
+        return default_wrapper()
+    return [str(leanlock)] if leanlock is not None else []
 
 _NAME_RE = re.compile(r"[a-z0-9-]+")
 _HEX40 = re.compile(r"[0-9a-f]{40}")
@@ -2523,7 +2535,7 @@ def _snapshot_problems(before: dict[str, str], after: dict[str, str]) -> list[st
 
 
 def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools: Optional[Path] = None,
-                  date: Optional[str] = None, leanlock: Optional[Path] = DEFAULT_LEANLOCK,
+                  date: Optional[str] = None, leanlock=FROM_SETTING,
                   python: Optional[str] = None, timeout: float = 6 * 3600,
                   check_timeout: float = 3600) -> ReplayResult:
     """Replay the island in `<tools>/islands/<name>/src` through *run* (`subprocess_run`, or a fake in tests). It
@@ -2535,7 +2547,8 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
     lean-toolchain is the island's; the Comparator tag for the toolchain is known; Comparator, lean4export,
     nanoda_bin (at NANODA_REV) and the landrun shim are all in *tools*. An OVERLAY island's clone must not contain
     the overlay yet: after those refusals the overlay is placed (`_place_overlay`: checked against the tree, then the
-    tree must be exactly the pin plus that one file). Then, through leanlock unless *leanlock* is None:
+    tree must be exactly the pin plus that one file). Then, through the Lean wrapper (replay_lock: by default the
+    TELPERION_LEAN_WRAPPER setting; a Path names one script; None is none):
     `lake exe cache get`; `lake build <challenge module>`, the challenge ONLY (R-1: the solution is first compiled by
     Comparator, after its challenge export); a sha256 snapshot of the clone's build dirs (`prebuild.sha256`, its
     digest on a COMPARATOR_PREBUILD line; every entry must be unchanged at the end); `lake env comparator <our
@@ -2550,6 +2563,10 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
     probe-negation per theorem and fingerprint), judged by `evaluate_check_replay`; an island below the floor or not
     on the pinned toolchain is refused first (`_check_built_toolchain`), before anything runs."""
     from .missions.schema import atomic_write_text
+    try:                                    # bb r-1: the wrapper first, so a bad setting runs nothing and is refused
+        lock = replay_lock(leanlock)
+    except ValueError as exc:
+        raise IslandError(f"island {name!r}: {exc}") from None
     isl = _registered(root, name)
     _check_built_toolchain(isl)
     date = date or datetime.date.today().isoformat()
@@ -2595,7 +2612,7 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
     comparator_bin = cmpdir / ".lake" / "build" / "bin" / "comparator"
     for what, path in (("Comparator", comparator_bin), ("lean4export", l4x), ("nanoda_bin", nanoda_bin),
                        ("the landrun shim", landrun), ("leanlock", leanlock)):
-        if what == "leanlock" and path is None:
+        if what == "leanlock" and (path is None or path is FROM_SETTING):
             continue
         if path is None or not Path(path).is_file():
             raise IslandError(f"island {name!r}: {what} not found at {path}; build or install it first")
@@ -2606,21 +2623,25 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
     if isl.is_overlay:
         _place_overlay(run, src, root, isl)          # the one added file; refused unless the tree is then exactly that
 
-    lock = [str(leanlock)] if leanlock is not None else []
-    lock_env = {"ARDA_LEAN_SLOTS": "1", "OPENBLAS_NUM_THREADS": "1"}
+    lock_env = dict(REPLAY_ENV)
     cfg = (Path(root) / ISLANDS_DIR / name / COMPARATOR_FILE).resolve()
     py = [python or sys.executable, "-m", "telperion.cli"]
     # what the log and REPLAY.md show: no machine paths (both end up in a public repo); the argv itself is unchanged
     shown = [(str(cfg), f"{ISLANDS_DIR}/{name}/{COMPARATOR_FILE}"), (str(src), "<clone>"), (str(tools), "<tools>"),
-             (py[0], "python"), *([(lock[0], "leanlock.sh")] if lock else [])]
+             (py[0], "python")]
 
     def show(argv) -> str:
+        """The shown command: the wrapper prefix, whatever its words, as the one token <wrapper> (bb r-2)."""
+        argv = [str(a) for a in argv]
+        head = ""
+        if lock and argv[:len(lock)] == lock:
+            head, argv = "<wrapper> ", argv[len(lock):]
         out = []
-        for a in map(str, argv):
+        for a in argv:
             for full, short in shown:
                 a = a.replace(full, short)
             out.append(a)
-        return shlex.join(out)
+        return head + shlex.join(out)
 
     log = [f"ISLAND-HEADER island={name} commit={isl.commit} {isl.sha_key}={isl.challenge_sha256}",
            f"== telperion island replay {name} {date} (Comparator {tag}; this command must run inside a sandbox)",

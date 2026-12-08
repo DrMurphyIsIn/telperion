@@ -98,6 +98,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import sys
 import subprocess
@@ -876,9 +877,36 @@ def parse_declared(detail: str) -> list[str]:
     return [a.strip() for a in m.group(1).split(",") if a.strip()] if m else []
 
 
+#: The setting that names the command prefix every Lean run goes through (a lock wrapper), as a shell command line,
+#: e.g. `env <slot variable>=1 /path/to/leanlock.sh`. There is no default: unset or empty means no wrapper.
+WRAPPER_VAR = "TELPERION_LEAN_WRAPPER"
+_WARNED = [False]
+_ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*")
+
+
 def default_wrapper() -> list[str]:
-    lock = os.path.expanduser("~/hodge-engine/leanlock.sh")
-    return ["env", "ARDA_LEAN_SLOTS=1", lock] if os.path.exists(lock) else []
+    """The command prefix before the pinned `lean` when a caller gives none: $TELPERION_LEAN_WRAPPER split as a shell
+    would split it, or [] when it is unset or empty. There is no default path and nothing is looked up under the home
+    directory. Unset, one line on stderr (once per process, never stdout) says that Lean runs unwrapped, since nothing
+    then serializes Lean runs outside `prove --kernel`'s own lock. Set, the program it runs (its first word, or after
+    `env` and NAME=value words, the first other word) must be an executable file or found on PATH; otherwise it is
+    refused (ValueError), so a typo cannot silently drop the lock."""
+    words = shlex.split(os.environ.get(WRAPPER_VAR, ""))
+    if not words:
+        if not _WARNED[0]:
+            _WARNED[0] = True
+            print(f"telperion: no Lean lock wrapper is set ({WRAPPER_VAR}); Lean runs unwrapped", file=sys.stderr)
+        return []
+    progs = [words[0]]
+    if os.path.basename(words[0]) == "env":
+        rest = [w for w in words[1:] if not (w.startswith("-") or _ASSIGN.fullmatch(w))]
+        if rest:
+            progs.append(rest[0])
+    for w in progs:
+        if shutil.which(w) is None:
+            raise ValueError(f"{WRAPPER_VAR} names {w!r}, which is not an executable file or on PATH; refusing to run "
+                             f"Lean without the wrapper it names")
+    return words
 
 
 def submission_paths(project=None, untrusted_paths=()) -> list[str]:

@@ -4,7 +4,7 @@ conjecture1_proved = False.  Nothing here is progress on RH.  The fakes are func
 functional equation and OFF-line zeros; certifying those zeros (and checking that RH-type emitters refuse
 them) calibrates the instruments, it says nothing about zeta.
 
-OBJECTS (normalisations match ~/rh-team/wall2/H/harness.py and arb_dh):
+OBJECTS (normalisations match a research harness kept outside this repository, and arb_dh):
 
     zeta   Riemann zeta.
     EP5    zeta L(chi_-20) + L(chi_-4) L(chi_5) = sum' (m^2 + 5 n^2)^{-s}            (Epstein, a(1) = 2)
