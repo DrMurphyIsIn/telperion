@@ -84,7 +84,7 @@ from typing import Sequence
 
 import sympy as sp
 
-from .parsing import check_symbols, safe_parse_expr
+from .parsing import check_symbols, parse_expression, parse_goal
 from .prove import prove_goal
 from .trust.claims import Status
 
@@ -114,8 +114,11 @@ def discharge(
     """
     if kernel:
         return _discharge_v2(target, symbols, aux_name)
-    syms = _resolve_symbols(symbols)
-    expr = safe_parse_expr(target, syms) if isinstance(target, str) else target
+    if isinstance(target, str) and isinstance(symbols, str):       # O-14: the wire form, parse_goal (names checked)
+        expr, syms = parse_goal(target, symbols)
+    else:
+        syms = _resolve_symbols(symbols)
+        expr = parse_expression(target, syms) if isinstance(target, str) else target
 
     res = prove_goal(expr, syms, name=aux_name, namespace=None)
     over_all_reals = res.emitter in _OVER_ALL_REALS_EMITTERS

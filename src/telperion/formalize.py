@@ -96,13 +96,13 @@ def ollama_proposer(
     Returns a proposer over the given nonnegative ``symbols``; the model is
     asked for a single sympy expression ``target`` such that ``0 <= target`` is
     the informal claim.  The output is parsed through the token whitelist
-    (``safe_parse_expr``) — the model's raw text never reaches sympy's
+    (``parse_expression``, O-14) — the model's raw text never reaches sympy's
     evaluating parser — so a malformed or unsafe proposal is rejected before it
     can reach the certifier.  This never runs unless explicitly constructed; the
     default `formalize` path is LLM-free.
     """
     from .evolve.ollama import OllamaClient
-    from .parsing import safe_parse_expr
+    from .parsing import parse_expression
 
     syms = tuple(symbols)
     client = OllamaClient(host=host, model=model)
@@ -118,7 +118,7 @@ def ollama_proposer(
         text = client.chat(system=system, user=informal, temperature=temperature, seed=seed)
         if not text:
             raise ValueError("ollama proposer returned no candidate (is the server running?)")
-        expr = safe_parse_expr(text.strip(), syms)
+        expr = parse_expression(text.strip(), syms)
         return expr, syms
 
     return _propose

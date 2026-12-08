@@ -22,6 +22,24 @@ from .provenance import diff_frozen, freeze
 from .workflow import ValidationReport, emit
 
 
+#: O-14: the help line of exit 10 on probe, diagnose, ties, hunt and sonc.
+_EXIT10_EPILOG = ("exit 10: INPUT_REFUSED, the expression or the symbols were refused at the parse; stdout is empty "
+                  "and nothing ran (O-14)")
+
+
+def _door_parse(expression: str, symbols: str, *, real: bool = False, powers: str = "integer"):
+    """O-14: the doors' one parse step (parsing.parse_goal, with its symbol-name check). On a refusal the INPUT_REFUSED
+    status line goes to stderr and the result is None: the door then returns 10 with stdout empty, nothing run."""
+    from .parsing import ExpressionRefused, parse_goal
+
+    try:
+        return parse_goal(expression, symbols, real=real, powers=powers)
+    except ExpressionRefused as exc:
+        from .trust.claims import Status, status_line
+        print(status_line(Status.INPUT_REFUSED, why=str(exc)), file=sys.stderr)
+        return None
+
+
 def _load(spec: str):
     """Load ``path.py:attr`` and return the attribute (called if callable).
 
@@ -191,9 +209,8 @@ def _ledger_record(args, target: str, fingerprint: str, route: str,
 
 
 def cmd_diagnose(args) -> int:
-    """Triage: certifiable / provably false (witness) / non-Polya with hints."""
-    import sympy as sp
-
+    """Triage: certifiable / provably false (witness) / non-Polya with hints. Exit 10: INPUT_REFUSED (the expression
+    or the symbols refused at the parse, O-14; the family form is unchanged)."""
     from .diagnose import diagnose_expr, diagnose_family
     from .ledger import fingerprint_text
 
@@ -207,10 +224,10 @@ def cmd_diagnose(args) -> int:
             print(f"[{pt}]")
             print(d.render())
         return 1
-    syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in args.symbols.split(","))
-    from .parsing import safe_parse_expr
-
-    expr = safe_parse_expr(args.target, syms)
+    parsed = _door_parse(args.target, args.symbols)
+    if parsed is None:
+        return 10
+    expr, syms = parsed
     d = diagnose_expr(expr, syms, trials=args.trials)
     print(d.render())
     if d.verdict != "CERTIFIABLE":
@@ -254,14 +271,15 @@ def cmd_margins(args) -> int:
 
 
 def cmd_ties(args) -> int:
-    """Exact tie points/faces of a single 0 <= expr claim."""
+    """Exact tie points/faces of a single 0 <= expr claim. Exit 10: INPUT_REFUSED (refused at the parse, O-14)."""
     import sympy as sp
 
     from .margins import tie_faces, tie_points
-    from .parsing import safe_parse_expr
 
-    syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in args.symbols.split(","))
-    expr = safe_parse_expr(args.expression, syms)
+    parsed = _door_parse(args.expression, args.symbols)
+    if parsed is None:
+        return 10
+    expr, syms = parsed
     num = sp.expand(sp.fraction(sp.together(expr))[0])
     try:
         faces = tie_faces(num, syms)
@@ -412,14 +430,14 @@ together they leave no single trusted component except the Lean kernel):
 
 
 def cmd_hunt(args) -> int:
-    """Adversarially minimize a claim, exactly. A negative result is a disproof."""
-    import sympy as sp
-
+    """Adversarially minimize a claim, exactly. A negative result is a disproof. Exit 10: INPUT_REFUSED (refused at
+    the parse, O-14)."""
     from .hunt import hunt_diverse, hunt_evolve, hunt_minimum
-    from .parsing import safe_parse_expr
 
-    syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in args.symbols.split(","))
-    expr = safe_parse_expr(args.expression, syms)
+    parsed = _door_parse(args.expression, args.symbols, powers="any")   # O-14b: hunt answered such powers before
+    if parsed is None:
+        return 10
+    expr, syms = parsed
     if args.mode == "diverse":
         results = hunt_diverse(expr, syms, iters=max(args.iters, 400))
         for r in results:
@@ -532,15 +550,14 @@ def cmd_ledger(args) -> int:
 
 
 def cmd_probe(args) -> int:
-    """Quick answer to: does this expression have a Polya certificate?"""
-    import sympy as sp
-
+    """Quick answer to: does this expression have a Polya certificate? Exit 10: INPUT_REFUSED (refused at the parse,
+    O-14)."""
     from .certify import polya_certify
 
-    syms = tuple(sp.Symbol(s.strip(), nonnegative=True) for s in args.symbols.split(","))
-    from .parsing import safe_parse_expr
-
-    expr = safe_parse_expr(args.expression, syms)
+    parsed = _door_parse(args.expression, args.symbols)
+    if parsed is None:
+        return 10
+    expr, syms = parsed
     try:
         cert = polya_certify(expr, syms)
     except ValueError as e:
@@ -943,19 +960,25 @@ def _vacuity_json(vac) -> dict | None:
 
 # The fixed exit table (K-0b sheet v0.2, bb A-5): 0 CERTIFICATE_EMITTED / KERNEL_CHECKED, 2 FALSE, 3 NOT_POLYA,
 # 4 CERTIFIABLE (the default below), 11 GATE_ERROR. Reserved: 5 KERNEL_REJECTED, 6 NOT_TIED, 7 AXIOMS_UNCLEAN,
-# 8 VACUITY_OPEN, 9 INFRA, 10 INPUT_REFUSED.
+# 8 VACUITY_OPEN, 9 INFRA, 10 INPUT_REFUSED. O-14: probe, diagnose, ties, hunt, sonc and psd use 10 for INPUT_REFUSED
+# too (the input refused at the parse; stdout empty, nothing run); their other exits are unchanged.
 _PROVE_EXIT = {"FALSE": 2, "NOT_POLYA_IN_THIS_FORM": 3, "GATE_ERROR": 11}
 
 
 def cmd_sonc(args) -> int:
-    """Find + verify a SONC circuit-polynomial nonnegativity certificate. Exit 1 if none."""
-    import sympy as sp
-
-    from .parsing import safe_parse_expr
+    """Find + verify a SONC circuit-polynomial nonnegativity certificate. Exit 1 if none. Exit 10: INPUT_REFUSED
+    (refused at the parse, O-14; the symbols are real; a value that is not a polynomial in them, O-14b2)."""
     from .sonc import find_circuit_certificate, verify_circuit_certificate
 
-    syms = tuple(sp.Symbol(s.strip(), real=True) for s in args.symbols.split(","))
-    p = safe_parse_expr(args.expression, syms)
+    parsed = _door_parse(args.expression, args.symbols, real=True)
+    if parsed is None:
+        return 10
+    p, syms = parsed
+    if not p.is_polynomial(*syms):                      # O-14b2 (bb f-2): sonc raised PolynomialError on these
+        from .trust.claims import Status, status_line
+        why = "the expression: sonc needs a polynomial in " + ", ".join(map(str, syms))
+        print(status_line(Status.INPUT_REFUSED, why=why), file=sys.stderr)
+        return 10
     cert = find_circuit_certificate(p, syms)
     if cert is None:
         print("not a nonnegative circuit polynomial (not a single circuit, or |c_β| > Θ)")
@@ -973,16 +996,46 @@ def cmd_psd(args) -> int:
     """Find + verify an exact LDLᵀ PSD certificate for a rational matrix.
 
     Matrix is a Python-literal list of rows, e.g. '[[2,1],[1,2]]'. Exit 1 if not
-    PSD (indefinite / needs pivoting).
+    PSD (indefinite / needs pivoting). Exit 10: INPUT_REFUSED (O-14, bb r-1): the matrix is not a non-empty list of
+    equal-length rows, or an entry is neither an int (by type, so a bool is refused) nor a string whose parse
+    (parsing.parse_expression, no symbols) is a rational number; a float is refused.
     """
     import ast
 
     import sympy as sp
 
+    from .parsing import ExpressionRefused, parse_expression
     from .psd import find_psd_certificate, verify_psd_certificate
+    from .trust.claims import Status, status_line
 
-    rows = ast.literal_eval(args.matrix)
-    A = sp.Matrix([[sp.Rational(x) for x in row] for row in rows])
+    def refused(why: str) -> int:
+        print(status_line(Status.INPUT_REFUSED, why=why), file=sys.stderr)
+        return 10
+
+    try:
+        rows = ast.literal_eval(args.matrix)
+    except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError) as exc:
+        return refused(f"the matrix: not a Python literal ({type(exc).__name__})")
+    if (not isinstance(rows, (list, tuple)) or not rows or not all(isinstance(r, (list, tuple)) for r in rows)
+            or not rows[0] or len({len(r) for r in rows}) != 1):
+        return refused("the matrix: a non-empty list of rows of equal length is needed")
+    entries = []
+    for row in rows:
+        for x in row:
+            if type(x) is int:
+                entries.append(sp.Integer(x))
+            elif isinstance(x, str):
+                try:
+                    v = parse_expression(x, ())
+                except ExpressionRefused as exc:
+                    return refused(f"the matrix entry {x[:40]!r}: {exc}")
+                if not isinstance(v, sp.Rational):
+                    return refused(f"the matrix entry {x[:40]!r}: not a rational number")
+                entries.append(v)
+            else:
+                return refused(f"the matrix entry {x!r}: an int or a string of a rational number is needed, "
+                               f"not a {type(x).__name__}")
+    A = sp.Matrix(len(rows), len(rows[0]), entries)
     cert = find_psd_certificate(A)
     if cert is None:
         print("NOT PSD (indefinite, non-symmetric, or needs symmetric pivoting)")
@@ -3937,6 +3990,7 @@ def main(argv=None) -> int:
     p.add_argument("--symbols", default="u", help="symbols when target is an expression")
     p.add_argument("--trials", type=int, default=400)
     p.add_argument("--ledger", help="route-ledger JSON to append refusals/disproofs to")
+    p.epilog = _EXIT10_EPILOG
     p.set_defaults(fn=cmd_diagnose)
 
     p = sub.add_parser("margins", help="tightness analysis: ties + margins per certificate")
@@ -3950,6 +4004,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("ties", help="exact tie points/faces of one expression")
     p.add_argument("expression")
     p.add_argument("--symbols", default="u")
+    p.epilog = _EXIT10_EPILOG
     p.set_defaults(fn=cmd_ties)
 
     p = sub.add_parser("latex", help="paper appendix in sync with the Lean (same input hash)")
@@ -4010,6 +4065,7 @@ def main(argv=None) -> int:
                    help="descent = coordinate descent; evolve = GA + memetic refinement; "
                         "diverse = MAP-Elites archive of distinct near-tight points")
     p.add_argument("--ledger", help="route-ledger JSON to append refusals/disproofs to")
+    p.epilog = _EXIT10_EPILOG
     p.set_defaults(fn=cmd_hunt)
 
     p = sub.add_parser("relax", help="smooth-vs-arithmetic verdict for an integer grid axis")
@@ -4022,6 +4078,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("probe", help="check one expression for a Polya certificate")
     p.add_argument("expression")
     p.add_argument("--symbols", default="u", help="comma-separated nonneg symbols")
+    p.epilog = _EXIT10_EPILOG
     p.set_defaults(fn=cmd_probe)
 
     p = sub.add_parser("prove",
@@ -4209,11 +4266,14 @@ def main(argv=None) -> int:
                        help="find + verify a SONC circuit-polynomial nonnegativity certificate")
     p.add_argument("expression")
     p.add_argument("--symbols", default="x,y", help="comma-separated real symbols")
+    p.epilog = _EXIT10_EPILOG
     p.set_defaults(fn=cmd_sonc)
 
     p = sub.add_parser("psd",
                        help="find + verify an exact LDLᵀ PSD certificate for a rational matrix")
     p.add_argument("matrix", help="Python-literal rows, e.g. '[[2,1],[1,2]]'")
+    p.epilog = ("exit 10: INPUT_REFUSED, the matrix or an entry was refused (an entry is an int or a string "
+                "of a rational number); stdout is empty and nothing ran (O-14)")
     p.set_defaults(fn=cmd_psd)
 
     p = sub.add_parser("prime",

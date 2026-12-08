@@ -84,7 +84,9 @@ ACCEPT = {"u_pow_u": "u**u", "half_power": "u**(1/2)", "float_power": "u**2.0", 
 
 @pytest.mark.parametrize("case", list(ACCEPT))
 def test_s_accepts(case):
-    expr, _syms = parse_goal(ACCEPT[case], "u")
+    """Rule S accepts these. O-14b: rule V, after the parse, refuses a non-integer exponent on the prove doors by
+    default (u**u, u**(1/2), u**2.0, u**12345.6); this test holds rule S alone, so it parses with powers="any"."""
+    expr, _syms = parse_goal(ACCEPT[case], "u", powers="any")
     assert isinstance(expr, sp.Basic)
 
 
