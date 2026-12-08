@@ -116,6 +116,20 @@ def test_a_give_up_word_inside_a_comment_or_string_does_not_stop_the_walk():
     assert keys(text) == ["s", "A.t"]
 
 
+# ---------------------------------------------------------------- t-1 (bb 05b64c2a): text that is not a declaration
+def test_text_after_hash_exit_gives_no_key():
+    """Lean stops reading at `#exit`: a `theorem A.t` after it is not the module's, yet 4c881bd keyed it."""
+    text = f"namespace A\ntheorem u {REAL}\nend A\n#exit\nnamespace A\ntheorem t {REAL}\nend A\n"
+    assert keys(text) is None and v1(text, "A.t") is None
+
+
+def test_a_syntax_quotation_gives_no_key():
+    """A `theorem t` inside a backtick-paren quotation is syntax, not a declaration, and needs no `macro` keyword;
+    4c881bd keyed it."""
+    text = f"def q := `(\ntheorem t {REAL})\n"
+    assert keys(text) is None and v1(text, "t") is None
+
+
 # ---------------------------------------------------------------- s-5: unique only
 def test_the_same_qualified_name_twice_has_no_key():
     text = f"namespace A\ntheorem t {REAL}\nend A\nnamespace A\ntheorem t {REFL}\nend A\n"

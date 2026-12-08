@@ -4905,7 +4905,11 @@ def main(argv=None) -> int:
                    help="the module's source file (required): hashed into the --json `source_sha256` and compared "
                         "with the olean's age (a stale build is refused). The text columns of the vacuity label "
                         "(V1, V5[text], V8[text]) are about THIS FILE, which is bound to the checked olean only by "
-                        "its sha and its age; the [elab] columns are about the checked constant itself")
+                        "its sha and its age; the [elab] columns are about the checked constant itself. They are "
+                        "read from the ONE declaration whose fully qualified name is the theorem; a file holding "
+                        "any notation, infix, prefix, postfix, macro, syntax, elab, run_cmd, initialize, export or "
+                        "mutual, an `open ... in`, `#exit` or a syntax quotation gives no such key, and the text "
+                        "columns then stay open, so many mathematical modules will need a signoff")
     p.add_argument("--wrapper", default=None,
                    help="command prefix before the pinned `lean` (default: the Lean lock wrapper the other "
                         "replay commands use, when it exists; '' for none)")
