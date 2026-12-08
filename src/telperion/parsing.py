@@ -258,7 +258,9 @@ def check_value(expr, powers: str = "integer") -> None:
     nan or I is refused (`u/0`, `0/0`, `1/(u - u)`). With powers="integer" (the prove doors, and the doors that
     raised on such input before): any power whose exponent is not an Integer is refused, as R2, the kernel path's
     render, writes it (`u**0.5`, `u**(1/2)`, `2**u`). powers="any" keeps such powers (hunt and evolve, which answered
-    them before). ExpressionRefused `the expression: <reason>`."""
+    them before). O-14b2 (bb g-1): with powers="integer" also any function application in the value, since sympy
+    turns some roots into one (`((u - 1)**2)**(1/2)` is Abs(u - 1)), which R2 refuses too. ExpressionRefused
+    `the expression: <reason>`."""
     if powers not in POWERS:
         raise ValueError(f"powers must be one of {POWERS}, not {powers!r}")
     for atom in _NOT_FINITE_REAL:
@@ -269,6 +271,9 @@ def check_value(expr, powers: str = "integer") -> None:
             if not p.exp.is_Integer:
                 raise ExpressionRefused(f"the expression: the power {p} has an exponent that is not an integer "
                                         f"(rule V)")
+        for f in sorted(expr.atoms(sp.Function), key=sp.default_sort_key):
+            raise ExpressionRefused(f"the expression: its value holds {type(f).__name__} ({f}), which is outside "
+                                    f"plus, times and integer powers (rule V)")
 
 
 def parse_expression(expression: str, syms, *, max_chars: int = 20_000, one_line: bool = False,

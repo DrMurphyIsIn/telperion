@@ -118,11 +118,12 @@
    "C-1": {
     "argv": [
      "sonc",
-     "(1 + u)/(u + 1) - 1/(u + 2)",
+     "u**2 - 2*u + 2",
      "--symbols",
      "u"
     ],
-    "raises": "PolynomialError"
+    "rc": 0,
+    "stdout": "nonnegative circuit: exact AM-GM 4 <= 8 [strict (<)], \u03bb=[1/2, 1/2], q=2\n"
    },
    "C-2": {
     "argv": [
@@ -178,7 +179,7 @@
    }
   }
  },
- "generated_at_commit": "e291dd79a01293b7a88bebfa55c776a267a0cd5b",
+ "generated_at_commit": "ed23325c512c7a06f745e8139ce8c35b75458c91",
  "mcp": {
   "diagnose": {
    "C-1": {

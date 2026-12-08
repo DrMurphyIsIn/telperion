@@ -46,9 +46,10 @@ mcp = FastMCP(
 
 
 def _cli(args: list[str]) -> tuple[int, str]:
-    """Run one CLI command in-process; (exit code, text). The text is stdout, as before, except on exit 10 or 2 when
-    stderr is a Telperion status line or argparse's usage text: then that is the answer (O-14, bb r-3). Any other
-    stderr is not returned, and an exception is not caught here."""
+    """Run one CLI command in-process; (exit code, text). The text is stdout, as before, except on exit 10 when stderr
+    is the INPUT_REFUSED status line, or on exit 2 when it is argparse's usage text (for every command run through
+    here): then that is the answer (O-14, bb r-3, j-1). Any other stderr is not returned, and an exception is not
+    caught here."""
     from .cli import main
 
     buf, err = io.StringIO(), io.StringIO()
@@ -58,7 +59,8 @@ def _cli(args: list[str]) -> tuple[int, str]:
         except SystemExit as e:
             code = int(e.code) if e.code is not None else 0
     e_text = err.getvalue()
-    if code in (10, 2) and (e_text.startswith("telperion: ") or e_text.startswith("usage:")):
+    if ((code == 10 and e_text.startswith("telperion: INPUT_REFUSED"))
+            or (code == 2 and e_text.startswith("usage:"))):
         return code, e_text
     return code, buf.getvalue()
 

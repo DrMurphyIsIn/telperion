@@ -967,13 +967,18 @@ _PROVE_EXIT = {"FALSE": 2, "NOT_POLYA_IN_THIS_FORM": 3, "GATE_ERROR": 11}
 
 def cmd_sonc(args) -> int:
     """Find + verify a SONC circuit-polynomial nonnegativity certificate. Exit 1 if none. Exit 10: INPUT_REFUSED
-    (refused at the parse, O-14; the symbols are real)."""
+    (refused at the parse, O-14; the symbols are real; a value that is not a polynomial in them, O-14b2)."""
     from .sonc import find_circuit_certificate, verify_circuit_certificate
 
     parsed = _door_parse(args.expression, args.symbols, real=True)
     if parsed is None:
         return 10
     p, syms = parsed
+    if not p.is_polynomial(*syms):                      # O-14b2 (bb f-2): sonc raised PolynomialError on these
+        from .trust.claims import Status, status_line
+        why = "the expression: sonc needs a polynomial in " + ", ".join(map(str, syms))
+        print(status_line(Status.INPUT_REFUSED, why=why), file=sys.stderr)
+        return 10
     cert = find_circuit_certificate(p, syms)
     if cert is None:
         print("not a nonnegative circuit polynomial (not a single circuit, or |c_β| > Θ)")

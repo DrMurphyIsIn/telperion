@@ -22,14 +22,16 @@ import sympy as sp
 
 from telperion import cli
 from telperion import parsing as parsing_mod
-from telperion.parsing import ExpressionRefused
+from telperion.parsing import ExpressionRefused, parse_goal
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = json.loads((ROOT / "tests" / "fixtures" / "o14_door_golden.json").read_text(encoding="utf-8"))
-SAME_VERSIONS = GOLDEN["python"] == platform.python_version() and GOLDEN["sympy"] == sp.__version__
+# O-14b2 (bb f-1): keyed on Python's major.minor and sympy's version, so a CI job with another patch level runs them
+SAME_VERSIONS = (GOLDEN["python"].split(".")[:2] == platform.python_version().split(".")[:2]
+                 and GOLDEN["sympy"] == sp.__version__)
 VERSIONS_WHY = (f"the golden was made with Python {GOLDEN['python']} and sympy {GOLDEN['sympy']}; this run has "
-                f"Python {platform.python_version()} and sympy {sp.__version__}, and an answer's text can move "
-                f"with them")
+                f"Python {platform.python_version()} and sympy {sp.__version__} (major.minor or sympy differ), and "
+                f"an answer's text can move with them")
 
 INPUTS = {                                              # (expression, symbols)
     "I-1": ("(u", "u"),
@@ -102,9 +104,8 @@ def test_moved_doors_check_symbols(door, syms):
 @pytest.mark.parametrize("case", ["C-1", "C-2", "C-3"])
 @pytest.mark.parametrize("door", CLI_DOORS)
 def test_cli_door_controls_unchanged(door, case):
-    """T-2 (r-6, a-7): an accepted control's exit and stdout equal the golden made at the O-14 base. (sonc on C-1, a
-    rational function, raised PolynomialError at the base; it still does: the parse accepts it, sonc's own code
-    raises.)"""
+    """T-2 (r-6, a-7): an accepted control's exit and stdout equal the golden made before the src change. sonc's C-1
+    is a polynomial (bb f-2; the rational C-1 raised PolynomialError in sonc and is refused since O-14b2)."""
     g = GOLDEN["cli"][door][case]
     if "raises" in g:
         with pytest.raises(Exception) as e:
@@ -116,8 +117,10 @@ def test_cli_door_controls_unchanged(door, case):
 
 
 def test_golden_was_made_at_the_base():
-    """r-6, a-7: the golden was made at the O-14 base, main e291dd7, and records the interpreter and sympy."""
-    assert GOLDEN["generated_at_commit"] == "e291dd79a01293b7a88bebfa55c776a267a0cd5b"
+    """r-6, a-7: the golden was made before a src change and records the interpreter and sympy: first at main e291dd7
+    (O-14 commit 1), remade at ed23325 for O-14b2 with sonc's polynomial C-1 (bb f-2); its other 22 answers were
+    byte-equal to e291dd7's."""
+    assert GOLDEN["generated_at_commit"] == "ed23325c512c7a06f745e8139ce8c35b75458c91"
     assert GOLDEN["python"] and GOLDEN["sympy"]
 
 
@@ -490,3 +493,86 @@ def test_first_attempt_not_row_2_speaks(monkeypatch, tmp_path):
                              vacuity=vacuity_outcome)
     assert [(a.status.value, a.row) for a in o.attempts] == [("NOT_TIED", "6"), ("GATE_ERROR", "2")]
     assert (o.final.status.value, o.final.row, o.final.exit_code) == ("NOT_TIED", "6", 6)
+
+
+# ---------------------------------------------------------------- O-14b2: f-1, f-2, g-1, j-1
+A4 = [tuple(g) for g in
+      json.loads((ROOT / "tests" / "fixtures" / "k4_a4_goals.json").read_text(encoding="utf-8"))["goals"]]
+PARSE_SAME = {**{f"C-{i}": (e, "u") for i, e in enumerate(
+    ["(1 + u)/(u + 1) - 1/(u + 2)", "u - 1", "(u - 1)**2"], 1)}, **{f"g{k:02d}": g for k, g in enumerate(A4, 1)}}
+
+
+@pytest.mark.parametrize("kind", ["nonnegative", "real"])
+@pytest.mark.parametrize("case", list(PARSE_SAME))
+def test_parse_goal_equals_safe_parse_expr(case, kind):
+    """bb f-1: the invariant the goldens stand for, with no golden, in every job: for the controls and the 17 block
+    goals, parse_goal's expression equals safe_parse_expr's (srepr), for each door's symbol kind (sonc's real)."""
+    text, symbols = PARSE_SAME[case]
+    names = [n.strip() for n in symbols.split(",")]
+    syms = tuple(sp.Symbol(n, **{kind: True}) for n in names)
+    expr, got = parse_goal(text, symbols, real=(kind == "real"))
+    assert got == syms and sp.srepr(expr) == sp.srepr(parsing_mod.safe_parse_expr(text, syms))
+
+
+def test_sonc_refuses_a_non_polynomial():
+    """bb f-2: sonc raised PolynomialError on a rational function (the old control C-1); its door refuses it now."""
+    rc, out, err = run_cli(["sonc", "--symbols=u", "--", "(1 + u)/(u + 1) - 1/(u + 2)"])
+    assert (rc, out) == (10, "") and "sonc needs a polynomial" in err, (rc, err[:200])
+
+
+ROOT_OF_SQUARE = "((u - 1)**2)**(1/2)"                 # sympy: Abs(u - 1)
+
+
+@pytest.mark.parametrize("door", ["probe", "diagnose", "ties", "sonc"])
+def test_rule_v_functions_refused_on_cli_doors(door):
+    """bb g-1: a root of an even power parses to Abs(...); with powers="integer" a function in the value is refused.
+    At 1669a17 these doors raised PolynomialError."""
+    rc, out, err = run_cli([door, "--symbols=u", "--", ROOT_OF_SQUARE])
+    assert (rc, out) == (10, "") and "Abs" in err and "(rule V)" in err, (rc, err[:200])
+
+
+def test_rule_v_functions_sonc_real_abs():
+    """g-1, sonc's real symbols: (x**2)**(1/2) is Abs(x) (for a nonnegative x it is x, accepted elsewhere)."""
+    rc, out, err = run_cli(["sonc", "--symbols=x", "--", "(x**2)**(1/2)"])
+    assert (rc, out) == (10, "") and "Abs" in err, (rc, err[:200])
+
+
+def test_rule_v_functions_plain_prove_and_discharge():
+    rc, out, err = run_cli(["prove", ROOT_OF_SQUARE, "--symbols", "u"])
+    assert (rc, out) == (10, "") and "Abs" in err, (rc, err[:200])
+    from telperion import tactic
+    with pytest.raises(ExpressionRefused):
+        tactic.discharge(ROOT_OF_SQUARE, "u")
+
+
+def test_rule_v_functions_kernel_door(monkeypatch, tmp_path):
+    """g-1 on the kernel door: still exit 10 with no Lean call; the message is the parse's (R2 refused Abs before)."""
+    monkeypatch.setenv("TELPERION_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("TELPERION_KERNEL_LEDGER", "off")
+    from k4_world import BatchWorld
+    w = BatchWorld(monkeypatch, tmp_path)
+    rc, out, _err = run_cli(["prove", ROOT_OF_SQUARE, "--symbols", "u", "--kernel", "--json"])
+    j = json.loads(out)
+    assert rc == 10 and j["detail"].startswith("the expression:") and "Abs" in j["detail"], j
+    assert w.builds == [] and w.replays == []
+
+
+def test_rule_v_functions_hunt_and_nonneg_root_keep_their_answers():
+    """g-1 controls: hunt answers the Abs value (powers="any"), and (x**2)**(1/2) over a nonnegative x is x."""
+    rc, out, _err = run_cli(["hunt", "--symbols=u", "--iters", "5", "--restarts", "1", "--", ROOT_OF_SQUARE])
+    assert (rc, out) == (0, "adversarial minimum: 0 at u = 1  [12 exact evaluations]\n")
+    rc, out, _err = run_cli(["probe", "--symbols=x", "--", "(x**2)**(1/2)"])
+    assert (rc, out) == (0, "certifiable: 0 <= (x) / (1)\n")
+
+
+def test_cli_exit_10_returns_only_input_refused(monkeypatch):
+    """bb j-1: on exit 10, _cli returns stderr only when it is the INPUT_REFUSED line."""
+    S = _mcp()
+    import telperion.cli as cmod
+
+    def other_status(argv):
+        import sys
+        print("telperion: GATE_ERROR - planted", file=sys.stderr)
+        return 10
+    monkeypatch.setattr(cmod, "main", other_status)
+    assert S.polya_probe("u", "u") == "exit 10"
