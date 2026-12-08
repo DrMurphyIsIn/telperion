@@ -83,6 +83,25 @@ def test_R1_kernel_goals_are_infra(world, tmp_path, capsys):
     assert world.builds == [] and world.replays == []
 
 
+def test_R1_discharge_kernel_true_is_infra(world):
+    """bb z-4: discharge(kernel=True), contract version 2, the same door: INFRA, no kernel check, no build."""
+    from telperion import tactic
+    v = tactic.discharge("1 + u", "u", aux_name="ga", kernel=True)
+    assert v["version"] == 2 and v["verdict"] == "INFRA" and v["kernel_checked"] is False and VAR in v["detail"]
+    assert world.builds == [] and world.replays == []
+
+
+def test_R1_mcp_prove_kernel_is_infra(bad):
+    """bb z-4: the MCP tool prove_kernel, end to end through its real worker process: INFRA, the setting named. The
+    wrapper is resolved before the set-up, so no trusted env is needed for this answer, and nothing reaches Lean
+    (the suite's no-lake guard holds in the worker too). Needs mcp: it skips in the blocked form."""
+    pytest.importorskip("mcp")
+    anyio = pytest.importorskip("anyio")
+    from telperion import mcp_server as S
+    j = json.loads(anyio.run(S.prove_kernel, "1 + u", "u", "ga"))
+    assert j["verdict"] == "INFRA" and VAR in j["detail"]
+
+
 # ---------------------------------------------------------------- island replay: IslandError before anything runs
 def test_R1_island_replay_api(bad, tmp_path):
     calls = []

@@ -438,7 +438,8 @@ def _take_lock(lock):
 def _wrapper_prefix(wrapper):
     """The Lean command prefix (the caller's, else the TELPERION_LEAN_WRAPPER setting) as (prefix, None), or (None, the
     set-up's INFRA verdict, row 3b) when the setting names a program that is not there (bb r-1): resolved after the
-    set-up and before the lock and any build, so a mistyped setting is INFRA, never a traceback."""
+    input step and before the set-up, the lock and any build (z-4), so a mistyped setting is INFRA, never a
+    traceback, whatever the env."""
     if wrapper is not None:
         return list(wrapper), None
     try:
@@ -454,6 +455,10 @@ def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, 
     stmt = _input(unit, out)
     if stmt is None:
         return out
+    prefix, bad = _wrapper_prefix(wrapper)             # r-1, z-4: a bad wrapper setting is INFRA, before the set-up
+    if bad is not None:
+        out.final = bad
+        return out
     setup = _setup(trusted_env, manifest, elan_home, memory_mb)
     if isinstance(setup, RungVerdict):
         out.final = setup
@@ -461,10 +466,6 @@ def _prove(unit: ProveUnit, *, trusted_env=None, manifest=None, elan_home=None, 
     pinned, memory_mb, _rnd, cache = setup             # K4-2: the effective bound, for every Lean call below
     out.toolchain, out.memory_mb = pinned.toolchain, memory_mb
     out.cache_state, out.cache_why = cache.state, cache.why
-    prefix, bad = _wrapper_prefix(wrapper)             # r-1: a bad wrapper setting is the set-up's INFRA
-    if bad is not None:
-        out.final = bad
-        return out
     held, refused = _take_lock(lock)                   # K4-4: after the input and the set-up, before any build
     if refused is not None:
         out.final = refused

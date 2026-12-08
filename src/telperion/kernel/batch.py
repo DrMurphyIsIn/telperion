@@ -485,6 +485,12 @@ def prove_batch(units, *, trusted_env=None, manifest=None, elan_home=None, wrapp
         if g.stmt is not None:
             live.append(g)
     if live:
+        prefix, bad = P._wrapper_prefix(wrapper)                  # r-1, z-4: a bad wrapper setting is INFRA, first
+        if bad is not None:
+            for g in live:
+                g.out.final = bad
+            live = []
+    if live:
         setup = P._setup(trusted_env, manifest, elan_home, memory_mb, round_max)
         if isinstance(setup, RungVerdict):                        # bb c-2: INFRA for every goal not already final
             for g in live:
@@ -492,12 +498,7 @@ def prove_batch(units, *, trusted_env=None, manifest=None, elan_home=None, wrapp
             live = []
         else:
             pinned, memory_mb, round_max, cache = setup           # K4-2: the effective bounds; K4-3: the cache
-            prefix, bad = P._wrapper_prefix(wrapper)              # r-1: a bad wrapper setting is the set-up's INFRA
-            if bad is not None:
-                for g in live:
-                    g.out.final = bad
-                live = []
-            held, refused = P._take_lock(lock) if live else (None, None)   # K4-4: once, for the whole batch (sheet 4)
+            held, refused = P._take_lock(lock)                    # K4-4: once, for the whole batch (sheet 4)
             if refused is not None:
                 for g in live:
                     g.out.final = refused
