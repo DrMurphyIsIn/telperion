@@ -21,9 +21,9 @@ LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the 
          "UNREACHED: an or and any other inductive with more than one constructor, a subset of two sets, a predicate "
          "or a set passed as an argument, a proof field that a later field depends on, more than 16 hypothesis "
          "groups, and anything deeper than 64 steps. A hypothesis group the tactic does not refute is not shown to "
-         "be satisfiable, and an iff with an unsatisfiable side reads vacuous. The read-back is the control.")   # G7-2, G7-2b
-G7 = ("no check-built record passes without a reviewer's 'signoff: <who>' in the [checks] note until the vacuity "
-      "telescope examines implications inside the conclusion (G-7)")
+         "be satisfiable, and an iff with an unsatisfiable side reads vacuous. The read-back is the control.")   # G7-2b
+G7 = ("no check-built record passes without a reviewer's 'signoff: <who>' in the [checks] note; the INNER reading is "
+      "recorded and shown, and is not a pass rule (the user's rule of 2026-12-09 stands)")        # G7-4 (bb Q-3)
 ISLAND = "The island table reads the label as check-built gives it, the INNER reading included; it has no signoff."
 PROBE_ONLY = dict(verdict="PROBE_ONLY", passing=False, probe_verdict="PROBE_ONLY")
 
@@ -73,7 +73,7 @@ def test_c_1_the_row_6_message_says_the_rule_once_then_label_limit_from_the_cons
     capsys.readouterr()
     assert rec(mroot, tmp_path, check_doc(mroot)) == 1
     err = _flat(capsys.readouterr().err)
-    assert err.count("G-7") == 1 and G7 + ". " + LIMIT in err, err
+    assert err.count(G7) == 1 and G7 + ". " + LIMIT in err, err      # G7-4: the rule (no "G-7" in it) once
 
 
 def test_label_limit_is_bb_s_sentence():

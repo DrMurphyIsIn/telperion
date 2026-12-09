@@ -122,6 +122,8 @@ def inner_problem(e: dict) -> str | None:
                "TIMEOUT, RUNTIME, ERROR)"
     if ex == "ERROR" or ex.startswith("ERROR("):
         return None
+    if inner == "ERROR":                                       # G7-4 (bb 0ef80a83): an ERROR TELE gives ERROR columns
+        return f"inner ERROR beside examined_full {ex}, not an ERROR form"
     m = _READING.fullmatch(inner)
     g, q, u, r, st = (int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)), m.group(5)) if m \
         else (None,) * 5

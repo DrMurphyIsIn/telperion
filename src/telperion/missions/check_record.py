@@ -50,9 +50,12 @@ LABEL_LIMIT = ("The vacuity label examines the hypotheses it reaches by unfoldin
                "later field depends on, more than 16 hypothesis groups, and anything deeper than 64 steps. A "
                "hypothesis group the tactic does not refute is not shown to be satisfiable, and an iff with an "
                "unsatisfiable side reads vacuous. The read-back is the control.")
-#: K-5 (C) (the user's choice of 12-09; bb e397825e, 7305c96e c-1): the one rule row 6 states
-G7_RULE = ("no check-built record passes without a reviewer's 'signoff: <who>' in the [checks] note until the vacuity "
-           "telescope examines implications inside the conclusion (G-7)")
+#: K-5 (C) (the user's choice of 12-09; bb e397825e, 7305c96e c-1): the one rule row 6 states. G7-4 (bb 0ef80a83 Q-3):
+#: made true after G-7's code: the INNER reading is recorded and shown, and the rule stands until the user changes it.
+G7_RULE = ("no check-built record passes without a reviewer's 'signoff: <who>' in the [checks] note; the INNER reading "
+           "is recorded and shown, and is not a pass rule (the user's rule of 2026-12-09 stands)")
+#: G7-4 (G7_4_NOTE v0.1, bb 0ef80a83): the INNER reading "measured, nothing inside" (g = q = u = r = 0)
+INNER_NOTHING = "0/0/0/0/NONE"
 
 
 #: G7-3 (bb n-2): the two spellings of "not measured": NOT_MEASURED (copied from a /1 check JSON) and "" (a [checks]
@@ -178,14 +181,28 @@ def is_row_5n(k) -> bool:
             and k.label_v3.startswith(_OPEN_PREFIX + ", ".join(cols) + " | "))
 
 
+def is_row_5g(k) -> bool:
+    """G7-4 (bb 0ef80a83 Q-1, Q-2): row 5's shape with the INNER reading measured and nothing inside. A pure
+    predicate: it NAMES the shape in row 6's message and passes nothing. Neither spelling of not measured ("",
+    NOT_MEASURED) qualifies, and a refutation shape never does (is_row_5 excludes it)."""
+    return is_row_5(k) and k.inner == INNER_NOTHING
+
+
+def is_row_5ng(k) -> bool:
+    """G7-4: row 5n's shape with the INNER reading measured and nothing inside; a pure predicate, as is_row_5g."""
+    return is_row_5n(k) and k.inner == INNER_NOTHING
+
+
 def rows_5_6(k) -> str:
-    """Rows 5, 5n and 6, after rows 1-4. K-5 (C) (the user's choice of 12-09; bb e397825e, 7305c96e): until the
-    vacuity telescope examines implications inside the conclusion (G-7; the K-5 v5 block's K2b), a check-built record
-    passes ONLY with `signoff:` in its note: "" then; else row 6's words. Row 5's and row 5n's shapes are named in the
-    message, never passed (c-1: the rule once, then LABEL_LIMIT from the constant)."""
+    """Rows 5, 5n and 6, after rows 1-4. K-5 (C) (the user's choice of 12-09; bb e397825e, 7305c96e): a check-built
+    record passes ONLY with `signoff:` in its note: "" then; else row 6's words. G7-4 (bb 0ef80a83): the INNER reading
+    is recorded and shown, and is not a pass rule. Row 5's, 5n's, 5g's and 5ng's shapes are named in the message,
+    never passed (c-1: the rule once, then LABEL_LIMIT from the constant)."""
     if re.search(r"signoff:\s*\S", k.note or ""):
         return ""
-    shape = "row 5's shape" if is_row_5(k) else "row 5n's shape" if is_row_5n(k) else "not row 5 nor row 5n"
+    shape = ("row 5g's shape (row 5's shape, the INNER reading measured with nothing inside)" if is_row_5g(k)
+             else "row 5ng's shape (row 5n's shape, the INNER reading measured with nothing inside)" if is_row_5ng(k)
+             else "row 5's shape" if is_row_5(k) else "row 5n's shape" if is_row_5n(k) else "not row 5 nor row 5n")
     return (f"the check-built record is {shape} (old verdict {k.probe_verdict}, label "
             f"{label_kind(k.label_v3)}, open {list(k.open_columns) if k.open_columns is not None else None}, "
             f"examined {k.examined_full}, inner {inner_shown(k.inner)}); {G7_RULE}. {LABEL_LIMIT} (row 6)")
