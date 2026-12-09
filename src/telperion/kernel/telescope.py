@@ -30,7 +30,7 @@ here (d-4). The text has never met Lean: first contact is in the K-3 block."""
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ..checks import negation_probe, vacuity_sections
 from ..checks.lean_replay import ReplayResult, as_section
@@ -164,6 +164,10 @@ _NAT = r"(0|[1-9][0-9]*)"
 _COUNTS_RE = re.compile(rf"TELE COUNTS (\S+) {_NAT} {_NAT} {_NAT} {_NAT}")
 _ALONE_RE = re.compile(rf"TELE (?:({'|'.join(REFUSALS)}) (\S+)|COUNTS (\S+) ({'|'.join(FAILS)}))")
 _FALSE_RE = re.compile(rf"TELE FALSE (\S+) ({'|'.join(FALSE_STATUSES)})")
+#: G7-1 (G7_NOTE v0.2 section 2.3): `TELE INNER <name> <g> <q> <u> <r> <st>`, or the kind's own FAILED|TIMEOUT|RUNTIME
+INNER_STATUSES = (*FALSE_STATUSES, "NONE")
+_INNER_RE = re.compile(rf"TELE INNER (\S+) {_NAT} {_NAT} {_NAT} {_NAT} ({'|'.join(INNER_STATUSES)})")
+_INNER_FAIL_RE = re.compile(rf"TELE INNER (\S+) ({'|'.join(FAILS)})")
 _TRIV_RE = re.compile(rf"TELE TRIV (\S+) (FLAG {_NAT}|NONE|NA nohyp|NA depends|{'|'.join(FAILS)})")
 _N = r"(?:0|[1-9][0-9]*)"
 _LIST = rf"(?:{_N}(?:,{_N})*)?"
@@ -202,13 +206,14 @@ class TeleResult:
     triv: str | None = None        # TRIV's status (COUNTS only)
     v5: str | None = None          # V5's status (COUNTS only; K3-3c)
     detail: str = ""
+    inner: tuple | str | None = None   # G7-1: (g, q, u, r, st) | FAILED|TIMEOUT|RUNTIME | None (INNER NOT MEASURED)
 
 
 def _err(detail: str) -> TeleResult:
     return TeleResult("ERROR", detail=detail)
 
 
-def parse_tele(view: ReplayResult, subject: str) -> TeleResult:
+def parse_tele(view: ReplayResult, subject: str, require_inner: bool = False) -> TeleResult:
     """The TELE result, read ONLY from the TELE slice (e-2): exactly one line that stands alone, or exactly COUNTS,
     FALSE, TRIV in that order, every line well formed and naming `subject`. Anything else is ERROR."""
     if view.status != "OK":
@@ -219,15 +224,39 @@ def parse_tele(view: ReplayResult, subject: str) -> TeleResult:
         if not m:
             if _COUNTS_RE.fullmatch(lines[0]):
                 return _err("COUNTS without FALSE and TRIV")
-            if _FALSE_RE.fullmatch(lines[0]) or _TRIV_RE.fullmatch(lines[0]) or _V5_RE.fullmatch(lines[0]):
+            if (_FALSE_RE.fullmatch(lines[0]) or _TRIV_RE.fullmatch(lines[0]) or _V5_RE.fullmatch(lines[0])
+                    or _INNER_RE.fullmatch(lines[0]) or _INNER_FAIL_RE.fullmatch(lines[0])):
                 return _err(f"a {lines[0].split()[1]} line cannot stand alone")
             return _err(f"malformed TELE line {lines[0][:120]!r}")
         name = m.group(2) if m.group(1) else m.group(3)
         if name != subject:
             return _err(f"the TELE line names {name[:120]!r}, not {subject!r}")
         return TeleResult(m.group(1) or f"COUNTS {m.group(4)}")
-    if len(lines) != 4:
-        return _err(f"the TELE slice holds {len(lines)} tagged lines, not one or four")
+    if len(lines) == 4 and require_inner:                 # G7-1: G7-2's live path requires INNER
+        return _err("the TELE slice has four tagged lines and no INNER line, which is required here")
+    inner = None
+    if len(lines) == 5:                                   # G7-1: the fifth line is INNER
+        last = lines[4]
+        mi, mf = _INNER_RE.fullmatch(last), _INNER_FAIL_RE.fullmatch(last)
+        if not (mi or mf):
+            what = "a malformed TELE INNER line" if last.startswith("TELE INNER ") else "not INNER"
+            return _err(f"the TELE slice holds 5 tagged lines and the fifth is {what}: {last[:120]!r}")
+        name = (mi or mf).group(1)
+        if name != subject:
+            return _err(f"the TELE INNER line names {name[:120]!r}, not {subject!r}")
+        if mf:
+            inner = mf.group(2)
+        else:
+            g, q, u, r = (int(mi.group(i)) for i in range(2, 6))
+            st = mi.group(6)
+            if (g == 0) != (q == 0) or q < g:
+                return _err(f"TELE INNER counts g={g} q={q}: q holds at least one binder per group, and none without")
+            if (g == 0) != (st == "NONE"):
+                return _err(f"TELE INNER status {st} with g={g}: NONE exactly when there is no group")
+            inner = (g, q, u, r, st)
+        lines = lines[:4]
+    elif len(lines) != 4:
+        return _err(f"the TELE slice holds {len(lines)} tagged lines, not one, four or five")
     kinds = (_COUNTS_RE, _FALSE_RE, _TRIV_RE, _V5_RE, _ALONE_RE)
     for ln in lines:
         if not any(r.fullmatch(ln) for r in kinds):
@@ -246,7 +275,8 @@ def parse_tele(view: ReplayResult, subject: str) -> TeleResult:
         why = _v5_positions_problem(_v5_lists(v.group(2)), m)
         if why:
             return _err(why)
-    return TeleResult("COUNTS", *(int(c.group(i)) for i in range(2, 6)), f.group(2), t.group(2), v.group(2))
+    return TeleResult("COUNTS", *(int(c.group(i)) for i in range(2, 6)), f.group(2), t.group(2), v.group(2),
+                      inner=inner)
 
 
 def _ints(field: str) -> list[int]:
@@ -322,10 +352,11 @@ def _error(why: str) -> str:
 class FullColumns:
     V3FULL: str
     V3FULL_probe: str              # V3FULL[probe]: the refutation route only (B1 (ii)), else "-"
-    examined_full: str             # examined[full]: n/n or N/A(no hypotheses), by construction
+    examined_full: str             # examined[full]: n/n or N/A(no hypotheses), by construction; G7-1: UNREACHED(<why>)
     V6FULL: str
     V5FULL: str                    # K3-3c: V5 from TELE (by itself VACUOUS[elab]; by hypothesis EMPTY_BY_HYPOTHESIS)
     V5_note: str = ""              # K3-3c: the by-hypothesis note, or ""
+    inner_note: str = ""           # G7-1: the inner reading, only when INNER ran and g + u + r > 0
 
 
 def _false_value(st: str) -> str:
@@ -379,9 +410,28 @@ def full_columns(tele: TeleResult | None, s3) -> FullColumns:
     if isinstance(v5, str):                                     # a failed V5 tie (k-6): every column ERROR
         return FullColumns(*(v5,) * 5)
     probe = _false_value(tele.false)
-    v3full, v3probe = (REFUTATION, probe) if _refutation(s3) else (probe, "-")
     full = NO_HYPOTHESES if tele.n == 0 else f"{tele.n}/{tele.n}"
-    return FullColumns(v3full, v3probe, full, _triv_value(tele.triv), *v5)
+    note, inner = "", tele.inner
+    if isinstance(inner, str):                                  # G7-1: INNER did not finish
+        full = f"UNREACHED(inner reading did not finish: {inner})"
+    elif inner is not None:                                     # G7-1: the descent into the conclusion
+        g, q, u, r, st = inner
+        if st != "NONE":
+            probe = _worse(probe, _false_value(st))
+        total = tele.n + q
+        full = f"UNREACHED({u} heads not opened)" if u else (NO_HYPOTHESES if total == 0 else f"{total}/{total}")
+        if g + u + r:
+            note = (f"inner: {g} group(s), {q} hypotheses" + (f", {u} unopened" if u else "")
+                    + (f", {r} refutation" if r else ""))
+    v3full, v3probe = (REFUTATION, probe) if _refutation(s3) else (probe, "-")
+    return FullColumns(v3full, v3probe, full, _triv_value(tele.triv), *v5, inner_note=note)
+
+
+def _worse(a: str, b: str) -> str:
+    """G7-1: the outer and the inner FALSE readings together: VACUOUS if either is, else an inconclusive one, else a."""
+    if "VACUOUS" in (a, b):
+        return "VACUOUS"
+    return next((v for v in (a, b) if v.startswith("inconclusive")), a)
 
 
 _S3_EMPTY_NOTE = "V5[elab] empty binder(s): "                  # vacuity_sections._v5's note, fixed text
@@ -475,7 +525,7 @@ def same_telescope(tele: TeleResult | None, s3) -> str | None:
     (e-3). Never a choice between the two sides."""
     if tele is None or tele.status != "COUNTS" or tele.p != tele.m:
         return None
-    c = full_columns(tele, s3)
+    c = full_columns(replace(tele, inner=None), s3)     # G7-1: S3 reads the OUTER telescope only; INNER is not tied
     if c.V3FULL.startswith("ERROR("):
         return None
     ref = _refutation(s3)

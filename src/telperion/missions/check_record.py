@@ -31,8 +31,9 @@ _N_OF_N = re.compile(r"([1-9][0-9]*)/([1-9][0-9]*)")
 NO_HYPOTHESES = "N/A(no hypotheses)"
 #: x-2 (bb 6e92b655): the forms examined_full is registered to take on this path (kernel.telescope.full_columns:
 #: n/n or N/A(no hypotheses) by construction; ERROR(<why>, no parentheses inside) from its ties; door_b_vacuity's
-#: bare ERROR). Any other value is refused at the strict read.
-_EXAMINED_FORMS = re.compile(r"([1-9][0-9]*)/\1|N/A\(no hypotheses\)|ERROR|ERROR\([^()]*\)")
+#: bare ERROR). Any other value is refused at the strict read. G7-1: UNREACHED(<why>), the descent into the
+#: conclusion's form when a head was not opened or INNER did not finish: neither n/n nor N/A, so never row 5 or 5n.
+_EXAMINED_FORMS = re.compile(r"([1-9][0-9]*)/\1|N/A\(no hypotheses\)|ERROR|ERROR\([^()]*\)|UNREACHED\([^()]*\)")
 #: D-K5-5 (the user's decision of 12-09; bb 054d3c2d Q-1): row 5n's open columns, exactly a subset of these with V9
 #: among them. With no hypotheses there is nothing to witness, so V4 can only be PROBE_ONLY.
 ROW5N_OPEN = ("V4=PROBE_ONLY", "V9=UNDECLARED")
@@ -118,7 +119,7 @@ def target_entry(doc: dict, target: str) -> dict:
                                f"(audit_kind {_cut(e['audit_kind'])})")
     if not _EXAMINED_FORMS.fullmatch(e["examined_full"]):
         raise CheckJsonRefused(f"{target}: examined_full {_cut(e['examined_full'])} is none of the registered forms "
-                               "(n/n, N/A(no hypotheses), ERROR, ERROR(<why>))")
+                               "(n/n, N/A(no hypotheses), ERROR, ERROR(<why>), UNREACHED(<why>))")
     return e
 
 
