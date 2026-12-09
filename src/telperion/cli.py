@@ -3812,16 +3812,16 @@ CHECK_EXIT = {"PASS": 0, "INFRA": 9, "INPUT_REFUSED": 10, "GATE_ERROR": 11, "CHE
 #: help texts (cli builds its parser without importing either module; tests/test_k5_dk55c.py checks each help)
 _LABEL_LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at "
                 "the head and opening the statement's binders, and, where the INNER reading was made, inside the "
-                "conclusion: it opens implications and for-alls, the fields of a one-constructor structure (a "
-                "user structure, an and, an iff, an exists) and library definitions one step at a time, except the "
+                "conclusion: it opens implications and for-alls, the fields of a one-constructor structure (a user "
+                "structure, an and, an iff, an exists) and library definitions one step at a time, except the "
                 "relations it reads whole (LE.le, LT.lt, GE.ge, GT.gt, Eq, HEq, Dvd.dvd, and membership outside a "
                 "Set). It does not open, and reports UNREACHED: an or and any other inductive with more than one "
                 "constructor, a subset of two sets, a predicate or a set passed as an argument, a proof field that a "
-                "later field depends on, and anything deeper than 64 steps. A hypothesis group the tactic does not "
-                "refute is not shown to be satisfiable, and an iff with an unsatisfiable side reads vacuous. The "
-                "read-back is the control.")
-_ISLAND_LIMIT = ("The island table has no signoff and does not look inside a conclusion (G-7); an island's statements "
-                 "are read when the island is registered.")
+                "later field depends on, more than 16 hypothesis groups, and anything deeper than 64 steps. A "
+                "hypothesis group the tactic does not refute is not shown to be satisfiable, and an iff with an "
+                "unsatisfiable side reads vacuous. The read-back is the control.")
+_ISLAND_LIMIT = ("The island table reads the label as check-built gives it, the INNER reading included; it has no "
+                 "signoff.")   # G7-2b (bb i-3)
 #: K-5 K5-2 (K5_NOTE v0.4 3.2, c-4, e-2): at most this many theorems per composite (the largest island today);
 #: K5-4a (z-3): a run splits a longer list into bound composites, at most CHECK_MAX_RUN theorems in one run
 from .trust.policy import CHECK_COMPOSITE_MAX as CHECK_MAX_THEOREMS, CHECK_RUN_MAX as CHECK_MAX_RUN  # noqa: E402 v-3

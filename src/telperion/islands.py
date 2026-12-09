@@ -172,8 +172,8 @@ _CB_CHECK_KEYS = ("probe", "fingerprint", "label_v3", "examined_full", "V1elab")
 ISLAND_OPEN_OK = ("V9=UNDECLARED", "V4=PROBE_ONLY", "V1=NOT_RUN")
 #: K-5 (C) (bb 7305c96e c-4): the island side's limit, beside missions.check_record.LABEL_LIMIT (the docstring of
 #: island_table_problem and `island record-replay`'s help carry both)
-ISLAND_LIMIT = ("The island table has no signoff and does not look inside a conclusion (G-7); an island's statements "
-                "are read when the island is registered.")
+ISLAND_LIMIT = ("The island table reads the label as check-built gives it, the INNER reading included; it has no "
+                "signoff.")   # G7-2b (bb i-3), until the user decides i-2
 _COMPARATOR_KEYS = ("challenge_module", "solution_module", "theorem_names", "permitted_axioms", "enable_nanoda")
 
 
@@ -1304,16 +1304,14 @@ def island_table_problem(e: dict) -> Optional[str]:
     ISLAND_OPEN_OK columns only.
 
     The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the head and
-    opening the statement's binders, and, where the INNER reading was made, inside the conclusion: it opens
-    implications and for-alls, the fields of a one-constructor structure (a user structure, an and, an iff, an exists)
-    and library definitions one step at a time, except the relations it reads whole (LE.le, LT.lt, GE.ge, GT.gt, Eq,
-    HEq, Dvd.dvd, and membership outside a Set). It does not open, and reports UNREACHED: an or and any other inductive
-    with more than one constructor, a subset of two sets, a predicate or a set passed as an argument, a proof field that
-    a later field depends on, and anything deeper than 64 steps. A hypothesis group the tactic does not refute is not
-    shown to be satisfiable, and an iff with an unsatisfiable side reads vacuous. The read-back is the control. The
-    island table has no signoff and does not look inside a conclusion (G-7); an island's statements are read when the
-    island is registered. (The K-5 v5 block's K2b: an implication in a structure's field reads N/A(no hypotheses) and
-    passes this table.)"""
+    opening the statement's binders, and, where the INNER reading was made, inside the conclusion: it opens implications
+    and for-alls, the fields of a one-constructor structure (a user structure, an and, an iff, an exists) and library
+    definitions one step at a time, except the relations it reads whole (LE.le, LT.lt, GE.ge, GT.gt, Eq, HEq, Dvd.dvd,
+    and membership outside a Set). It does not open, and reports UNREACHED: an or and any other inductive with more than
+    one constructor, a subset of two sets, a predicate or a set passed as an argument, a proof field that a later field
+    depends on, more than 16 hypothesis groups, and anything deeper than 64 steps. A hypothesis group the tactic does
+    not refute is not shown to be satisfiable, and an iff with an unsatisfiable side reads vacuous. The read-back is the
+    control. The island table reads the label as check-built gives it, the INNER reading included; it has no signoff."""
     from .missions import check_record as cr
     v, pv = e["verdict"], e["probe_verdict"]
     if v not in PASSING_PROBES:

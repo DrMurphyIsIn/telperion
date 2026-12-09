@@ -40,16 +40,16 @@ ROW5N_OPEN = ("V4=PROBE_ONLY", "V9=UNDECLARED")
 #: K-5 (C) (bb c53943d7, 7305c96e): what the vacuity label examines, said where a person reads it (the record's help,
 #: check-built's and probe-negation's help, label v3's documentation, the island side). It replaces D-K5-5's k-1
 #: sentence, which the K-5 v5 block's K2a and K2b showed wrong (K5_DK55_K2B_NOTE v0.1).
-LABEL_LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the "
-               "head and opening the statement's binders, and, where the INNER reading was made, inside the "
-               "conclusion: it opens implications and for-alls, the fields of a one-constructor structure (a "
-               "user structure, an and, an iff, an exists) and library definitions one step at a time, except the "
+LABEL_LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at "
+               "the head and opening the statement's binders, and, where the INNER reading was made, inside the "
+               "conclusion: it opens implications and for-alls, the fields of a one-constructor structure (a user "
+               "structure, an and, an iff, an exists) and library definitions one step at a time, except the "
                "relations it reads whole (LE.le, LT.lt, GE.ge, GT.gt, Eq, HEq, Dvd.dvd, and membership outside a "
                "Set). It does not open, and reports UNREACHED: an or and any other inductive with more than one "
                "constructor, a subset of two sets, a predicate or a set passed as an argument, a proof field that a "
-               "later field depends on, and anything deeper than 64 steps. A hypothesis group the tactic does not "
-               "refute is not shown to be satisfiable, and an iff with an unsatisfiable side reads vacuous. The "
-               "read-back is the control.")
+               "later field depends on, more than 16 hypothesis groups, and anything deeper than 64 steps. A "
+               "hypothesis group the tactic does not refute is not shown to be satisfiable, and an iff with an "
+               "unsatisfiable side reads vacuous. The read-back is the control.")
 #: K-5 (C) (the user's choice of 12-09; bb e397825e, 7305c96e c-1): the one rule row 6 states
 G7_RULE = ("no check-built record passes without a reviewer's 'signoff: <who>' in the [checks] note until the vacuity "
            "telescope examines implications inside the conclusion (G-7)")

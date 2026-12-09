@@ -19,13 +19,12 @@ LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the 
          "iff, an exists) and library definitions one step at a time, except the relations it reads whole (LE.le, "
          "LT.lt, GE.ge, GT.gt, Eq, HEq, Dvd.dvd, and membership outside a Set). It does not open, and reports "
          "UNREACHED: an or and any other inductive with more than one constructor, a subset of two sets, a predicate "
-         "or a set passed as an argument, a proof field that a later field depends on, and anything deeper than 64 "
-         "steps. A hypothesis group the tactic does not refute is not shown to be satisfiable, and an iff with an "
-         "unsatisfiable side reads vacuous. The read-back is the control.")   # G7-2: G7_NOTE v0.3 section 3
+         "or a set passed as an argument, a proof field that a later field depends on, more than 16 hypothesis "
+         "groups, and anything deeper than 64 steps. A hypothesis group the tactic does not refute is not shown to "
+         "be satisfiable, and an iff with an unsatisfiable side reads vacuous. The read-back is the control.")   # G7-2, G7-2b
 G7 = ("no check-built record passes without a reviewer's 'signoff: <who>' in the [checks] note until the vacuity "
       "telescope examines implications inside the conclusion (G-7)")
-ISLAND = ("The island table has no signoff and does not look inside a conclusion (G-7); an island's statements are "
-          "read when the island is registered.")
+ISLAND = "The island table reads the label as check-built gives it, the INNER reading included; it has no signoff."
 PROBE_ONLY = dict(verdict="PROBE_ONLY", passing=False, probe_verdict="PROBE_ONLY")
 
 
@@ -84,7 +83,7 @@ def test_label_limit_is_bb_s_sentence():
 
 def _help(monkeypatch, capsys, *argv) -> str:
     from telperion import cli
-    monkeypatch.setenv("COLUMNS", "1000")                 # argparse would wrap (and may break at a hyphen)
+    monkeypatch.setenv("COLUMNS", "100000")   # argparse would wrap (and may break at a hyphen); G7-2b: 1000 < help
     with pytest.raises(SystemExit) as ei:
         cli.main([*argv, "--help"])
     assert ei.value.code == 0

@@ -385,6 +385,7 @@ structure Acc where
   r : Nat := 0
   st : String := "NONE"
   ctr : Nat := 0
+  stopped : Bool := false
 
 /-- FALSE as TELE runs it: FALSE_TACTIC on `False` with the chain's binders in context, in an empty local context (the
 closed type `∀ chain, False`), the proof kernel-checked and its axioms judged clean. -/
@@ -437,6 +438,9 @@ partial def depPropField (ty : Expr) : MetaM Bool := do
     withLocalDecl n bi t fun x => depPropField (b.instantiate1 x)
   | _ => return false
 
+/-- G7-2b (bb i-1): the counted groups that may run FALSE; the walk's breadth bound. -/
+def maxGroups : Nat := 16
+
 def note (acc : IO.Ref Acc) (grp : Nat) (st : String) : TermElabM Unit :=
   acc.modify fun a => { a with g := a.g + 1, q := a.q + grp,
                                st := if st == "PROVED CLEAN" || a.st == "NONE" then st else a.st }
@@ -444,6 +448,7 @@ def note (acc : IO.Ref Acc) (grp : Nat) (st : String) : TermElabM Unit :=
 mutual
 partial def walk (acc : IO.Ref Acc) (lps : List Name) (e : Expr) (chain : Array Expr) (grp : Nat)
     (fuel : Nat) : TermElabM Unit := do
+  if (← acc.get).stopped then return
   if fuel == 0 then
     acc.modify fun a => { a with u := a.u + 1 }
     return
@@ -457,6 +462,9 @@ partial def walk (acc : IO.Ref Acc) (lps : List Name) (e : Expr) (chain : Array 
     if grp > 0 then acc.modify fun a => { a with r := a.r + 1 }
     return
   if grp > 0 then
+    if (← acc.get).g ≥ maxGroups then
+      acc.modify fun a => { a with u := a.u + 1, stopped := true }
+      return
     let ctr ← acc.modifyGet fun a => (a.ctr, { a with ctr := a.ctr + 1 })
     note acc grp (← falseStatus lps chain ctr)
   match ← structLike? e with

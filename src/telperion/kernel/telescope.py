@@ -78,6 +78,9 @@ end TelperionTele
 #: against the Lean text below and named in missions.check_record.LABEL_LIMIT (tests/test_g7_2_inner_lean.py).
 INNER_STOP_LIST = ("LE.le", "LT.lt", "GE.ge", "GT.gt", "Eq", "HEq", "Dvd.dvd")
 INNER_FUEL = 64
+#: G7-2b (bb i-1, G7_2b_NOTE v0.1): at most this many counted groups run FALSE; past it one UNOPENED, and the walk
+#: stops everywhere (the spike measured at most 2 on the 35 and the 17).
+INNER_MAX_GROUPS = 16
 
 #: G7-2: the INNER walk, the G-7 spike's R-D text (arch/r2/g7/spike_v2/inputs/G7SpikeD.lean, md5 e9e88996, measured in
 #: run_20261209T123523Z) with these changes, each named in G7-2's commit: (a) R-D only (no Rule; `unopened` without
@@ -120,6 +123,7 @@ structure Acc where
   r : Nat := 0
   st : String := "NONE"
   ctr : Nat := 0
+  stopped : Bool := false
 
 /-- FALSE as TELE runs it: FALSE_TACTIC on `False` with the chain's binders in context, in an empty local context (the
 closed type `∀ chain, False`), the proof kernel-checked and its axioms judged clean. -/
@@ -172,6 +176,9 @@ partial def depPropField (ty : Expr) : MetaM Bool := do
     withLocalDecl n bi t fun x => depPropField (b.instantiate1 x)
   | _ => return false
 
+/-- G7-2b (bb i-1): the counted groups that may run FALSE; the walk's breadth bound. -/
+def maxGroups : Nat := __MAX_GROUPS__
+
 def note (acc : IO.Ref Acc) (grp : Nat) (st : String) : TermElabM Unit :=
   acc.modify fun a => { a with g := a.g + 1, q := a.q + grp,
                                st := if st == "PROVED CLEAN" || a.st == "NONE" then st else a.st }
@@ -179,6 +186,7 @@ def note (acc : IO.Ref Acc) (grp : Nat) (st : String) : TermElabM Unit :=
 mutual
 partial def walk (acc : IO.Ref Acc) (lps : List Name) (e : Expr) (chain : Array Expr) (grp : Nat)
     (fuel : Nat) : TermElabM Unit := do
+  if (← acc.get).stopped then return
   if fuel == 0 then
     acc.modify fun a => { a with u := a.u + 1 }
     return
@@ -192,6 +200,9 @@ partial def walk (acc : IO.Ref Acc) (lps : List Name) (e : Expr) (chain : Array 
     if grp > 0 then acc.modify fun a => { a with r := a.r + 1 }
     return
   if grp > 0 then
+    if (← acc.get).g ≥ maxGroups then
+      acc.modify fun a => { a with u := a.u + 1, stopped := true }
+      return
     let ctr ← acc.modifyGet fun a => (a.ctr, { a with ctr := a.ctr + 1 })
     note acc grp (← falseStatus lps chain ctr)
   match ← structLike? e with
@@ -348,7 +359,7 @@ def render_tele_callback(theorem: str) -> str:
             + vacuity_sections._HELPERS
             + _KIND.replace("__HEARTBEATS__", beats)
             + _INNER.replace("__HEARTBEATS__", beats).replace("__FALSE_TACTIC__", negation_probe.FALSE_TACTIC)
-                    .replace("__FUEL__", str(INNER_FUEL))
+                    .replace("__FUEL__", str(INNER_FUEL)).replace("__MAX_GROUPS__", str(INNER_MAX_GROUPS))
             + f"def TelperionProbe.target : Lean.Name := {negation_probe._lean_name_expr(theorem)}\n"
             + f"def TelperionProbe.targetStr : String := {negation_probe._lean_string(theorem)}\n\n"
             + _CALLBACK)
