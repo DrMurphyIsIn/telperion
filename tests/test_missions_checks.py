@@ -447,7 +447,7 @@ def _node(mroot: Path) -> Node:
 
 def test_cli_reads_verdicts_from_json(tmp_path):
     mroot = _cli_campaign(tmp_path)
-    assert check_record(mroot, tmp_path, check_doc(mroot)) == 0
+    assert check_record(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0
     n = _node(mroot)
     c = n.checks
     assert c is not None
@@ -519,7 +519,7 @@ def test_cli_several_fingerprints_need_target(tmp_path):
     both = {"lemma_ck": entry(), "other": entry(fingerprint=FPRINT)}
     assert check_record(mroot, tmp_path, check_doc(mroot, theorems=both), "--target", "other") == 2
     assert _node(mroot).checks is None
-    assert check_record(mroot, tmp_path, check_doc(mroot, theorems=both)) == 0
+    assert check_record(mroot, tmp_path, check_doc(mroot, theorems=both), *SIGNOFF) == 0
     assert _node(mroot).checks.statement_fingerprint == FPRINT
 
 
@@ -555,7 +555,7 @@ def test_checks_record_then_grant_closes_the_loop(tmp_path):
     croot = mroot / "demo"
     with pytest.raises(GateError, match=r"\[checks\]"):
         _grant(croot)
-    assert check_record(mroot, tmp_path, check_doc(mroot)) == 0
+    assert check_record(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0
     assert _grant(croot).status == "proved"
 
 
@@ -801,7 +801,7 @@ def test_cli_replay_axioms_cross_check(tmp_path, top, ent, why, capsys):
 
 def test_cli_records_the_replay_axioms(tmp_path):
     mroot = _cli_campaign(tmp_path)
-    assert check_record(mroot, tmp_path, check_doc(mroot, top=dict(axioms=["propext", "Quot.sound"]))) == 0
+    assert check_record(mroot, tmp_path, check_doc(mroot, top=dict(axioms=["propext", "Quot.sound"])), *SIGNOFF) == 0
     assert _node(mroot).checks.axioms == ("Quot.sound", "propext")
 
 
@@ -923,7 +923,7 @@ def test_cli_closure_olean_must_match_probe_and_fingerprint(tmp_path, capsys):
 
 def test_cli_records_closure_isolation(tmp_path):
     mroot = _cli_campaign(tmp_path)
-    assert check_record(mroot, tmp_path, check_doc(mroot)) == 0
+    assert check_record(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0
     c = _node(mroot).checks
     assert c.closure_isolated is True and c.olean_sha256 == OLEAN
 
@@ -1058,13 +1058,13 @@ def test_cli_record_refuses_a_value_mode_fingerprint_json(tmp_path, capsys):
     assert check_record(mroot, tmp_path, check_doc(mroot, top=dict(mode="value"))) == 2
     assert _node(mroot).checks is None
     assert "mode" in capsys.readouterr().err
-    assert check_record(mroot, tmp_path, check_doc(mroot)) == 0
+    assert check_record(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0
 
 
 def test_cli_record_pre_cutoff_node_has_no_fingerprint_tie(tmp_path):
     mroot = tmp_path / "missions"
     _grant_campaign(mroot, created="2026-10-01", campaign="demo")    # pre-cutoff, never frozen
-    assert check_record(mroot, tmp_path, check_doc(mroot)) == 0
+    assert check_record(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0
     assert _node(mroot).checks.statement_fingerprint == FPRINT
 
 

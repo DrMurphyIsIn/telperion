@@ -3808,6 +3808,14 @@ def _probe_full_reading(args, theorem: str, res) -> tuple[dict, str]:
 
 #: K-5 K5-1 (bb Q-1): `check-built`'s exits. Never 1 for an answer (a traceback's code); 2 stays argparse's.
 CHECK_EXIT = {"PASS": 0, "INFRA": 9, "INPUT_REFUSED": 10, "GATE_ERROR": 11, "CHECK_NOT_PASSING": 13}
+#: K-5 (C) (bb c53943d7, 7305c96e): missions.check_record.LABEL_LIMIT and islands.ISLAND_LIMIT, written here for the
+#: help texts (cli builds its parser without importing either module; tests/test_k5_dk55c.py checks each help)
+_LABEL_LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the "
+                "head and opening the statement's binders. An implication inside a structure (a user structure, an "
+                "and, an iff, an exists), inside a library definition (a negation, a subset) or behind any other head "
+                "is not examined, for any label. The read-back is the control.")
+_ISLAND_LIMIT = ("The island table has no signoff and does not look inside a conclusion (G-7); an island's statements "
+                 "are read when the island is registered.")
 #: K-5 K5-2 (K5_NOTE v0.4 3.2, c-4, e-2): at most this many theorems per composite (the largest island today);
 #: K5-4a (z-3): a run splits a longer list into bound composites, at most CHECK_MAX_RUN theorems in one run
 from .trust.policy import CHECK_COMPOSITE_MAX as CHECK_MAX_THEOREMS, CHECK_RUN_MAX as CHECK_MAX_RUN  # noqa: E402 v-3
@@ -4711,11 +4719,8 @@ def main(argv=None) -> int:
                    help="the fingerprinted theorem (default and only allowed value: the node's registered "
                         "theorem, the artifact declaration the grant gate matches)")
     p.add_argument("--note", default="",
-                   help="free text; a PROBE_ONLY verdict passes only with 'signoff: <who>' here, except row 5n: "
-                        "examined N/A(no hypotheses) with only V4=PROBE_ONLY and V9=UNDECLARED open (D-K5-5). "
-                        "N/A(no hypotheses) means the full telescope found no hypothesis after unfolding what Lean "
-                        "unfolds by default; a hypothesis hidden behind a definition it does not unfold is not "
-                        "counted. The statement's read-back is the control for that.")
+                   help="free text; a check-built record passes only with 'signoff: <who>' here (G-7). "
+                        + _LABEL_LIMIT)
     p.set_defaults(mission_fn=cmd_mission_checks_record)
 
     # rejudge-backfill-closure SLUG --campaign C [--since 23bda8b16] [--rebind]
@@ -4822,7 +4827,8 @@ def main(argv=None) -> int:
     p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
     p.set_defaults(fn=cmd_island_replay)
     p = isp_sub.add_parser("record-replay", help="ingest a replay run in the sandbox: its Comparator log and the "
-                                                 "probe and fingerprint JSONs, judged as `island replay` judges")
+                                                 "probe and fingerprint JSONs, judged as `island replay` judges",
+                           description=_LABEL_LIMIT + " " + _ISLAND_LIMIT)
     p.add_argument("name")
     p.add_argument("--log", required=True, help="the Comparator log; its first line is the ISLAND-HEADER")
     p.add_argument("--probe-json", action="append", default=None, metavar="FILE",
@@ -4858,7 +4864,8 @@ def main(argv=None) -> int:
                                    "`telperion check-built` writes it; one stderr line says both, in both modes. "
                                    "Information only: a gate reads `telperion check-built`, which reads every "
                                    "hypothesis. Under --island, or on a trusted env not on the pinned toolchain, the "
-                                   "second replay is not run and both are null.")
+                                   "second replay is not run and both are null. K-5 (C): "
+                                   + _LABEL_LIMIT)
     p.add_argument("--project", required=True,
                    help="the Lake project in which --module is built (its .lake/build/lib/lean is untrusted)")
     p.add_argument("--module", required=True,
@@ -4906,7 +4913,8 @@ def main(argv=None) -> int:
                                    "one. It takes the kernel lock (one kernel check at a time per user and "
                                    "TELPERION_HOME) and the Lean lock wrapper. Its --json output is a file a caller "
                                    "can write: `mission checks-record` trusts it as it trusted the three JSONs, and "
-                                   "its rules catch inconsistency, not fabrication.",
+                                   "its rules catch inconsistency, not fabrication. K-5 (C): "
+                                   + _LABEL_LIMIT,
                        epilog="exit 0 every theorem passes; 13 CHECK_NOT_PASSING a theorem does not pass; 9 INFRA; "
                               "10 INPUT_REFUSED (a name, a repeated theorem, a --witness, a stale build); 11 "
                               "GATE_ERROR (a replay, section or protocol error); 2 a usage error")

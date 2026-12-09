@@ -16,8 +16,14 @@ or vacuity_probes), and check_built calls it as the injected `vacuity` function.
   digests; its V4 enters the Row only after kernel_vacuity's TIE_COLUMNS check against the composite's own S3
   columns. A mismatch, or a witnessed run that was not bound, is ERROR: never a fallback to the composite's values.
 - The facts carry label v3 (the printed string), its kind, `examined` (the probe's count, as the label prints it),
-  `examined_full` (every hypothesis of the full telescope, n/n), V3FULL and `open_columns`: label v3's own list of
-  open columns (vacuity_battery.label_v3_parts), or None when the label is not the ordinary rule's (G-c, c-1)."""
+  `examined_full` (every hypothesis that the full telescope reaches, n/n), V3FULL and `open_columns`: label v3's own
+  list of open columns (vacuity_battery.label_v3_parts), or None when the label is not the ordinary rule's (G-c,
+  c-1).
+
+K-5 (C) (bb 7305c96e c-2): The vacuity label examines the hypotheses it reaches by unfolding the module's own
+definitions at the head and opening the statement's binders. An implication inside a structure (a user structure, an
+and, an iff, an exists), inside a library definition (a negation, a subset) or behind any other head is not examined,
+for any label. The read-back is the control."""
 from __future__ import annotations
 
 from dataclasses import replace

@@ -36,11 +36,16 @@ _EXAMINED_FORMS = re.compile(r"([1-9][0-9]*)/\1|N/A\(no hypotheses\)|ERROR|ERROR
 #: D-K5-5 (the user's decision of 12-09; bb 054d3c2d Q-1): row 5n's open columns, exactly a subset of these with V9
 #: among them. With no hypotheses there is nothing to witness, so V4 can only be PROBE_ONLY.
 ROW5N_OPEN = ("V4=PROBE_ONLY", "V9=UNDECLARED")
-#: D-K5-5 k-1 (bb 054d3c2d): what N/A(no hypotheses) means, said where a person reads it (the record's help, the
-#: island table's docstring)
-NO_HYPOTHESES_MEANS = ("N/A(no hypotheses) means the full telescope found no hypothesis after unfolding what Lean "
-                       "unfolds by default; a hypothesis hidden behind a definition it does not unfold is not counted. "
-                       "The statement's read-back is the control for that.")
+#: K-5 (C) (bb c53943d7, 7305c96e): what the vacuity label examines, said where a person reads it (the record's help,
+#: check-built's and probe-negation's help, label v3's documentation, the island side). It replaces D-K5-5's k-1
+#: sentence, which the K-5 v5 block's K2a and K2b showed wrong (K5_DK55_K2B_NOTE v0.1).
+LABEL_LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the "
+               "head and opening the statement's binders. An implication inside a structure (a user structure, an "
+               "and, an iff, an exists), inside a library definition (a negation, a subset) or behind any other head "
+               "is not examined, for any label. The read-back is the control.")
+#: K-5 (C) (the user's choice of 12-09; bb e397825e, 7305c96e c-1): the one rule row 6 states
+G7_RULE = ("no check-built record passes without a reviewer's 'signoff: <who>' in the [checks] note until the vacuity "
+           "telescope examines implications inside the conclusion (G-7)")
 
 
 def _cut(value, n: int = 80) -> str:
@@ -142,7 +147,8 @@ def is_row_5n(k) -> bool:
     """Row 5n (D-K5-5, decided 12-09; bb 054d3c2d Q-1, Q-2): a theorem with no hypotheses. examined_full
     N/A(no hypotheses), label OPEN, the open columns a subset of ROW5N_OPEN with V9=UNDECLARED among them, by the list
     AND the label's text (row 5's rule, w-3), and the old verdict PROBE_ONLY or WITNESSED. Any other open column (no
-    text key, a falsifier column) keeps the record in row 6. What N/A means: NO_HYPOTHESES_MEANS."""
+    text key, a falsifier column) keeps the record in row 6. K-5 (C): the shape is read to name the record in row 6's
+    message; it does not pass a record (rows_5_6)."""
     cols = tuple(k.open_columns) if k.open_columns is not None else None
     return (k.probe_verdict in ("PROBE_ONLY", "WITNESSED") and k.examined_full == NO_HYPOTHESES
             and label_kind(k.label_v3) == "OPEN" and cols is not None and ROW5N_OPEN[1] in cols
@@ -151,12 +157,13 @@ def is_row_5n(k) -> bool:
 
 
 def rows_5_6(k) -> str:
-    """Rows 5, 5n and 6, after rows 1-4: "" for row 5, row 5n, or row 6 with a `signoff:` in the note; else why
-    not."""
-    if is_row_5(k) or is_row_5n(k):
-        return ""
+    """Rows 5, 5n and 6, after rows 1-4. K-5 (C) (the user's choice of 12-09; bb e397825e, 7305c96e): until the
+    vacuity telescope examines implications inside the conclusion (G-7; the K-5 v5 block's K2b), a check-built record
+    passes ONLY with `signoff:` in its note: "" then; else row 6's words. Row 5's and row 5n's shapes are named in the
+    message, never passed (c-1: the rule once, then LABEL_LIMIT from the constant)."""
     if re.search(r"signoff:\s*\S", k.note or ""):
         return ""
-    return (f"the check-built record is not row 5 nor row 5n (old verdict {k.probe_verdict}, label "
+    shape = "row 5's shape" if is_row_5(k) else "row 5n's shape" if is_row_5n(k) else "not row 5 nor row 5n"
+    return (f"the check-built record is {shape} (old verdict {k.probe_verdict}, label "
             f"{label_kind(k.label_v3)}, open {list(k.open_columns) if k.open_columns is not None else None}, "
-            f"examined {k.examined_full}); it needs a reviewer's 'signoff: <who>' in the [checks] note (row 6)")
+            f"examined {k.examined_full}); {G7_RULE}. {LABEL_LIMIT} (row 6)")

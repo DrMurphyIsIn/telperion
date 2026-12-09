@@ -170,6 +170,10 @@ _CB_REPLAY_KEYS = ("date", "commit", "challenge_sha256", "nanoda_rev", "comparat
 _CB_CHECK_KEYS = ("probe", "fingerprint", "label_v3", "examined_full", "V1elab")
 #: D-K5-4 (the user's, K5_4_NOTE v0.2): the open columns of label v3 an island accepts; any other open column fails.
 ISLAND_OPEN_OK = ("V9=UNDECLARED", "V4=PROBE_ONLY", "V1=NOT_RUN")
+#: K-5 (C) (bb 7305c96e c-4): the island side's limit, beside missions.check_record.LABEL_LIMIT (the docstring of
+#: island_table_problem and `island record-replay`'s help carry both)
+ISLAND_LIMIT = ("The island table has no signoff and does not look inside a conclusion (G-7); an island's statements "
+                "are read when the island is registered.")
 _COMPARATOR_KEYS = ("challenge_module", "solution_module", "theorem_names", "permitted_axioms", "enable_nanoda")
 
 
@@ -1297,9 +1301,14 @@ def island_table_problem(e: dict) -> Optional[str]:
     on an island): the check's verdict one of PASSING_PROBES and equal to its probe_verdict; label kind OPEN (FULL
     cannot occur under author None); examined_full n/n with n >= 1, or N/A(no hypotheses) (D-K5-5, decided 12-09:
     a theorem with no hypotheses passes; every ERROR form fails); open_columns a list (null fails) of
-    ISLAND_OPEN_OK columns only. N/A(no hypotheses) means the full telescope found no hypothesis after unfolding
-    what Lean unfolds by default; a hypothesis hidden behind a definition it does not unfold is not counted. The
-    statement's read-back is the control for that."""
+    ISLAND_OPEN_OK columns only.
+
+    The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the head and
+    opening the statement's binders. An implication inside a structure (a user structure, an and, an iff, an
+    exists), inside a library definition (a negation, a subset) or behind any other head is not examined, for any
+    label. The read-back is the control. The island table has no signoff and does not look inside a conclusion
+    (G-7); an island's statements are read when the island is registered. (The K-5 v5 block's K2b: an implication
+    in a structure's field reads N/A(no hypotheses) and passes this table.)"""
     from .missions import check_record as cr
     v, pv = e["verdict"], e["probe_verdict"]
     if v not in PASSING_PROBES:

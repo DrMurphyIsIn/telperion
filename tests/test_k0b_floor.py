@@ -257,10 +257,10 @@ def test_a_toolchain_status_key_in_a_check_json_is_refused(tmp_path, capsys):
 
 def test_unmarked_checks_record_has_no_key(tmp_path):
     """K5-3b: moved as written, onto the check JSON."""
-    from k5_check_fixtures import check_doc, check_record
+    from k5_check_fixtures import SIGNOFF, check_doc, check_record
     from test_missions_checks import _cli_campaign, _node
     mroot = _cli_campaign(tmp_path)
-    assert check_record(mroot, tmp_path, check_doc(mroot)) == 0
+    assert check_record(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0     # K-5 (C): a check-built record is signed
     assert _node(mroot).checks.toolchain_status == ""
     assert "toolchain_status" not in (mroot / "demo" / "nodes" / "Demo_ck.toml").read_text()
 

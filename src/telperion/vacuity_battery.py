@@ -544,14 +544,24 @@ def _v6_split(x: LabelV3Input) -> str:
 
 def label_v3(x: LabelV3Input) -> str:
     """Label v3 (sheet v0.5 section 2 with bb h-1..h-5, Q-2): see the outcomes in order below. `label` (v2) and
-    `_label_refutation` are not edited; the refutation shapes go through `_label_refutation` unchanged."""
+    `_label_refutation` are not edited; the refutation shapes go through `_label_refutation` unchanged.
+
+    K-5 (C): The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the
+    head and opening the statement's binders. An implication inside a structure (a user structure, an and, an iff,
+    an exists), inside a library definition (a negation, a subset) or behind any other head is not examined, for any
+    label. The read-back is the control."""
     return _label_v3(x, [])
 
 
 def label_v3_parts(x: LabelV3Input) -> tuple:
     """K-5 K5-2 (bb G-c, c-1): (label v3's string, exactly as label_v3 prints it; the list of its open columns when
     the label comes from the ordinary rule (outcome 6), else None). Door B's pass rule reads the list, never the
-    printed string."""
+    printed string.
+
+    K-5 (C): The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the
+    head and opening the statement's binders. An implication inside a structure (a user structure, an and, an iff,
+    an exists), inside a library definition (a negation, a subset) or behind any other head is not examined, for any
+    label. The read-back is the control."""
     box: list = []
     text = _label_v3(x, box)
     return text, (list(box[0]) if box else None)

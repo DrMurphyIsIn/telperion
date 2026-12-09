@@ -43,7 +43,7 @@ def test_the_default_object_reads_strictly_and_is_row_5(tmp_path):
     doc = check_doc(mroot)
     assert read_check_json(doc) is doc
     assert M().target_entry(doc, "lemma_ck") is doc["theorems"]["lemma_ck"]
-    assert rec(mroot, tmp_path, doc) == 0
+    assert rec(mroot, tmp_path, doc, *SIGNOFF) == 0                  # (C): row 5's shape passes only signed
     assert M().is_row_5(_node(mroot).checks)
 
 
@@ -51,7 +51,7 @@ def test_the_default_object_reads_strictly_and_is_row_5(tmp_path):
 def test_check_json_records_a_check_built_record(tmp_path):
     mroot = _cli_campaign(tmp_path)
     doc = check_doc(mroot)
-    assert rec(mroot, tmp_path, doc) == 0
+    assert rec(mroot, tmp_path, doc, *SIGNOFF) == 0
     n = _node(mroot)
     c, f = n.checks, doc["theorems"]["lemma_ck"]
     assert (c.source, c.label_v3, c.examined_full, c.open_columns) == \
@@ -218,7 +218,7 @@ def test_i3_the_replay_axioms(tmp_path, capsys, top, entry, why):
 # ---------------------------------------------------------------- the pass table, row by row
 def test_row_1_a_record_without_a_label_fails(tmp_path):
     mroot = _cli_campaign(tmp_path)
-    assert rec(mroot, tmp_path, check_doc(mroot)) == 0
+    assert rec(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0
     assert "row 1" in _problem(mroot, label_v3="", note="signoff: x")
     assert "row 1" in _problem(mroot, examined_full="", note="signoff: x")
 
@@ -229,7 +229,7 @@ def test_row_1_a_record_without_a_label_fails(tmp_path):
                          ids=["VACUOUS", "REFUTED", "INCONSISTENT", "ERROR"])
 def test_row_2_a_failing_label_kind_fails_even_signed_off(tmp_path, label):
     mroot = _cli_campaign(tmp_path)
-    assert rec(mroot, tmp_path, check_doc(mroot)) == 0
+    assert rec(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0
     assert "row 2" in _problem(mroot, label_v3=label, open_columns=None, note="signoff: x")
 
 
@@ -243,7 +243,7 @@ def test_row_2_a_vacuous_label_beside_a_witnessed_probe_fails(tmp_path):
 @pytest.mark.parametrize("probe", ["VACUOUS", "REFUTED", "ERROR"])
 def test_row_3_a_failing_old_verdict_fails_even_signed_off(tmp_path, probe):
     mroot = _cli_campaign(tmp_path)
-    assert rec(mroot, tmp_path, check_doc(mroot)) == 0
+    assert rec(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0
     assert "row 3" in _problem(mroot, probe_verdict=probe, note="signoff: x")
 
 
@@ -252,13 +252,14 @@ def test_row_3_a_failing_old_verdict_fails_even_signed_off(tmp_path, probe):
                          ids=["not-isolated", "stale"])
 def test_row_4_closure_or_a_stale_artifact_fails(tmp_path, change, why):
     mroot = _cli_campaign(tmp_path)
-    assert rec(mroot, tmp_path, check_doc(mroot)) == 0
+    assert rec(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0
     assert why in _problem(mroot, note="signoff: x", **change)
 
 
 def test_row_5_then_grant_closes_the_loop(tmp_path):
+    """(C): row 5's shape passes only with a signoff (unsigned: tests/test_k5_dk55c.py); then the grant."""
     mroot = _cli_campaign(tmp_path)
-    assert rec(mroot, tmp_path, check_doc(mroot)) == 0
+    assert rec(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0
     assert _grant(mroot / "demo").status == "proved"
 
 
@@ -278,26 +279,31 @@ def test_row_6_another_open_column_needs_a_signoff(tmp_path, signed):
 
 
 def test_w_1_row_5_reads_examined_full_not_examined(tmp_path):
-    """Real: the old probe examined 0 of 2 (UNEXAMINED), the full telescope 2/2: row 5."""
+    """Real: the old probe examined 0 of 2 (UNEXAMINED), the full telescope 2/2: row 5's shape (it passes only signed,
+    (C))."""
     v = facts(HANDELMAN)
     assert v["examined"] == "UNEXAMINED(0 of 2)" and v["examined_full"] == "2/2"
     mroot = _cli_campaign(tmp_path)
-    assert rec(mroot, tmp_path, check_doc(mroot, vac=v)) == 0
+    assert rec(mroot, tmp_path, check_doc(mroot, vac=v), *SIGNOFF) == 0
+    assert M().is_row_5(_node(mroot).checks)
 
 
 def test_w_1_examined_n_of_n_does_not_make_row_5(tmp_path):
     mroot = _cli_campaign(tmp_path)
-    assert rec(mroot, tmp_path, check_doc(mroot)) == 0
-    assert "row 6" in _problem(mroot, examined_full="1/2")
+    assert rec(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0
+    assert "row 6" in _problem(mroot, examined_full="1/2", note="")
 
 
 def test_q_c_no_hypotheses_is_row_5n(tmp_path):
-    """Real: examined_full N/A(no hypotheses) is not n of n (not row 5), but with V9 alone open it is row 5n and passes
-    without a signoff (D-K5-5, decided 12-09; was row 6 under K5_3a_NOTE Q-c's fail-closed side)."""
+    """Real: examined_full N/A(no hypotheses) is not n of n (not row 5); with V9 alone open it has row 5n's shape
+    (D-K5-5). (C): it passes only with a signoff, like every check-built record."""
     v = facts(PADIC)
     assert v["examined_full"] == "N/A(no hypotheses)" and v["open_columns"] == ["V9=UNDECLARED"]
     mroot = _cli_campaign(tmp_path)
-    assert rec(mroot, tmp_path, check_doc(mroot, vac=v)) == 0
+    assert rec(mroot, tmp_path, check_doc(mroot, vac=v)) == 1
+    assert M().is_row_5n(_node(mroot).checks)
+    signed = _cli_campaign(tmp_path / "signed")
+    assert rec(signed, tmp_path / "signed", check_doc(signed, vac=v), *SIGNOFF) == 0
 
 
 @pytest.mark.parametrize("signed", [False, True], ids=["unsigned", "signed"])
@@ -347,7 +353,7 @@ def test_old_checks_record_bytes_unchanged(tmp_path):
 def test_the_new_fields_round_trip_and_are_written_only_when_set(tmp_path):
     from telperion.missions.schema import _doc_to_node, _node_to_doc
     mroot = _cli_campaign(tmp_path)
-    assert rec(mroot, tmp_path, check_doc(mroot)) == 0
+    assert rec(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0
     n = _node(mroot)
     doc = _node_to_doc(n)
     assert {"source", "label_v3", "examined_full", "open_columns"} <= set(doc["checks"])
@@ -369,9 +375,9 @@ def test_the_record_equals_the_three_json_record_field_by_field(tmp_path):
     test_missions_checks._rec, whose values the K5_3b RED console shows equal to that path's output at 73b9ca8),
     every field except the date and the four new ones."""
     mroot = _cli_campaign(tmp_path)
-    assert rec(mroot, tmp_path, check_doc(mroot)) == 0
+    assert rec(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0            # (C): signed, on both paths
     rb = dataclasses.asdict(_node(mroot).checks)
-    ra = dataclasses.asdict(_rec(_art_sha(mroot / "demo", _node(mroot))))
+    ra = dataclasses.asdict(_rec(_art_sha(mroot / "demo", _node(mroot)), note=SIGNOFF[1]))
     new = ("date", "source", "label_v3", "examined_full", "open_columns")
     assert {k: v for k, v in ra.items() if k not in new} == {k: v for k, v in rb.items() if k not in new}
     assert [ra[k] for k in new[1:]] == ["", "", "", None]
@@ -393,12 +399,12 @@ def test_x_2_the_registered_error_forms_pass_the_read_and_are_not_row_5(tmp_path
 @pytest.mark.parametrize("value", ["ERROR", "3/4", "1/1 examined"], ids=["ERROR", "3of4", "trailing-word"])
 def test_x_2_row_5_takes_only_n_of_n(tmp_path, value):
     """On a record (a file a caller can edit too), row 5 takes examined_full only as a whole n/n, n >= 1. (N/A(no
-    hypotheses) is row 5n since D-K5-5: tests/test_k5_dk55.py.)"""
+    hypotheses) has row 5n's shape since D-K5-5: tests/test_k5_dk55.py.)"""
     mroot = _cli_campaign(tmp_path)
-    assert rec(mroot, tmp_path, check_doc(mroot)) == 0
+    assert rec(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0
     n = _node(mroot)
     assert not M().is_row_5(dataclasses.replace(n.checks, examined_full=value))
-    assert "row 6" in _problem(mroot, examined_full=value)
+    assert "row 6" in _problem(mroot, examined_full=value, note="")
 
 
 def test_q_c_says_why_in_words(tmp_path, capsys):
@@ -413,10 +419,11 @@ def test_q_c_says_why_in_words(tmp_path, capsys):
     assert "is not row 5 nor row 5n" in err and "examined N/A(no hypotheses)" in err and "row 6" in err, err
 
 
-@pytest.mark.parametrize("probe,note", [("WITNESSED", ()), ("PROBE_ONLY", SIGNOFF)], ids=["witnessed", "signed"])
+@pytest.mark.parametrize("probe,note", [("WITNESSED", SIGNOFF), ("PROBE_ONLY", SIGNOFF)], ids=["witnessed", "signed"])
 def test_x_4_the_grant_decision_equals_where_both_paths_can_pass(tmp_path, probe, note):
     """The control's second half: on the rows where both paths can pass (WITNESSED under the old rule against
-    row 5; PROBE_ONLY with a signoff against row 6 signed), `proved` is granted on both."""
+    row 5; PROBE_ONLY with a signoff against row 6 signed), `proved` is granted on both. K-5 (C): the check-built
+    path passes only signed, so both ids carry the signoff."""
     a, b = tmp_path / "a", tmp_path / "b"
     ma, mb = _cli_campaign(a), _cli_campaign(b)
     _with_checks(ma / "demo", _rec(_art_sha(ma / "demo", _node(ma)), probe=probe,     # K5-3b: the old path's record
@@ -443,4 +450,4 @@ def test_y_1_mirror_the_default_object_with_replay_status_ok_records(tmp_path):
     mroot = _cli_campaign(tmp_path)
     doc = check_doc(mroot)
     assert doc["replay_status"] == "OK"
-    assert rec(mroot, tmp_path, doc) == 0 and _node(mroot).checks.source == "check-built"
+    assert rec(mroot, tmp_path, doc, *SIGNOFF) == 0 and _node(mroot).checks.source == "check-built"
