@@ -411,10 +411,13 @@ def propArg (a : Expr) : MetaM Bool := do
   if !ty.isForall then return false
   forallTelescopeReducing ty fun _ b => return b.isProp
 
-/-- Step 5, fail closed: true when the head is UNOPENED. -/
+/-- Step 5, fail closed: true when the head is UNOPENED. G7-5 (bb 941adc36 u-1): after structLike? has declined it, a
+head constant that is not library (the replayed module or an untrusted import) is UNOPENED whatever its kind; a local
+variable as head stays an atom. -/
 def unopened (e : Expr) : MetaM Bool := do
   if let .const c _ := e.getAppFn then
     if c == ``True then return false
+    if !TelperionProbe.isLib (← getEnv) c then return true
     if let some (.inductInfo i) := (← getEnv).find? c then
       if i.ctors.length != 1 then return true
   for a in e.getAppArgs do

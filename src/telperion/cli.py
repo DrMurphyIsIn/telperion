@@ -3818,10 +3818,11 @@ _LABEL_LIMIT = ("The vacuity label examines the hypotheses it reaches by unfoldi
                 "structure, an and, an iff, an exists) and library definitions one step at a time, except the "
                 "relations it reads whole (LE.le, LT.lt, GE.ge, GT.gt, Eq, HEq, Dvd.dvd, and membership outside a "
                 "Set). It does not open, and reports UNREACHED: an or and any other inductive with more than one "
-                "constructor, a subset of two sets, a predicate or a set passed as an argument, a proof field that a "
-                "later field depends on, more than 16 hypothesis groups, and anything deeper than 64 steps. A "
-                "hypothesis group the tactic does not refute is not shown to be satisfiable, and an iff with an "
-                "unsatisfiable side reads vacuous. The read-back is the control.")
+                "constructor, a proposition the module itself declares, unless it is a structure or a definition, a "
+                "subset of two sets, a predicate or a set passed as an argument, a proof field that a later field "
+                "depends on, more than 16 hypothesis groups, and anything deeper than 64 steps. A hypothesis group "
+                "the tactic does not refute is not shown to be satisfiable, and an iff with an unsatisfiable side "
+                "reads vacuous. The read-back is the control.")
 _ISLAND_LIMIT = ("The island table reads the label as check-built gives it, the INNER reading included; it has no "
                  "signoff.")   # G7-2b (bb i-3)
 #: K-5 K5-2 (K5_NOTE v0.4 3.2, c-4, e-2): at most this many theorems per composite (the largest island today);
