@@ -961,7 +961,8 @@ def _vacuity_json(vac) -> dict | None:
 # The fixed exit table (K-0b sheet v0.2, bb A-5): 0 CERTIFICATE_EMITTED / KERNEL_CHECKED, 2 FALSE, 3 NOT_POLYA,
 # 4 CERTIFIABLE (the default below), 11 GATE_ERROR. Reserved: 5 KERNEL_REJECTED, 6 NOT_TIED, 7 AXIOMS_UNCLEAN,
 # 8 VACUITY_OPEN, 9 INFRA, 10 INPUT_REFUSED. O-14: probe, diagnose, ties, hunt, sonc and psd use 10 for INPUT_REFUSED
-# too (the input refused at the parse; stdout empty, nothing run); their other exits are unchanged.
+# too (the input refused at the parse; stdout empty, nothing run); their other exits are unchanged. K-5 K5-1:
+# check-built uses 0, 9, 10, 11 and 13 CHECK_NOT_PASSING (a theorem does not pass; CHECK_EXIT), never 1.
 _PROVE_EXIT = {"FALSE": 2, "NOT_POLYA_IN_THIS_FORM": 3, "GATE_ERROR": 11}
 
 
@@ -2559,60 +2560,26 @@ def cmd_mission_rejudge_record(args) -> int:
 def cmd_mission_checks_record(args) -> int:
     """Record the spec 5.2 checks (negation probe, closure audit, statement fingerprint) for a node.
 
-    Every verdict is read from the checks' own JSON output, never from a flag:
-    - `--probe-json`: `telperion probe-negation --json` stdout, {"verdict", "detail",
-      "olean_sha256", "olean_closure"};
-    - `--fingerprint-json`: `telperion fingerprint --json` stdout, {"fingerprints",
-      "olean_sha256", "olean_closure"} (or {"error"}, refused);
-    - `--closure-json`: the file `telperion audit-closure --json FILE` writes
-      (closure_audit.AuditResult.to_json). PASS only when its "verdict" is "PASS" AND "ok" is
-      true (a clean Lean exit); anything else, including no verdict, is recorded as FAIL.
+    K-5 (D-K5-1 (a), the user's decision; K5-3b): a new [checks] record is written ONLY from `--check-json`, the
+    `telperion check-built --json` object of ONE kernel replay that holds all three checks and label v3
+    (`_checks_record_from_check_json` says what is read and refused). The three-JSON form (--probe-json,
+    --closure-json, --fingerprint-json, any of them, with or without --check-json) is refused with exit 10, naming
+    --check-json, and writes nothing; there is no override (bb m-3). Records already on disk are untouched and read as
+    source "three-replays" (missions.schema.ChecksRecord.source ""). The three old commands stay for reading and
+    debugging.
 
-    Ruling 9: the probe and the fingerprint must have run on the SAME replayed olean closure,
-    so both JSONs must carry the same `olean_sha256`; it is stored next to the artifact's
-    source sha256. Step 5 Task 7: so must the closure audit, which now runs as a kernel-replay
-    callback: its JSON must say `isolated: true` and carry that same `olean_sha256`, so all
-    three checks ran on ONE replayed closure (recorded as `closure_isolated`). For a node that
-    needs checks (`provenance.checks_required`: created on or after the cutoff), a closure JSON
-    that is not isolated (`audit-closure --legacy-import`, which imports the submission, or a
-    JSON from before step 5) is refused; for an older node it is recorded with
-    `closure_isolated` false. The fingerprinted theorem (`--target`, or the only one in the
-    JSON) must also be one of the closure audit's targets. A `signoff:` in --note is free text:
-    nothing checks the reviewer is independent of the author (see `provenance.checks_problem`).
-
-    Ruling 12: the probe's `theorem` (and the fingerprint's, when it names one) must be that
-    target, and both JSONs' `source_sha256` (the --file each check was given) must be the
-    artifact's CURRENT sha256. A mismatch or an absent value is refused (final review I2).
-    Final review I1: the target is the node's registered theorem
-    (`guard_anchors.resolve_theorem`, the declaration the grant gate matches); a `--target`
-    naming anything else is refused. That name tie is syntactic and stays as a readable
-    cross-check; step 5 Task 6 adds the SEMANTIC tie: for a node that needs checks, the
-    target's fingerprint (type mode; a `"mode": "value"` JSON is refused) must equal the node's
-    frozen statement fingerprint (FREEZE.toml `[fingerprints]`), and a node with none frozen is
-    refused ("statement fingerprint not frozen"); the JSON's `trusted_env_sha256` must be the
-    freeze's `fingerprints_env` ("fingerprint computed under a different trusted env"). Final review I3 (kept as a second line after step 5): the
-    probe and fingerprint JSONs' replay `axioms` lists must agree, be a subset of CLEAN_AXIOMS
-    and include the closure audit's axioms for the target; the list is recorded.
-
-    The JSON inputs are unsigned operator files: reading verdicts from them (never from flags)
-    guards against mistakes, not against an operator who writes them by hand.
-
-    Refuses (exit 2, no record): a malformed or unreadable JSON, an unknown probe verdict, a
-    missing or mismatched `olean_sha256`, an ambiguous or unaudited fingerprint target, no
-    proof link or a missing artifact, status `deprecated` or `refuted`, a non-isolated closure
-    JSON for a node that needs checks, a closure `olean_sha256` that is not the probe's, a fingerprint that is not
-    the frozen statement fingerprint (or none frozen) for a node that needs checks. Otherwise writes the
-    record and exits 0 when it passes `provenance.checks_problem`, 1 when it does not (e.g.
-    VACUOUS, or PROBE_ONLY without a `signoff:` in --note). Never changes the node's status.
+    Exits: 0 recorded and passing (`provenance.checks_problem`); 1 recorded and not passing (e.g. VACUOUS, or a
+    record that needs a `signoff:` in --note); 2 refused, no record; 10 the three-JSON form, no record. Never
+    changes the node's status. The JSON is an unsigned operator file: its rules catch inconsistency, not fabrication.
     """
-    import dataclasses as _dc
-    import json as _json
-    from datetime import date as _date
-
-    from .missions.provenance import CHECKS_CUTOFF, checks_problem, checks_required, sha256_file
     from .missions.registry import load_campaign
-    from .missions.schema import PROBE_VERDICTS, ChecksRecord, SchemaError, save_node, slug_of
+    from .missions.schema import SchemaError, slug_of
 
+    if any(x is not None for x in (args.probe_json, args.fingerprint_json, args.closure_json)):
+        print(f"{args.slug}: the three-JSON form (--probe-json, --closure-json, --fingerprint-json) no longer writes a "
+              "record (K-5, D-K5-1 (a)); run `telperion check-built --json` and record it with --check-json. "
+              "Refusing to record.", file=sys.stderr)
+        return 10
     slug = slug_of(args.slug)
     camp_root = _resolve_campaign(_missions_root(args), slug,
                                   getattr(args, "campaign", None))
@@ -2640,161 +2607,115 @@ def cmd_mission_checks_record(args) -> int:
     if node.status in ("deprecated", "refuted"):
         return refuse(f"status is {node.status!r}; checks are recorded for a node that is or "
                       "may become proved")
+    if args.check_json is None:
+        return refuse("give --check-json (`telperion check-built --json` output)")
+    return _checks_record_from_check_json(args, camp_root, node, slug, art, refuse)
 
-    docs = {}
-    for name, path in (("probe", args.probe_json), ("fingerprint", args.fingerprint_json),
-                       ("closure", args.closure_json)):
-        try:
-            docs[name] = _json.loads(Path(path).read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            return refuse(f"cannot read the {name} JSON {path}: {exc}")
-        if not isinstance(docs[name], dict):
-            return refuse(f"the {name} JSON {path} is not an object")
-    probe, fp, closure = docs["probe"], docs["fingerprint"], docs["closure"]
 
-    verdict = probe.get("verdict")
-    if verdict not in PROBE_VERDICTS:
-        return refuse(f"the probe JSON's verdict {verdict!r} is not one of {PROBE_VERDICTS}")
-    if "error" in fp or not isinstance(fp.get("fingerprints"), dict):
-        why = fp.get("error", 'no "fingerprints" object')
-        return refuse(f"the fingerprint JSON holds no fingerprints ({why})")
-    if "verdict" not in closure or "ok" not in closure or not isinstance(closure.get("targets"), list):
-        return refuse("the closure JSON is not `audit-closure --json` output (needs \"verdict\", "
-                      "\"ok\" and \"targets\")")
+def _checks_record_from_check_json(args, camp_root, node, slug, art, refuse) -> int:
+    """K-5 K5-3a (K5_NOTE v0.4 3.3, 3.4; K5_3a_NOTE v0.1): `mission checks-record --check-json`, the [checks]
+    record from ONE `telperion check-built --json` object.
 
-    # Ruling 9: both checks ran on one replayed closure.
-    p_olean, f_olean = probe.get("olean_sha256"), fp.get("olean_sha256")
-    if not p_olean or not f_olean:
-        return refuse("the probe and fingerprint JSONs must both carry olean_sha256 (the "
-                      f"replayed closure); probe has {p_olean!r}, fingerprint has {f_olean!r}")
-    if p_olean != f_olean:
-        return refuse(f"the probe ran on olean_sha256 {str(p_olean)[:12]}... but the fingerprint "
-                      f"on {str(f_olean)[:12]}...; run both checks on the same build")
-    # Step 5 Task 7: the closure audit ran on that same replayed closure, never by importing the
-    # submission (which could forge it).
-    c_isolated = closure.get("isolated") is True
-    if not c_isolated and checks_required(node):
-        return refuse(f"the closure JSON is not isolated (\"isolated\": {closure.get('isolated')!r}): it "
-                      "comes from `audit-closure --legacy-import` or a telperion from before step 5, which "
-                      "IMPORTS the submission, whose code can forge it; a node created on or after "
-                      f"{CHECKS_CUTOFF} needs the kernel-replayed audit (`telperion audit-closure` without "
-                      "--legacy-import)")
-    if c_isolated and not closure.get("olean_sha256"):
-        return refuse("the closure JSON says isolated but its olean_sha256 is missing (no replayed closure to "
-                      "compare with the probe's and the fingerprint's); re-run `telperion audit-closure` on the "
-                      "same build")
-    if c_isolated and closure["olean_sha256"] != p_olean:
-        return refuse(f"the closure audit ran on olean_sha256 {str(closure['olean_sha256'])[:12]}... but "
-                      f"the probe and the fingerprint on {str(p_olean)[:12]}...; run all three checks on the "
-                      "same build")
+    Read strictly (kernel.check_json: exactly the registered keys and types, `isolated` true), then missions.
+    check_record.target_entry (digests 64 lowercase hex, `passing` recomputed from `verdict`, the old verdict one of
+    the five, label_kind one of the six and equal to the kind of label_v3, open_columns agreeing with the label).
+    Then the join's rules, as on the three-JSON form: I1 (the target is the node's registered theorem), Ruling 12
+    (source_sha256 is the artifact on disk), Task 6 (the frozen fingerprint and fingerprints_env, for a node that
+    needs checks), I3 (the replay axioms clean, the target's audit axioms among them). Ruling 9 and Task 7 hold by
+    construction (one replay, `isolated` true) and their digests are still required. Only a check that completed
+    is recorded: WITNESSED, PROBE_ONLY, VACUOUS or REFUTED equal to the old verdict, or AUDIT_FAIL (closure FAIL);
+    any other verdict is refused. The record's source is "check-built" and it carries label_v3, examined_full and
+    open_columns, which provenance.checks_problem's pass table reads. Exits as the three-JSON form: 2 refused (no
+    record), 1 recorded and not passing, 0 recorded and passing."""
+    import dataclasses as _dc
+    import json as _json
+    from datetime import date as _date
 
-    # Final review I1: the checks must be of the node's OWN theorem, the artifact declaration the
-    # grant gate matches (`guard_anchors.resolve_theorem`), never a helper lemma beside it.
+    from .comparator import CLEAN_AXIOMS
+    from .kernel.check_json import CheckJsonRefused, read_check_json
+    from .missions import check_record as _cr
     from .missions import judge as _judge
+    from .missions.provenance import checks_problem, checks_required, sha256_file
+    from .missions.schema import ChecksRecord, SchemaError, save_node
     from .missions.statements import statement_path
+
+    try:
+        doc = _json.loads(Path(args.check_json).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return refuse(f"cannot read the check JSON {args.check_json}: {exc}")
+    try:
+        read_check_json(doc)
+    except CheckJsonRefused as exc:
+        return refuse(f"the check JSON {args.check_json}: {exc}")
+    # Final review I1: the node's OWN theorem.
     ga = _judge._guard_anchors()
     try:
         want = ga.resolve_theorem(art.read_text(encoding="utf-8"),
                                   statement_path(camp_root, node).read_text(encoding="utf-8"))
     except (OSError, ga.RegistryError) as exc:
         return refuse(f"cannot resolve the node's registered theorem ({exc})")
-    fps = fp["fingerprints"]
     target = args.target if args.target is not None else want
     if target != want:
         return refuse(f"--target {target!r} is not the node's registered theorem {want!r}; checks of a "
                       "helper lemma do not cover the node")
-    if target not in fps:
-        return refuse(f"the fingerprint JSON has no target {target!r}, the node's registered theorem "
-                      f"(has {sorted(fps)})")
-    # Step 5 Task 6: the SEMANTIC tie. The checked theorem's statement (a TYPE-mode fingerprint; a
-    # value-mode one would be of a definition, not of what a theorem proves) must be the node's
-    # frozen statement fingerprint, whatever name the resolver above read out of the artifact.
-    if fp.get("mode", "type") != "type":
-        return refuse(f"the fingerprint JSON is a {fp.get('mode')!r}-mode fingerprint; the checked theorem "
-                      "is fingerprinted in type mode (`telperion fingerprint` without --mode value)")
+    try:
+        e = _cr.target_entry(doc, target)
+    except CheckJsonRefused as exc:
+        return refuse(f"the check JSON {args.check_json}: {exc}")
+    verdict = e["verdict"]
+    if verdict == "AUDIT_FAIL":
+        closure_verdict = "FAIL"
+    elif verdict in _cr.RECORDED:
+        if verdict != e["probe_verdict"]:
+            return refuse(f"the check's verdict {verdict} is not its probe_verdict {e['probe_verdict']}")
+        closure_verdict = "PASS"
+    else:
+        return refuse(f"the check's verdict {verdict} for {target!r} is a check that did not complete "
+                      f"({e['detail'][:200]}); re-run `telperion check-built`")
+    # Ruling 12: the check ran on the artifact's CURRENT source.
+    cur_sha = sha256_file(art)
+    if doc["source_sha256"] != cur_sha:
+        return refuse(f"the check ran on source_sha256 {doc['source_sha256'][:12]}..., but the artifact on disk is "
+                      f"{cur_sha[:12]}...; re-run check-built on the current artifact")
+    # Step 5 Task 6: the SEMANTIC tie.
     if checks_required(node):
         from .missions.process import statement_fingerprint_problem
-        fp_problem = statement_fingerprint_problem(camp_root, node, str(fps[target]),
-                                                   trusted_env_sha256=fp.get("trusted_env_sha256"))
+        fp_problem = statement_fingerprint_problem(camp_root, node, e["fingerprint"],
+                                                   trusted_env_sha256=doc["trusted_env_sha256"])
         if fp_problem:
             return refuse(fp_problem)
-    audited = [t.get("name") for t in closure["targets"] if isinstance(t, dict)]
-    if target not in audited:
-        return refuse(f"the closure audit's targets {audited} do not include {target!r}")
-
-    # Ruling 12: one theorem across all three, and the probe and fingerprint ran on the
-    # artifact's CURRENT source. Every value must be present and right (final review I2: no
-    # waiver); re-run the checks with --file for a JSON that lacks one.
-    cur_sha = sha256_file(art)
-    if probe.get("theorem") is None:
-        return refuse("the probe JSON names no theorem; re-run `probe-negation --json` with --file")
-    if probe["theorem"] != target:
-        return refuse(f"the probe was of theorem {probe['theorem']!r} but the fingerprint and "
-                      f"closure audit are of {target!r}")
-    if fp.get("theorem") is not None and fp["theorem"] != target:
-        return refuse(f"the fingerprint JSON's theorem {fp['theorem']!r} is not {target!r}")
-    for name, doc in (("probe", probe), ("fingerprint", fp)):
-        src = doc.get("source_sha256")
-        if src is None:
-            return refuse(f"the {name} JSON has no source_sha256; re-run the {name} with --file <the "
-                          "artifact>")
-        if str(src).lower() != cur_sha:
-            return refuse(f"the {name} ran on source_sha256 {str(src)[:12]}..., but the artifact "
-                          f"on disk is {cur_sha[:12]}...; re-run the {name} on the current artifact")
-        if doc.get("stale"):
-            return refuse(f"the {name} JSON says its --file was newer than the module's olean "
-                          "(a stale build); rebuild and re-run")
-    note = args.note
-
-    # Final review I3, kept as a second line now that the closure audit is replayed too (step 5
-    # Task 7): the REPLAY's axiom list. The probe and the fingerprint must carry the same list, it
-    # must be a subset of CLEAN_AXIOMS, and it must include the closure audit's axioms for the
-    # target.
-    from .comparator import CLEAN_AXIOMS
-    p_ax, f_ax = probe.get("axioms"), fp.get("axioms")
-    if not isinstance(p_ax, list) or not isinstance(f_ax, list):
-        return refuse("the probe and fingerprint JSONs must both carry the replay's `axioms` list; "
-                      "re-run them with the current telperion")
-    if sorted(p_ax) != sorted(f_ax):
-        return refuse(f"the probe's replay axioms {sorted(p_ax)} differ from the fingerprint's "
-                      f"{sorted(f_ax)}")
-    bad = [a for a in p_ax if a not in CLEAN_AXIOMS]
+    # Final review I3: the replay's axioms.
+    axioms, c_ax = doc["axioms"], e["audit_axioms"]
+    if axioms is None:
+        return refuse("the check JSON carries no replay `axioms` list")
+    bad = [a for a in axioms if a not in CLEAN_AXIOMS]
     if bad:
         return refuse(f"the replayed module uses non-standard axioms {bad}")
-    c_ax = next((t.get("axioms") for t in closure["targets"]
-                 if isinstance(t, dict) and t.get("name") == target), None)
-    if not isinstance(c_ax, list) or not set(c_ax) <= set(p_ax):
-        return refuse(f"the closure audit's axioms for {target!r} ({c_ax!r}) are not among the "
-                      f"replay's {sorted(p_ax)}")
-
-    # K-0b C7: a result made on a below-floor env under an exception says so; all three must say the same, and the
-    # record carries it.
-    marks = {name: doc.get("toolchain_status") for name, doc in (("probe", probe), ("fingerprint", fp),
-                                                                 ("closure", closure))}
-    if len(set(marks.values())) != 1:
-        return refuse(f"the JSONs' toolchain_status values differ ({marks}); run all three checks on one trusted "
-                      "env with the same --island")
-    toolchain_status = marks["probe"] or ""
-
-    closure_verdict = "PASS" if closure["verdict"] == "PASS" and closure["ok"] is True else "FAIL"
+    if c_ax is None or not set(c_ax) <= set(axioms):
+        return refuse(f"the closure audit's axioms for {target!r} ({c_ax!r}) are not among the replay's "
+                      f"{sorted(axioms)}")
     try:
         rec = ChecksRecord(
-            date=_date.today().isoformat(), artifact_sha256=cur_sha,
-            olean_sha256=str(p_olean).lower(), probe_verdict=verdict,
-            closure_verdict=closure_verdict,
-            statement_fingerprint=str(fps[target]).lower(), theorem=target, note=note,
-            axioms=tuple(sorted(p_ax)), closure_isolated=c_isolated, toolchain_status=toolchain_status)
+            date=_date.today().isoformat(), artifact_sha256=cur_sha, olean_sha256=doc["olean_sha256"],
+            probe_verdict=e["probe_verdict"], closure_verdict=closure_verdict,
+            statement_fingerprint=e["fingerprint"], theorem=target, note=args.note, axioms=tuple(sorted(axioms)),
+            closure_isolated=True, toolchain_status="", source="check-built", label_v3=e["label_v3"],
+            examined_full=e["examined_full"],
+            open_columns=tuple(e["open_columns"]) if e["open_columns"] is not None else None)
     except SchemaError as exc:
         return refuse(str(exc))
     new = _dc.replace(node, checks=rec, updated=rec.date)
     save_node(new, camp_root / "nodes" / f"{slug}.toml")
+    if e["label_kind"] == "FULL":
+        print(f"{slug}: label FULL under author None: not expected on this path (K5_NOTE v0.4 3.4); read as row 6",
+              file=sys.stderr)
     problem = checks_problem(camp_root, new)
     if problem:
         print(f"CHECKS NOT PASSING {slug}: {problem}", file=sys.stderr)
         return 1
-    print(f"CHECKS PASS {slug}: probe {rec.probe_verdict}, closure {rec.closure_verdict}, "
-          f"fingerprint {rec.statement_fingerprint[:12]}... artifact {rec.artifact_sha256[:12]}... "
-          f"olean {rec.olean_sha256[:12]}..." + (f" [{rec.toolchain_status}]" if rec.toolchain_status else ""))
+    print(f"CHECKS PASS {slug}: check-built, probe {rec.probe_verdict}, label {_cr.label_kind(rec.label_v3)}, "
+          f"examined {rec.examined_full}, closure {rec.closure_verdict}, fingerprint {rec.statement_fingerprint[:12]}... "
+          f"artifact {rec.artifact_sha256[:12]}... olean {rec.olean_sha256[:12]}...")
     return 0
 
 
@@ -3704,13 +3625,18 @@ def cmd_island_record_replay(args) -> int:
     Exit 0 iff PASS and verified; 1 on FAIL (recorded in REPLAY.md only) or a refusal (nothing written)."""
     from . import islands
 
+    if args.probe_json or args.fingerprint_json:        # K5-4b (D-K5-1 (a), m-3): the old form, refused
+        print(f"island record-replay: the probe/fingerprint JSON form no longer records a replay (K-5); run "
+              "`telperion check-built --json` and give it with --check-json. Refusing.", file=sys.stderr)
+        return 10
     root = Path(args.root)
     try:
         res = islands.record_replay(root, args.name, log=Path(args.log),
                                     probe_jsons=[Path(p) for p in args.probe_json or ()],
                                     fingerprint_json=Path(args.fingerprint_json) if args.fingerprint_json else None,
                                     date=args.date, comparator_tag=args.comparator_tag,
-                                    scratch_prefix=args.scratch_prefix)
+                                    scratch_prefix=args.scratch_prefix,
+                                    check_json=Path(args.check_json) if args.check_json else None)
         return _island_replay_report(islands, root, args.name, res)
     except Exception as exc:  # the CLI never prints a traceback (fail closed)
         print(f"island record-replay: {type(exc).__name__}: {exc}", file=sys.stderr)
@@ -3791,8 +3717,10 @@ def cmd_probe_negation(args) -> int:
     Exit 0 PROBE_ONLY or WITNESSED, 1 VACUOUS or REFUTED, 2 ERROR (including an unbuilt module, no trusted env or
     manifest, or any unexpected failure). With --json, stdout is exactly {"verdict": ..., "detail": ...,
     "module": ..., "theorem": <the qualified name probed>, "source_sha256": <sha256 of --file, or null>,
-    "olean_sha256": ..., "olean_closure": [...]} (the last two when the module was replayed). --file only qualifies a
-    short --theorem and is hashed into source_sha256; the statement is never read from it."""
+    "olean_sha256": ..., "olean_closure": [...]} (the last two when the module was replayed), and from K-5 K5-5
+    "examined" and "label_v3" (`_probe_full_reading`: a second bound replay, information only; null when not run).
+    --file qualifies a short --theorem, is hashed into source_sha256, and is the text label v3's text columns read;
+    the statement is never read from it."""
     import json as _json
     import shlex
 
@@ -3816,15 +3744,191 @@ def cmd_probe_negation(args) -> int:
                                 timeout=args.timeout, **_trust_kwargs(args))
     except Exception as exc:  # any surprise is ERROR (exit 2), never a traceback or a failing verdict
         res = ProbeResult("ERROR", f"probe-negation failed: {type(exc).__name__}: {exc}")
+    fields, line = _probe_full_reading(args, theorem, res)       # K-5 K5-5: information only
     if args.json:
         # Ruling 12: name what was probed and the source it came from (`mission checks-record`).
         out = res.to_json()
         out.update(module=args.module, theorem=theorem, source_sha256=_source_sha256(args.file), **stale)
+        out.update(fields)
         print(_json.dumps(out))
     else:
         mark = f" [{excepted_label(res.excepted)}]" if getattr(res, "excepted", None) is not None else ""
         print(f"probe-negation {args.theorem}: {res.verdict}{mark} -- {res.detail}")
+    print(line, file=sys.stderr)                                # bb f-1: one line, both modes, never stdout
     return {"PROBE_ONLY": 0, "WITNESSED": 0, "VACUOUS": 1, "REFUTED": 1}.get(res.verdict, 2)
+
+
+def _probe_full_reading(args, theorem: str, res) -> tuple[dict, str]:
+    """K-5 K5-5 (K5_5_NOTE v0.1, bb 39066c62): probe-negation's `examined` and `label_v3` (`{key: value or None}`) and
+    its one stderr line. After the probe, ONE more kernel replay (kernel.pipeline.KernelPipeline.full_reading) reads
+    the full telescope, bound to the probe's replay. Not run (both null, the line says why) when the probe did not
+    replay the module, under --island, or on a trusted env not on PINNED_TOOLCHAIN; an unbound or failed second
+    replay gives the ERROR forms. Nothing here changes the verdict, the detail or the exit."""
+    from .door_b_vacuity import door_b_vacuity
+    from .kernel.pipeline import KernelPipeline
+    from .trust.policy import PINNED_TOOLCHAIN
+    head = f"probe-negation {theorem}:"
+    gate = "a gate reads `telperion check-built`"
+
+    def not_run(why: str) -> tuple[dict, str]:
+        return {"examined": None, "label_v3": None}, f"{head} the full-telescope reading was not run ({why[:300]}); {gate}"
+    if res.verdict == "ERROR" or res.olean_sha256 is None:
+        return not_run(f"the probe did not replay the module: {res.verdict}")
+    if getattr(args, "island", None) is not None:
+        return not_run(f"--island {args.island}: a below-floor env under an exception; the full-telescope sections run "
+                       f"on the pinned toolchain {PINNED_TOOLCHAIN} only")
+    text = None
+    if args.file:
+        try:
+            text = Path(args.file).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            text = None
+    try:                                                # bb w-4: the same prefix helper as the probe's own run
+        prefix = _wrapper_arg(args.wrapper)
+    except ValueError as exc:
+        return not_run(f"the Lean wrapper setting: {exc}")
+    kw = {k: v for k, v in _trust_kwargs(args).items() if k not in ("allow_excepted", "excepted_for")}
+    status, facts, why = KernelPipeline.full_reading(
+        args.module, theorem, vacuity=door_b_vacuity, bind=(res.olean_sha256, res.olean_closure or []),
+        witness=args.witness, source_text=text, project=Path(args.project), wrapper=prefix, timeout=args.timeout,
+        pinned_toolchain=PINNED_TOOLCHAIN, **kw)
+    if status == "not-run":
+        return not_run(why)
+    fields = {"examined": facts.get("examined"), "label_v3": facts.get("label_v3")}
+    kind = facts.get("label_kind", "ERROR")
+    line = (f"{head} its VACUOUS check examined {facts.get('examined')} (the full telescope: "
+            f"{facts.get('examined_full')}); the full telescope's label is {kind}")
+    if kind in ("VACUOUS", "REFUTED", "INCONSISTENT", "ERROR") and res.verdict in ("PROBE_ONLY", "WITNESSED"):
+        line += (f"; the old verdict {res.verdict} passes, but the full telescope's label is {kind}: the old verdict "
+                 "says nothing about it")
+    if status == "error":
+        line += f" ({why})"
+    return fields, f"{line}; {gate}"
+
+
+#: K-5 K5-1 (bb Q-1): `check-built`'s exits. Never 1 for an answer (a traceback's code); 2 stays argparse's.
+CHECK_EXIT = {"PASS": 0, "INFRA": 9, "INPUT_REFUSED": 10, "GATE_ERROR": 11, "CHECK_NOT_PASSING": 13}
+#: K-5 (C) (bb c53943d7, 7305c96e): missions.check_record.LABEL_LIMIT and islands.ISLAND_LIMIT, written here for the
+#: help texts (cli builds its parser without importing either module; tests/test_k5_dk55c.py checks each help)
+_LABEL_LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the "
+                "head and opening the statement's binders. An implication inside a structure (a user structure, an "
+                "and, an iff, an exists), inside a library definition (a negation, a subset) or behind any other head "
+                "is not examined, for any label. The read-back is the control.")
+_ISLAND_LIMIT = ("The island table has no signoff and does not look inside a conclusion (G-7); an island's statements "
+                 "are read when the island is registered.")
+#: K-5 K5-2 (K5_NOTE v0.4 3.2, c-4, e-2): at most this many theorems per composite (the largest island today);
+#: K5-4a (z-3): a run splits a longer list into bound composites, at most CHECK_MAX_RUN theorems in one run
+from .trust.policy import CHECK_COMPOSITE_MAX as CHECK_MAX_THEOREMS, CHECK_RUN_MAX as CHECK_MAX_RUN  # noqa: E402 v-3
+_WITNESS_MAX = 2000
+
+
+def cmd_check_built(args) -> int:
+    """K-5 K5-1 (K5_NOTE v0.3 section 3.1): ONE kernel replay of a built module (KernelPipeline.check_built): the
+    closure audit, the type-mode fingerprint and the negation probe of each --theorem, plus one separate replay per
+    --witness. With --json, stdout is one `telperion.check/1` object (kernel/check_json), which `mission
+    checks-record --check-json` reads strictly.
+
+    Before any Lean (c-6): the module and each theorem name are plain Lean names (negation_probe.name_components;
+    they reach Lean only as string literals); a theorem named twice, a --witness not of the form THEOREM=TERM, for a
+    theorem not given, given twice, empty, of more than one line, longer than 2000 characters or holding a NUL, and a
+    --file newer than the module's olean (a stale build) are INPUT_REFUSED (10). The witness reaches Lean only as a
+    string literal, parsed and elaborated against the theorem's statement; a witness holding `sorry` or a
+    metavariable is not counted. There is no switch for sorry (c-3): a module whose theorem uses sorryAx never passes
+    (its axioms are refused). It takes the kernel lock (one kernel check at a time per user and TELPERION_HOME) and
+    the Lean lock wrapper (c-7); a lock it cannot take is INFRA (9).
+
+    Exit (bb Q-1): 0 every theorem passes; 13 CHECK_NOT_PASSING a theorem does not pass; 9 INFRA; 10 INPUT_REFUSED;
+    11 GATE_ERROR (a replay, section or protocol error); 2 argparse's usage error."""
+    import json as _json
+    import shlex
+
+    from .checks.negation_probe import name_components
+    from .door_b_vacuity import door_b_vacuity
+    from .kernel.check_json import to_check_json
+    from .kernel.pipeline import KernelPipeline
+    from .kernel_lock import cli_lock
+    from .trust.claims import Status, status_line
+    from .trust.names import check_name
+    from .trust.policy import PINNED_TOOLCHAIN
+
+    def refused(why: str) -> int:
+        print(status_line(Status.INPUT_REFUSED, why=why), file=sys.stderr)
+        return CHECK_EXIT["INPUT_REFUSED"]
+
+    try:
+        name_components(args.module)
+    except ValueError as exc:
+        return refused(f"the module: {exc}")
+    theorems = list(args.theorems)
+    if len(theorems) > CHECK_MAX_RUN:                   # K5-4a (z-3): four composites of CHECK_MAX_THEOREMS
+        return refused(f"{len(theorems)} theorems: at most {CHECK_MAX_RUN} per run (composites of at most "
+                       f"{CHECK_MAX_THEOREMS}); split the list")
+    for t in theorems:
+        try:
+            name_components(t)
+            check_name(t)                               # K5-2: the S3 and TELE sections take only checked names
+        except ValueError as exc:
+            return refused(f"the theorem: {exc}")
+    repeated = sorted({t for t in theorems if theorems.count(t) > 1})
+    if repeated:
+        return refused(f"the theorem(s) {repeated} given twice")
+    witnesses: dict[str, str] = {}
+    for w in args.witnesses or []:
+        t, sep, term = w.partition("=")
+        t = t.strip()
+        if not sep:
+            return refused(f"--witness {w[:60]!r} is not THEOREM=TERM")
+        if t not in theorems:
+            return refused(f"--witness for {t!r}, which is not a --theorem")
+        if t in witnesses:
+            return refused(f"two --witness for {t!r}")
+        if not term.strip() or "\n" in term or "\r" in term or "\0" in term or len(term) > _WITNESS_MAX:
+            return refused(f"the witness for {t!r}: one non-empty line of at most {_WITNESS_MAX} characters, "
+                           "with no NUL, is needed")
+        witnesses[t] = term
+    stale = _staleness(args, args.module)
+    if stale.get("stale"):
+        return refused(f"--file {args.file} is newer than the olean of {args.module}: a stale build; rebuild it")
+    try:
+        source_text = Path(args.file).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return refused(f"--file {args.file}: {type(exc).__name__}")
+    try:                                                # bb w-4: the privacy step's prefix helper, before the lock
+        prefix = _wrapper_arg(args.wrapper)
+    except ValueError as exc:                           # a bad TELPERION_LEAN_WRAPPER: INFRA, no Lean, no lock
+        print(status_line(Status.INFRA, why=str(exc)), file=sys.stderr)
+        return CHECK_EXIT["INFRA"]
+    try:
+        held = cli_lock()
+    except ValueError as exc:                           # kernel_lock.LockRefused
+        print(status_line(Status.INFRA, why=str(exc)), file=sys.stderr)
+        return CHECK_EXIT["INFRA"]
+    try:
+        with _kernel_signals():
+            cv = KernelPipeline.check_built(args.module, theorems, project=Path(args.project),
+                                            wrapper=prefix,
+                                            timeout=args.timeout, witnesses=witnesses, vacuity=door_b_vacuity,
+                                            pinned_toolchain=PINNED_TOOLCHAIN,
+                                            source_text=source_text, **_trust_kwargs(args))
+    except ValueError as exc:                           # bb n-1: the input was refused above, so this is the path's
+        print(status_line(Status.GATE_ERROR, stage="replay"), file=sys.stderr)
+        print(f"telperion: detail: {type(exc).__name__}: {exc}"[:500], file=sys.stderr)
+        return CHECK_EXIT["GATE_ERROR"]
+    finally:
+        held.release()
+    doc = to_check_json(cv, source_sha256=_source_sha256(args.file))
+    if args.json:
+        print(_json.dumps(doc))
+    else:
+        for t, v in doc["theorems"].items():
+            print(f"check-built {t}: {v['verdict']} ({'passing' if v['passing'] else 'not passing'})"
+                  + (f" -- {v['detail'][:300]}" if v["detail"] else ""))
+    verdicts = [v.verdict for v in cv.theorems.values()]
+    if any(v == "ERROR(INFRA)" for v in verdicts):
+        return CHECK_EXIT["INFRA"]
+    if any(v.startswith("ERROR") for v in verdicts):
+        return CHECK_EXIT["GATE_ERROR"]
+    return CHECK_EXIT["PASS"] if all(v.passing for v in cv.theorems.values()) else CHECK_EXIT["CHECK_NOT_PASSING"]
 
 
 def cmd_fingerprint(args) -> int:
@@ -4597,24 +4701,26 @@ def main(argv=None) -> int:
     p.add_argument("--note", default="")
     p.set_defaults(mission_fn=cmd_mission_rejudge_record)
 
-    # checks-record SLUG --campaign C --probe-json F --closure-json F --fingerprint-json F
-    #               [--target NAME] [--note S]
+    # checks-record SLUG --campaign C --check-json F [--target NAME] [--note S]
+    #   (K5-3b: --probe-json/--closure-json/--fingerprint-json are kept only to be refused, exit 10)
     p = msub.add_parser("checks-record",
                         help="record the negation probe, closure audit and statement fingerprint "
                              "(read from their JSON output) for a node")
     p.add_argument("slug")
     p.add_argument("--campaign", required=True)
-    p.add_argument("--probe-json", required=True, type=Path, dest="probe_json",
-                   help="`telperion probe-negation --json` output")
-    p.add_argument("--closure-json", required=True, type=Path, dest="closure_json",
-                   help="the file `telperion audit-closure --json FILE` wrote")
-    p.add_argument("--fingerprint-json", required=True, type=Path, dest="fingerprint_json",
-                   help="`telperion fingerprint --json` output")
+    p.add_argument("--check-json", default=None, type=Path, dest="check_json",
+                   help="`telperion check-built --json` output: the three checks from ONE kernel replay, with label "
+                        "v3 (K-5); the only form that writes a new record")
+    for flag, dest in (("--probe-json", "probe_json"), ("--closure-json", "closure_json"),
+                       ("--fingerprint-json", "fingerprint_json")):
+        p.add_argument(flag, default=None, type=Path, dest=dest,
+                       help="REFUSED (exit 10): the three-JSON form no longer writes a record (K-5); use --check-json")
     p.add_argument("--target", default=None,
                    help="the fingerprinted theorem (default and only allowed value: the node's registered "
                         "theorem, the artifact declaration the grant gate matches)")
     p.add_argument("--note", default="",
-                   help="free text; a PROBE_ONLY verdict passes only with 'signoff: <who>' here")
+                   help="free text; a check-built record passes only with 'signoff: <who>' here (G-7). "
+                        + _LABEL_LIMIT)
     p.set_defaults(mission_fn=cmd_mission_checks_record)
 
     # rejudge-backfill-closure SLUG --campaign C [--since 23bda8b16] [--rebind]
@@ -4721,13 +4827,18 @@ def main(argv=None) -> int:
     p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
     p.set_defaults(fn=cmd_island_replay)
     p = isp_sub.add_parser("record-replay", help="ingest a replay run in the sandbox: its Comparator log and the "
-                                                 "probe and fingerprint JSONs, judged as `island replay` judges")
+                                                 "probe and fingerprint JSONs, judged as `island replay` judges",
+                           description=_LABEL_LIMIT + " " + _ISLAND_LIMIT)
     p.add_argument("name")
     p.add_argument("--log", required=True, help="the Comparator log; its first line is the ISLAND-HEADER")
     p.add_argument("--probe-json", action="append", default=None, metavar="FILE",
                    help="`telperion probe-negation --json --file <challenge>` output, one per theorem (repeat)")
     p.add_argument("--fingerprint-json", default=None, metavar="FILE",
                    help="`telperion fingerprint --json --file <challenge>` output covering every theorem")
+    p.add_argument("--check-json", default=None, metavar="FILE",
+                   help="`telperion check-built --json --file <challenge>` output for all the island's theorems "
+                        "(K-5; alone, never with --probe-json or --fingerprint-json); the island must be on the "
+                        "pinned toolchain")
     p.add_argument("--scratch-prefix", default=None, metavar="PATH",
                    help="the sandbox's session scratch path (absolute, no whitespace): replaced by $SCRATCH in the "
                         "log before it is judged and archived, so the public archive does not carry it")
@@ -4741,11 +4852,20 @@ def main(argv=None) -> int:
                             "prove False), REFUTED (plausible counterexample), WITNESSED, PROBE_ONLY or ERROR",
                        # S3c G-6: what this command does not examine (R-1 on a second door); help text only
                        description="The VACUOUS check reads as premises only the leading binders before the first "
-                                   "arrow: hypotheses written as arrows (`A → B → C`) are not examined by it, there is "
-                                   "no `examined` count, and PROBE_ONLY on such a statement says nothing about whether "
-                                   "they are contradictory. A --witness is checked against every hypothesis, arrows "
-                                   "included. `telperion prove --kernel` reads every hypothesis in its VACUOUS check; "
-                                   "this command does not yet.")
+                                   "arrow: hypotheses written as arrows (`A → B → C`) are not examined by it, and "
+                                   "PROBE_ONLY on such a statement says nothing about whether they are contradictory. "
+                                   "The exit is that OLD verdict's: exit 0 means the OLD probe did not refute the "
+                                   "premises before the first arrow; it is not the full-telescope reading. A --witness "
+                                   "is checked against every hypothesis, arrows included. K-5: after the probe the "
+                                   "command runs a second kernel replay for the full telescope, so it runs two kernel "
+                                   "replays (about twice the time, the same peak memory, one after the other; one more "
+                                   "with --witness): --json's `examined` says how many hypotheses it examined (k of n "
+                                   "over the full telescope) and `label_v3` is the full telescope's label, as "
+                                   "`telperion check-built` writes it; one stderr line says both, in both modes. "
+                                   "Information only: a gate reads `telperion check-built`, which reads every "
+                                   "hypothesis. Under --island, or on a trusted env not on the pinned toolchain, the "
+                                   "second replay is not run and both are null. K-5 (C): "
+                                   + _LABEL_LIMIT)
     p.add_argument("--project", required=True,
                    help="the Lake project in which --module is built (its .lake/build/lib/lean is untrusted)")
     p.add_argument("--module", required=True,
@@ -4780,9 +4900,57 @@ def main(argv=None) -> int:
                         "sandbox")
     p.add_argument("--json", action="store_true",
                    help='print {"verdict": ..., "detail": ..., "module": ..., "theorem": ..., "source_sha256": ..., '
-                        '"olean_sha256": ..., "olean_closure": ...} only')
+                        '"olean_sha256": ..., "olean_closure": ..., "examined": ..., "label_v3": ...} only')
     _add_island_arg(p)
     p.set_defaults(fn=cmd_probe_negation)
+
+    p = sub.add_parser("check-built",
+                       help="ONE kernel replay of a built module: the closure audit, the statement fingerprint and "
+                            "the negation probe of each theorem (Door B, K-5); --json is what `mission "
+                            "checks-record --check-json` reads",
+                       description="Lean runs on the module you name, which is replayed, never imported, into the "
+                                   "pinned trusted env; there is NO OS sandbox, so check untrusted code only inside "
+                                   "one. It takes the kernel lock (one kernel check at a time per user and "
+                                   "TELPERION_HOME) and the Lean lock wrapper. Its --json output is a file a caller "
+                                   "can write: `mission checks-record` trusts it as it trusted the three JSONs, and "
+                                   "its rules catch inconsistency, not fabrication. K-5 (C): "
+                                   + _LABEL_LIMIT,
+                       epilog="exit 0 every theorem passes; 13 CHECK_NOT_PASSING a theorem does not pass; 9 INFRA; "
+                              "10 INPUT_REFUSED (a name, a repeated theorem, a --witness, a stale build); 11 "
+                              "GATE_ERROR (a replay, section or protocol error); 2 a usage error")
+    p.add_argument("--project", required=True,
+                   help="the Lake project in which the module is built (its .lake/build/lib/lean is untrusted)")
+    p.add_argument("--import", dest="module", required=True, metavar="MODULE", help="the built module to check")
+    p.add_argument("--theorem", dest="theorems", action="append", required=True, metavar="THEOREM",
+                   help="a fully qualified theorem of the module (repeatable; each at most once; at most 48, "
+                        "checked in composites of at most 12, bound by their digests)")
+    p.add_argument("--witness", dest="witnesses", action="append", default=None, metavar="THEOREM=TERM",
+                   help="a term proving the theorem's hypotheses satisfiable; run as its own replay, bound to the "
+                        "composite's olean digests (repeatable, one per theorem)")
+    p.add_argument("--file", required=True,
+                   help="the module's source file (required): hashed into the --json `source_sha256` and compared "
+                        "with the olean's age (a stale build is refused). The text columns of the vacuity label "
+                        "(V1, V5[text], V8[text]) are about THIS FILE, which is bound to the checked olean only by "
+                        "its sha and its age; the [elab] columns are about the checked constant itself. They are "
+                        "read from the ONE declaration whose fully qualified name is the theorem; a file holding "
+                        "any notation, infix, prefix, postfix, macro, syntax, elab, run_cmd, initialize, export or "
+                        "mutual, an `open ... in`, `#exit` or a syntax quotation gives no such key, and the text "
+                        "columns then stay open, so many mathematical modules will need a signoff")
+    p.add_argument("--wrapper", default=None,
+                   help="command prefix before the pinned `lean` (default: the Lean lock wrapper the other "
+                        "replay commands use, when it exists; '' for none)")
+    p.add_argument("--timeout", type=int, default=3600, help="seconds for each Lean run")
+    p.add_argument("--trusted-env", default=None, metavar="DIR",
+                   help="the PINNED Lean env whose toolchain and .lake packages are trusted (default: "
+                        "$TELPERION_LEAN_ENV). Nothing from --project is trusted")
+    p.add_argument("--trusted-manifest", default=None, metavar="FILE",
+                   help="the sha256 manifest of the trusted env's files, verified before every run")
+    p.add_argument("--olean-dir", dest="olean_dirs", action="append", default=None, metavar="DIR",
+                   help="an extra untrusted olean dir to replay modules from (repeatable)")
+    p.add_argument("--memory-mb", type=int, default=None, metavar="MB",
+                   help="Lean's --memory bound for each run (default 8192; 0 for none)")
+    p.add_argument("--json", action="store_true", help="print one telperion.check/1 object only")
+    p.set_defaults(fn=cmd_check_built)
 
     p = sub.add_parser("fingerprint",
                        help="sha256 of each theorem's statement, delta-unfolded past the library roots, "

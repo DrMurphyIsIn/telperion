@@ -231,37 +231,62 @@ def test_nothing_under_kernel_sets_allow_excepted():
 
 
 # ---------------------------------------------------------------- records (bb d)
-def test_checks_record_carries_the_label(tmp_path):
-    from test_missions_checks import _cli_campaign, _node, _record, _write_jsons
+def test_a_below_floor_check_writes_no_new_record(tmp_path, capsys):
+    """K-5 K5-3b (bb 79a5b046): RETIRED test_checks_record_carries_the_label. check-built takes no exceptions selector
+    (kernel/pipeline.py: a below-floor env is refused and every theorem is ERROR(INFRA)), and a check JSON whose target
+    is ERROR(INFRA) writes no record (Q-a). So no new record carries a below-floor label (D-K5-3 is the user's)."""
+    from k5_check_fixtures import check_doc, check_record
+    from test_missions_checks import _cli_campaign, _node
     mroot = _cli_campaign(tmp_path)
-    paths = _write_jsons(tmp_path)
-    for p in paths.values():
-        doc = json.loads(p.read_text())
-        doc["toolchain_status"] = "BELOW_FLOOR(excepted: islands/weil)"
-        p.write_text(json.dumps(doc) + "\n")
-    assert _record(mroot, paths) == 0
-    assert _node(mroot).checks.toolchain_status == "BELOW_FLOOR(excepted: islands/weil)"
-    text = (mroot / "demo" / "nodes" / "Demo_ck.toml").read_text()
-    assert 'toolchain_status = "BELOW_FLOOR(excepted: islands/weil)"' in text
+    doc = check_doc(mroot, top=dict(replay_status="ERROR"), verdict="ERROR(INFRA)", passing=False)
+    assert check_record(mroot, tmp_path, doc) == 2
+    assert "ERROR(INFRA)" in capsys.readouterr().err and _node(mroot).checks is None
 
 
-def test_checks_record_refuses_disagreeing_labels(tmp_path, capsys):
-    from test_missions_checks import _cli_campaign, _node, _record, _write_jsons
+def test_a_toolchain_status_key_in_a_check_json_is_refused(tmp_path, capsys):
+    """K5-3b (bb 79a5b046): replaces test_checks_record_carries_the_label's label route and
+    test_checks_record_refuses_disagreeing_labels (two labels must agree): one JSON has no second label to compare,
+    and a `toolchain_status` key is not one of telperion.check/1's keys: refused, no record."""
+    from k5_check_fixtures import check_doc, check_record
+    from test_missions_checks import _cli_campaign, _node
     mroot = _cli_campaign(tmp_path)
-    paths = _write_jsons(tmp_path)
-    doc = json.loads(paths["probe"].read_text())
-    doc["toolchain_status"] = "BELOW_FLOOR(excepted: islands/weil)"
-    paths["probe"].write_text(json.dumps(doc) + "\n")
-    assert _record(mroot, paths) == 2
+    doc = check_doc(mroot, top=dict(toolchain_status="BELOW_FLOOR(excepted: islands/weil)"))
+    assert check_record(mroot, tmp_path, doc) == 2
     assert "toolchain_status" in capsys.readouterr().err and _node(mroot).checks is None
 
 
 def test_unmarked_checks_record_has_no_key(tmp_path):
-    from test_missions_checks import _cli_campaign, _node, _record, _write_jsons
+    """K5-3b: moved as written, onto the check JSON."""
+    from k5_check_fixtures import SIGNOFF, check_doc, check_record
+    from test_missions_checks import _cli_campaign, _node
     mroot = _cli_campaign(tmp_path)
-    assert _record(mroot, _write_jsons(tmp_path)) == 0
+    assert check_record(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0     # K-5 (C): a check-built record is signed
     assert _node(mroot).checks.toolchain_status == ""
     assert "toolchain_status" not in (mroot / "demo" / "nodes" / "Demo_ck.toml").read_text()
+
+
+def test_an_old_below_floor_record_loads_saves_and_gates_as_before(tmp_path):
+    """K5-3b (bb 79a5b046; D-K5-1 (a): records on disk are untouched): an OLD [checks] record carrying a below-floor
+    status loads, saves byte for byte, and the gate reads it as before (it passes, and the node is granted)."""
+    import dataclasses
+    from telperion.missions.provenance import checks_problem
+    from telperion.missions.schema import load_node, save_node
+    from test_missions_checks import _art_sha, _grant, _grant_campaign, _rec, _with_checks
+    root = _grant_campaign(tmp_path, created="2026-10-29")
+    p = root / "nodes" / "Demo_ck.toml"
+    old = dataclasses.replace(_rec(_art_sha(root, load_node(p))),
+                              toolchain_status="BELOW_FLOOR(excepted: islands/weil)")
+    _with_checks(root, old)
+    before = p.read_bytes()
+    assert 'toolchain_status = "BELOW_FLOOR(excepted: islands/weil)"' in before.decode()
+    n = load_node(p)
+    assert n.checks == old and n.checks.source == ""
+    q = tmp_path / "again.toml"
+    save_node(n, q)
+    assert q.read_bytes() == before
+    assert _grant(root).status == "proved"                         # the gate freezes the campaign first (fixture)
+    assert checks_problem(root, load_node(p)) == ""
+    assert load_node(p).checks.toolchain_status == "BELOW_FLOOR(excepted: islands/weil)"
 
 
 def test_island_json_label_must_name_this_island():

@@ -203,9 +203,10 @@ def test_cli_help_states_the_premise_split_limit(capsys):
         cli.main(["probe-negation", "--help"])
     out = " ".join(capsys.readouterr().out.split())                 # argparse re-wraps the description
     assert "before the first arrow" in out and "not examined by it" in out
-    assert "no `examined` count" in out and "whether they are contradictory" in out
+    # K5-5 (bb 39066c62; edited, named in K5-5's RED console): the count now exists, in --json and the stderr line
+    assert "`examined` says how many hypotheses it examined" in out and "whether they are contradictory" in out
     assert "A --witness is checked against every hypothesis, arrows included" in out
-    assert "prove --kernel` reads every hypothesis in its VACUOUS check" in out
+    assert "a gate reads `telperion check-built`, which reads every hypothesis" in out
 
 
 # Fix round 2: anchored banner, CLI exceptions, process-group timeout, axiom audit.
@@ -236,7 +237,8 @@ def test_cli_json_and_theorem_qualified_from_file(tmp_path, monkeypatch, capsys)
     import hashlib
     assert rc == 1 and json.loads(capsys.readouterr().out) == {
         "verdict": "REFUTED", "detail": "x := 4", "module": "T", "theorem": "Foo.bar",
-        "source_sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+        "source_sha256": hashlib.sha256(f.read_bytes()).hexdigest(),
+        "examined": None, "label_v3": None}          # K5-5: the probe did not replay a module, so not run (null)
     assert (seen["spec"].module, seen["spec"].theorem) == ("T", "Foo.bar")
     rc = cli.main(["probe-negation", "--project", str(tmp_path), "--module", "T", "--theorem", "Foo.bar"])
     assert rc == 1 and seen["spec"].theorem == "Foo.bar"

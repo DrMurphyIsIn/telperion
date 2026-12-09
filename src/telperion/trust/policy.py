@@ -27,6 +27,18 @@ REFUSED_AXIOMS: dict[str, str] = {
 #: The first Lean line carrying the v4.33.1 kernel soundness fixes (see checks/kernel_policy).
 TOOLCHAIN_FLOOR = "leanprover/lean4:v4.34.1"
 
+#: K-5 (bb Z-2, a2a9c87b): the one toolchain whose pinned trusted env check-built's composite sections have run on.
+#: Held by three ties: check-built's set-up refuses (INFRA) a trusted env of any other toolchain before any Lean
+#: (lean_replay.run_replay's `pinned_toolchain`); a Lean-free test pins it to the lean-checks workflow's
+#: LEAN_TOOLCHAIN and above the floor; and a row of the K-5 Lean block against the pinned env itself. Islands on any
+#: other toolchain get no new record from check-built (K5_4_NOTE v0.2 z-1).
+PINNED_TOOLCHAIN = "leanprover/lean4:v4.35.0"
+
+#: K-5 (K5-2 c-4, e-2; K5-4a z-3; bb v-3: one definition, read by kernel.pipeline and the CLI): the most theorems in
+#: ONE check-built composite replay, and in one check-built run (four composites).
+CHECK_COMPOSITE_MAX = 12
+CHECK_RUN_MAX = 48
+
 #: Root modules that count as "library": their constants are tallied, not listed, and never unfolded by the probes.
 LIBRARY_ROOTS: tuple[str, ...] = (
     "Init", "Lean", "Std", "Batteries", "Mathlib", "Aesop", "Qq", "ProofWidgets",

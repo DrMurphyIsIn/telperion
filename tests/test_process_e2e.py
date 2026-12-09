@@ -40,13 +40,13 @@ from telperion.cli import main  # noqa: E402
 from telperion.missions.schema import MissionManifest, load_node, save_manifest  # noqa: E402
 from telperion.missions.statements import write_statement  # noqa: E402
 
-# The step-4 checks fixtures (tests/test_missions_checks.py): `_write_jsons` builds the
-# three JSONs `checks-record` reads, in the exact shapes the real checks print, tied to
-# the CLI campaign's own artifact sha256 by its own hardcoded path
-# (tmp_path/"missions"/"demo"/"proof"/"Demo_ck.lean") -- which is exactly the layout this
-# test builds below, campaign "demo", node "Demo.ck" / slug "Demo_ck", artifact
-# "proof/Demo_ck.lean". `_record` runs `mission checks-record` through the CLI.
-from test_missions_checks import FP_ENV, FPRINT, _record, _write_jsons  # noqa: E402
+# The checks fixtures: K5-3b (D-K5-1 (a)) a new [checks] record comes only from `telperion check-built --json`;
+# tests/k5_check_fixtures.py's `check_doc` (bb m-4) builds that JSON, complete and strictly valid, tied to the
+# campaign's artifact sha256 by its path (<missions root>/"demo"/"proof"/"Demo_ck.lean") -- exactly the layout this
+# test builds below, campaign "demo", node "Demo.ck" / slug "Demo_ck", artifact "proof/Demo_ck.lean".
+# `check_record` runs `mission checks-record --check-json` through the CLI.
+from test_missions_checks import FP_ENV, FPRINT  # noqa: E402
+from k5_check_fixtures import check_doc, check_record  # noqa: E402
 from telperion.missions.process import _load_freeze_safe, _write_freeze  # noqa: E402
 
 #: Identities and sessions, each pair distinct from every other pair in both fields
@@ -156,18 +156,19 @@ def test_statement_first_process_e2e(tmp_path, capsys):
     assert rc == 1 and "[checks]" in out, out
     assert node().status == "open"
 
-    # The checks' JSONs, through the exact helper the step-4 tests use
-    # (tests/test_missions_checks.py's `_write_jsons`/`_record`): a PROBE_ONLY verdict
+    # The check JSON, through the helper the checks tests use
+    # (tests/k5_check_fixtures.py's `check_doc`/`check_record`): a PROBE_ONLY verdict
     # with a reviewer `signoff:` note, tied to the node's registered theorem
     # (`lemma_ck`), the artifact's current source_sha256, and a clean replay axiom list.
-    paths = _write_jsons(tmp_path, verdict="PROBE_ONLY")
+    probe_only = dict(verdict="PROBE_ONLY", passing=False, probe_verdict="PROBE_ONLY")
+    paths = check_doc(mroot, **probe_only)
     signoff = ("--note", "signoff: bb reviewed the hypotheses")
 
     # ------------------------------------------------------------------
     # Step 3 (step 5 Task 6): `checks-record` is refused -- the campaign is not frozen,
     # so there is no frozen statement fingerprint to tie the checked theorem to.
     # ------------------------------------------------------------------
-    assert _record(mroot, paths, *signoff) == 2
+    assert check_record(mroot, tmp_path, paths, *signoff) == 2
     err = capsys.readouterr().err
     assert "statement fingerprint not frozen (no FREEZE.toml)" in err, err
     assert node().checks is None
@@ -180,7 +181,7 @@ def test_statement_first_process_e2e(tmp_path, capsys):
     assert "no statement fingerprints recorded" in out, out
     assert (croot / "FREEZE.toml").exists()
     assert (croot / "DEVIATIONS.md").exists()
-    assert _record(mroot, paths, *signoff) == 2
+    assert check_record(mroot, tmp_path, paths, *signoff) == 2
     err = capsys.readouterr().err
     assert "statement fingerprint not frozen (FREEZE.toml has no [fingerprints] entry for 'Demo_ck')" in err, err
 
@@ -189,13 +190,13 @@ def test_statement_first_process_e2e(tmp_path, capsys):
     # fingerprint JSON whose theorem states something else is refused (the semantic tie);
     # the matching one passes.
     _inject_frozen_fingerprint(croot, "Demo_ck", FPRINT)
-    other = _write_jsons(tmp_path, verdict="PROBE_ONLY", fingerprints={"lemma_ck": "a" * 64})
-    assert _record(mroot, other, *signoff) == 2
+    other = check_doc(mroot, fingerprint="a" * 64, **probe_only)
+    assert check_record(mroot, tmp_path, other, *signoff) == 2
     err = capsys.readouterr().err
     assert "statement fingerprint mismatch" in err, err
     assert node().checks is None
-    paths = _write_jsons(tmp_path, verdict="PROBE_ONLY")
-    assert _record(mroot, paths, *signoff) == 0
+    paths = check_doc(mroot, **probe_only)
+    assert check_record(mroot, tmp_path, paths, *signoff) == 0
     assert node().checks is not None and node().checks.probe_verdict == "PROBE_ONLY"
     assert node().checks.statement_fingerprint == FPRINT
 

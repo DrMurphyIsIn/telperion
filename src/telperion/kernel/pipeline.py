@@ -63,6 +63,7 @@ import subprocess
 import tempfile
 import time
 from dataclasses import dataclass, field
+from dataclasses import replace as _dc_replace
 from pathlib import Path
 from typing import Callable
 
@@ -74,13 +75,15 @@ from ..checks.build import BuildResult, build_module
 from ..checks.lean_replay import (default_manifest_path, default_wrapper, pinned_env, run_replay,
                                   verify_trusted_manifest)
 from ..trust.claims import Status
-from ..trust.policy import BATCH_MAX, DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB, classify_axioms
+from ..trust.policy import (BATCH_MAX, CHECK_COMPOSITE_MAX, CHECK_RUN_MAX, DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB,
+                            classify_axioms)
 from . import assemble as _assemble
 from . import cache as _cache
 from .composite import render_composite, section_results, split_sections, plan_of
 from .prove_plan import prove_sections
 from .render_ref import r2_witness, render_stmt
-from .sections import AuditSection, FingerprintSection, ProbeSection
+from .sections import AuditSection, FingerprintSection, ProbeSection, S3Section
+from .telescope import TeleSection
 from .tie_tactics import tie_tactic
 from .validate import require_cert_theorem, validate_input, validate_module
 from .verdict import (_REPLAY_INFRA, LEDGER_STATUSES, VACUITY_KINDS, RungFacts, RungVerdict, VacuityOutcome,
@@ -110,6 +113,7 @@ class CheckVerdict:
     audit: object = None                              # the AUDIT section's AuditResult (or ValueError)
     fingerprints: object = None                       # the FP section's Fingerprints (or ValueError)
     probes: dict[str, object] = field(default_factory=dict)   # theorem -> ProbeResult (composite or witnessed run)
+    vacuity: dict[str, dict] = field(default_factory=dict)    # K5-2: theorem -> the injected vacuity function's facts
 
 
 def _same_binding(a, b) -> bool:
@@ -166,13 +170,139 @@ class ProveOutcome:
     final_timings: dict | None = None                 # K3-6: the final rung's timings, for the printed time line
 
 
+#: K-5 (K5-2 c-4, K5-4a z-3): the most theorems in ONE composite replay (e-2's registered bound, measured in the
+#: block) and the most in one check-built run (four composites, bb z-3); defined once, in trust.policy (bb v-3).
+COMPOSITE_MAX = CHECK_COMPOSITE_MAX
+RUN_MAX = CHECK_RUN_MAX
+
+
+def composites(theorems: list[str]) -> list[list[str]]:
+    """K5-4a: the theorem list in order, in composites of at most COMPOSITE_MAX."""
+    return [list(theorems[i:i + COMPOSITE_MAX]) for i in range(0, len(theorems), COMPOSITE_MAX)]
+
+
+def _merge(module: str, parts: list[CheckVerdict]) -> CheckVerdict:
+    """K5-4a: one CheckVerdict from the composites of one run. The composites that ended OK must be BOUND: the same
+    olean_sha256, olean_closure, trusted_env_sha256 (all present) and axioms; else every theorem of those composites is
+    ERROR(binding). A composite that did not end OK keeps its own verdicts (ERROR forms); the run's replay_status is
+    then the first such composite's."""
+    if len(parts) == 1:
+        return parts[0]
+    ok = [c for c in parts if c.replay_status == "OK"]
+    bound = all(_same_binding(c, ok[0]) and c.axioms == ok[0].axioms for c in ok)
+    theorems: dict[str, TheoremVerdict] = {}
+    for c in parts:
+        for t, v in c.theorems.items():
+            if c.replay_status == "OK" and not bound:
+                v = TheoremVerdict(t, "ERROR(binding)", False,
+                                   "the run's composites differ in olean_sha256, olean_closure, trusted_env_sha256 or "
+                                   "axioms (one run must replay one build)")
+            theorems[t] = v
+    bad = next((c for c in parts if c.replay_status != "OK"), None)
+    head = ok[0] if ok and bad is None else (bad or parts[0])
+    audits = [c.audit for c in parts if isinstance(c.audit, AuditResult)]
+    audit = (_dc_replace(audits[0], targets=[x for a in audits for x in a.targets])
+             if audits else parts[0].audit)
+    fpl = [c.fingerprints for c in parts if isinstance(c.fingerprints, Fingerprints)]
+    fps = (Fingerprints({k: v for f in fpl for k, v in f.items()}, fpl[0].olean_sha256, fpl[0].olean_closure,
+                        fpl[0].axioms, fpl[0].mode, fpl[0].trusted_env_sha256) if fpl else parts[0].fingerprints)
+    probes = {t: r for c in parts for t, r in c.probes.items()}
+    vacuity = {t: f for c in parts for t, f in c.vacuity.items()}
+    return CheckVerdict(module, theorems, head.replay_status, head.replay_detail, head.axioms, head.olean_sha256,
+                        list(head.olean_closure), head.trusted_env_sha256, audit, fps, probes, vacuity)
+
+
 class KernelPipeline:
     @staticmethod
     def check_built(module: str, theorems: list[str], *, project: Path | None = None, untrusted_paths=(),
                     trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
                     timeout: int = 3600, memory_mb: int | None = DEFAULT_MEMORY_MB, allow_sorry: bool = True,
-                    witnesses: dict[str, str] | None = None) -> CheckVerdict:
-        """See the module docstring."""
+                    witnesses: dict[str, str] | None = None, vacuity: Callable | None = None,
+                    source_text: str | None = None, pinned_toolchain: str | None = None) -> CheckVerdict:
+        """K5-4a (z-3): at most RUN_MAX theorems, checked in composites of at most COMPOSITE_MAX
+        (`_check_composite` each, one after another, with these arguments), bound into one CheckVerdict by
+        `_merge`."""
+        kw = dict(project=project, untrusted_paths=untrusted_paths, trusted_env=trusted_env, manifest=manifest,
+                  elan_home=elan_home, wrapper=wrapper, timeout=timeout, memory_mb=memory_mb, allow_sorry=allow_sorry,
+                  witnesses=witnesses, vacuity=vacuity, source_text=source_text, pinned_toolchain=pinned_toolchain)
+        if not theorems:
+            raise ValueError("check_built needs at least one theorem")
+        if len(theorems) > RUN_MAX:
+            raise ValueError(f"check_built: {len(theorems)} theorems; at most {RUN_MAX} in one run")
+        repeated = sorted({t for t in theorems if list(theorems).count(t) > 1})
+        if repeated:
+            raise ValueError(f"check_built: repeated theorem(s) {repeated}")
+        witnesses = dict(kw.pop("witnesses", None) or {})
+        parts = [KernelPipeline._check_composite(module, chunk, witnesses={t: w for t, w in witnesses.items()
+                                                                           if t in chunk}, **kw)
+                 for chunk in composites(list(theorems))]
+        return _merge(module, parts)
+
+    @staticmethod
+    def full_reading(module: str, theorem: str, *, vacuity: Callable, bind: tuple, witness: str | None = None,
+                     source_text: str | None = None, project: Path | None = None, untrusted_paths=(),
+                     trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
+                     timeout: int = 3600, memory_mb: int | None = DEFAULT_MEMORY_MB,
+                     pinned_toolchain: str | None = None, sorry_ok: bool = True) -> tuple[str, dict | None, str]:
+        """K-5 K5-5 (K5_NOTE K5-5 v0.1 (B)): probe-negation's full-telescope reading of one theorem, from ONE more
+        replay holding its S3 and TELE sections (and, with a witness, the witnessed S3 callback), bound to the probe's
+        replay by `bind` = (olean_sha256, olean_closure) (the probe's JSON carries no trusted-env digest; the env is the
+        same argument, verified against the same manifest). Returns ("ok", facts, ""), ("not-run", None, why) when the
+        set-up refused a trusted env not on `pinned_toolchain`, or ("error", ERROR facts, why)."""
+        def error(why: str) -> tuple[str, dict, str]:
+            why = why[:300]
+            return "error", {"label_v3": f"ERROR | {why} | UNDECLARED", "label_kind": "ERROR",
+                             "examined": f"ERROR({why.replace('(', '[').replace(')', ']')})",
+                             "examined_full": "ERROR", "V3FULL": "ERROR", "open_columns": None}, why
+        sections = [S3Section(ProbeSpec(module, theorem)), TeleSection(ProbeSpec(module, theorem))]
+        common = dict(project=project, untrusted_paths=untrusted_paths, trusted_env=trusted_env, manifest=manifest,
+                      elan_home=elan_home, wrapper=wrapper, timeout=timeout, memory_mb=memory_mb,
+                      allow_sorry=sorry_ok)
+        if pinned_toolchain is not None:
+            common["pinned_toolchain"] = pinned_toolchain
+        try:
+            r = lean_replay.run_replay([module], render_composite(sections), trusted_imports=["Mathlib"],
+                                       heartbeats=DEFAULT_HEARTBEATS * len(sections), callback_takes_closure=True,
+                                       **common)
+            if (r.status == "ERROR" and pinned_toolchain is not None
+                    and lean_replay.NOT_PINNED_PHRASE in (r.detail or "")):
+                return "not-run", None, r.detail
+            if r.status != "OK":
+                return error(f"the second replay {r.status}: {r.detail}")
+            if not (r.olean_sha256 and r.olean_closure and r.trusted_env_sha256) or \
+                    (r.olean_sha256, [list(x) for x in r.olean_closure]) != (bind[0], [list(x) for x in bind[1]]):
+                return error("the second replay is not bound to the probe's (olean_sha256 or olean_closure differs)")
+            _, protocol = split_sections(r.output, r.tag, plan_of(sections), sections)
+            if protocol is not None:
+                return error(f"the second replay's sections: {protocol}")
+            s3, tele = section_results(sections, r)
+            wcols, wproblem = None, None
+            if witness is not None:
+                spec = ProbeSpec(module, theorem, witness, TACTIC_IMPORTS)
+                ws = lean_replay.run_replay(spec.module, vacuity_sections.render_callback(theorem, witness),
+                                            trusted_imports=spec.imports, **common)
+                if ws.status != "OK":
+                    wproblem = f"replay {ws.status}: {ws.detail}"[:300]
+                elif not _same_binding(ws, r):
+                    wproblem = "its olean_sha256, olean_closure or trusted_env_sha256 differs from the second replay's"
+                else:
+                    wcols = vacuity_sections.columns_from_replay(ws, spec)
+            return "ok", vacuity(theorem=theorem, s3=s3, tele=tele, witness=wcols, witness_problem=wproblem,
+                                 text=source_text), ""
+        except Exception as exc:                        # noqa: BLE001 -- information only: an ERROR form, never a raise
+            return error(f"{type(exc).__name__}: {exc}")
+
+    @staticmethod
+    def _check_composite(module: str, theorems: list[str], *, project: Path | None = None, untrusted_paths=(),
+                         trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
+                         timeout: int = 3600, memory_mb: int | None = DEFAULT_MEMORY_MB, allow_sorry: bool = True,
+                         witnesses: dict[str, str] | None = None, vacuity: Callable | None = None,
+                         source_text: str | None = None, pinned_toolchain: str | None = None) -> CheckVerdict:
+        """ONE composite (at most COMPOSITE_MAX theorems). See the module docstring. K-5 K5-2 (K5_NOTE v0.4 3.2): with `vacuity` (injected from above the kernel layer,
+        as on the --kernel path: telperion.door_b_vacuity), every theorem also gets an S3 and a TELE section in the
+        composite, a witnessed theorem a second separate replay (the witnessed S3 callback) bound to the composite by
+        the three digests, and its facts are `vacuity(theorem=, s3=, tele=, witness=, witness_problem=,
+        text=source_text)`. Row 9b: a theorem whose facts are missing or of kind ERROR is ERROR (not passing)."""
         if not theorems:
             raise ValueError("check_built needs at least one theorem")
         repeated = sorted({t for t in theorems if list(theorems).count(t) > 1})
@@ -183,29 +313,56 @@ class KernelPipeline:
         sections = [AuditSection(AuditSpec(imports=(module,), targets=tuple(theorems))),
                     FingerprintSection(list(theorems)),
                     *[ProbeSection(ProbeSpec(module, t)) for t in plain]]
+        vac_index: dict[str, int] = {}
+        if vacuity is not None:                         # K5-2: S3 and TELE for every theorem (they take no witness)
+            for t in theorems:
+                vac_index[t] = len(sections)
+                sections += [S3Section(ProbeSpec(module, t)), TeleSection(ProbeSpec(module, t))]
         common = dict(project=project, untrusted_paths=untrusted_paths, trusted_env=trusted_env, manifest=manifest,
                       elan_home=elan_home, wrapper=wrapper, timeout=timeout, memory_mb=memory_mb,
                       allow_sorry=allow_sorry)
+        if pinned_toolchain is not None:                # K5-4a (bb Z-2 tie 1): Door B's set-up checks the env
+            common["pinned_toolchain"] = pinned_toolchain
         r = lean_replay.run_replay([module], render_composite(sections), trusted_imports=["Mathlib"],
                                    heartbeats=DEFAULT_HEARTBEATS * len(sections), callback_takes_closure=True,
                                    **common)
         results = section_results(sections, r)
         audit, fps = results[0], results[1]
-        probes: dict[str, object] = {t: res for t, res in zip(plain, results[2:])}
+        probes: dict[str, object] = {t: res for t, res in zip(plain, results[2:2 + len(plain)])}
         witnessed_runs = {}
+        wcols: dict[str, object] = {}
+        wproblem: dict[str, str] = {}
         for t, w in witnesses.items():
             spec = ProbeSpec(module, t, w, TACTIC_IMPORTS)
             wr = lean_replay.run_replay(spec.module, negation_probe.render_callback(t, w),
                                         trusted_imports=spec.imports, **common)
             witnessed_runs[t] = wr
             probes[t] = negation_probe.classify_replay(wr, spec)
+            if vacuity is not None:                     # K5-2 (bb G-b): the witnessed S3 replay, bound like row 11
+                ws = lean_replay.run_replay(spec.module, vacuity_sections.render_callback(t, w),
+                                            trusted_imports=spec.imports, **common)
+                if ws.status != "OK":
+                    wproblem[t] = f"replay {ws.status}: {ws.detail}"[:500]
+                elif not _same_binding(ws, r):
+                    wproblem[t] = "its olean_sha256, olean_closure or trusted_env_sha256 differs from the composite's"
+                else:
+                    wcols[t] = vacuity_sections.columns_from_replay(ws, spec)
+        facts: dict[str, dict] = {}
+        for t, i in vac_index.items():
+            try:
+                facts[t] = vacuity(theorem=t, s3=results[i], tele=results[i + 1], witness=wcols.get(t),
+                                   witness_problem=wproblem.get(t), text=source_text)
+            except Exception as exc:                    # noqa: BLE001 -- fail closed: row 9b
+                facts[t] = {"label_kind": "ERROR", "label_v3": f"ERROR | the vacuity function raised "
+                                                               f"{type(exc).__name__}: {exc}"[:500]}
         protocol = None
         if r.status == "OK":
             _, protocol = split_sections(r.output, r.tag, plan_of(sections), sections)
-        verdicts = {t: _verdict(t, r, protocol, audit, fps, probes.get(t), witnessed_runs.get(t), sections, plain)
+        verdicts = {t: _verdict(t, r, protocol, audit, fps, probes.get(t), witnessed_runs.get(t), sections, plain,
+                                vac=facts.get(t), vac_on=vacuity is not None)
                     for t in theorems}
         return CheckVerdict(module, verdicts, r.status, r.detail, r.axioms, r.olean_sha256, list(r.olean_closure),
-                            r.trusted_env_sha256, audit, fps, probes)
+                            r.trusted_env_sha256, audit, fps, probes, facts)
 
 
 def _section_error(sections, plain, t, r) -> str | None:
@@ -226,7 +383,8 @@ def _section_error(sections, plain, t, r) -> str | None:
     return None
 
 
-def _verdict(t: str, r, protocol, audit, fps, probe, witnessed, sections, plain) -> TheoremVerdict:
+def _verdict(t: str, r, protocol, audit, fps, probe, witnessed, sections, plain, *, vac=None,
+             vac_on: bool = False) -> TheoremVerdict:
     def v(verdict, detail="", passing=False):
         return TheoremVerdict(t, verdict, passing, detail)
 
@@ -259,6 +417,8 @@ def _verdict(t: str, r, protocol, audit, fps, probe, witnessed, sections, plain)
         return v(probe.verdict, probe.detail)
     if probe.verdict == "UNEXAMINED":                                                        # 9
         return v("UNEXAMINED", probe.detail)
+    if vac_on and (not isinstance(vac, dict) or vac.get("label_kind") == "ERROR"):            # 9b (K5-2)
+        return v("ERROR", f"vacuity: {str((vac or {}).get('label_v3', 'no facts'))[:500]}")
     if probe.verdict == "PROBE_ONLY":                                                        # 10
         return v("PROBE_ONLY", probe.detail)
     if probe.verdict == "WITNESSED" and witnessed is not None:
