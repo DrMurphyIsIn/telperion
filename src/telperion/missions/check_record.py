@@ -55,6 +55,21 @@ G7_RULE = ("no check-built record passes without a reviewer's 'signoff: <who>' i
            "telescope examines implications inside the conclusion (G-7)")
 
 
+#: G7-3 (bb n-2): the two spellings of "not measured": NOT_MEASURED (copied from a /1 check JSON) and "" (a [checks]
+#: record written before G7-3). Every reader asks inner_measured / inner_shown, never the raw value.
+INNER_NOT_MEASURED = ("", "NOT_MEASURED")
+
+
+def inner_measured(inner: str) -> bool:
+    """G7-3 (bb n-2): False for both spellings of "not measured"; True for any other value."""
+    return inner not in INNER_NOT_MEASURED
+
+
+def inner_shown(inner: str) -> str:
+    """G7-3: the INNER reading as a message shows it: "not measured" for both spellings, else the value."""
+    return inner if inner_measured(inner) else "not measured"
+
+
 def _cut(value, n: int = 80) -> str:
     """K5-4b: a value from a file a caller can write, quoted and cut, so that an odd value never floods a message."""
     r = repr(value)
@@ -173,4 +188,4 @@ def rows_5_6(k) -> str:
     shape = "row 5's shape" if is_row_5(k) else "row 5n's shape" if is_row_5n(k) else "not row 5 nor row 5n"
     return (f"the check-built record is {shape} (old verdict {k.probe_verdict}, label "
             f"{label_kind(k.label_v3)}, open {list(k.open_columns) if k.open_columns is not None else None}, "
-            f"examined {k.examined_full}); {G7_RULE}. {LABEL_LIMIT} (row 6)")
+            f"examined {k.examined_full}, inner {inner_shown(k.inner)}); {G7_RULE}. {LABEL_LIMIT} (row 6)")

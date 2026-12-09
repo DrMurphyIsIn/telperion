@@ -341,6 +341,24 @@ _FALSE_RE = re.compile(rf"TELE FALSE (\S+) ({'|'.join(FALSE_STATUSES)})")
 INNER_STATUSES = (*FALSE_STATUSES, "NONE")
 _INNER_RE = re.compile(rf"TELE INNER (\S+) {_NAT} {_NAT} {_NAT} {_NAT} ({'|'.join(INNER_STATUSES)})")
 _INNER_FAIL_RE = re.compile(rf"TELE INNER (\S+) ({'|'.join(FAILS)})")
+#: G7-3 (G7_3_NOTE v0.1 section 1): the `inner` value check.json /2 and the [checks] record carry. NOT_MEASURED: no
+#: INNER line (or no TELE result); g/q/u/r/<st>: the reading; FAILED|TIMEOUT|RUNTIME: the kind did not finish; ERROR:
+#: the TELE result is an ERROR.
+INNER_FORMS = re.compile(rf"NOT_MEASURED|ERROR|{'|'.join(FAILS)}|"
+                         rf"{_NAT}/{_NAT}/{_NAT}/{_NAT}/({'|'.join(INNER_STATUSES)})")
+
+
+def inner_value(tele) -> str:
+    """G7-3: the one spelling of a TELE result's INNER reading (INNER_FORMS)."""
+    if not isinstance(tele, TeleResult):
+        return "NOT_MEASURED"
+    if tele.status == "ERROR":
+        return "ERROR"
+    if tele.inner is None:
+        return "NOT_MEASURED"
+    if isinstance(tele.inner, str):
+        return tele.inner
+    return "/".join(map(str, tele.inner))
 _TRIV_RE = re.compile(rf"TELE TRIV (\S+) (FLAG {_NAT}|NONE|NA nohyp|NA depends|{'|'.join(FAILS)})")
 _N = r"(?:0|[1-9][0-9]*)"
 _LIST = rf"(?:{_N}(?:,{_N})*)?"

@@ -125,13 +125,13 @@ def _doc(monkeypatch, fake, *extra, **kw):
 def test_json_has_exactly_the_registered_keys(monkeypatch, lock):
     rc, doc, _err = _doc(monkeypatch, T.Fake(T._good()))
     assert set(doc) == set(CJ().TOP_KEYS) and set(doc["theorems"]["TpK.t"]) == set(CJ().THEOREM_KEYS)
-    assert doc["schema"] == "telperion.check/1" and doc["isolated"] is True and doc["module"] == "TpK"
+    assert doc["schema"] == "telperion.check/2" and doc["isolated"] is True and doc["module"] == "TpK"   # G7-3
     assert doc["olean_sha256"] == T.OLEAN and doc["trusted_env_sha256"] == T.ENV
     t = doc["theorems"]["TpK.t"]
     assert (t["verdict"], t["passing"], t["probe_verdict"], t["audit_kind"]) == ("PROBE_ONLY", False, "PROBE_ONLY",
                                                                                "theorem")
     assert t["audit_axioms"] == ["propext"] and t["fingerprint"] is not None
-    assert CJ().read_check_json(doc) is doc
+    assert CJ().read_check_json(doc) == doc                    # G7-3: the reader returns a copy
 
 
 def _good_doc(monkeypatch):
@@ -148,7 +148,7 @@ BAD = {
     "verdict as null": lambda d: d["theorems"]["TpK.t"].update(verdict=None),
     "closure as a string": lambda d: d.update(olean_closure="x"),
     "not isolated": lambda d: d.update(isolated=False),
-    "another schema": lambda d: d.update(schema="telperion.check/2"),
+    "another schema": lambda d: d.update(schema="telperion.check/3"),          # G7-3: /1 and /2 read
     "no theorem": lambda d: d.update(theorems={}),
 }
 

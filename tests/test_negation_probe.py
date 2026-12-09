@@ -238,7 +238,7 @@ def test_cli_json_and_theorem_qualified_from_file(tmp_path, monkeypatch, capsys)
     assert rc == 1 and json.loads(capsys.readouterr().out) == {
         "verdict": "REFUTED", "detail": "x := 4", "module": "T", "theorem": "Foo.bar",
         "source_sha256": hashlib.sha256(f.read_bytes()).hexdigest(),
-        "examined": None, "label_v3": None}          # K5-5: the probe did not replay a module, so not run (null)
+        "examined": None, "label_v3": None, "inner": None}   # K5-5, G7-3: not replayed, so not run (null)
     assert (seen["spec"].module, seen["spec"].theorem) == ("T", "Foo.bar")
     rc = cli.main(["probe-negation", "--project", str(tmp_path), "--module", "T", "--theorem", "Foo.bar"])
     assert rc == 1 and seen["spec"].theorem == "Foo.bar"

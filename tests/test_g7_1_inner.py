@@ -121,9 +121,14 @@ def _facts(inner, pknm=(0, 0, 0, 0)):
     return door_b_vacuity(theorem=SUBJ, s3=_s3(pknm[0]), tele=_tr(*pknm, inner))
 
 
+def _but_inner(f: dict) -> dict:
+    return {k: v for k, v in f.items() if k != "inner"}       # G7-3: the facts carry the reading itself
+
+
 def test_an_atomic_inner_leaves_the_label_byte_equal():
-    assert _facts((0, 0, 0, 0, "NONE")) == _facts(None)
-    assert _facts((0, 0, 0, 0, "NONE"), (2, 2, 2, 2)) == _facts(None, (2, 2, 2, 2))
+    assert _but_inner(_facts((0, 0, 0, 0, "NONE"))) == _but_inner(_facts(None))
+    assert _but_inner(_facts((0, 0, 0, 0, "NONE"), (2, 2, 2, 2))) == _but_inner(_facts(None, (2, 2, 2, 2)))
+    assert (_facts((0, 0, 0, 0, "NONE"))["inner"], _facts(None)["inner"]) == ("0/0/0/0/NONE", "NOT_MEASURED")
 
 
 def test_an_inner_contradiction_makes_the_label_vacuous_and_says_so():

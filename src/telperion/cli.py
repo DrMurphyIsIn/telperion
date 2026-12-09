@@ -2644,7 +2644,7 @@ def _checks_record_from_check_json(args, camp_root, node, slug, art, refuse) -> 
     except (OSError, ValueError) as exc:
         return refuse(f"cannot read the check JSON {args.check_json}: {exc}")
     try:
-        read_check_json(doc)
+        doc = read_check_json(doc)              # G7-3: the reader's copy (a /1 object reads as NOT_MEASURED)
     except CheckJsonRefused as exc:
         return refuse(f"the check JSON {args.check_json}: {exc}")
     # Final review I1: the node's OWN theorem.
@@ -2700,7 +2700,7 @@ def _checks_record_from_check_json(args, camp_root, node, slug, art, refuse) -> 
             probe_verdict=e["probe_verdict"], closure_verdict=closure_verdict,
             statement_fingerprint=e["fingerprint"], theorem=target, note=args.note, axioms=tuple(sorted(axioms)),
             closure_isolated=True, toolchain_status="", source="check-built", label_v3=e["label_v3"],
-            examined_full=e["examined_full"],
+            examined_full=e["examined_full"], inner=e["inner"],
             open_columns=tuple(e["open_columns"]) if e["open_columns"] is not None else None)
     except SchemaError as exc:
         return refuse(str(exc))
@@ -3771,7 +3771,8 @@ def _probe_full_reading(args, theorem: str, res) -> tuple[dict, str]:
     gate = "a gate reads `telperion check-built`"
 
     def not_run(why: str) -> tuple[dict, str]:
-        return {"examined": None, "label_v3": None}, f"{head} the full-telescope reading was not run ({why[:300]}); {gate}"
+        return ({"examined": None, "label_v3": None, "inner": None},
+                f"{head} the full-telescope reading was not run ({why[:300]}); {gate}")
     if res.verdict == "ERROR" or res.olean_sha256 is None:
         return not_run(f"the probe did not replay the module: {res.verdict}")
     if getattr(args, "island", None) is not None:
@@ -3794,10 +3795,11 @@ def _probe_full_reading(args, theorem: str, res) -> tuple[dict, str]:
         pinned_toolchain=PINNED_TOOLCHAIN, **kw)
     if status == "not-run":
         return not_run(why)
-    fields = {"examined": facts.get("examined"), "label_v3": facts.get("label_v3")}
+    fields = {"examined": facts.get("examined"), "label_v3": facts.get("label_v3"),
+              "inner": facts.get("inner")}                                   # G7-3: information only
     kind = facts.get("label_kind", "ERROR")
     line = (f"{head} its VACUOUS check examined {facts.get('examined')} (the full telescope: "
-            f"{facts.get('examined_full')}); the full telescope's label is {kind}")
+            f"{facts.get('examined_full')}); the full telescope's label is {kind}; inner {facts.get('inner')}")
     if kind in ("VACUOUS", "REFUTED", "INCONSISTENT", "ERROR") and res.verdict in ("PROBE_ONLY", "WITNESSED"):
         line += (f"; the old verdict {res.verdict} passes, but the full telescope's label is {kind}: the old verdict "
                  "says nothing about it")

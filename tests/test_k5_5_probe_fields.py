@@ -23,7 +23,7 @@ import test_k5_1_check_built as K1
 from test_k5_1_check_built import lock  # noqa: F401  (the kernel-lock stand-in, for check-built's control)
 
 THM = "TpK.t"
-KEYS = ("examined", "label_v3")
+KEYS = ("examined", "label_v3", "inner")          # G7-3: inner joins the second replay's fields
 
 
 def _inner(calls):

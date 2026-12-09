@@ -46,7 +46,8 @@ V9_DOOR_B = "UNDECLARED"
 
 def _error(why: str) -> dict:
     return {"label_v3": f"ERROR | {why} | {V9_DOOR_B}"[:1500], "label_kind": "ERROR", "examined": "ERROR",
-            "examined_full": "ERROR", "V3FULL": "ERROR", "open_columns": None, "V1elab": "ERROR"}
+            "examined_full": "ERROR", "V3FULL": "ERROR", "open_columns": None, "V1elab": "ERROR",
+            "inner": "ERROR", "S3_HEAD": None}                     # G7-3
 
 
 def door_b_vacuity(*, theorem: str, s3, tele, witness=None, witness_problem: str | None = None,
@@ -74,4 +75,6 @@ def door_b_vacuity(*, theorem: str, s3, tele, witness=None, witness_problem: str
                                                          same=T.same_telescope(tele, s3), head=s3.HEAD, author=None))
     return {"label_v3": label, "label_kind": _kind(label), "examined": examined,
             "examined_full": full.examined_full, "V3FULL": full.V3FULL, "open_columns": open_cols,
-            "V1elab": s3.V1elab}
+            "V1elab": s3.V1elab,
+            # G7-3 (G7_3_NOTE v0.1 section 2): the INNER reading, and S3's HEAD as information
+            "inner": T.inner_value(tele), "S3_HEAD": s3.HEAD if isinstance(s3.HEAD, str) and s3.HEAD else None}

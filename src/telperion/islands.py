@@ -1347,7 +1347,7 @@ def evaluate_check_replay(isl: Island, *, log_text: str, check_doc, nanoda_rev: 
     if comparator_tag != want_tag:
         probs.append(f"comparator_tag {comparator_tag} differs from the island toolchain's {want_tag}")
     try:
-        read_check_json(check_doc)
+        check_doc = read_check_json(check_doc)              # G7-3: the reader's copy
     except CheckJsonRefused as exc:
         return ReplayVerdict(problems=tuple(probs + [f"the check JSON: {exc}"]), checks={})
     if check_doc["module"] != isl.challenge_module:
