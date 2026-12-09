@@ -83,7 +83,7 @@ class Vac:
         extra = []
         for t in self.theorems:
             tele = [f"TELE COUNTS {t} 1 0 1 2", f"TELE FALSE {t} FAILED", f"TELE TRIV {t} NONE",
-                    f"TELE V5 {t} DONE self= hyp= unknown= skipped="]
+                    f"TELE V5 {t} DONE self= hyp= unknown= skipped=", f"TELE INNER {t} 0 0 0 0 NONE"]   # G7-2
             extra += [f"{T.TAG}-SEC S3 {n} BEGIN", *[f"{T.TAG}-{ln}" for ln in KW.S3_LINES], f"{T.TAG}-SEC S3 {n} END",
                       f"{T.TAG}-SEC TELE {n + 1} BEGIN", *[f"{T.TAG}-{ln}" for ln in tele],
                       f"{T.TAG}-SEC TELE {n + 1} END"]

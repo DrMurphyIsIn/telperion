@@ -26,7 +26,7 @@ WITNESS_LINES = ("WITNESS PROVED axioms=[propext]", "REDUCED PROVED axioms=[prop
 def tele_lines(rand: str, false: str = "FAILED") -> list[str]:
     main = f"TpK_{rand}.main"
     return [f"TELE COUNTS {main} 1 0 1 2", f"TELE FALSE {main} {false}", f"TELE TRIV {main} NONE",
-            f"TELE V5 {main} DONE self= hyp= unknown= skipped="]
+            f"TELE V5 {main} DONE self= hyp= unknown= skipped=", f"TELE INNER {main} 0 0 0 0 NONE"]   # G7-2
 
 
 def _replay(rows: list[str], like: ReplayResult) -> ReplayResult:

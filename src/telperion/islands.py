@@ -1304,11 +1304,16 @@ def island_table_problem(e: dict) -> Optional[str]:
     ISLAND_OPEN_OK columns only.
 
     The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the head and
-    opening the statement's binders. An implication inside a structure (a user structure, an and, an iff, an
-    exists), inside a library definition (a negation, a subset) or behind any other head is not examined, for any
-    label. The read-back is the control. The island table has no signoff and does not look inside a conclusion
-    (G-7); an island's statements are read when the island is registered. (The K-5 v5 block's K2b: an implication
-    in a structure's field reads N/A(no hypotheses) and passes this table.)"""
+    opening the statement's binders, and, where the INNER reading was made, inside the conclusion: it opens
+    implications and for-alls, the fields of a one-constructor structure (a user structure, an and, an iff, an exists)
+    and library definitions one step at a time, except the relations it reads whole (LE.le, LT.lt, GE.ge, GT.gt, Eq,
+    HEq, Dvd.dvd, and membership outside a Set). It does not open, and reports UNREACHED: an or and any other inductive
+    with more than one constructor, a subset of two sets, a predicate or a set passed as an argument, a proof field that
+    a later field depends on, and anything deeper than 64 steps. A hypothesis group the tactic does not refute is not
+    shown to be satisfiable, and an iff with an unsatisfiable side reads vacuous. The read-back is the control. The
+    island table has no signoff and does not look inside a conclusion (G-7); an island's statements are read when the
+    island is registered. (The K-5 v5 block's K2b: an implication in a structure's field reads N/A(no hypotheses) and
+    passes this table.)"""
     from .missions import check_record as cr
     v, pv = e["verdict"], e["probe_verdict"]
     if v not in PASSING_PROBES:

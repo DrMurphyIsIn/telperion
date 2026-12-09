@@ -30,7 +30,7 @@ U = sp.Symbol("u", nonnegative=True)
 N = "0123abcd" * 4
 RAND = "a" * 16
 KINDS = ("AUDIT", "TIE", "FP", "S3", "TELE")
-ALONE_MD5 = "ac8edb2a8745d92d1de9e636c6ee34e0"         # render_composite of the plan below, at d9a7506
+ALONE_MD5 = "3772410157b3b532f2a0bd22d4f8712a"   # the plan below; G7-2 (INNER); d9a7506 ac8edb2a
 
 
 def _kb():

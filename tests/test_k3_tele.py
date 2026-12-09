@@ -41,7 +41,7 @@ from telperion.kernel.sections import AuditSection, FingerprintSection, ProbeSec
 
 FIX = Path(__file__).parent / "fixtures" / "k3_render"
 MANIFEST = FIX / "MANIFEST.json"
-MANIFEST_MD5 = "8fe55412139b372897c53fb5b7ae7b05"   # K3-3c re-write (bb lifted the STOP rule for the V5 line)
+MANIFEST_MD5 = "eb71ef275c8ad8dbe2ecf238e0c120ed"   # G7-2 re-write (INNER; note v0.3 7.6); K3-3c 8fe55412
 CASES = {"tele_t_partial": lambda: T.render_tele_section("S3Zoo_t_partial.t_partial", "Tele_1")}
 
 TAG = "TR0123456789abcdef0123456789abcdef"
@@ -67,6 +67,7 @@ def _s3(premises=2, **kw):
 
 
 V5_NONE = "DONE self= hyp= unknown= skipped="
+INNER_NONE = "TELE INNER TpK.t 0 0 0 0 NONE"          # G7-2: TeleSection.parse (the live path) requires INNER
 
 
 def _tele(p, k, n, m, false="FAILED", triv="NONE", name="TpK.t", v5=V5_NONE):
@@ -129,7 +130,8 @@ def test_render_each_kind_has_its_own_budget():
     sig = "def kind {α : Type} (k tgt : String)"              # TelperionTele.kind (TelperionProbe.kind is another)
     assert src.count(sig) == 1 and "maxHeartbeats := " in src.split(sig, 1)[1].split("\n\n", 1)[0]
     cb = _callback_part(src)
-    assert [m.group(1) for m in re.finditer(r'TelperionTele\.kind "(\w+)"', cb)] == ["COUNTS", "FALSE", "TRIV", "V5"]
+    assert [m.group(1) for m in re.finditer(r'TelperionTele\.kind "(\w+)"', cb)] == ["COUNTS", "FALSE", "TRIV", "V5",
+                                                                           "INNER"]   # G7-2
 
 
 @pytest.mark.parametrize("bad", ["", "TpK..t", "TpK.t x", "TpK.«t»", "TpK.def", "1t", "TpK.t\nend"])
@@ -583,7 +585,7 @@ def _replay(output):
 
 def _run(s3_body, tele_body):
     secs = [S3Section(SPEC), T.TeleSection(SPEC)]
-    out = _out(_sec("S3", 0, s3_body) + _sec("TELE", 1, tele_body))
+    out = _out(_sec("S3", 0, s3_body) + _sec("TELE", 1, [*tele_body, INNER_NONE]))     # G7-2: the live path's INNER
     return secs, K.section_results(secs, _replay(out))
 
 
@@ -616,7 +618,7 @@ def test_other_protocol_lines_in_a_tele_slice_are_foreign(extra, tagged):
 
 def test_an_untagged_raw_line_in_a_tele_slice_is_not_foreign():
     secs = [S3Section(SPEC), T.TeleSection(SPEC)]
-    body = [(t, True) for t in _tele(2, 1, 2, 3)] + [("some elaborator noise", False)]
+    body = [(t, True) for t in [*_tele(2, 1, 2, 3), INNER_NONE]] + [("some elaborator noise", False)]   # G7-2
     out = _out(_sec("S3", 0, _s3_lines(2)) + [("SEC TELE 1 BEGIN", True), *body, ("SEC TELE 1 END", True)])
     assert K.section_results(secs, _replay(out))[1].status == "COUNTS"
 

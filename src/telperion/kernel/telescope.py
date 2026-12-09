@@ -74,6 +74,165 @@ end TelperionTele
 
 """
 
+#: G7-2 (G7_NOTE v0.3 section 2.2; bb's ruling t-1: R-D): the relation heads INNER reads whole, and its fuel. Pinned
+#: against the Lean text below and named in missions.check_record.LABEL_LIMIT (tests/test_g7_2_inner_lean.py).
+INNER_STOP_LIST = ("LE.le", "LT.lt", "GE.ge", "GT.gt", "Eq", "HEq", "Dvd.dvd")
+INNER_FUEL = 64
+
+#: G7-2: the INNER walk, the G-7 spike's R-D text (arch/r2/g7/spike_v2/inputs/G7SpikeD.lean, md5 e9e88996, measured in
+#: run_20261209T123523Z) with these changes, each named in G7-2's commit: (a) R-D only (no Rule; `unopened` without
+#: R-C's indexed-inductive exemption); (b) depPropField: a structure-like head with a Prop field that a later field
+#: depends on is UNOPENED (bb's ruling on note v0.3), so `fields` has no dependent branch; (c) FALSE's constant is
+#: `_telperion_tele_inner_<ctr>`, its tactic and budget rendered from negation_probe; (d) `run` replaces the spike's
+#: runOne: it runs inside TelperionTele.kind "INNER" and restores the message log, as TELE FALSE does.
+_INNER = """namespace TelperionInner
+open Lean Meta Elab Term
+
+/-- R-D's stop list (G7_NOTE v0.3 section 2.2): relation heads on data, read as atoms; membership too, unless in a
+Set. -/
+def stopList : List Name := [``LE.le, ``LT.lt, ``GE.ge, ``GT.gt, ``Eq, ``HEq, ``Dvd.dvd]
+
+def setMembership (e : Expr) : Bool :=
+  e.isAppOf ``Membership.mem && ((e.getAppArgs[1]?).map (fun t => t.isAppOf ``Set)).getD false
+
+def unfold1 (e : Expr) : MetaM (Option Expr) := withTransparency .all (unfoldDefinition? e)
+
+/-- R-D: reducible whnf; stop at a binder, at a stop-list head or a non-Set membership; else unfold a definition one
+step and repeat, at most `fuel` times. -/
+partial def reduceD (e : Expr) (fuel : Nat) : MetaM Expr := do
+  let e ← whnfR e
+  if fuel == 0 || e.isForall then return e
+  match e.getAppFn with
+  | .const c _ =>
+    if stopList.contains c || (c == ``Membership.mem && !setMembership e) then return e
+    match (← getEnv).find? c with
+    | some (.defnInfo _) =>
+      match ← unfold1 e with
+      | some e' => reduceD e' (fuel - 1)
+      | none => return e
+    | _ => return e
+  | _ => return e
+
+structure Acc where
+  g : Nat := 0
+  q : Nat := 0
+  u : Nat := 0
+  r : Nat := 0
+  st : String := "NONE"
+  ctr : Nat := 0
+
+/-- FALSE as TELE runs it: FALSE_TACTIC on `False` with the chain's binders in context, in an empty local context (the
+closed type `∀ chain, False`), the proof kernel-checked and its axioms judged clean. -/
+def falseStatus (lps : List Name) (xs : Array Expr) (ctr : Nat) : TermElabM String := do
+  let ty ← mkForallFVars xs (mkConst ``False)
+  let tac ← `(tactic| __FALSE_TACTIC__)
+  withTheReader Core.Context (fun c => { c with maxHeartbeats := __HEARTBEATS__ * 1000 }) do
+    withCurrHeartbeats do
+      tryCatchRuntimeEx
+        (do
+          match ← withLCtx {} #[] (TelperionS3.close ty xs.size tac) with
+          | none => return "INCOMPLETE"
+          | some pf =>
+            let axs ← TelperionS3.check (Name.mkSimple s!"_telperion_tele_inner_{ctr}") lps ty pf
+            return if TelperionS3.clean axs then "PROVED CLEAN" else "PROVED UNCLEAN")
+        (fun ex => return if ex.isMaxHeartbeat then "TIMEOUT" else if ex.isRuntime then "RUNTIME" else "FAILED")
+
+/-- s-2: an argument that is a proposition, or a function into Prop that is not a local variable. -/
+def propArg (a : Expr) : MetaM Bool := do
+  if ← isProp a then return true
+  if a.isFVar then return false
+  let ty ← whnf (← inferType a)
+  if !ty.isForall then return false
+  forallTelescopeReducing ty fun _ b => return b.isProp
+
+/-- Step 5, fail closed: true when the head is UNOPENED. -/
+def unopened (e : Expr) : MetaM Bool := do
+  if let .const c _ := e.getAppFn then
+    if c == ``True then return false
+    if let some (.inductInfo i) := (← getEnv).find? c then
+      if i.ctors.length != 1 then return true
+  for a in e.getAppArgs do
+    if ← propArg a then return true
+  return false
+
+def structLike? (e : Expr) : MetaM (Option (ConstructorVal × Array Expr × List Level)) := do
+  let .const c us := e.getAppFn | return none
+  if c == ``True then return none
+  let some (.inductInfo i) := (← getEnv).find? c | return none
+  if i.ctors.length != 1 || i.numIndices != 0 || e.getAppNumArgs != i.numParams then return none
+  let some (.ctorInfo k) := (← getEnv).find? i.ctors.head! | return none
+  return some (k, e.getAppArgs, us)
+
+/-- bb's ruling on G7_NOTE v0.3: true when a Prop field of the constructor type `ty` is one a later field depends on;
+the head is then UNOPENED (fail closed), never walked with the field as a hypothesis of its neighbours. -/
+partial def depPropField (ty : Expr) : MetaM Bool := do
+  match ← whnfR ty with
+  | .forallE n t b bi =>
+    if (← isProp t) && b.hasLooseBVars then return true
+    withLocalDecl n bi t fun x => depPropField (b.instantiate1 x)
+  | _ => return false
+
+def note (acc : IO.Ref Acc) (grp : Nat) (st : String) : TermElabM Unit :=
+  acc.modify fun a => { a with g := a.g + 1, q := a.q + grp,
+                               st := if st == "PROVED CLEAN" || a.st == "NONE" then st else a.st }
+
+mutual
+partial def walk (acc : IO.Ref Acc) (lps : List Name) (e : Expr) (chain : Array Expr) (grp : Nat)
+    (fuel : Nat) : TermElabM Unit := do
+  if fuel == 0 then
+    acc.modify fun a => { a with u := a.u + 1 }
+    return
+  let e ← reduceD e __FUEL__
+  if let .forallE n t b bi := e then
+    withLocalDecl n bi t fun x => do
+      let p ← isProp t
+      walk acc lps (b.instantiate1 x) (chain.push x) (if p then grp + 1 else grp) (fuel - 1)
+    return
+  if e.isConstOf ``False then
+    if grp > 0 then acc.modify fun a => { a with r := a.r + 1 }
+    return
+  if grp > 0 then
+    let ctr ← acc.modifyGet fun a => (a.ctr, { a with ctr := a.ctr + 1 })
+    note acc grp (← falseStatus lps chain ctr)
+  match ← structLike? e with
+  | some (k, args, us) =>
+    let cty ← instantiateForall (k.type.instantiateLevelParams k.levelParams us) args
+    if ← depPropField cty then
+      acc.modify fun a => { a with u := a.u + 1 }
+    else
+      fields acc lps cty chain (fuel - 1)
+  | none =>
+    if ← unopened e then acc.modify fun a => { a with u := a.u + 1 }
+
+partial def fields (acc : IO.Ref Acc) (lps : List Name) (ty : Expr) (chain : Array Expr)
+    (fuel : Nat) : TermElabM Unit := do
+  match ← whnfR ty with
+  | .forallE n t b bi =>
+    if ← isProp t then
+      walk acc lps t chain 0 fuel
+      fields acc lps b chain fuel
+    else
+      withLocalDecl n bi t fun x => fields acc lps (b.instantiate1 x) (chain.push x) fuel
+  | _ => pure ()
+end
+
+/-- The INNER reading of `info` (G7_NOTE v0.3 section 2): the walk from `forallTelescope`'s body of `expandLocal`'s
+term, the outer binders in context; (g, q, u, r, st). The environment and the message log are left as they were. -/
+def run (info : ConstantInfo) : TermElabM (Nat × Nat × Nat × Nat × String) := withoutModifyingEnv do
+  let msgs := (← getThe Core.State).messages
+  try
+    let ty ← TelperionProbe.expandLocal info.type
+    let acc ← IO.mkRef ({} : Acc)
+    forallTelescope ty fun xs body => walk acc info.levelParams body xs 0 __FUEL__
+    let a ← acc.get
+    return (a.g, a.q, a.u, a.r, a.st)
+  finally
+    modifyThe Core.State fun s => { s with messages := msgs }
+
+end TelperionInner
+
+"""
+
 _CALLBACK = f"""open Lean Meta Elab Term in
 def TelperionReplay.callback : TermElabM Unit := do
   let tgt := TelperionProbe.targetStr
@@ -159,6 +318,9 @@ def TelperionReplay.callback : TermElabM Unit := do
     TelperionReplay.line (s!"TELE V5 {{tgt}} DONE self={{",".intercalate own.toList}} " ++
       s!"hyp={{",".intercalate hyp.toList}} unknown={{",".intercalate unknown.toList}} " ++
       s!"skipped={{",".intercalate skipped.toList}}")
+  let _ ← TelperionTele.kind "INNER" tgt do
+    let (g, q, u, r, st) ← TelperionInner.run info
+    TelperionReplay.line s!"TELE INNER {{tgt}} {{g}} {{q}} {{u}} {{r}} {{st}}"
 """
 _NAT = r"(0|[1-9][0-9]*)"
 _COUNTS_RE = re.compile(rf"TELE COUNTS (\S+) {_NAT} {_NAT} {_NAT} {_NAT}")
@@ -185,6 +347,8 @@ def render_tele_callback(theorem: str) -> str:
     return (f"{helpers}\n"
             + vacuity_sections._HELPERS
             + _KIND.replace("__HEARTBEATS__", beats)
+            + _INNER.replace("__HEARTBEATS__", beats).replace("__FALSE_TACTIC__", negation_probe.FALSE_TACTIC)
+                    .replace("__FUEL__", str(INNER_FUEL))
             + f"def TelperionProbe.target : Lean.Name := {negation_probe._lean_name_expr(theorem)}\n"
             + f"def TelperionProbe.targetStr : String := {negation_probe._lean_string(theorem)}\n\n"
             + _CALLBACK)
@@ -553,7 +717,7 @@ class TeleSection(Section):
         return render_tele_section(self.spec.theorem, ns)
 
     def parse(self, view: ReplayResult) -> TeleResult:
-        return parse_tele(view, self.subject)
+        return parse_tele(view, self.subject, require_inner=True)    # G7-2: the live path requires INNER
 
     def foreign(self, line: str, tagged: bool) -> bool:
         """U-5: any tagged `@@` line, any untagged `FP-` line, and any tagged line not beginning `TELE `."""
