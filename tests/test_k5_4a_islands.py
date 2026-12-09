@@ -2,8 +2,9 @@
 list into bound composites (K5_4_NOTE v0.2 452c6312; D-K5-3, D-K5-4, D-K5-5; bb 202970ad z-1..z-5, a2a9c87b Z-1, Z-2).
 No Lean.
 
-The three-JSON island form is still accepted here (K5-4b refuses it and moves test_islands' tests). D-K5-5 (a theorem
-with no hypotheses fails an island) is PROVISIONAL: it is revisited with the K-5 block's x-1 rows before the merge."""
+The three-JSON island form is still accepted here (K5-4b refuses it and moves test_islands' tests). D-K5-5 was
+decided on 12-09 with the K-5 block's x-1 rows: a theorem with no hypotheses PASSES an island
+(tests/test_k5_dk55.py)."""
 from __future__ import annotations
 
 import dataclasses
@@ -26,7 +27,7 @@ import k3_corpus_v3 as kc
 import test_k1_pipeline as T
 import test_k5_1_check_built as K1
 from test_k5_1_check_built import lock  # noqa: F401  (the kernel-lock stand-in fixture)
-from k5_check_fixtures import BERN, FPRINT, PADIC, REFL, SOSREF, entry, facts
+from k5_check_fixtures import BERN, FPRINT, REFL, SOSREF, entry, facts
 from test_islands import CHALLENGE_SHA, THEOREMS, _island, _log
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -178,7 +179,7 @@ def test_z3_the_cli_holds_the_kernel_lock_once_for_a_split_run(monkeypatch, lock
     assert (lock.taken, lock.released) == (1, 1)
 
 
-# ---------------------------------------------------------------- the island table (D-K5-4, D-K5-5 provisional)
+# ---------------------------------------------------------------- the island table (D-K5-4, D-K5-5)
 ISL_MODULE = "Challenge.Basic"
 
 
@@ -237,11 +238,9 @@ def _synthetic(cols):
     (dict(vac=_synthetic(["F=UNSEARCHED", "V4=PROBE_ONLY", "V9=UNDECLARED"])), "F=UNSEARCHED"),
     (dict(vac=_synthetic(["V4=NOT_RUN", "V9=UNDECLARED"])), "V4=NOT_RUN"),
     (dict(vac=facts(SOSREF, witnessed=False)), "open_columns"),
-    (dict(vac={**facts(PADIC, witnessed=False)}), "no hypotheses"),
     (dict(examined_full="ERROR(TELE FAILED)"), "examined_full"),
     (dict(vac=facts(decl=REFL, witnessed=False)), "VACUOUS"),
-], ids=["V3FULL-inconclusive", "V5-unchecked", "F", "V4-not-run", "null-list", "no-hypotheses", "error-form",
-        "vacuous-label"])
+], ids=["V3FULL-inconclusive", "V5-unchecked", "F", "V4-not-run", "null-list", "error-form", "vacuous-label"])
 def test_the_island_table_fails(tmp_path, over, needle):
     v = _evaluate(tmp_path, _isl_doc(**over))
     assert v.problems and any(needle in p for p in v.problems), v.problems

@@ -33,8 +33,14 @@ NO_HYPOTHESES = "N/A(no hypotheses)"
 #: n/n or N/A(no hypotheses) by construction; ERROR(<why>, no parentheses inside) from its ties; door_b_vacuity's
 #: bare ERROR). Any other value is refused at the strict read.
 _EXAMINED_FORMS = re.compile(r"([1-9][0-9]*)/\1|N/A\(no hypotheses\)|ERROR|ERROR\([^()]*\)")
-#: Q-c (bb 6e92b655): why N/A(no hypotheses) is not row 5, in words
-NO_HYPOTHESES_WHY = "no hypotheses counted; a signoff is needed until this case is shown on Lean"
+#: D-K5-5 (the user's decision of 12-09; bb 054d3c2d Q-1): row 5n's open columns, exactly a subset of these with V9
+#: among them. With no hypotheses there is nothing to witness, so V4 can only be PROBE_ONLY.
+ROW5N_OPEN = ("V4=PROBE_ONLY", "V9=UNDECLARED")
+#: D-K5-5 k-1 (bb 054d3c2d): what N/A(no hypotheses) means, said where a person reads it (the record's help, the
+#: island table's docstring)
+NO_HYPOTHESES_MEANS = ("N/A(no hypotheses) means the full telescope found no hypothesis after unfolding what Lean "
+                       "unfolds by default; a hypothesis hidden behind a definition it does not unfold is not counted. "
+                       "The statement's read-back is the control for that.")
 
 
 def _cut(value, n: int = 80) -> str:
@@ -132,14 +138,25 @@ def is_row_5(k) -> bool:
             and k.label_v3.startswith(_OPEN_PREFIX + ROW5_OPEN[0] + " | ") and examined_all(k.examined_full))
 
 
+def is_row_5n(k) -> bool:
+    """Row 5n (D-K5-5, decided 12-09; bb 054d3c2d Q-1, Q-2): a theorem with no hypotheses. examined_full
+    N/A(no hypotheses), label OPEN, the open columns a subset of ROW5N_OPEN with V9=UNDECLARED among them, by the list
+    AND the label's text (row 5's rule, w-3), and the old verdict PROBE_ONLY or WITNESSED. Any other open column (no
+    text key, a falsifier column) keeps the record in row 6. What N/A means: NO_HYPOTHESES_MEANS."""
+    cols = tuple(k.open_columns) if k.open_columns is not None else None
+    return (k.probe_verdict in ("PROBE_ONLY", "WITNESSED") and k.examined_full == NO_HYPOTHESES
+            and label_kind(k.label_v3) == "OPEN" and cols is not None and ROW5N_OPEN[1] in cols
+            and set(cols) <= set(ROW5N_OPEN) and len(set(cols)) == len(cols)
+            and k.label_v3.startswith(_OPEN_PREFIX + ", ".join(cols) + " | "))
+
+
 def rows_5_6(k) -> str:
-    """Rows 5 and 6, after rows 1-4: "" for row 5, or for row 6 with a `signoff:` in the note; else why not."""
-    if is_row_5(k):
+    """Rows 5, 5n and 6, after rows 1-4: "" for row 5, row 5n, or row 6 with a `signoff:` in the note; else why
+    not."""
+    if is_row_5(k) or is_row_5n(k):
         return ""
     if re.search(r"signoff:\s*\S", k.note or ""):
         return ""
-    if k.examined_full == NO_HYPOTHESES:
-        return f"{NO_HYPOTHESES_WHY} (examined {k.examined_full}; row 6)"
-    return (f"the check-built record is not row 5 (old verdict {k.probe_verdict}, label "
+    return (f"the check-built record is not row 5 nor row 5n (old verdict {k.probe_verdict}, label "
             f"{label_kind(k.label_v3)}, open {list(k.open_columns) if k.open_columns is not None else None}, "
             f"examined {k.examined_full}); it needs a reviewer's 'signoff: <who>' in the [checks] note (row 6)")

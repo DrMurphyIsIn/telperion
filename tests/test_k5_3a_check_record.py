@@ -291,12 +291,13 @@ def test_w_1_examined_n_of_n_does_not_make_row_5(tmp_path):
     assert "row 6" in _problem(mroot, examined_full="1/2")
 
 
-def test_q_c_no_hypotheses_is_row_6(tmp_path):
-    """Real: examined_full N/A(no hypotheses) is not n of n (K5_3a_NOTE Q-c, the fail-closed side)."""
+def test_q_c_no_hypotheses_is_row_5n(tmp_path):
+    """Real: examined_full N/A(no hypotheses) is not n of n (not row 5), but with V9 alone open it is row 5n and passes
+    without a signoff (D-K5-5, decided 12-09; was row 6 under K5_3a_NOTE Q-c's fail-closed side)."""
     v = facts(PADIC)
     assert v["examined_full"] == "N/A(no hypotheses)" and v["open_columns"] == ["V9=UNDECLARED"]
     mroot = _cli_campaign(tmp_path)
-    assert rec(mroot, tmp_path, check_doc(mroot, vac=v)) == 1
+    assert rec(mroot, tmp_path, check_doc(mroot, vac=v)) == 0
 
 
 @pytest.mark.parametrize("signed", [False, True], ids=["unsigned", "signed"])
@@ -389,10 +390,10 @@ def test_x_2_the_registered_error_forms_pass_the_read_and_are_not_row_5(tmp_path
     assert _node(mroot).checks.examined_full == value
 
 
-@pytest.mark.parametrize("value", ["N/A(no hypotheses)", "ERROR", "3/4", "1/1 examined"],
-                         ids=["NA", "ERROR", "3of4", "trailing-word"])
+@pytest.mark.parametrize("value", ["ERROR", "3/4", "1/1 examined"], ids=["ERROR", "3of4", "trailing-word"])
 def test_x_2_row_5_takes_only_n_of_n(tmp_path, value):
-    """On a record (a file a caller can edit too), row 5 takes examined_full only as a whole n/n, n >= 1."""
+    """On a record (a file a caller can edit too), row 5 takes examined_full only as a whole n/n, n >= 1. (N/A(no
+    hypotheses) is row 5n since D-K5-5: tests/test_k5_dk55.py.)"""
     mroot = _cli_campaign(tmp_path)
     assert rec(mroot, tmp_path, check_doc(mroot)) == 0
     n = _node(mroot)
@@ -401,9 +402,15 @@ def test_x_2_row_5_takes_only_n_of_n(tmp_path, value):
 
 
 def test_q_c_says_why_in_words(tmp_path, capsys):
+    """D-K5-5: an N/A record outside row 5n (here no text key: V1=NOT_RUN open) gets row 6's ordinary words."""
     mroot = _cli_campaign(tmp_path)
-    assert rec(mroot, tmp_path, check_doc(mroot, vac=facts(PADIC))) == 1
-    assert "no hypotheses counted; a signoff is needed until this case is shown on Lean" in capsys.readouterr().err
+    vac = facts(PADIC, decl=None, witnessed=False)
+    assert vac["open_columns"] == ["V1=NOT_RUN", "V4=PROBE_ONLY", "V9=UNDECLARED"]
+    capsys.readouterr()
+    assert rec(mroot, tmp_path, check_doc(mroot, vac=vac, verdict="PROBE_ONLY", passing=False,
+                                          probe_verdict="PROBE_ONLY")) == 1
+    err = capsys.readouterr().err
+    assert "is not row 5 nor row 5n" in err and "examined N/A(no hypotheses)" in err and "row 6" in err, err
 
 
 @pytest.mark.parametrize("probe,note", [("WITNESSED", ()), ("PROBE_ONLY", SIGNOFF)], ids=["witnessed", "signed"])

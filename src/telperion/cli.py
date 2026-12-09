@@ -4711,7 +4711,11 @@ def main(argv=None) -> int:
                    help="the fingerprinted theorem (default and only allowed value: the node's registered "
                         "theorem, the artifact declaration the grant gate matches)")
     p.add_argument("--note", default="",
-                   help="free text; a PROBE_ONLY verdict passes only with 'signoff: <who>' here")
+                   help="free text; a PROBE_ONLY verdict passes only with 'signoff: <who>' here, except row 5n: "
+                        "examined N/A(no hypotheses) with only V4=PROBE_ONLY and V9=UNDECLARED open (D-K5-5). "
+                        "N/A(no hypotheses) means the full telescope found no hypothesis after unfolding what Lean "
+                        "unfolds by default; a hypothesis hidden behind a definition it does not unfold is not "
+                        "counted. The statement's read-back is the control for that.")
     p.set_defaults(mission_fn=cmd_mission_checks_record)
 
     # rejudge-backfill-closure SLUG --campaign C [--since 23bda8b16] [--rebind]

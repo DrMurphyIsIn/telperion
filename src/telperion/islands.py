@@ -1293,10 +1293,13 @@ def evaluate_replay(isl: Island, *, log_text: str, probe_docs: Sequence, fingerp
 
 
 def island_table_problem(e: dict) -> Optional[str]:
-    """K5-4a: why one theorem's check-JSON entry fails an island, or None (D-K5-2, D-K5-4, D-K5-5 provisional; no
-    signoff exists on an island): the check's verdict one of PASSING_PROBES and equal to its probe_verdict; label
-    kind OPEN (FULL cannot occur under author None); examined_full n/n with n >= 1 (N/A(no hypotheses) and every
-    ERROR form fail); open_columns a list (null fails) of ISLAND_OPEN_OK columns only."""
+    """K5-4a: why one theorem's check-JSON entry fails an island, or None (D-K5-2, D-K5-4, D-K5-5; no signoff exists
+    on an island): the check's verdict one of PASSING_PROBES and equal to its probe_verdict; label kind OPEN (FULL
+    cannot occur under author None); examined_full n/n with n >= 1, or N/A(no hypotheses) (D-K5-5, decided 12-09:
+    a theorem with no hypotheses passes; every ERROR form fails); open_columns a list (null fails) of
+    ISLAND_OPEN_OK columns only. N/A(no hypotheses) means the full telescope found no hypothesis after unfolding
+    what Lean unfolds by default; a hypothesis hidden behind a definition it does not unfold is not counted. The
+    statement's read-back is the control for that."""
     from .missions import check_record as cr
     v, pv = e["verdict"], e["probe_verdict"]
     if v not in PASSING_PROBES:
@@ -1307,10 +1310,7 @@ def island_table_problem(e: dict) -> Optional[str]:
     if kind not in ("OPEN", "FULL"):
         return f"label v3 is {kind}: {e['label_v3'][:200]}"
     ex = e["examined_full"]
-    if ex == cr.NO_HYPOTHESES:
-        return (f"examined_full {ex}: no hypotheses counted, which fails an island (D-K5-5, provisional: revisited "
-                "with the K-5 block's evidence)")
-    if not cr.examined_all(ex):
+    if ex != cr.NO_HYPOTHESES and not cr.examined_all(ex):
         return f"examined_full {cr._cut(ex)} is not n/n"
     oc = e["open_columns"]
     if oc is None:
