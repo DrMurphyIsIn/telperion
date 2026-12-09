@@ -175,8 +175,9 @@ def _check_built_json(capsys, tmp_path: Path, olean_dir: Path, target: str, art:
     capsys.readouterr()
     rc = main(["check-built", "--project", str(olean_dir), "--olean-dir", str(olean_dir), "--import", ART_MODULE,
                "--theorem", target, "--file", str(art), "--json"])
-    out = capsys.readouterr().out
-    assert rc in (0, 13), (rc, out)
+    cap = capsys.readouterr()                         # K5-EFIX: a refusal's reason is on stderr only (K-5 E10-E12)
+    out = cap.out
+    assert rc in (0, 13), (rc, out, cap.err[-2000:])
     path = tmp_path / "check.json"
     path.write_text(out)
     return path
