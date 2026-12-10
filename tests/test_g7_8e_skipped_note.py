@@ -88,7 +88,8 @@ def test_the_island_table_reads_the_same_with_the_note():
     for f in (full, replace(full, skipped_note="")):
         label, cols = _label(tele, s3, f)
         e = {"verdict": "PROBE_ONLY", "probe_verdict": "PROBE_ONLY", "label_v3": label, "inner": islands.INNER_NOTHING,
-             "examined_full": f.examined_full, "open_columns": cols}
+             "examined_full": f.examined_full, "V3FULL": f.V3FULL,   # G7-8f1: a whole entry (the table's lock)
+             "open_columns": cols}
         reg = islands.InnerReading(islands.INNER_NOTHING, "test-reader", "a test reading", "2026-12-10", "0" * 64)
         assert islands.island_table_problem(e, reg) is None                     # G7-8f (bb p-2)
 

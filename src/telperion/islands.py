@@ -1400,7 +1400,9 @@ def island_table_problem(e: dict, reg: Optional[InnerReading] = None) -> Optiona
     on an island): the check's verdict one of PASSING_PROBES and equal to its probe_verdict; label kind OPEN (FULL
     cannot occur under author None); G7-8f, the uniform rule: the INNER reading a reading at all, registered for the
     theorem by a named reader and equal to it (no registration is refused, nothing inside included); examined_full
-    not an ERROR form; open_columns a list (null fails) of ISLAND_OPEN_OK columns only.
+    agreeing with that reading by the strict read's own rule (G7-8f1, bb u-1: kernel.check_json.inner_problem, called,
+    not copied, so the entry carries V3FULL as every check-JSON entry does) and not an ERROR form; open_columns a list
+    (null fails) of ISLAND_OPEN_OK columns only.
 
     The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the head and
     opening the statement's binders, and, where the INNER reading was made, inside the conclusion: it opens implications
@@ -1440,6 +1442,10 @@ def island_table_problem(e: dict, reg: Optional[InnerReading] = None) -> Optiona
     if inner != reg.reading:                            # G7-I: held to the registered reading
         return (f"the INNER reading {inner} is not the registered {reg.reading} (read by {cr._cut(reg.reader)} "
                 f"on {reg.date})")
+    from .kernel.check_json import inner_problem       # G7-8f1 (bb u-1): the strict read's own lock, one source
+    why = inner_problem(e)                              # the reading beside examined_full (and V3FULL), both ways
+    if why:
+        return why
     if ex == "ERROR" or ex.startswith("ERROR("):
         return f"examined_full {cr._cut(ex)} is an ERROR form"
     oc = e["open_columns"]
