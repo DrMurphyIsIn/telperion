@@ -2,7 +2,8 @@
 merged tree (telperion/k1 at the K1-0 merge c6f5247) BEFORE any K-1 code change. K1-2 (the moves) and K1-3
 (render_section) must leave every fixture byte-identical. A difference is a STOP to bb; a fixture moves only for a
 named ruling, with the removal control (the old line put back gives the old md5s) shown in the commit's console
-(G7-7c: the eight fixtures that carry the probe's text, for its atomProblem line, by bb's ruling ccc13985).
+(G7-7c: the eight fixtures that carry the probe's text, for its atomProblem line, by bb's ruling ccc13985; G7-8c: the
+same eight, for the F guard in the NEGATION check, by bb's ruling 94263bfc).
 
 Covered, each render branch:
 - fingerprint.render_fingerprint_callback: mode type / value x list_declared off / on;
@@ -32,7 +33,7 @@ from telperion.closure_audit import AuditSpec
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures" / "k1_render"
 MANIFEST = FIX / "MANIFEST.json"
-MANIFEST_MD5 = "e1a5199c28d83fd3aff7bd5fa7cf66c0"     # G7-7c (bb ccc13985), eight moved; frozen at c6f5247 22a33084
+MANIFEST_MD5 = "d8a358554adbce54ed371153c63e7aa6"     # G7-8c (bb 94263bfc); G7-7c e1a5199c; frozen at c6f5247 22a33084
 
 NONCE = "0123456789abcdef0123456789abcdef"
 TARGETS = ["TpK.t", "TpK.s"]

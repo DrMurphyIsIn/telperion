@@ -478,6 +478,22 @@ def render_callback(theorem: str, witness: str | None, *, heartbeats: int = HEAR
         f"      let cfg : Plausible.Configuration := {{ numInst := {NUM_INST}, quiet := true,\n"
         f"                                               randomSeed := some {PLAUSIBLE_SEED} }}\n"
         f"      let e ← mkAppOptM ``TelperionProbe.runCheck #[tgt', inst, toExpr cfg]\n"
+        # G7-8c (bb 94263bfc, 786af59b): the F guard. A replayed definition has no compiled code, so a test that calls
+        # one is not compiled: a non-library data constant of `e` stops the check, inconclusive. runCheck, the head of
+        # `e`, is excluded by its double-backtick name, resolved as the line above's is (a composite section's own).
+        f"      let env ← getEnv\n"
+        f"      let mut stuck : Option Name := none\n"
+        f"      for c in e.getUsedConstants do\n"
+        f"        if stuck.isNone && !TelperionProbe.isLib env c && c != ``TelperionProbe.runCheck then\n"
+        f"          if let some ci := env.find? c then\n"
+        f"            if ci matches .defnInfo _ | .opaqueInfo _ then\n"
+        f"              let p ← isProp ci.type\n"
+        f"              let tf ← isTypeFormerType ci.type\n"
+        f"              if !p && !tf then stuck := some c\n"
+        f"      if let some c := stuck then\n"
+        f'        {line} s!"NEGATION UNAVAILABLE the check would run {{c}}, a definition the replay added without '
+        f'compiled code"\n'
+        f"        return\n"
         f"      let act ← unsafe evalExpr (IO TelperionProbe.Outcome)\n"
         f"        (mkApp (mkConst ``IO) (mkConst ``TelperionProbe.Outcome)) e\n"
         f"      match ← act with\n"

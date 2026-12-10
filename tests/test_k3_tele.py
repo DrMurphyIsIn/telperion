@@ -554,9 +554,10 @@ def _plans():
 
 
 # md5 of render_composite for each plan, taken at 9543b45 (tree = f74c8d8's src) BEFORE any K3-0 source edit;
-# G7-7c moved k1, s3 and probe_s3 for the probe's atomProblem line (bb ccc13985; were d17215ec, 52d69b8d, fb2bcb79)
-BEFORE = {"k1": "73cc117429a2d9ca7e74ea50a3697fe7", "s3": "ad3b6d0969cfa12493149a34ed8ca1c4",
-          "probe_s3": "29ddca3f450febd6b0b079de7a9db0eb", "k2": "c89f3f7bfee55f120771ee638825f5ce"}
+# G7-7c moved k1, s3 and probe_s3 for the probe's atomProblem line (bb ccc13985; were d17215ec, 52d69b8d, fb2bcb79);
+# G7-8c moved them again for the F guard (bb 94263bfc; were 73cc1174, ad3b6d09, 29ddca3f)
+BEFORE = {"k1": "b17cfb75eb6065cdb13b6a3c67336593", "s3": "1744616c92723d328a9192651ca04c5c",
+          "probe_s3": "71330ae12c23401d2803d9b7bf7ab576", "k2": "c89f3f7bfee55f120771ee638825f5ce"}
 
 
 @pytest.mark.parametrize("name", sorted(BEFORE))
