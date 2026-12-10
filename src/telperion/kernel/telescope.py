@@ -575,6 +575,7 @@ class FullColumns:
     V5FULL: str                    # K3-3c: V5 from TELE (by itself VACUOUS[elab]; by hypothesis EMPTY_BY_HYPOTHESIS)
     V5_note: str = ""              # K3-3c: the by-hypothesis note, or ""
     inner_note: str = ""           # G7-1: the inner reading, only when INNER ran and g + u + r > 0
+    skipped_note: str = ""         # G7-8e: the binders V5 skipped (types or instance arguments), or ""
 
 
 def _false_value(st: str) -> str:
@@ -642,7 +643,20 @@ def full_columns(tele: TeleResult | None, s3) -> FullColumns:
             note = (f"inner: {g} group(s), {q} hypotheses" + (f", {u} unopened" if u else "")
                     + (f", {r} refutation" if r else ""))
     v3full, v3probe = (REFUTATION, probe) if _refutation(s3) else (probe, "-")
-    return FullColumns(v3full, v3probe, full, _triv_value(tele.triv), *v5, inner_note=note)
+    skipped = [] if tele.v5 is None or tele.v5 in FAILS else _v5_lists(tele.v5)[3]
+    return FullColumns(v3full, v3probe, full, _triv_value(tele.triv), *v5, inner_note=note,
+                       skipped_note=_skipped_note(skipped, tele.m))
+
+
+def _skipped_note(js: list[int], m: int) -> str:
+    """G7-8e (G7_CLOSE_NOTE v0.1 section 2.6; bb b1e5ef48 (a), 6b259c94 Q-3): the binders TELE's V5 skipped, named,
+    or "". V5 does not ask whether a type or an instance argument can be empty, and its line does not say which a
+    skipped binder is, so the note names them all. A note, not an open column and not a count: island and mission
+    rules read the open columns, the label's kind and examined_full, which it does not touch."""
+    if not js:
+        return ""
+    return (f"note: V5 skipped {_binders(js, m)}: types or instance arguments are not checked for emptiness, so an "
+            "instance argument whose class cannot hold is not seen")
 
 
 def _worse(a: str, b: str) -> str:

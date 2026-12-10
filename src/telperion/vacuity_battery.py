@@ -596,6 +596,7 @@ def _label_v3(x: LabelV3Input, box: list) -> str:
         return f"INCONSISTENT | {_INCONSISTENT}: V8={r.V8} | {v9}"
     # 4. VACUOUS, by kind, on any shape, before the refutation route (h-2)
     note = f" | {x.full.V5_note}" if x.full.V5_note else ""      # K3-3c: emptiness by the statement's hypothesis
+    note += f" | {x.full.skipped_note}" if x.full.skipped_note else ""   # G7-8e: the binders V5 skipped, a note only
     note += f" | {x.full.inner_note}" if x.full.inner_note else ""  # G7-1: the descent into the conclusion
     kind = _vacuous_kind(x)
     if kind is not None:
