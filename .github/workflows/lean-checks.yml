@@ -31,6 +31,13 @@ on:
       - "tests/test_closure_audit_replay.py"
       - "tests/test_statement_tie_lean.py"
       - "tests/test_missions_checks.py"
+      # G7-8h (G7_CLOSE_NOTE v0.1 section 2.9): the INNER readings' test, the two files that shape Lean results
+      # without matching a pattern above (door_b_vacuity, check-built's injected vacuity; islands), and the
+      # rendered TELE text's byte pin.
+      - "src/telperion/door_b_vacuity.py"
+      - "src/telperion/islands.py"
+      - "tests/fixtures/k3_render/**"
+      - "tests/test_g7_inner_lean.py"
       # The gate's lexer and resolver, which the statement tie and the evasion tests depend on.
       - "scripts/guard_anchors.py"
       # The shared helpers those tests import.
@@ -59,6 +66,13 @@ on:
       - "tests/test_closure_audit_replay.py"
       - "tests/test_statement_tie_lean.py"
       - "tests/test_missions_checks.py"
+      # G7-8h (G7_CLOSE_NOTE v0.1 section 2.9): the INNER readings' test, the two files that shape Lean results
+      # without matching a pattern above (door_b_vacuity, check-built's injected vacuity; islands), and the
+      # rendered TELE text's byte pin.
+      - "src/telperion/door_b_vacuity.py"
+      - "src/telperion/islands.py"
+      - "tests/fixtures/k3_render/**"
+      - "tests/test_g7_inner_lean.py"
       # The gate's lexer and resolver, which the statement tie and the evasion tests depend on.
       - "scripts/guard_anchors.py"
       # The shared helpers those tests import.
@@ -127,9 +141,10 @@ jobs:
           - shard: replay
             files: tests/test_lean_replay.py tests/test_closure_audit_replay.py
           # tests/test_missions_checks.py was in the path filter but never run by this workflow before F-3: a failure
-          # there is NEW information (for bb), never fixed unread.
+          # there is NEW information (for bb), never fixed unread. G7-8h: tests/test_g7_inner_lean.py, the INNER
+          # readings of 23 fixtures, built by the tie tests' builder (the pinned lean, no lake).
           - shard: tie
-            files: tests/test_statement_tie_lean.py tests/test_missions_checks.py
+            files: tests/test_statement_tie_lean.py tests/test_missions_checks.py tests/test_g7_inner_lean.py
     name: lean-checks (${{ matrix.shard }})
     env:
       LEAN_TOOLCHAIN: "leanprover/lean4:v4.35.0"
