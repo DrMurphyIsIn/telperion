@@ -1,7 +1,7 @@
 """G7-8g (G7_CLOSE_NOTE v0.1 section 2.8; bb's (e) in 75c77ae8; bb 6b259c94 z-4): G7_RULE and LABEL_LIMIT's words.
 
 G7_RULE states the user's decision plainly: every check-built mission record needs a signoff, and the INNER reading is
-recorded, shown and matched (row 6 names the shapes it matches: row 5g's and row 5ng's, never a rule in waiting).
+recorded and shown (G7-8g2, bb's ruling (A), 55ece604).
 LABEL_LIMIT says what the label examines after the closing step: a relation's arguments read in depth ((b), with (c)
 folded in), the residue it reads as nothing inside, and the binders V5 skips ((a), a note), with bb's z-4 clause after
 "an if's condition", so UNREACHED there is not read as "suspect". Six copies, each the same words: check_record's
@@ -16,7 +16,7 @@ from telperion import vacuity_battery as vb
 from telperion.missions import check_record as CR
 
 RULE = ("every check-built mission record needs a signoff ('signoff: <who>' in the [checks] note); the INNER reading "
-        "is recorded, shown and matched")
+        "is recorded and shown")   # G7-8g2 (bb's ruling (A))
 LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the head "
          "and opening the statement's binders, and, where the INNER reading was made, inside the conclusion: it "
          "opens implications and for-alls, the fields of a one-constructor structure (a user structure, an and, an "
@@ -45,6 +45,7 @@ def _flat(s: str) -> str:
 def test_g7_rule_is_bbs_plain_statement():
     assert CR.G7_RULE == RULE
     assert "not a pass rule" not in CR.G7_RULE
+    assert "matched" not in CR.G7_RULE            # G7-8g2: a mission record's reading is compared with nothing
 
 
 def test_label_limit_holds_the_final_words_in_its_six_copies():

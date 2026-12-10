@@ -33,7 +33,7 @@ LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the 
          "tactic does not refute is not shown to be satisfiable, and an iff with an unsatisfiable side reads vacuous. "
          "The read-back is the control.")   # G7-8g
 G7 = ("every check-built mission record needs a signoff ('signoff: <who>' in the [checks] note); the INNER reading is "
-      "recorded, shown and matched")   # G7-8g (bb (e))
+      "recorded and shown")   # G7-8g2 (bb's ruling (A))
 ISLAND = ("The island table reads the label as check-built gives it on the registered challenge's statements (the "
           "statements-only object), the INNER reading included. Every registered theorem needs a reading registered by "
           "a named reader, and the replay must equal it; a theorem with no registered reading is refused. The reader's "

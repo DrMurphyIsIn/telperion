@@ -1,8 +1,9 @@
 """G7-4 (G7_4_NOTE v0.1 c9508200, FIT to RED in a narrower form by bb 0ef80a83; the v0.2 delta is in the RED
 console): rows 5g and 5ng as pure predicates (row 5 or 5n, and the INNER reading measured with nothing inside), used
 ONLY to name the shape in row 6's message. No rule changes: (C) stands, and G7_RULE says that the INNER reading is
-recorded and shown and is not a pass rule (G7-8g: bb's (e) words it "recorded, shown and matched"). Also: the
-reader refuses inner ERROR beside a non-ERROR examined_full."""
+recorded and shown and is not a pass rule (G7-8g2, bb's ruling (A): G7_RULE says "recorded and shown"; that no pass
+rule reads it stays said in schema.py and rows_5_6's docstring). Also: the reader refuses inner ERROR beside a
+non-ERROR examined_full."""
 from __future__ import annotations
 
 import copy
@@ -19,7 +20,7 @@ from telperion.missions.schema import ChecksRecord
 from test_missions_checks import _cli_campaign, _node
 
 RULE = ("every check-built mission record needs a signoff ('signoff: <who>' in the [checks] note); the INNER reading "
-        "is recorded, shown and matched")   # G7-8g (bb (e) 75c77ae8)
+        "is recorded and shown")   # G7-8g2 (bb's ruling (A), 55ece604)
 NOTHING = "0/0/0/0/NONE"
 
 

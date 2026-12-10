@@ -62,8 +62,10 @@ LABEL_LIMIT = ("The vacuity label examines the hypotheses it reaches by unfoldin
                "unsatisfiable side reads vacuous. The read-back is the control.")
 #: K-5 (C) (the user's choice of 12-09; bb e397825e, 7305c96e c-1): the one rule row 6 states. G7-4 (bb 0ef80a83 Q-3):
 #: made true after G-7's code: the INNER reading is recorded and shown, and the rule stands until the user changes it.
+#: G7-8g2 (bb's ruling (A), 55ece604): a mission record's reading is compared with nothing; equality with a registered
+#: reading is the island table's (islands.ISLAND_LIMIT says it there).
 G7_RULE = ("every check-built mission record needs a signoff ('signoff: <who>' in the [checks] note); the INNER "
-           "reading is recorded, shown and matched")
+           "reading is recorded and shown")
 #: G7-4 (G7_4_NOTE v0.1, bb 0ef80a83): the INNER reading "measured, nothing inside" (g = q = u = r = 0)
 INNER_NOTHING = "0/0/0/0/NONE"
 
