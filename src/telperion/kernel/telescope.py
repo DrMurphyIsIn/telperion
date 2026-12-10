@@ -89,6 +89,7 @@ INNER_MAX_GROUPS = 16
 #: `_telperion_tele_inner_<ctr>`, its tactic and budget rendered from negation_probe; (d) `run` replaces the spike's
 #: runOne: it runs inside TelperionTele.kind "INNER" and restores the message log, as TELE FALSE does.
 #: G7-5 (bb 941adc36 u-1): `unopened` counts a non-library head constant that structLike? declined.
+#: G7-7 (bb e800e301): `emptyData`, asked in walk's forall branch only, for a data binder inside the conclusion.
 _INNER = """namespace TelperionInner
 open Lean Meta Elab Term
 
@@ -183,6 +184,17 @@ partial def depPropField (ty : Expr) : MetaM Bool := do
 /-- G7-2b (bb i-1): the counted groups that may run FALSE; the walk's breadth bound. -/
 def maxGroups : Nat := __MAX_GROUPS__
 
+/-- G7-7 (bb 7fffaf5b f-2, e800e301 h-1): a data binder the walk opens inside the conclusion whose type Lean cannot
+show inhabited. A type (a Sort) is skipped; an instance-implicit binder is inhabited when its instance is found; any
+other needs a Nonempty instance. A search that throws counts as empty (fail closed). -/
+def emptyData (t : Expr) (bi : BinderInfo) : MetaM Bool := do
+  if (← whnfR t).isSort then return false
+  try
+    if bi.isInstImplicit then
+      if (← synthInstance? t).isSome then return false
+    return (← synthInstance? (← mkAppM ``Nonempty #[t])).isNone
+  catch _ => return true
+
 def note (acc : IO.Ref Acc) (grp : Nat) (st : String) : TermElabM Unit :=
   acc.modify fun a => { a with g := a.g + 1, q := a.q + grp,
                                st := if st == "PROVED CLEAN" || a.st == "NONE" then st else a.st }
@@ -196,8 +208,9 @@ partial def walk (acc : IO.Ref Acc) (lps : List Name) (e : Expr) (chain : Array 
     return
   let e ← reduceD e __FUEL__
   if let .forallE n t b bi := e then
+    let p ← isProp t
+    if !p && (← emptyData t bi) then acc.modify fun a => { a with u := a.u + 1 }
     withLocalDecl n bi t fun x => do
-      let p ← isProp t
       walk acc lps (b.instantiate1 x) (chain.push x) (if p then grp + 1 else grp) (fuel - 1)
     return
   if e.isConstOf ``False then
