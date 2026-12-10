@@ -83,6 +83,9 @@ CHALLENGE_FILE = "challenge.lean"
 COMPARATOR_FILE = "comparator.json"
 REPLAY_FILE = "REPLAY.md"
 REPLAY_DIR = "replay"
+#: G7-8f0 (bb c8d62d2d): the registered readings' extracts, written only by `island read-inner`; no recording of a
+#: replay touches it (replay/ is removed whole on every recording)
+READINGS_DIR = "readings"
 LOG_ARCHIVE = "comparator.log.xz"
 FINGERPRINT_ARCHIVE = "fingerprint.json"
 #: K-5 K5-4a: the one `telperion check-built --json` object of a check-built record (source "check-built")
@@ -1771,12 +1774,43 @@ def source_digest_problem(doc: dict, isl: Island) -> Optional[str]:
 
 
 def _extract_name(theorem: str) -> str:
-    return f"{REPLAY_DIR}/inner_{hashlib.sha256(theorem.encode('utf-8')).hexdigest()[:12]}.json"
+    return f"{READINGS_DIR}/inner_{hashlib.sha256(theorem.encode('utf-8')).hexdigest()[:12]}.json"
+
+
+def _readings_dir_problem(d: Path) -> Optional[str]:
+    """G7-8f0 (bb fdd075d2 (a)): why `<island>/readings/` may not be read or written through, or None (also when it
+    is absent). The guarded reader checks only a path's last component, so the directory is checked here, as
+    replay/ is in `_evidence_problems`."""
+    try:
+        st = (d / READINGS_DIR).lstat()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        return f"{READINGS_DIR}/ could not be read ({exc.strerror or exc})"
+    if stat.S_ISLNK(st.st_mode):
+        return f"{READINGS_DIR}/ is a symlink in the working tree; refusing to read or write the extracts through it"
+    if not stat.S_ISDIR(st.st_mode):
+        return f"{READINGS_DIR} is not a directory"
+    return None
 
 
 def _inner_problems(root: Path, isl: Island) -> list[str]:
-    """G7-I: each [inner] entry's stored extract, read by its sha256, holds the registered reading."""
-    probs = []
+    """G7-I: each [inner] entry's stored extract, read by its sha256, holds the registered reading. G7-8f0 (bb
+    fdd075d2 (a), (b)): readings/ must not be a symlink or a non-directory, and a file there that no [inner] entry
+    names is a problem (left in place, never deleted): a registration whose registry write failed, which the same
+    `island read-inner` completes, or an entry removed in a reviewed diff, which should remove the file too."""
+    d = Path(root) / ISLANDS_DIR / isl.name
+    problem = _readings_dir_problem(d)
+    if problem:
+        return [problem]
+    named = {Path(_extract_name(thm)).name for thm, _ in isl.inner}
+    try:
+        present = set(os.listdir(d / READINGS_DIR)) if (d / READINGS_DIR).exists() else set()
+    except OSError as exc:
+        return [f"{READINGS_DIR}/ could not be listed ({exc.strerror or exc})"]
+    probs = [f"{READINGS_DIR}/{n} is named by no [inner] entry: if a registration's registry write failed, run the "
+             f"same `island read-inner` again to complete it; if its entry was removed in a reviewed diff, remove "
+             f"this file in that diff" for n in sorted(present - named)]
     for thm, r in isl.inner:
         data, problem = _read(root, isl.name, _extract_name(thm))
         if data is None:
@@ -1804,8 +1838,10 @@ def read_inner(root: Path, name: str, *, check_json: bytes, theorem: str, reader
                date: str) -> InnerReading:
     """G7-I: `island read-inner`: register `theorem`'s INNER reading, copied from `check_json` (one
     `telperion island check-statements` object of the island's registered challenge), with `reader`'s `line`.
-    Stores an extract (the theorem's entry and three digests; no detail and no path) under replay/, checked by the
-    product's home-path rule, as are the reader and line (island.toml is public). Never overwrites an entry.
+    Stores an extract (the theorem's entry and three digests; no detail and no path) under readings/ (G7-8f0: never
+    under replay/, which every recording removes), checked by the product's home-path rule, as are the reader and line
+    (island.toml is public). readings/ is made here only, one level inside the island, and is refused as a symlink or
+    a non-directory before anything is written; the extract is created exclusively. Never overwrites an entry.
     IslandError on any refusal; nothing is written then."""
     from .kernel.check_json import CheckJsonRefused, read_check_json
     from .missions import check_record as cr
@@ -1854,7 +1890,11 @@ def read_inner(root: Path, name: str, *, check_json: bytes, theorem: str, reader
     new = Island(**{**isl.__dict__, "inner": tuple(sorted((*isl.inner, (theorem, reading))))})
     text = _dumps_island(new, isl.replay)
     d = Path(root) / ISLANDS_DIR / name
-    (d / REPLAY_DIR).mkdir(exist_ok=True)
+    problem = _readings_dir_problem(d)
+    if problem:
+        raise IslandError(f"island {name!r}: {problem}; nothing registered")
+    if not (d / READINGS_DIR).exists():
+        (d / READINGS_DIR).mkdir()                      # one level: the island directory exists (load_island read it)
     ex = d / _extract_name(theorem)
     try:
         with open(ex, "xb") as fh:

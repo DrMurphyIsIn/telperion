@@ -4899,8 +4899,9 @@ def main(argv=None) -> int:
                                        "person typed, like a mission signoff: it is a person's reading, not a check. "
                                        "island.toml is in the public repository: the reader's identity and line are "
                                        "published when committed. An extract of the check (the theorem's entry and "
-                                       "three digests, no detail) is stored under replay/; it, the reader and the line "
-                                       "are refused if they name a path under a home directory. An existing reading "
+                                       "three digests, no detail) is stored under readings/; it, the reader and the "
+                                       "line are refused if they name a path under a home directory. An existing "
+                                       "reading "
                                        "is never overwritten. " + _ISLAND_LIMIT,
                            epilog="exit 0 registered; 1 refused (nothing written)")
     p.add_argument("name")

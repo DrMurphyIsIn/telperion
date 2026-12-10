@@ -63,7 +63,7 @@ def test_read_inner_copies_the_reading_and_stores_an_extract(tmp_path):
     isl = islands.load_island(root, "demo")
     reg = dict(isl.inner)[T0]
     assert (reg.reading, reg.reader, reg.date) == ("0/0/1/0/NONE", "bb", "2026-12-10")
-    ex = root / "islands" / "demo" / "replay" / f"inner_{hashlib.sha256(T0.encode()).hexdigest()[:12]}.json"
+    ex = root / "islands" / "demo" / "readings" / f"inner_{hashlib.sha256(T0.encode()).hexdigest()[:12]}.json"
     data = ex.read_bytes()
     assert hashlib.sha256(data).hexdigest() == reg.extract_sha256
     got = json.loads(data)
@@ -78,7 +78,7 @@ def test_a_home_path_in_the_object_never_reaches_the_extract(tmp_path):
     doc["theorems"][T0]["detail"] = "/" + "Users/someone/secret/x.lean: a refused path"
     doc["replay_detail"] = "/" + "home/someone/y"
     _read_inner(root, tmp_path, doc)
-    ex = next((root / "islands" / "demo" / "replay").glob("inner_*.json")).read_text()
+    ex = next((root / "islands" / "demo" / "readings").glob("inner_*.json")).read_text()
     assert islands.home_path_problem(ex) is None and "someone" not in ex
 
 
@@ -121,7 +121,7 @@ def test_read_inner_refuses_a_value_that_is_not_registrable(tmp_path):
     doc = _doc(**{T0: "1/2/0/0/PROVED CLEAN"})
     with pytest.raises(islands.IslandError, match="INNER value .* is not registrable"):   # the command's own refusal
         _read_inner(root, tmp_path, doc)
-    assert not list((root / "islands" / "demo" / "replay").glob("inner_*.json"))
+    assert not (root / "islands" / "demo" / "readings").exists()       # G7-8f0: nothing written, readings/ not made
 
 
 def test_the_help_says_what_the_line_is_and_that_it_is_published():
@@ -185,9 +185,10 @@ def test_a_registered_reading_removes_that_line_and_a_tampered_extract_is_refuse
     root = _island(tmp_path)
     _read_inner(root, tmp_path, _doc(**{T0: "0/0/1/0/NONE"}))
     capsys.readouterr()
-    cli.main(["island", "check", "demo", "--root", str(root)])
-    assert "verified without an INNER reading" not in capsys.readouterr().out
-    ex = next((root / "islands" / "demo" / "replay").glob("inner_*.json"))
+    rc = cli.main(["island", "check", "demo", "--root", str(root)])
+    out = capsys.readouterr().out
+    assert rc == 0 and "verified without an INNER reading" not in out, out   # G7-8f0 (bb g-1): the outcome too
+    ex = next((root / "islands" / "demo" / "readings").glob("inner_*.json"))
     ex.write_text(ex.read_text().replace("0/0/1/0/NONE", "0/0/0/0/NONE"))
     assert any("extract" in p for p in islands.island_problems(root, "demo"))
 
