@@ -332,8 +332,9 @@ def atomProblem (what : String) (t : Expr) : MetaM (Option String) := do
     | return some s!"{what} `{← ppExpr t}` is not an atom (an allowed head applied to data)"
   unless okHeads.contains n do
     return some s!"{what} `{← ppExpr t}` is not an atom: its head {n} is not allowed"
-  if n == ``Eq && t.getAppNumArgs == 3 && (← whnf t.appFn!.appFn!.appArg!).isForall then
-    return some s!"{what} `{← ppExpr t}` is a function equality (funext can hide an empty domain)"
+  if n == ``Eq && t.getAppNumArgs == 3 then
+    if (← whnf t.appFn!.appFn!.appArg!).isForall then
+      return some s!"{what} `{← ppExpr t}` is a function equality (funext can hide an empty domain)"
   for a in t.getAppArgs do
     if let some w ← dataProblem a then return some s!"{what} `{← ppExpr t}` has {w}"
   return none

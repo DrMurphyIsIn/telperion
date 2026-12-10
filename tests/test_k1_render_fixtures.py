@@ -1,6 +1,8 @@
 """K-1 K1-1 (sheet v0.3 Q-7): byte-identity fixtures for every Lean-side renderer K-1 refactors, frozen from the
 merged tree (telperion/k1 at the K1-0 merge c6f5247) BEFORE any K-1 code change. K1-2 (the moves) and K1-3
-(render_section) must leave every fixture byte-identical; a difference is a STOP to bb, never a fixture update.
+(render_section) must leave every fixture byte-identical. A difference is a STOP to bb; a fixture moves only for a
+named ruling, with the removal control (the old line put back gives the old md5s) shown in the commit's console
+(G7-7c: the eight fixtures that carry the probe's text, for its atomProblem line, by bb's ruling ccc13985).
 
 Covered, each render branch:
 - fingerprint.render_fingerprint_callback: mode type / value x list_declared off / on;
@@ -30,7 +32,7 @@ from telperion.closure_audit import AuditSpec
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures" / "k1_render"
 MANIFEST = FIX / "MANIFEST.json"
-MANIFEST_MD5 = "22a33084d9a837bc26fcd81cd17cf655"     # the MANIFEST.json frozen at c6f5247
+MANIFEST_MD5 = "e1a5199c28d83fd3aff7bd5fa7cf66c0"     # G7-7c (bb ccc13985), eight moved; frozen at c6f5247 22a33084
 
 NONCE = "0123456789abcdef0123456789abcdef"
 TARGETS = ["TpK.t", "TpK.s"]
