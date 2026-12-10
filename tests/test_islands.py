@@ -818,8 +818,8 @@ class FakeRun:
             return islands.RunResult(self.build_rc, "Build completed successfully.\n", 1.5, 1000)
         if "comparator" in argv:
             return islands.RunResult(self.comparator_rc, self.comparator, 60.0, 2000)
-        if "check-built" in argv:                # K5-4b: one check for every theorem (13: an answer, not passing)
-            return islands.RunResult(13, json.dumps(self.check or _check_doc()) + "\n", 4.0, 700)
+        if "check-statements" in argv:           # K5-4b, G7-S: one statements-only check for every theorem (0)
+            return islands.RunResult(0, json.dumps(self.check or _check_doc()) + "\n", 4.0, 700)
         if "probe-negation" in argv:
             thm = argv[argv.index("--theorem") + 1]
             doc = self.probes.get(thm) or _probe_doc(thm)
@@ -854,9 +854,9 @@ def _replay(tmp_path, run, **kw):
 
 def test_replay_pass_writes_replay_table(tmp_path):
     from k5_check_fixtures import facts
-    # K5-4b: one check-built for both theorems; THEOREMS[1] WITNESSED (a tied witness: V4 passes, only V9 open)
-    run = FakeRun(check=_check_doc(per={THEOREMS[1]: dict(verdict="WITNESSED", passing=True,
-                                                          probe_verdict="WITNESSED", vac=facts())}))
+    # K5-4b: one check for both theorems. G7-S: the island route's object is statements-only, which takes no
+    # witness and in which nothing passes, so a WITNESSED entry cannot arrive here (it was THEOREMS[1] before G7-S)
+    run = FakeRun(check=_check_doc(per={THEOREMS[1]: dict(vac=facts(witnessed=False))}))
     root, res = _replay(tmp_path, run)
     assert res.verdict == "pass", res.problems
     isl = islands.load_island(root, "demo")
@@ -864,7 +864,7 @@ def test_replay_pass_writes_replay_table(tmp_path):
     assert rep.verdict == "pass" and rep.commit == COMMIT and rep.challenge_sha256 == CHALLENGE_SHA
     assert rep.nanoda_rev == NANODA and rep.comparator_tag == "v4.35.0" and rep.date == "2026-10-31"
     assert {t: (c.probe, c.fingerprint) for t, c in rep.checks} == {THEOREMS[0]: ("PROBE_ONLY", FP),
-                                                                  THEOREMS[1]: ("WITNESSED", FP)}
+                                                                  THEOREMS[1]: ("PROBE_ONLY", FP)}
     assert rep.source == "check-built"
     log = (tmp_path / "tools" / "islands" / "demo" / "comparator.log").read_text()
     assert log.splitlines()[0] == f"ISLAND-HEADER island=demo commit={COMMIT} challenge_sha256={CHALLENGE_SHA}"
@@ -885,7 +885,7 @@ def test_replay_pass_writes_replay_table(tmp_path):
     # the runner binds the log to our comparator.json
     cfg_sha = _sha((root / "islands" / "demo" / "comparator.json").read_bytes())
     assert f"COMPARATOR_CONFIG sha256 {cfg_sha}" in log.splitlines()
-    checks = [c for c in run.calls if "check-built" in c]          # K5-4b: ONE check-built, every theorem
+    checks = [c for c in run.calls if "check-statements" in c]     # K5-4b, G7-S: ONE check, every theorem
     assert len(checks) == 1 and [c for i, c in enumerate(checks[0]) if i and checks[0][i - 1] == "--theorem"] == THEOREMS
     assert not any("probe-negation" in c or "fingerprint" in c for c in run.calls)
     cmp = next(c for c in run.calls if "comparator" in c)
@@ -1977,7 +1977,7 @@ def test_overlay_replay_places_the_overlay_and_builds_it(tmp_path):
     assert log.splitlines()[0] == f"ISLAND-HEADER island=demo commit={OV_COMMIT} overlay_sha256={OVERLAY_SHA}"
     build = next(c for c in run.calls if "build" in c and "lake" in c)
     assert build[build.index("build") + 1:] == [OV_MODULE]                     # R-1: the challenge only
-    check = next(c for c in run.calls if "check-built" in c)                   # K5-4b: the one check
+    check = next(c for c in run.calls if "check-statements" in c)              # K5-4b, G7-S: the one check
     assert check[check.index("--import") + 1] == OV_MODULE and check[check.index("--file") + 1].endswith(OV_PATH)
     assert islands.status(root, "demo") == "verified"
     # a second replay on the same clone is refused: the overlay is already there, so it is not a fresh copy
@@ -2138,7 +2138,7 @@ def test_replay_snapshots_the_challenge_build_and_refuses_a_change(tmp_path):
 def test_replay_hands_non_env_packages_to_the_checks(tmp_path):
     run = TouchingRun()
     _replay(tmp_path, run)
-    checks = [c for c in run.calls if "check-built" in c]                     # K5-4b: the one check
+    checks = [c for c in run.calls if "check-statements" in c]                # K5-4b, G7-S: the one check
     assert len(checks) == 1
     for c in checks:
         dirs = [c[i + 1] for i, a in enumerate(c) if a == "--olean-dir"]

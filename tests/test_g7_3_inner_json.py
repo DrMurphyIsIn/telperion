@@ -68,8 +68,9 @@ def test_a_2_doc_reads(tmp_path):
 def _as_1(d):
     d = copy.deepcopy(d)
     d["schema"] = "telperion.check/1"
+    del d["mode"]                                                   # G7-S: /1 has neither mode nor audit_verdict
     for e in d["theorems"].values():
-        del e["inner"], e["S3_HEAD"]
+        del e["inner"], e["S3_HEAD"], e["audit_verdict"]
     return d
 
 

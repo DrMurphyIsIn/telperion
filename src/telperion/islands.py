@@ -172,6 +172,13 @@ _CB_CHECK_KEYS = ("probe", "fingerprint", "label_v3", "examined_full", "V1elab")
 ISLAND_OPEN_OK = ("V9=UNDECLARED", "V4=PROBE_ONLY", "V1=NOT_RUN")
 #: K-5 (C) (bb 7305c96e c-4): the island side's limit, beside missions.check_record.LABEL_LIMIT (the docstring of
 #: island_table_problem and `island record-replay`'s help carry both)
+#: G7-S (G7_STMT_NOTE v0.1; bb daafb52a v-1): what the island route's statements-only object cannot tell, and who
+#: catches it; beside ISLAND_LIMIT, and in `island check-statements`' help (cli._STATEMENTS_LIMIT)
+STATEMENTS_LIMIT = ("The statements-only mode records the challenge's axiom list but cannot tell a sorryAx that is "
+                    "the theorem's proof (expected in a challenge) from a sorryAx inside a definition the statement "
+                    "uses (which would leave the statement saying nothing definite); the Comparator, which holds the "
+                    "solution to the same statements without sorryAx, and the reader at registration refuse the "
+                    "second.")
 ISLAND_LIMIT = ("The island table reads the label as check-built gives it, the INNER reading included; it has no "
                 "signoff.")   # G7-2b (bb i-3), until the user decides i-2
 _COMPARATOR_KEYS = ("challenge_module", "solution_module", "theorem_names", "permitted_axioms", "enable_nanoda")
@@ -1364,12 +1371,16 @@ def evaluate_check_replay(isl: Island, *, log_text: str, check_doc, nanoda_rev: 
     # K5-4b (bb v-2): the mission read's two axiom lines; the Comparator log judges the island's axioms, and a check
     # JSON that disagrees with them is an inconsistent file
     from .comparator import CLEAN_AXIOMS
+    if check_doc["mode"] != "statements_only":         # G7-S (bb daafb52a): one mode per route
+        probs.append(f"the check JSON is of mode {_short(check_doc['mode'])}, not the statements-only object of "
+                     "`telperion island check-statements` (the island route reads the challenge's statements only)")
+    allowed = set(CLEAN_AXIOMS) | {"sorryAx"}           # G7-S: a challenge states its theorems with sorry
     axioms = check_doc["axioms"]
     if axioms is None:
         probs.append("the check JSON carries no replay `axioms` list")
-    elif [a for a in axioms if a not in CLEAN_AXIOMS]:
-        probs.append(f"the check JSON's replay axioms include non-standard ones "
-                     f"{cr._cut([a for a in axioms if a not in CLEAN_AXIOMS], 300)}")
+    elif [a for a in axioms if a not in allowed]:
+        probs.append(f"the check JSON's replay axioms include non-standard ones (beyond the clean set and sorryAx) "
+                     f"{cr._cut([a for a in axioms if a not in allowed], 300)}")
     checks: dict[str, TheoremCheck] = {}
     notes: list[str] = []
     for thm in isl.theorems:
@@ -2699,10 +2710,11 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
         r = step(argv, env, timeout)
         log += ["== comparator", *r.output.rstrip("\n").splitlines(), f"ISLAND-replay-EXIT {r.rc}"]
         extra = [x for d in _package_olean_dirs(src) for x in ("--olean-dir", str(d))]
-        # K5-4b: ONE check-built for every theorem (its exit is 0 or 13 on an answer; the JSON is what is judged)
+        # K5-4b, G7-S: ONE statements-only check for every theorem (`island check-statements`: exit 0 when the
+        # object holds a reading for every theorem; the JSON is what is judged)
         thms = [x for t in isl.theorems for x in ("--theorem", t)]
-        r = step([*lock, *py, "check-built", "--project", str(src), "--import", isl.challenge_module, *thms,
-                  "--file", str(src / rel), *extra, "--json"], lock_env, check_timeout)
+        r = step([*lock, *py, "island", "check-statements", "--project", str(src), "--import", isl.challenge_module,
+                  *thms, "--file", str(src / rel), *extra], lock_env, check_timeout)
         check_doc, check_raw = _json_output(r.output)
         if check_doc is None:
             run_probs.append(f"check-built printed no JSON object (exit {r.rc})")

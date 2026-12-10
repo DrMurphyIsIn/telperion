@@ -247,7 +247,7 @@ def test_the_island_table_fails(tmp_path, over, needle):
 
 
 @pytest.mark.parametrize("over,needle", [
-    (dict(verdict="WITNESSED", passing=True, probe_verdict="PROBE_ONLY"), "probe_verdict"),
+    (dict(verdict="PROBE_ONLY", probe_verdict="WITNESSED"), "probe_verdict"),   # G7-S: no WITNESSED verdict here
     (dict(verdict="VACUOUS", probe_verdict="VACUOUS"), "VACUOUS"),
     (dict(verdict="ERROR(binding)", probe_verdict="WITNESSED"), "ERROR(binding)"),
 ], ids=["verdict-not-probe", "vacuous", "error-binding"])

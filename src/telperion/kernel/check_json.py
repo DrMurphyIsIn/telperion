@@ -10,7 +10,13 @@ G7-3 (G7_3_NOTE v0.1 section 2; bb 951b46c9 n-1, n-2): the writer writes `telper
 `inner` (kernel.telescope.INNER_FORMS) and `S3_HEAD` (information). The reader reads exactly /1 and /2 and returns a
 COPY: a /1 object reads with `inner` NOT_MEASURED, `S3_HEAD` null and `schema_read` "telperion.check/1". It refuses an
 `inner` that disagrees with `examined_full` or `V3FULL` (inner_problem): a value that can be recomputed from another
-is not trusted."""
+is not trusted.
+
+G7-S (G7_STMT_NOTE v0.1; bb daafb52a): /2 also carries `mode` ("full", or "statements_only": the island route's object,
+written only by `telperion island check-statements` and refused by `mission checks-record`) and, per theorem,
+`audit_verdict` (PASS or FAIL in full mode, NOT_JUDGED exactly in statements_only). A /1 object reads as mode full
+with the audit verdict unknown (null). The /2 objects recorded before G7-S (the G-7 block's, the G7-5 run's) lack the
+two keys and are refused (bb v-2)."""
 from __future__ import annotations
 
 import copy
@@ -33,6 +39,14 @@ TOP_KEYS: dict[str, tuple] = {
     "axioms": _OPT_STR_LIST, "olean_sha256": _OPT_STR, "olean_closure": ("closure",), "trusted_env_sha256": _OPT_STR,
     "isolated": _BOOL, "theorems": ("theorems",),
 }
+#: telperion.check/1's top-level keys (read, never written)
+TOP_KEYS_1: dict[str, tuple] = dict(TOP_KEYS)
+#: G7-S (G7_STMT_NOTE v0.1; bb daafb52a): "full", or "statements_only" (the island route's object, written only by
+#: `telperion island check-statements`; `mission checks-record` refuses it)
+TOP_KEYS["mode"] = _STR
+MODES = ("full", "statements_only")
+#: G7-S: the closure audit's judgement per theorem: PASS or FAIL in full mode; NOT_JUDGED exactly in statements_only
+AUDIT_VERDICTS = ("PASS", "FAIL", "NOT_JUDGED")
 #: each theorem's keys and their types
 THEOREM_KEYS: dict[str, tuple] = {
     "verdict": _STR, "passing": _BOOL, "detail": _STR, "audit_kind": _OPT_STR, "audit_axioms": _OPT_STR_LIST,
@@ -46,7 +60,7 @@ THEOREM_KEYS: dict[str, tuple] = {
 #: telperion.check/1's theorem keys (read, never written, since G7-3)
 THEOREM_KEYS_1: dict[str, tuple] = dict(THEOREM_KEYS)
 #: G7-3: the INNER reading (kernel.telescope.INNER_FORMS) and S3's HEAD column (information)
-THEOREM_KEYS.update({"inner": _STR, "S3_HEAD": _OPT_STR})
+THEOREM_KEYS.update({"inner": _STR, "S3_HEAD": _OPT_STR, "audit_verdict": _STR})   # G7-S: audit_verdict
 
 
 def _is(value, kinds: tuple) -> bool:
@@ -84,8 +98,8 @@ def _exact(doc, keys: dict, what: str) -> None:
 def read_check_json(doc) -> dict:
     """A COPY of `doc` when it is exactly a `telperion.check/2` or `telperion.check/1` object (a /1 object reads with
     `inner` NOT_MEASURED, `S3_HEAD` null and `schema_read` "telperion.check/1"); CheckJsonRefused otherwise."""
-    _exact(doc, TOP_KEYS, "the check JSON")
-    schema = doc["schema"]
+    schema = doc.get("schema") if type(doc) is dict else None
+    _exact(doc, TOP_KEYS_1 if schema == CHECK_SCHEMA_1 else TOP_KEYS, "the check JSON")
     if schema not in (CHECK_SCHEMA, CHECK_SCHEMA_1):
         raise CheckJsonRefused(f"the check JSON's schema is {schema!r}, not {CHECK_SCHEMA!r} or {CHECK_SCHEMA_1!r}")
     if doc["isolated"] is not True:
@@ -99,13 +113,30 @@ def read_check_json(doc) -> dict:
     out = copy.deepcopy(doc)
     if schema == CHECK_SCHEMA_1:
         out["schema_read"] = CHECK_SCHEMA_1
+        out["mode"] = "full"                                # G7-S (bb Q-2): /1 is full, its audit verdict unknown
         for entry in out["theorems"].values():
-            entry["inner"], entry["S3_HEAD"] = "NOT_MEASURED", None
+            entry["inner"], entry["S3_HEAD"], entry["audit_verdict"] = "NOT_MEASURED", None, None
+    elif out["mode"] not in MODES:
+        raise CheckJsonRefused(f"the check JSON's mode is {str(out['mode'])[:40]!r}, not one of {MODES}")
     for t, entry in out["theorems"].items():
-        why = inner_problem(entry)
+        why = mode_problem(out["mode"], entry, schema == CHECK_SCHEMA_1) or inner_problem(entry)
         if why:
             raise CheckJsonRefused(f"the check JSON's theorem {t!r}: {why}")
     return out
+
+
+def mode_problem(mode: str, e: dict, v1: bool = False) -> str | None:
+    """G7-S: why a theorem's audit_verdict or passing disagrees with the object's mode, or None."""
+    if v1:
+        return None
+    av = e["audit_verdict"]
+    if av not in AUDIT_VERDICTS:
+        return f"audit_verdict {str(av)[:40]!r} is not one of {AUDIT_VERDICTS}"
+    if (mode == "statements_only") != (av == "NOT_JUDGED"):
+        return f"audit_verdict {av} beside mode {mode}: NOT_JUDGED exactly in the statements-only mode"
+    if mode == "statements_only" and e["passing"]:
+        return "passing is true in the statements-only mode (nothing passes there)"
+    return None
 
 
 _READING = re.compile(r"(0|[1-9][0-9]*)/(0|[1-9][0-9]*)/(0|[1-9][0-9]*)/(0|[1-9][0-9]*)/(.+)")
@@ -169,6 +200,14 @@ def _vacuity_keys(facts) -> dict:
             "inner": s("inner"), "S3_HEAD": head if type(head) is str else None}          # G7-3
 
 
+def _audit_verdict(cv, audit, target) -> str:
+    """G7-S: NOT_JUDGED in the statements-only mode; else PASS when the audit passed and found the theorem."""
+    if getattr(cv, "mode", "full") == "statements_only":
+        return "NOT_JUDGED"
+    ok = audit is not None and audit.verdict == "PASS" and target is not None and target.kind != "missing"
+    return "PASS" if ok else "FAIL"
+
+
 def to_check_json(cv, *, source_sha256: str | None = None) -> dict:
     """The `telperion.check/2` object of CheckVerdict `cv` (kernel.pipeline). Every key is present for every
     theorem; a part check_built did not produce for it is null."""
@@ -191,11 +230,12 @@ def to_check_json(cv, *, source_sha256: str | None = None) -> dict:
             "probe_verdict": probe.verdict if probe is not None else None,
             "probe_detail": probe.detail if probe is not None else None,
             **_vacuity_keys(cv.vacuity.get(t)),
+            "audit_verdict": _audit_verdict(cv, audit, target),                                  # G7-S
         }
     return {
         "schema": CHECK_SCHEMA, "module": cv.module, "source_sha256": source_sha256,
         "replay_status": cv.replay_status, "replay_detail": cv.replay_detail,
         "axioms": list(cv.axioms) if cv.axioms is not None else None, "olean_sha256": cv.olean_sha256,
         "olean_closure": [list(map(str, x)) for x in cv.olean_closure], "trusted_env_sha256": cv.trusted_env_sha256,
-        "isolated": True, "theorems": theorems,
+        "isolated": True, "theorems": theorems, "mode": getattr(cv, "mode", "full"),          # G7-S
     }
