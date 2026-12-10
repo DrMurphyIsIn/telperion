@@ -5031,7 +5031,7 @@ def main(argv=None) -> int:
     p.add_argument("--import", dest="module", required=True, metavar="MODULE", help="the built module to check")
     p.add_argument("--theorem", dest="theorems", action="append", required=True, metavar="THEOREM",
                    help="a fully qualified theorem of the module (repeatable; each at most once; at most 32, "
-                        "checked in composites of at most 8, bound by their digests)")
+                        "checked in composites of at most 4, bound by their digests)")
     p.add_argument("--witness", dest="witnesses", action="append", default=None, metavar="THEOREM=TERM",
                    help="a term proving the theorem's hypotheses satisfiable; run as its own replay, bound to the "
                         "composite's olean digests (repeatable, one per theorem)")

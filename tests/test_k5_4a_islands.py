@@ -123,7 +123,7 @@ def test_z1_every_registered_v1elab_value_is_read(monkeypatch):
 
 
 # ---------------------------------------------------------------- z-3: composites of at most 8, at most 32 (G7-5b)
-@pytest.mark.parametrize("n,sizes", [(1, [1]), (8, [8]), (9, [8, 1]), (17, [8, 8, 1]), (32, [8, 8, 8, 8])])
+@pytest.mark.parametrize("n,sizes", [(1, [1]), (4, [4]), (5, [4, 1]), (9, [4, 4, 1]), (32, [4] * 8)])   # G7-5c
 def test_z3_composites_of_at_most_12(n, sizes):           # G7-5b: the bound is 8 now; the test keeps its name
     from telperion.kernel import pipeline as P
     names = [f"TpK.t{i}" for i in range(n)]
@@ -157,7 +157,7 @@ def test_z3_a_split_run_binds_its_composites(monkeypatch):
     calls = _split(monkeypatch, lambda i, ts: _cv(ts))
     names = [f"TpK.t{i}" for i in range(13)]
     cv = KernelPipeline.check_built("TpK", names, project=Path("/p"))
-    assert [len(c) for c in calls] == [8, 5]                 # G7-5b: 13 names split 8 + 5
+    assert [len(c) for c in calls] == [4, 4, 4, 1]           # G7-5c: 13 names split 4 + 4 + 4 + 1
     assert list(cv.theorems) == names and all(v.verdict == "PROBE_ONLY" for v in cv.theorems.values())
     assert (cv.olean_sha256, cv.trusted_env_sha256, cv.replay_status) == (T.OLEAN, T.ENV, "OK")
 

@@ -84,11 +84,11 @@ def test_v2_a_check_json_disagreeing_with_the_permitted_axioms_is_inconsistent(t
 
 # ---------------------------------------------------------------- v-3: one definition of each bound
 def test_v3_the_bounds_are_defined_once():
-    assert (policy.CHECK_COMPOSITE_MAX, policy.CHECK_RUN_MAX) == (8, 32)          # G7-5b (was 12, 48)
+    assert (policy.CHECK_COMPOSITE_MAX, policy.CHECK_RUN_MAX) == (4, 32)          # G7-5c (G7-5b 8; K-5 12, 48)
     assert (cli.CHECK_MAX_THEOREMS, cli.CHECK_MAX_RUN) == (P.COMPOSITE_MAX, P.RUN_MAX) == \
         (policy.CHECK_COMPOSITE_MAX, policy.CHECK_RUN_MAX)
     src = Path(cli.__file__).read_text() + Path(P.__file__).read_text()
-    assert "CHECK_MAX_THEOREMS = 8" not in src and "COMPOSITE_MAX = 8" not in src and "RUN_MAX = 32" not in src
+    assert "CHECK_MAX_THEOREMS = 4" not in src and "COMPOSITE_MAX = 4" not in src and "RUN_MAX = 32" not in src
 
 
 def test_record_replay_refuses_a_mixed_form_with_a_valid_check_json(tmp_path):
