@@ -425,6 +425,8 @@ def unopened (e : Expr) : MetaM Bool := do
       if i.ctors.length != 1 then return true
   for a in e.getAppArgs do
     if ← propArg a then return true
+  for a in e.getAppArgs do
+    if (← TelperionProbe.dataProblem a).isSome then return true
   return false
 
 def structLike? (e : Expr) : MetaM (Option (ConstructorVal × Array Expr × List Level)) := do
