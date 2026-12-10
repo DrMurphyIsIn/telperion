@@ -29,10 +29,21 @@ def test_empty_data_skips_a_sort_and_asks_an_instance_then_nonempty_failing_clos
 
 
 def test_walk_asks_only_for_a_non_prop_binder_counts_and_keeps_walking():
+    # G7-7b: the search sits inside `if !p then`, so Lean runs it only for a non-Prop binder (a nested action in the
+    # condition `!p && (← ...)` is lifted before the `if` and runs for every binder)
     w = _def("walk")
-    i = w.index("if !p && (← emptyData t bi) then acc.modify fun a => { a with u := a.u + 1 }")
+    i = w.index("    if !p then")
+    want = "if (← emptyData t bi) then acc.modify fun a => { a with u := a.u + 1 }"
+    assert w[i:].split("\n", 2)[1].strip() == want
     j = w.index("withLocalDecl n bi t fun x => do")
     assert i < j and "walk acc lps (b.instantiate1 x)" in w[j:]
+
+
+def test_no_nested_action_under_a_short_circuit_operator_in_the_inner_text():
+    """G7-7b: Lean lifts `(← e)` out of `a && (← e)` and runs it whatever `a` is; TelperionInner holds no such
+    form."""
+    inner = SRC.split("namespace TelperionInner", 1)[1].split("end TelperionInner", 1)[0]
+    assert not re.search(r"(&&|\|\|) !?\(←", inner)
 
 
 def test_fields_and_run_do_not_ask():

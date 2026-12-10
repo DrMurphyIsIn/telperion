@@ -469,7 +469,8 @@ partial def walk (acc : IO.Ref Acc) (lps : List Name) (e : Expr) (chain : Array 
   let e ← reduceD e 64
   if let .forallE n t b bi := e then
     let p ← isProp t
-    if !p && (← emptyData t bi) then acc.modify fun a => { a with u := a.u + 1 }
+    if !p then                                    -- G7-7b: the search inside the branch, so it runs only here
+      if (← emptyData t bi) then acc.modify fun a => { a with u := a.u + 1 }
     withLocalDecl n bi t fun x => do
       walk acc lps (b.instantiate1 x) (chain.push x) (if p then grp + 1 else grp) (fuel - 1)
     return
