@@ -122,20 +122,20 @@ def test_z1_every_registered_v1elab_value_is_read(monkeypatch):
         read_check_json(_doc_with(monkeypatch, V1elab=v))
 
 
-# ---------------------------------------------------------------- z-3: composites of at most 12, at most 48 in a run
-@pytest.mark.parametrize("n,sizes", [(1, [1]), (12, [12]), (13, [12, 1]), (25, [12, 12, 1]), (48, [12, 12, 12, 12])])
-def test_z3_composites_of_at_most_12(n, sizes):
+# ---------------------------------------------------------------- z-3: composites of at most 8, at most 32 (G7-5b)
+@pytest.mark.parametrize("n,sizes", [(1, [1]), (8, [8]), (9, [8, 1]), (17, [8, 8, 1]), (32, [8, 8, 8, 8])])
+def test_z3_composites_of_at_most_12(n, sizes):           # G7-5b: the bound is 8 now; the test keeps its name
     from telperion.kernel import pipeline as P
     names = [f"TpK.t{i}" for i in range(n)]
     chunks = P.composites(names)
     assert [len(c) for c in chunks] == sizes and [t for c in chunks for t in c] == names
 
 
-def test_z3_more_than_48_is_refused(monkeypatch, lock):
-    with pytest.raises(ValueError, match="48"):
-        KernelPipeline.check_built("TpK", [f"TpK.t{i}" for i in range(49)], project=Path("/p"))
-    rc, out, err = K1.run(monkeypatch, T.Fake(T._good()), theorems=[f"TpK.t{i}" for i in range(49)])
-    assert rc == 10 and out == "" and "48" in err and lock.taken == 0
+def test_z3_more_than_48_is_refused(monkeypatch, lock):    # G7-5b: the run bound is 32 now; the test keeps its name
+    with pytest.raises(ValueError, match="32"):
+        KernelPipeline.check_built("TpK", [f"TpK.t{i}" for i in range(33)], project=Path("/p"))
+    rc, out, err = K1.run(monkeypatch, T.Fake(T._good()), theorems=[f"TpK.t{i}" for i in range(33)])
+    assert rc == 10 and out == "" and "32" in err and lock.taken == 0
 
 
 def _cv(theorems, *, olean=T.OLEAN, closure=T.CLOSURE, env=T.ENV, status="OK", verdict="PROBE_ONLY"):
@@ -157,7 +157,7 @@ def test_z3_a_split_run_binds_its_composites(monkeypatch):
     calls = _split(monkeypatch, lambda i, ts: _cv(ts))
     names = [f"TpK.t{i}" for i in range(13)]
     cv = KernelPipeline.check_built("TpK", names, project=Path("/p"))
-    assert [len(c) for c in calls] == [12, 1]
+    assert [len(c) for c in calls] == [8, 5]                 # G7-5b: 13 names split 8 + 5
     assert list(cv.theorems) == names and all(v.verdict == "PROBE_ONLY" for v in cv.theorems.values())
     assert (cv.olean_sha256, cv.trusted_env_sha256, cv.replay_status) == (T.OLEAN, T.ENV, "OK")
 

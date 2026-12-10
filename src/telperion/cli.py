@@ -3857,7 +3857,7 @@ _ISLAND_LIMIT = ("The island table reads the label as check-built gives it on th
                  "nothing is inside its conclusion; any other reading passes only when a named reader registered it, "
                  "and the replay must equal it. The reader's line is text a person typed, not a check. The table has "
                  "no signoff.")   # G7-I (islands.ISLAND_LIMIT)
-#: K-5 K5-2 (K5_NOTE v0.4 3.2, c-4, e-2): at most this many theorems per composite (the largest island today);
+#: K-5 K5-2 (K5_NOTE v0.4 3.2, c-4, e-2): at most this many theorems per composite (G7-5b: measured, trust.policy);
 #: K5-4a (z-3): a run splits a longer list into bound composites, at most CHECK_MAX_RUN theorems in one run
 from .trust.policy import CHECK_COMPOSITE_MAX as CHECK_MAX_THEOREMS, CHECK_RUN_MAX as CHECK_MAX_RUN  # noqa: E402 v-3
 _WITNESS_MAX = 2000
@@ -5030,8 +5030,8 @@ def main(argv=None) -> int:
                    help="the Lake project in which the module is built (its .lake/build/lib/lean is untrusted)")
     p.add_argument("--import", dest="module", required=True, metavar="MODULE", help="the built module to check")
     p.add_argument("--theorem", dest="theorems", action="append", required=True, metavar="THEOREM",
-                   help="a fully qualified theorem of the module (repeatable; each at most once; at most 48, "
-                        "checked in composites of at most 12, bound by their digests)")
+                   help="a fully qualified theorem of the module (repeatable; each at most once; at most 32, "
+                        "checked in composites of at most 8, bound by their digests)")
     p.add_argument("--witness", dest="witnesses", action="append", default=None, metavar="THEOREM=TERM",
                    help="a term proving the theorem's hypotheses satisfiable; run as its own replay, bound to the "
                         "composite's olean digests (repeatable, one per theorem)")

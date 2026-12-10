@@ -35,9 +35,12 @@ TOOLCHAIN_FLOOR = "leanprover/lean4:v4.34.1"
 PINNED_TOOLCHAIN = "leanprover/lean4:v4.35.0"
 
 #: K-5 (K5-2 c-4, e-2; K5-4a z-3; bb v-3: one definition, read by kernel.pipeline and the CLI): the most theorems in
-#: ONE check-built composite replay, and in one check-built run (four composites).
-CHECK_COMPOSITE_MAX = 12
-CHECK_RUN_MAX = 48
+#: ONE check-built composite replay, and in one check-built run (four composites). G7-5b (G7_5b_NOTE v0.1; bb u-2,
+#: a8a63ea7): measured, not "the largest island": G7-5's G5d, the largest count whose peak RSS is at or under 6.8e9
+#: (0.2e9 under the 7.0e9 line) on the heaviest subject measured (the K-3 goals: 8 theorems peaked 6.70e9, 10 at
+#: 6.81e9). Lean's own --memory limit (8192 MB) stops a runaway; a composite crossing it reads ERROR, failing closed.
+CHECK_COMPOSITE_MAX = 8
+CHECK_RUN_MAX = 32
 
 #: Root modules that count as "library": their constants are tallied, not listed, and never unfolded by the probes.
 LIBRARY_ROOTS: tuple[str, ...] = (
