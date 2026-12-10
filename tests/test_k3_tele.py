@@ -41,7 +41,7 @@ from telperion.kernel.sections import AuditSection, FingerprintSection, ProbeSec
 
 FIX = Path(__file__).parent / "fixtures" / "k3_render"
 MANIFEST = FIX / "MANIFEST.json"
-MANIFEST_MD5 = "0c9ae04ab9ac8d327efa4cd29e21ba5e"   # G7-7c; G7-7b 2a1a2a8f; G7-7 9eabbbb8; G7-5 b9073b2d
+MANIFEST_MD5 = "49fa7443a82f9d3c66bda3f7f14f9d8b"   # G7-7d; G7-7c 0c9ae04a; G7-7b 2a1a2a8f; G7-7 9eabbbb8
 CASES = {"tele_t_partial": lambda: T.render_tele_section("S3Zoo_t_partial.t_partial", "Tele_1")}
 
 TAG = "TR0123456789abcdef0123456789abcdef"

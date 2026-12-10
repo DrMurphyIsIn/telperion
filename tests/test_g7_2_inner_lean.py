@@ -48,8 +48,9 @@ def test_the_stop_list_is_pinned_in_python_and_in_the_lean_text():
 
 def test_reduce_d_is_the_spikes_rule():
     r = _def("reduceD")
-    assert "let e ← whnfR e" in r and "if fuel == 0 || e.isForall then return e" in r
-    assert "if stopList.contains c || (c == ``Membership.mem && !setMembership e) then return e" in r
+    # G7-7d (bb S7): the term and whether the cap cut it
+    assert "let e ← whnfR e" in r and "if e.isForall then return (e, false)" in r
+    assert "if stopList.contains c || (c == ``Membership.mem && !setMembership e) then return (e, false)" in r
     assert "| some (.defnInfo _) =>" in r and "match ← unfold1 e with" in r
     assert "withTransparency .all (unfoldDefinition? e)" in _def("unfold1")
     assert "e.isAppOf ``Membership.mem" in _def("setMembership") and "t.isAppOf ``Set" in _def("setMembership")

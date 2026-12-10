@@ -364,20 +364,22 @@ def setMembership (e : Expr) : Bool :=
 def unfold1 (e : Expr) : MetaM (Option Expr) := withTransparency .all (unfoldDefinition? e)
 
 /-- R-D: reducible whnf; stop at a binder, at a stop-list head or a non-Set membership; else unfold a definition one
-step and repeat, at most `fuel` times. -/
-partial def reduceD (e : Expr) (fuel : Nat) : MetaM Expr := do
+step and repeat, at most `fuel` times. G7-7d (bb S7): with the term, whether the fuel ran out while one more unfold was
+due; the walk counts that term one UNOPENED (a silent cap is the fail-open form of a bound). -/
+partial def reduceD (e : Expr) (fuel : Nat) : MetaM (Expr × Bool) := do
   let e ← whnfR e
-  if fuel == 0 || e.isForall then return e
+  if e.isForall then return (e, false)
   match e.getAppFn with
   | .const c _ =>
-    if stopList.contains c || (c == ``Membership.mem && !setMembership e) then return e
+    if stopList.contains c || (c == ``Membership.mem && !setMembership e) then return (e, false)
     match (← getEnv).find? c with
     | some (.defnInfo _) =>
+      if fuel == 0 then return (e, true)
       match ← unfold1 e with
       | some e' => reduceD e' (fuel - 1)
-      | none => return e
-    | _ => return e
-  | _ => return e
+      | none => return (e, false)
+    | _ => return (e, false)
+  | _ => return (e, false)
 
 structure Acc where
   g : Nat := 0
@@ -467,7 +469,7 @@ partial def walk (acc : IO.Ref Acc) (lps : List Name) (e : Expr) (chain : Array 
   if fuel == 0 then
     acc.modify fun a => { a with u := a.u + 1 }
     return
-  let e ← reduceD e 64
+  let (e, cut) ← reduceD e 64
   if let .forallE n t b bi := e then
     let p ← isProp t
     if !p then                                    -- G7-7b: the search inside the branch, so it runs only here
@@ -484,6 +486,9 @@ partial def walk (acc : IO.Ref Acc) (lps : List Name) (e : Expr) (chain : Array 
       return
     let ctr ← acc.modifyGet fun a => (a.ctr, { a with ctr := a.ctr + 1 })
     note acc grp (← falseStatus lps chain ctr)
+  if cut then                                     -- G7-7d (bb S7): R-D's own cap ran out on this term
+    acc.modify fun a => { a with u := a.u + 1 }
+    return
   match ← structLike? e with
   | some (k, args, us) =>
     let cty ← instantiateForall (k.type.instantiateLevelParams k.levelParams us) args
