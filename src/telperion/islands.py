@@ -1463,9 +1463,9 @@ def evaluate_check_replay(isl: Island, *, log_text: str, check_doc, nanoda_rev: 
     if check_doc["module"] != isl.challenge_module:
         probs.append(f"the check JSON is of module {_short(check_doc['module'])}, not the challenge module "
                      f"{isl.challenge_module!r}")
-    if check_doc["source_sha256"] != isl.challenge_sha256:
-        probs.append(f"the check JSON ran on source_sha256 {_short(check_doc['source_sha256'])}, not the registered "
-                     f"challenge {isl.challenge_sha256} (run check-built with --file <the challenge file>)")
+    sp = source_digest_problem(check_doc, isl)          # G7-Ib (bb o-1): the one rule, the island's own key
+    if sp:
+        probs.append(f"{sp} (run `island check-statements` with --file <the challenge file>)")
     got = check_doc["theorems"]
     probs += [f"the check JSON has no theorem {t!r}" for t in isl.theorems if t not in got]
     probs += [f"the check JSON checks {_short(t)}, which is not one of the island's theorems"
@@ -1759,6 +1759,16 @@ def island_problems(root: Path, name: str) -> list[str]:
     return probs + _registration_problems(root, isl) + _replay_problems(root, isl) + _inner_problems(root, isl)
 
 
+def source_digest_problem(doc: dict, isl: Island) -> Optional[str]:
+    """G7-Ib (bb o-1): why a check object's source_sha256 is not the island's registered challenge digest (kept under
+    challenge_sha256, or overlay_sha256 for an overlay island), or None. The one rule for the island route and
+    read-inner."""
+    if doc.get("source_sha256") != isl.challenge_sha256:
+        return (f"the check JSON ran on source_sha256 {_short(doc.get('source_sha256'))}, not the registered "
+                f"{isl.sha_key} {isl.challenge_sha256}")
+    return None
+
+
 def _extract_name(theorem: str) -> str:
     return f"{REPLAY_DIR}/inner_{hashlib.sha256(theorem.encode('utf-8')).hexdigest()[:12]}.json"
 
@@ -1798,7 +1808,6 @@ def read_inner(root: Path, name: str, *, check_json: bytes, theorem: str, reader
     IslandError on any refusal; nothing is written then."""
     from .kernel.check_json import CheckJsonRefused, read_check_json
     from .missions import check_record as cr
-    from .missions.schema import atomic_write_text
     isl = load_island(root, name)
     if theorem not in isl.theorems:
         raise IslandError(f"island {name!r}: {theorem!r} is not one of its theorems")
@@ -1822,8 +1831,9 @@ def read_inner(root: Path, name: str, *, check_json: bytes, theorem: str, reader
     if doc["module"] != isl.challenge_module:
         raise IslandError(f"island {name!r}: the check JSON is of module {_short(doc['module'])}, not the challenge "
                           f"module {isl.challenge_module!r}")
-    if doc["source_sha256"] != isl.challenge_sha256:
-        raise IslandError(f"island {name!r}: the check JSON's source_sha256 is not the registered challenge's")
+    sp = source_digest_problem(doc, isl)
+    if sp:
+        raise IslandError(f"island {name!r}: {sp}")
     e = doc["theorems"].get(theorem)
     if not isinstance(e, dict):
         raise IslandError(f"island {name!r}: the check JSON has no theorem {theorem!r}")
@@ -1844,10 +1854,21 @@ def read_inner(root: Path, name: str, *, check_json: bytes, theorem: str, reader
     text = _dumps_island(new, isl.replay)
     d = Path(root) / ISLANDS_DIR / name
     (d / REPLAY_DIR).mkdir(exist_ok=True)
-    with open(d / _extract_name(theorem), "xb") as fh:
-        fh.write(data)
-    atomic_write_text(d / ISLAND_TOML, text)
+    ex = d / _extract_name(theorem)
+    try:
+        with open(ex, "xb") as fh:
+            fh.write(data)
+    except FileExistsError:                             # G7-Ib (bb o-2): a retry after a failed registry write
+        if ex.is_symlink() or not ex.is_file() or ex.read_bytes() != data:
+            raise IslandError(f"island {name!r}: {_extract_name(theorem)} exists with other content; nothing "
+                              "registered") from None
+    _write_registry(d / ISLAND_TOML, text)
     return reading
+
+
+def _write_registry(path: Path, text: str) -> None:
+    from .missions import schema as _sch                # looked up at call time (a test fails the write once)
+    _sch.atomic_write_text(path, text)
 
 
 def status(root: Path, name: str) -> str:
