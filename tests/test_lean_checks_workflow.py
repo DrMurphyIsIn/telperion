@@ -301,12 +301,12 @@ def test_g78h_the_tie_shard_runs_the_inner_test_whole():
 
 
 def test_g78h_the_inner_test_is_collected_here_and_each_lean_test_is_marked():
-    """On a machine without Lean: the file collects (a broken file fails here, before any Lean run), its 23 Lean tests
+    """On a machine without Lean: the file collects (a broken file fails here, before any Lean run), its 28 Lean tests
     carry the `lean` marker (the guard skips them without --lean-block), and its one other test is the texts' md5s."""
     every = _collect([G7_INNER], None)
     lean = _collect([G7_INNER], None, "lean")
     other = sorted(set(every) - set(lean))
-    assert len(every) == 24 and len(lean) == 23, (len(every), len(lean))
+    assert len(every) == 29 and len(lean) == 28, (len(every), len(lean))
     assert other == [f"{G7_INNER}::test_the_fixture_texts_are_the_g7_7_runs_byte_for_byte"], other
 
 

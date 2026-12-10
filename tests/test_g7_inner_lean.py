@@ -12,11 +12,17 @@ kind) is asserted:
   them UNREACHED);
 - the residue, as G7-7 measured it, each row marked "the reading, not a verdict": what the label reads there, not a
   judgement that the reading is right;
-and the witnessed probe (`probe-negation --witness --json`) for W335t and W335n.
+- G7-8i's rows, at the spike's readings (bb f7b080db; SPIKE3_RUN): the head rule's false alarm X_d1f and its control
+  X_d1v (P1); n8 and X_rec, whose probe_detail (the PROBE section's copy, PROBE_HOLDS) and label's F column (the S3
+  section's, LABEL_HOLDS) hold the guard's sentence (P2); TpG7H2.t2, whose label holds 8e's note (LABEL_HOLDS). X_d1a
+  is left out: its row would pin a fingerprint refusal, not the head rule (r-1);
+and the witnessed probe (`probe-negation --witness --json`) for W335t and W335n. Every reading row also pins
+check-built's exit, 13 (t-2: the spike measured 13 on every row), and g7e and g7q pin the status the spike measured.
 a2b and the control c2 stay out this round (bb Q-1: measured in the closing run, added later). The fixture texts are
-the G7-7 run's build sources, byte for byte (FIXTURE_MD5; that one test needs no Lean and runs everywhere). Every other
-test here is marked `lean` and needs TELPERION_LEAN_ENV: the default run skips it twice over; in the shard
-(--lean-block, the env set) nothing here has a reason to skip, and any skip fails the job."""
+the G7-7 run's build sources (the spike's for the three TpG7X modules), byte for byte (FIXTURE_MD5; that one test
+needs no Lean and runs everywhere). Every other test here is marked `lean` and needs TELPERION_LEAN_ENV: the default
+run skips it twice over; in the shard (--lean-block, the env set) nothing here has a reason to skip, and any skip
+fails the job."""
 from __future__ import annotations
 
 import hashlib
@@ -27,23 +33,21 @@ from pathlib import Path
 import pytest
 
 from telperion.cli import main
-from telperion.kernel import telescope as T
 
 LEAN_ENV = os.environ.get("TELPERION_LEAN_ENV")
 needs_env = pytest.mark.skipif(not LEAN_ENV, reason="TELPERION_LEAN_ENV not set (built Mathlib project)")
 NA, UNR = "N/A(no hypotheses)", "UNREACHED(1 heads not opened)"
-#: G7-7's registered form for a reading that finished without refuting a group: these counts, then a status that is
-#: not PROVED (FAILED was measured)
-NOT_PROVED = "~"
+#: the spike run whose readings the G7-8i rows, g7e's and g7q's statuses and every row's exit pin (bb f7b080db)
+SPIKE3_RUN = "run_20261210T194302Z"
 
 #: (row, module, theorem, INNER, examined_full, label kind): one `check-built --json` each
 READINGS = [
     # bb's core five (section 6), as the G-7 runs registered them (G7-5's G5b, G7-6's G1, G7-7b's R1.q)
     ("K2b", "G7Fix_k2b", "G7F.k2b", "1/2/0/0/PROVED CLEAN", "2/2", "VACUOUS"),
-    ("g7e", "G7Fix_g7e", "G7F.g7e", "1/1/0/0/" + NOT_PROVED, "1/1", "OPEN"),    # FALSE fails: not refuted
+    ("g7e", "G7Fix_g7e", "G7F.g7e", "1/1/0/0/FAILED", "1/1", "OPEN"),    # FALSE fails: not refuted
     ("DemoAdd", "G7Fix_demo_add", "G7F.demo_add", "0/0/0/0/NONE", NA, "OPEN"),
     ("HidI", "TpG7HidI", "TpG7HidI.g7hidi", "0/0/1/0/NONE", UNR, "OPEN"),
-    ("g7q", "TpG7q", "TpG7q.g7q", "16/16/1/0/" + NOT_PROVED, UNR, "OPEN"),       # it finishes at the cap
+    ("g7q", "TpG7q", "TpG7q.g7q", "16/16/1/0/FAILED", UNR, "OPEN"),       # it finishes at the cap
     # Q-4: G7-7's own rule on Lean in CI
     ("g7v", "TpG7v", "TpG7v.g7v", "0/0/1/0/NONE", UNR, "OPEN"),
     # the rows that show (b): G7-7 read 0/0/0/0/NONE beside N/A; the closing run registers them UNREACHED
@@ -63,7 +67,29 @@ READINGS = [
     ("a1a", "TpG7S_a1a", "TpG7S_a1a.a1a", "0/0/0/0/NONE", NA, "OPEN"),     # the reading, not a verdict: library order
     ("n3", "TpG7S_n3", "TpG7S_n3.n3", "0/0/0/0/NONE", NA, "OPEN"),         # the reading, not a verdict: library subset
     ("n1", "TpG7S_n1", "TpG7S_n1.n1", "0/0/0/0/NONE", NA, "OPEN"),         # the reading, not a verdict: Tendsto f ⊥
+    # G7-8i at the spike's readings (bb f7b080db): each pin read from SPIKE3_RUN's saved check object
+    ("X_d1f", "TpG7X_d1f", "TpG7X_d1f.d1f", "0/0/1/0/NONE", UNR, "OPEN"),       # run_20261210T194302Z: P1's false alarm
+    ("X_d1v", "TpG7X_d1v", "TpG7X_d1v.d1v", "0/0/0/0/NONE", "1/1", "OPEN"),     # run_20261210T194302Z: P1's control
+    ("n8", "TpG7S_n8", "TpG7S_n8.n8", "0/0/0/0/NONE", NA, "OPEN"),              # run_20261210T194302Z: the guard (P2)
+    ("X_rec", "TpG7X_rec", "TpG7X_rec.recr", "0/0/1/0/NONE", UNR, "OPEN"),      # run_20261210T194302Z: the guard (P2)
+    ("t2", "TpG7H2", "TpG7H2.t2", "0/0/0/0/NONE", NA, "OPEN"),                  # run_20261210T194302Z: 8e's note
 ]
+#: what a row's label must hold, read from SPIKE3_RUN's labels: the guard's sentence in the label's F column (P2,
+#: bb f7b080db), and 8e's note naming the binders V5 skipped
+LABEL_HOLDS = {
+    "n8": ("F=inconclusive(not evaluable on replay: the check would run TpG7S_n8.bound, a constant the "
+           "replay added without compiled code)"),
+    "X_rec": ("F=inconclusive(not evaluable on replay: the check would run TpG7X_rec.Col.rec, a constant "
+              "the replay added without compiled code)"),
+    "t2": ("note: V5 skipped binders 1, 2 of 3: types or instance arguments are not checked for emptiness, "
+           "so an instance argument whose class cannot hold is not seen"),
+}
+#: what a row's probe_detail must hold, read from SPIKE3_RUN's objects: the guard's sentence as the PROBE section
+#: gave it (bb: "asserting the guard's sentence in BOTH fields (probe_detail and the F column): yes")
+PROBE_HOLDS = {
+    "n8": ("the check would run TpG7S_n8.bound, a constant the replay added without compiled code"),
+    "X_rec": ("the check would run TpG7X_rec.Col.rec, a constant the replay added without compiled code"),
+}
 #: (row, module, theorem, witness, verdict, a phrase its detail holds or None): one `probe-negation --witness` each
 WITNESSED = [
     ("W335t", "TpG7Wt", "TpG7Wt.wt", "⟨4, by norm_num, trivial⟩", "PROBE_ONLY",
@@ -592,8 +618,67 @@ FIXTURES = {
         "\n"
         "end TpG7S_n1\n"
     ),
+    "TpG7X_d1f": (
+        "import Mathlib\n"
+        "\n"
+        "namespace TpG7X_d1f\n"
+        "\n"
+        "/-! d-1 false alarm (bb ca878532 P1): a relation taken from a structure VARIABLE. -/\n"
+        "\n"
+        "theorem d1f (A : Type) (s : Setoid A) (a : A) : s.r a a := s.iseqv.refl a\n"
+        "\n"
+        "end TpG7X_d1f\n"
+    ),
+    "TpG7X_d1v": (
+        "import Mathlib\n"
+        "\n"
+        "namespace TpG7X_d1v\n"
+        "\n"
+        "/-! d-1 control (bb): the head is a local predicate variable; P1's arm must not fire. -/\n"
+        "\n"
+        "theorem d1v (p : ℕ → Prop) (h : p 0) : p 0 := h\n"
+        "\n"
+        "end TpG7X_d1v\n"
+    ),
+    "TpG7S_n8": (
+        "import Mathlib\n"
+        "\n"
+        "namespace TpG7S_n8\n"
+        "\n"
+        "/-! n8 S2(g), MEASURED (helper H1 FAIL_OPEN_SHAPES bafb6a77, NEW and PENDING). -/\n"
+        "\n"
+        "def bound : ℕ := 0\n"
+        "theorem n8 (n : ℕ) : bound ≤ n := Nat.zero_le n\n"
+        "\n"
+        "end TpG7S_n8\n"
+    ),
+    "TpG7X_rec": (
+        "import Mathlib\n"
+        "\n"
+        "namespace TpG7X_rec\n"
+        "\n"
+        "/-! P2's recursor arm (helper's suggestion, H5): a recursor of the module in an argument. -/\n"
+        "\n"
+        "inductive Col where\n"
+        "  | r\n"
+        "  | g\n"
+        "theorem recr (n : ℕ) : @Col.rec (fun _ => ℕ) n n Col.r = n := rfl\n"
+        "\n"
+        "end TpG7X_rec\n"
+    ),
+    "TpG7H2": (
+        "import Mathlib\n"
+        "\n"
+        "namespace TpG7H2\n"
+        "\n"
+        "/-- bb h-3, MEASURED: an outer instance-implicit binder over a type variable (bb's text). -/\n"
+        "theorem t2 (K : Type) [Field K] (x : K) : x + 0 = x := by simp\n"
+        "\n"
+        "end TpG7H2\n"
+    ),
 }
-#: each fixture text's md5: the G7-7 run's build source, byte for byte
+#: each fixture text's md5: the build source of the run that measured it (G7-7's; SPIKE3_RUN's for the five G7-8i rows'
+#: modules), byte for byte
 FIXTURE_MD5 = {
     "G7BlockBase": "0f8cf954f9f64f8926d5b86a4d8d02e1",
     "G7Fix_k2b": "7a29660aa826a25c3a36f2f26866e89a",
@@ -619,6 +704,11 @@ FIXTURE_MD5 = {
     "TpG7S_a1a": "608656a9268fc9134468ccc8e5b08239",
     "TpG7S_n3": "753a0961d219e0b5b033f922901d9570",
     "TpG7S_n1": "2b99a6680418eaab9648e17b06546b76",
+    "TpG7X_d1f": "2b0fdb3349bf2f325ab6dba24cd8f4f5",
+    "TpG7X_d1v": "c10123813db05615c556778ba3fb153b",
+    "TpG7S_n8": "2dc1b07ef6a402275395b61b410e8698",
+    "TpG7X_rec": "34dc32ad53c7712cafd85c13bc0a617e",
+    "TpG7H2": "c4426d929aa2babd6030dcab617fbfba",
 }
 
 
@@ -662,12 +752,18 @@ def built(tmp_path_factory, manifest):
     return get
 
 
-def _matches(got, pin: str) -> bool:
-    if pin.endswith("/" + NOT_PROVED):
-        head = pin[:-len(NOT_PROVED)]
-        st = got[len(head):] if isinstance(got, str) and got.startswith(head) else None
-        return st in T.INNER_STATUSES and not st.startswith("PROVED")
-    return got == pin
+def _assert_reading(row, theorem, inner, examined_full, kind, rc, out, err=""):
+    """One reading row's assertions on its `check-built --json` call: the exit (t-2: 13, CHECK_NOT_PASSING, on every
+    row in SPIKE3_RUN), the reading, and what LABEL_HOLDS and PROBE_HOLDS say its label and its probe_detail hold. A
+    function of the printed object only, so the pin commit's check ran it on the spike's saved objects with no Lean."""
+    assert rc == 13, (row, rc, out[-2000:], err[-2000:])
+    e = json.loads(out)["theorems"][theorem]
+    got = (e["inner"], e["examined_full"], e["label_kind"])
+    assert got == (inner, examined_full, kind), (row, got)
+    if row in LABEL_HOLDS:
+        assert LABEL_HOLDS[row] in e["label_v3"], (row, e["label_v3"])
+    if row in PROBE_HOLDS:
+        assert PROBE_HOLDS[row] in (e["probe_detail"] or ""), (row, e["probe_detail"])
 
 
 @pytest.mark.lean
@@ -681,10 +777,7 @@ def test_the_reading(capsys, tmp_path, built, row, module, theorem, inner, exami
         argv += ["--olean-dir", str(d)]
     rc = main(argv + ["--import", module, "--theorem", theorem, "--file", str(src), "--json"])
     cap = capsys.readouterr()                         # a refusal's reason is on stderr only (K-5 E10-E12)
-    assert rc in (0, 13), (rc, cap.out[-2000:], cap.err[-2000:])
-    e = json.loads(cap.out)["theorems"][theorem]
-    got = (e["inner"], e["examined_full"], e["label_kind"])
-    assert _matches(got[0], inner) and got[1:] == (examined_full, kind), (row, got)
+    _assert_reading(row, theorem, inner, examined_full, kind, rc, cap.out, cap.err)
 
 
 @pytest.mark.lean
