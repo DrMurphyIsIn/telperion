@@ -1,7 +1,7 @@
 """G7-8h (G7_CLOSE_NOTE v0.1 section 2.9 and section 6; bb 6b259c94 Q-1 and Q-4): the INNER readings, in CI.
 
-Before this file no CI test would notice a wrong INNER count (bb's (f), 75c77ae8). It runs in lean-checks.yml's tie
-shard. Each fixture module is built with the pinned lean and NO lake, by the tie tests' builder
+Before this file no CI test would notice a wrong INNER count (bb's (f), 75c77ae8). It runs in lean-checks.yml's shard
+of its own, `inner`. Each fixture module is built with the pinned lean and NO lake, by the tie tests' builder
 (test_statement_tie_lean's `_compile`: checks/fingerprint._compile_body), with the base module's build directory on the
 search path for the three G7Fix modules, as the G7-7 run built them; never by test_negation_probe's lake builder. Each
 theorem is checked by `telperion check-built --json`, and its reading (the INNER reading, examined_full, the label's

@@ -8,7 +8,7 @@ name: telperion-lean-checks
 on:
   workflow_dispatch:
   schedule:
-    # Monday 06:23 UTC. It runs all five shards: the matrix below has no event condition (CI fix sheet F-5).
+    # Monday 06:23 UTC. It runs every shard: the matrix below has no event condition (CI fix sheet F-5).
     - cron: "23 6 * * 1"
   push:
     paths:
@@ -22,9 +22,10 @@ on:
       # Imported by the checks (lean_name_literal, DEFAULT_LIBRARY_ROOTS, CLEAN_AXIOMS).
       - "src/telperion/closure_audit.py"
       - "src/telperion/comparator.py"
-      # Not src/telperion/cli.py (F-4): CLI edits are covered by the Python suite (ci.yml). This reduces coverage: a
-      # cli.py change that breaks a Lean-reaching CLI path (checks-record's isolation, the fingerprint refusals) is
-      # caught here only by the weekly run.
+      # Not src/telperion/cli.py (F-4; G7-path, b089bc49 R2): it changes with almost every step, and each trigger here
+      # is a two-hour job of seven shards; the Monday run covers it, and the Python suite (ci.yml) covers CLI edits.
+      # This reduces coverage: a cli.py change that breaks a Lean-reaching CLI path (check-built's body,
+      # checks-record's isolation, the fingerprint refusals) is caught here only by the weekly run.
       - "tests/test_negation_probe.py"
       - "tests/test_fingerprint.py"
       - "tests/test_lean_replay.py"
@@ -36,7 +37,14 @@ on:
       # rendered TELE text's byte pin.
       - "src/telperion/door_b_vacuity.py"
       - "src/telperion/islands.py"
+      # G7-path (b089bc49 R2): four more modules that shape what the Lean tests assert without matching a pattern
+      # above, and K-1's byte pins of the rendered Lean callbacks beside K-3's TELE pin; they change rarely.
+      - "src/telperion/kernel_vacuity.py"
+      - "src/telperion/door_b_names.py"
+      - "src/telperion/statement_authors.py"
+      - "src/telperion/nonvacuity.py"
       - "tests/fixtures/k3_render/**"
+      - "tests/fixtures/k1_render/**"
       - "tests/test_g7_inner_lean.py"
       # The gate's lexer and resolver, which the statement tie and the evasion tests depend on.
       - "scripts/guard_anchors.py"
@@ -57,9 +65,10 @@ on:
       # Imported by the checks (lean_name_literal, DEFAULT_LIBRARY_ROOTS, CLEAN_AXIOMS).
       - "src/telperion/closure_audit.py"
       - "src/telperion/comparator.py"
-      # Not src/telperion/cli.py (F-4): CLI edits are covered by the Python suite (ci.yml). This reduces coverage: a
-      # cli.py change that breaks a Lean-reaching CLI path (checks-record's isolation, the fingerprint refusals) is
-      # caught here only by the weekly run.
+      # Not src/telperion/cli.py (F-4; G7-path, b089bc49 R2): it changes with almost every step, and each trigger here
+      # is a two-hour job of seven shards; the Monday run covers it, and the Python suite (ci.yml) covers CLI edits.
+      # This reduces coverage: a cli.py change that breaks a Lean-reaching CLI path (check-built's body,
+      # checks-record's isolation, the fingerprint refusals) is caught here only by the weekly run.
       - "tests/test_negation_probe.py"
       - "tests/test_fingerprint.py"
       - "tests/test_lean_replay.py"
@@ -71,7 +80,14 @@ on:
       # rendered TELE text's byte pin.
       - "src/telperion/door_b_vacuity.py"
       - "src/telperion/islands.py"
+      # G7-path (b089bc49 R2): four more modules that shape what the Lean tests assert without matching a pattern
+      # above, and K-1's byte pins of the rendered Lean callbacks beside K-3's TELE pin; they change rarely.
+      - "src/telperion/kernel_vacuity.py"
+      - "src/telperion/door_b_names.py"
+      - "src/telperion/statement_authors.py"
+      - "src/telperion/nonvacuity.py"
       - "tests/fixtures/k3_render/**"
+      - "tests/fixtures/k1_render/**"
       - "tests/test_g7_inner_lean.py"
       # The gate's lexer and resolver, which the statement tie and the evasion tests depend on.
       - "scripts/guard_anchors.py"
@@ -141,10 +157,17 @@ jobs:
           - shard: replay
             files: tests/test_lean_replay.py tests/test_closure_audit_replay.py
           # tests/test_missions_checks.py was in the path filter but never run by this workflow before F-3: a failure
-          # there is NEW information (for bb), never fixed unread. G7-8h: tests/test_g7_inner_lean.py, the INNER
-          # readings of 23 fixtures, built by the tie tests' builder (the pinned lean, no lake).
+          # there is NEW information (for bb), never fixed unread.
           - shard: tie
-            files: tests/test_statement_tie_lean.py tests/test_missions_checks.py tests/test_g7_inner_lean.py
+            files: tests/test_statement_tie_lean.py tests/test_missions_checks.py
+          # G7-8h's INNER readings, tests/test_g7_inner_lean.py (26 check-built readings and 2 witnessed probes of 28
+          # fixtures, built by the tie tests' builder: the pinned lean, no lake), in a shard of their own (G7-path, bb's
+          # answer to ASK T1-1): in the tie shard they would have taken that job to about 76 to 81 minutes at the rate
+          # of the run of 2026-12-09, over F-B's 45-minute rebalance line from its first run. Alone, about 40 to 46
+          # minutes of pytest: an estimate from local runs (the rate from two local runs of the tie tests against one
+          # CI run); the first runs' durations are the measurement.
+          - shard: inner
+            files: tests/test_g7_inner_lean.py
     name: lean-checks (${{ matrix.shard }})
     env:
       LEAN_TOOLCHAIN: "leanprover/lean4:v4.35.0"
