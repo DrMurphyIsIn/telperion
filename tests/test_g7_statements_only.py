@@ -21,9 +21,9 @@ from telperion.kernel.pipeline import KernelPipeline
 import test_k1_pipeline as T
 import test_k5_1_check_built as K1
 from test_k5_1_check_built import lock  # noqa: F401  (the kernel-lock stand-in fixture)
-from k5_check_fixtures import check_doc, island_doc
+from k5_check_fixtures import check_doc, island_doc, register_readings
 from k5_check_fixtures import check_record as rec
-from test_islands import CHALLENGE_SHA, THEOREMS
+from test_islands import CHALLENGE_SHA, THEOREMS, _island
 from test_k5_4a_islands import ISL_MODULE, _evaluate
 from test_missions_checks import _cli_campaign
 
@@ -176,6 +176,8 @@ def test_the_island_route_refuses_a_full_mode_object(tmp_path):
 
 
 def test_the_island_route_accepts_sorry_axioms_and_refuses_others(tmp_path):
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-2)
     d = island_doc(THEOREMS, module=ISL_MODULE, source_sha256=CHALLENGE_SHA)
     d["axioms"] = ["propext", "sorryAx"]
     assert _evaluate(tmp_path, d).problems == ()

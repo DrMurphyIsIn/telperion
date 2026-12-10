@@ -91,6 +91,7 @@ def test_the_island_table_passes_no_hypotheses():
     from k5_check_fixtures import island_entry
 
     from telperion import islands
-    assert islands.island_table_problem(island_entry(vac=facts(PADIC, witnessed=False))) is None
+    reg = islands.InnerReading(islands.INNER_NOTHING, "test-reader", "a test reading", "2026-12-10", "0" * 64)
+    assert islands.island_table_problem(island_entry(vac=facts(PADIC, witnessed=False)), reg) is None   # G7-8f
     assert "examined_full" in islands.island_table_problem(island_entry(vac=facts(PADIC, witnessed=False),
-                                                                        examined_full="ERROR(TELE FAILED)"))
+                                                                        examined_full="ERROR(TELE FAILED)"), reg)

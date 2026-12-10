@@ -144,11 +144,19 @@ def test_an_unopened_head_is_named_in_the_label():
 
 # ---------------------------------------------------------------- the forms and the pass tables
 @pytest.mark.parametrize("v", ["UNREACHED(1 heads not opened)", "UNREACHED(inner reading did not finish: TIMEOUT)"])
-def test_unreached_is_a_registered_form_and_never_row_5_or_5n_or_an_island_pass(v):
+def test_unreached_is_a_registered_form_never_row_5_or_5n_and_an_island_pass_only_when_registered(v):
+    """G7-8f (bb p-2): was ..._and_never_row_5_or_5n_or_an_island_pass (rule 3); its island part now holds three
+    assertions: unregistered, refused; registered and equal, passes; VACUOUS, refused even when registered equal."""
     import types
     assert CR._EXAMINED_FORMS.fullmatch(v)
     k = types.SimpleNamespace(probe_verdict="WITNESSED", label_v3="kernel-checked; open: V9=UNDECLARED | UNDECLARED",
                               open_columns=("V9=UNDECLARED",), examined_full=v)
     assert not CR.is_row_5(k) and not CR.is_row_5n(k)
-    from k5_check_fixtures import island_entry
-    assert "examined_full" in islands.island_table_problem(island_entry(examined_full=v))
+    from k5_check_fixtures import REFL, facts, island_entry
+    e = island_entry(examined_full=v)
+    assert islands.island_table_problem(e) == islands.NO_READING
+    reg = islands.InnerReading(e["inner"], "test-reader", "a test reading", "2026-12-10", "0" * 64)
+    assert islands.island_table_problem(e, reg) is None
+    vac = island_entry(vac=facts(decl=REFL, witnessed=False), inner="1/2/0/0/PROVED CLEAN")
+    vreg = islands.InnerReading("1/2/0/0/PROVED CLEAN", "test-reader", "a test reading", "2026-12-10", "0" * 64)
+    assert "VACUOUS" in islands.island_table_problem(vac, vreg)                # the user's "never VACUOUS"

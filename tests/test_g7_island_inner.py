@@ -13,15 +13,15 @@ import tomllib
 import pytest
 
 from telperion import cli, islands
-from k5_check_fixtures import island_doc
+from k5_check_fixtures import island_doc, register_readings
 from test_islands import CHALLENGE_SHA, THEOREMS, _island
 from test_k5_4a_islands import ISL_MODULE, _evaluate
 
 T0, T1 = THEOREMS
 LIMIT = ("The island table reads the label as check-built gives it on the registered challenge's statements (the "
-         "statements-only object), the INNER reading included. A theorem passes unread only when nothing is inside "
-         "its conclusion; any other reading passes only when a named reader registered it, and the replay must equal "
-         "it. The reader's line is text a person typed, not a check. The table has no signoff.")
+         "statements-only object), the INNER reading included. Every registered theorem needs a reading registered by "
+         "a named reader, and the replay must equal it; a theorem with no registered reading is refused. The reader's "
+         "line is text a person typed, not a check. The table has no signoff.")   # G7-8f
 
 
 def _doc(**per_inner):
@@ -137,11 +137,11 @@ def test_the_help_says_what_the_line_is_and_that_it_is_published():
 
 
 # ---------------------------------------------------------------- the table (section 4)
-def test_without_a_reading_only_nothing_inside_passes(tmp_path):
-    assert _evaluate(tmp_path, _doc()).problems == ()
-    for v in ("0/0/1/0/NONE", "1/1/0/0/FAILED", "0/0/0/1/NONE"):
+def test_without_a_reading_every_theorem_is_refused_nothing_inside_included(tmp_path):
+    """G7-8f (bb p-2): the uniform rule; was test_without_a_reading_only_nothing_inside_passes (rule 3)."""
+    for v in ("0/0/0/0/NONE", "0/0/1/0/NONE", "1/1/0/0/FAILED", "0/0/0/1/NONE"):
         probs = _evaluate(tmp_path, _doc(**{T0: v})).problems
-        assert any("no registered reading" in p for p in probs), (v, probs)
+        assert f"theorem {T0!r}: {islands.NO_READING}" in probs, (v, probs)
 
 
 @pytest.mark.parametrize("v", ["NOT_MEASURED", "TIMEOUT", "1/1/0/0/TIMEOUT"])
@@ -157,6 +157,7 @@ def test_an_unreadable_inner_is_refused(tmp_path, v):
 def test_a_registered_reading_must_be_equalled(tmp_path):
     root = _island(tmp_path / "r")
     _read_inner(root, tmp_path, _doc(**{T0: "0/0/1/0/NONE"}))
+    register_readings(root, {T1: islands.INNER_NOTHING}, reader="test-reader", name="demo")   # G7-8f (bb p-2)
     isl = islands.load_island(root, "demo")
     ok = islands.evaluate_check_replay(isl, log_text=_log_for(), check_doc=_doc(**{T0: "0/0/1/0/NONE"}),
                                        nanoda_rev=islands.pinned_nanoda_rev()[0], comparator_tag="v4.35.0",

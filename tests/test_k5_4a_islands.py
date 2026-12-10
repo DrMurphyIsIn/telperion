@@ -27,7 +27,7 @@ import k3_corpus_v3 as kc
 import test_k1_pipeline as T
 import test_k5_1_check_built as K1
 from test_k5_1_check_built import lock  # noqa: F401  (the kernel-lock stand-in fixture)
-from k5_check_fixtures import BERN, FPRINT, REFL, SOSREF, entry, facts
+from k5_check_fixtures import BERN, FPRINT, REFL, SOSREF, entry, facts, register_readings
 from test_islands import CHALLENGE_SHA, THEOREMS, _island, _log
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -212,6 +212,8 @@ def _evaluate(tmp_path, doc, log=None):
 
 
 def test_the_island_table_passes_probe_only_with_v4_and_v9_open(tmp_path):
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-2)
     v = _evaluate(tmp_path, _isl_doc())
     assert v.problems == () and set(v.checks) == set(THEOREMS)
     c = v.checks[THEOREMS[0]]
@@ -221,6 +223,8 @@ def test_the_island_table_passes_probe_only_with_v4_and_v9_open(tmp_path):
 
 
 def test_d_k5_4_v1_not_run_is_accepted(tmp_path):
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-2)
     vac = facts(decl=None, witnessed=False)
     assert vac["open_columns"] == ["V1=NOT_RUN", "V4=PROBE_ONLY", "V9=UNDECLARED"]
     assert _evaluate(tmp_path, _isl_doc(vac=vac)).problems == ()
@@ -242,6 +246,8 @@ def _synthetic(cols):
     (dict(vac=facts(decl=REFL, witnessed=False)), "VACUOUS"),
 ], ids=["V3FULL-inconclusive", "V5-unchecked", "F", "V4-not-run", "null-list", "error-form", "vacuous-label"])
 def test_the_island_table_fails(tmp_path, over, needle):
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-2)
     v = _evaluate(tmp_path, _isl_doc(**over))
     assert v.problems and any(needle in p for p in v.problems), v.problems
 
@@ -293,6 +299,8 @@ def _record(tmp_path, doc=None, *, tag="v4.35.0", **island_kw):
 
 
 def test_record_replay_check_json_pass_archives_and_verifies(tmp_path):
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-1)
     root, res = _record(tmp_path)
     assert res.verdict == "pass", res.problems
     assert islands.island_problems(root, "demo") == [] and islands.status(root, "demo") == "verified"
@@ -318,6 +326,8 @@ def test_record_replay_check_json_fail_writes_no_replay(tmp_path):
 
 
 def test_a_tampered_archived_check_json_is_seen_by_the_check(tmp_path):
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-1)
     root, res = _record(tmp_path)
     assert res.verdict == "pass"
     p = root / "islands" / "demo" / "replay" / "check.json"
@@ -361,6 +371,8 @@ def test_the_cli_takes_check_json(tmp_path):
     from telperion import cli
     root = tmp_path / "repo"
     _island(root, replay=None)
+    register_readings(root, {t: islands.INNER_NOTHING for t in THEOREMS}, reader="test-reader",
+                      name="demo")                                            # G7-8f (bb p-1)
     ext = _ext(tmp_path, _isl_doc())
     rc = cli.main(["island", "record-replay", "demo", "--log", str(ext["log"]), "--check-json",
                    str(ext["check_json"]), "--date", "2026-12-08", "--comparator-tag", "v4.35.0", "--root", str(root)])

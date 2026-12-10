@@ -12,7 +12,7 @@ from telperion import cli, islands
 from telperion.kernel import pipeline as P
 from telperion.trust import policy
 
-from k5_check_fixtures import facts
+from k5_check_fixtures import facts, register_readings
 from test_islands import (FakeRun, THEOREMS, _check_doc, _cli, _dump, _inputs, _island, _probe_doc, _record,
                           _tools)
 
@@ -64,6 +64,8 @@ def test_island_replay_refuses_the_toolchain_before_anything_runs(tmp_path, tool
 def test_v1_a_full_label_passes_with_the_not_expected_line(tmp_path, capsys):
     label = "verified, non-vacuous | UNDECLARED | V2=NOT_APPLICABLE(no certificate) | V3=PROBE_ONLY examined 1/1"
     vac = {**facts(witnessed=False), "label_v3": label, "label_kind": "FULL", "open_columns": []}
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-1)
     root, res = _record(tmp_path, check=_check_doc(per={THEOREMS[0]: dict(vac=vac)}))
     assert res.verdict == "pass", res.problems
     line = "label FULL under author None: not expected"

@@ -90,7 +90,7 @@ def island_entry(*, vac: dict | None = None, **over) -> dict:
     V4=PROBE_ONLY and V9=UNDECLARED: the island table's passing row (D-K5-4). `over` changes any key."""
     kw = dict(verdict="PROBE_ONLY", passing=False, probe_verdict="PROBE_ONLY",
               audit_verdict="NOT_JUDGED",                                   # G7-S: the statements-only object
-              inner="0/0/0/0/NONE")                     # G7-I: measured, nothing inside (the table's unread pass)
+              inner="0/0/0/0/NONE")                     # G7-I: measured, nothing inside; G7-8f: no unread pass
     kw.update(over)
     return entry(vac=vac if vac is not None else facts(witnessed=False), **kw)
 
@@ -109,3 +109,23 @@ def island_doc(theorems, *, module: str, source_sha256: str, top: dict | None = 
                trusted_env_sha256=FP_ENV, isolated=True, theorems=ents, mode="statements_only")   # G7-S
     doc.update(top or {})
     return doc
+
+
+def register_readings(root: Path, readings: dict, *, reader: str, name: str) -> None:
+    """G7-8f (bb p-1): register each theorem's INNER reading in `readings` on island `name`, through `island
+    read-inner` (the only writer of a reading), from ONE statements-only object of the island's registered challenge
+    holding exactly those readings. Nothing here has a default: every call names the readings, the reader (a test
+    name, never a person's) and the island, so a flow says in its own text that it registered readings, and by whom."""
+    from telperion import islands
+    isl = islands.load_island(root, name)
+    per = {}
+    for t, v in readings.items():
+        _g, q, u, _r, _st = v.split("/")
+        ex = "UNREACHED(1 heads not opened)" if int(u) else f"{1 + int(q)}/{1 + int(q)}"
+        per[t] = dict(inner=v, examined_full=ex)
+    doc = island_doc(list(isl.theorems), module=isl.challenge_module, source_sha256=isl.challenge_sha256, per=per,
+                     inner=islands.INNER_NOTHING)
+    raw = (json.dumps(doc) + "\n").encode("utf-8")
+    for t in readings:
+        islands.read_inner(root, name, check_json=raw, theorem=t, reader=reader,
+                           line=f"a test registration by {reader}", date="2026-12-10")

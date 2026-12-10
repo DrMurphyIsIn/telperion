@@ -3854,10 +3854,10 @@ _STATEMENTS_LIMIT = ("The statements-only mode records the challenge's axiom lis
                      "the solution to the same statements without sorryAx, and the reader at registration refuse the "
                      "second.")
 _ISLAND_LIMIT = ("The island table reads the label as check-built gives it on the registered challenge's statements "
-                 "(the statements-only object), the INNER reading included. A theorem passes unread only when "
-                 "nothing is inside its conclusion; any other reading passes only when a named reader registered it, "
-                 "and the replay must equal it. The reader's line is text a person typed, not a check. The table has "
-                 "no signoff.")   # G7-I (islands.ISLAND_LIMIT)
+                 "(the statements-only object), the INNER reading included. Every registered theorem needs a reading "
+                 "registered by a named reader, and the replay must equal it; a theorem with no registered reading "
+                 "is refused. The reader's line is text a person typed, not a check. The table has no "
+                 "signoff.")   # G7-I, G7-8f (islands.ISLAND_LIMIT)
 #: K-5 K5-2 (K5_NOTE v0.4 3.2, c-4, e-2): at most this many theorems per composite (G7-5b: measured, trust.policy);
 #: K5-4a (z-3): a run splits a longer list into bound composites, at most CHECK_MAX_RUN theorems in one run
 from .trust.policy import CHECK_COMPOSITE_MAX as CHECK_MAX_THEOREMS, CHECK_RUN_MAX as CHECK_MAX_RUN  # noqa: E402 v-3
@@ -4848,7 +4848,13 @@ def main(argv=None) -> int:
     p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
     p.set_defaults(fn=cmd_island_list)
     p = isp_sub.add_parser("check", help="print what keeps an island from verified; exit 1 unless every island "
-                                         "checked is verified")
+                                         "checked is verified",
+                           description="A stored check-built record (one archived check object) is judged again by "
+                                       "`island check` under the table of the Telperion that runs it, the uniform "
+                                       "rule included: every registered theorem needs a registered reading equal "
+                                       "to the replay's. A three-replays record is judged by its probe and "
+                                       "fingerprint files and never meets the table; an island with no registered "
+                                       "reading then gets a line saying so (G7-8f).")
     p.add_argument("name", nargs="?", default=None, help="one island (default: all of them)")
     p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
     p.set_defaults(fn=cmd_island_check)

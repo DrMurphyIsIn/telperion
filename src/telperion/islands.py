@@ -184,11 +184,13 @@ STATEMENTS_LIMIT = ("The statements-only mode records the challenge's axiom list
                     "second.")
 #: G7-I (the user's choice on i-2, read at registration; G7_ISLAND_NOTE v0.2, bb b3c3e822)
 ISLAND_LIMIT = ("The island table reads the label as check-built gives it on the registered challenge's statements "
-                "(the statements-only object), the INNER reading included. A theorem passes unread only when nothing "
-                "is inside its conclusion; any other reading passes only when a named reader registered it, and the "
-                "replay must equal it. The reader's line is text a person typed, not a check. The table has no "
-                "signoff.")
-#: G7-I: the INNER reading that passes the table unread
+                "(the statements-only object), the INNER reading included. Every registered theorem needs a reading "
+                "registered by a named reader, and the replay must equal it; a theorem with no registered reading is "
+                "refused. The reader's line is text a person typed, not a check. The table has no signoff.")
+#: G7-8f (the uniform rule; the user's 8b): the table's refusal of a theorem with no registered reading
+NO_READING = ("no registered reading: every island theorem needs a reading registered by a named reader, which the "
+              "replay must equal")
+#: G7-I: the INNER reading "nothing inside"; G7-8f: like every reading, it passes the table only when registered
 INNER_NOTHING = "0/0/0/0/NONE"
 _INNER_KEYS = ("reading", "reader", "line", "date", "extract_sha256")
 _LINE_MAX = 500
@@ -1396,9 +1398,9 @@ def evaluate_replay(isl: Island, *, log_text: str, probe_docs: Sequence, fingerp
 def island_table_problem(e: dict, reg: Optional[InnerReading] = None) -> Optional[str]:
     """K5-4a: why one theorem's check-JSON entry fails an island, or None (D-K5-2, D-K5-4, D-K5-5; no signoff exists
     on an island): the check's verdict one of PASSING_PROBES and equal to its probe_verdict; label kind OPEN (FULL
-    cannot occur under author None); examined_full n/n with n >= 1, or N/A(no hypotheses) (D-K5-5, decided 12-09:
-    a theorem with no hypotheses passes; every ERROR form fails); open_columns a list (null fails) of
-    ISLAND_OPEN_OK columns only.
+    cannot occur under author None); G7-8f, the uniform rule: the INNER reading a reading at all, registered for the
+    theorem by a named reader and equal to it (no registration is refused, nothing inside included); examined_full
+    not an ERROR form; open_columns a list (null fails) of ISLAND_OPEN_OK columns only.
 
     The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the head and
     opening the statement's binders, and, where the INNER reading was made, inside the conclusion: it opens implications
@@ -1410,10 +1412,9 @@ def island_table_problem(e: dict, reg: Optional[InnerReading] = None) -> Optiona
     argument, a proof field that a later field depends on, more than 16 hypothesis groups, and anything deeper than 64
     steps. A hypothesis group the tactic does not refute is not shown to be satisfiable, and an iff with an
     unsatisfiable side reads vacuous. The read-back is the control. The island table reads the label as check-built
-    gives it on the registered challenge's statements (the statements-only object), the INNER reading included. A
-    theorem passes unread only when nothing is inside its conclusion; any other reading passes only when a named reader
-    registered it, and the replay must equal it. The reader's line is text a person typed, not a check. The table has no
-    signoff."""
+    gives it on the registered challenge's statements (the statements-only object), the INNER reading included. Every
+    registered theorem needs a reading registered by a named reader, and the replay must equal it; a theorem with no
+    registered reading is refused. The reader's line is text a person typed, not a check. The table has no signoff."""
     from .missions import check_record as cr
     v, pv = e["verdict"], e["probe_verdict"]
     if v not in PASSING_PROBES:
@@ -1426,18 +1427,13 @@ def island_table_problem(e: dict, reg: Optional[InnerReading] = None) -> Optiona
     inner, ex = e.get("inner", "NOT_MEASURED"), e["examined_full"]
     if _inner_unreadable(inner):                       # G7-I: not a reading at all
         return f"the replay's INNER reading is {cr._cut(inner)}, not a reading"
-    if reg is not None:                                 # G7-I: held to the registered reading
-        if inner != reg.reading:
-            return (f"the INNER reading {inner} is not the registered {reg.reading} (read by {cr._cut(reg.reader)} "
-                    f"on {reg.date})")
-        if ex == "ERROR" or ex.startswith("ERROR("):
-            return f"examined_full {cr._cut(ex)} is an ERROR form"
-    else:
-        if inner != INNER_NOTHING:
-            return (f"an INNER reading with no registered reading ({inner}): only nothing inside "
-                    f"({INNER_NOTHING}) passes unread")
-        if ex != cr.NO_HYPOTHESES and not cr.examined_all(ex):
-            return f"examined_full {cr._cut(ex)} is not n/n"
+    if reg is None:                                     # G7-8f: the uniform rule; rule 3 (the unread pass) is gone
+        return NO_READING
+    if inner != reg.reading:                            # G7-I: held to the registered reading
+        return (f"the INNER reading {inner} is not the registered {reg.reading} (read by {cr._cut(reg.reader)} "
+                f"on {reg.date})")
+    if ex == "ERROR" or ex.startswith("ERROR("):
+        return f"examined_full {cr._cut(ex)} is an ERROR form"
     oc = e["open_columns"]
     if oc is None:
         return "open_columns is null (a label that is not the ordinary rule's)"
