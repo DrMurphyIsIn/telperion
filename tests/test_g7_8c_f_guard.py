@@ -4,9 +4,10 @@ The negation probe's NEGATION check builds a test of the statement, `e := Telper
 `unsafe evalExpr` compiles and runs it. A replayed definition has no compiled code (the replay adds each constant with
 addDeclCore only), and compiling a test that calls one made Lean's compiler panic (the G7-7 run's n8: twenty panic
 lines, then a failed IR check). So after `e` is built and before evalExpr, a constant of `e` that is not library
-(TelperionProbe.isLib), is not runCheck itself, and is a definition or opaque constant whose type is neither a
-proposition nor a type former stops the check. It prints `NEGATION UNAVAILABLE the check would run <c>, a definition
-the replay added without compiled code` and returns, so Lean's compiler is not asked. That line reads as n8's failed
+(TelperionProbe.isLib), is not runCheck itself, and is a definition, opaque constant, axiom or recursor (G7-8i, bb
+ca878532 P2) whose type is neither a proposition nor a type former stops the check. It prints `NEGATION UNAVAILABLE
+the check would run <c>, a constant the replay added without compiled code` and returns, so Lean's compiler is not
+asked. That line reads as n8's failed
 compile read: PROBE_ONLY with a note in the probe, `inconclusive(not evaluable on replay: ...)` in S3's F. No Python
 reading changes, and S3 inherits the guard (its PATCHES do not touch these lines).
 
@@ -20,9 +21,12 @@ resolve alike.
 
 Text tests only. What Lean does with it is the closing run's to show (REGISTERED, 94263bfc condition 3): n8's F reads
 the sentence and its outputs hold no panic line; every other subject's NEGATION line equals the G7-7 run's saved one.
-By reading the pinned toolchain, the guard does not fire for a module's own constructors, recursors, inductive types
-or axioms, or for a primitive projection node. A data projection function is a definition in Lean (mkProjections), and
-so are casesOn, recOn, noConfusion and matchers: for those it fires, on the inconclusive side."""
+By reading the pinned toolchain, the guard fires, on the inconclusive side, for a module's own data definition (a
+data projection function is one in Lean, mkProjections, and so are casesOn, recOn, noConfusion and matchers), opaque
+constant and data recursor (G7-8i). It would fire for a module's own axiom, which is unreachable through any door
+today: the replay refuses a module's axiom first. It does not fire for a module's own constructors (the spike
+measures them), inductive types or theorems, for a recursor into Prop only (a proof, which the compiler erases), or
+for a primitive projection node."""
 from __future__ import annotations
 
 import re
@@ -36,14 +40,14 @@ from telperion.kernel.sections import ProbeSection, S3Section
 RUNCHECK = "``TelperionProbe.runCheck"
 LET_E = f"      let e ← mkAppOptM {RUNCHECK} #[tgt', inst, toExpr cfg]\n"
 LET_ACT = "      let act ← unsafe evalExpr (IO TelperionProbe.Outcome)\n"
-SENTENCE = "the check would run {c}, a definition the replay added without compiled code"
+SENTENCE = "the check would run {c}, a constant the replay added without compiled code"   # G7-8i (bb P2)
 GUARD = (
     "      let env ← getEnv\n"
     "      let mut stuck : Option Name := none\n"
     "      for c in e.getUsedConstants do\n"
     f"        if stuck.isNone && !TelperionProbe.isLib env c && c != {RUNCHECK} then\n"
     "          if let some ci := env.find? c then\n"
-    "            if ci matches .defnInfo _ | .opaqueInfo _ then\n"
+    "            if ci matches .defnInfo _ | .opaqueInfo _ | .axiomInfo _ | .recInfo _ then\n"      # G7-8i
     "              let p ← isProp ci.type\n"
     "              let tf ← isTypeFormerType ci.type\n"
     "              if !p && !tf then stuck := some c\n"
@@ -116,11 +120,11 @@ def test_in_a_composite_each_section_excludes_its_own_runcheck():
         assert not _ONE_TICK.search("\n".join(block)), ns
 
 
-def test_only_a_data_definition_or_opaque_constant_stops_it():
+def test_only_a_data_definition_opaque_axiom_or_recursor_stops_it():                       # G7-8i (bb Q-3)
     """Each action in its own statement (bb 94263bfc condition 2: no action inside a boolean operand)."""
     for name, text in _renders().items():
         b = [ln.strip() for ln in _block(text)]
-        i = b.index("if ci matches .defnInfo _ | .opaqueInfo _ then")
+        i = b.index("if ci matches .defnInfo _ | .opaqueInfo _ | .axiomInfo _ | .recInfo _ then")
         assert b[i + 1:i + 4] == ["let p ← isProp ci.type", "let tf ← isTypeFormerType ci.type",
                                   "if !p && !tf then stuck := some c"], name
 

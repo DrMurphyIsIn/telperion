@@ -33,7 +33,7 @@ from telperion.closure_audit import AuditSpec
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures" / "k1_render"
 MANIFEST = FIX / "MANIFEST.json"
-MANIFEST_MD5 = "d8a358554adbce54ed371153c63e7aa6"     # G7-8c (bb 94263bfc); G7-7c e1a5199c; frozen at c6f5247 22a33084
+MANIFEST_MD5 = "abe51a1d1c9797656ca9511dcdf2cb14"   # G7-8i; G7-8c d8a35855; G7-7c e1a5199c; frozen at c6f5247 22a33084
 
 NONCE = "0123456789abcdef0123456789abcdef"
 TARGETS = ["TpK.t", "TpK.s"]

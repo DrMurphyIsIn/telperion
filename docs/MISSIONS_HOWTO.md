@@ -201,10 +201,12 @@ instance or simp lemma simply fails), which shows up as PROBE_ONLY, never as a f
 kernel's terms, so it is not affected at all.
 
 The negation probe still has to evaluate the statement to test it. It does that only through compiled TRUSTED code
-(plausible's, inside Mathlib). A replayed definition has no compiled code at all, so the probe cannot test a statement
-over a module's own data definition: it stops before asking Lean's compiler, and the statement is PROBE_ONLY with a note
-(the vacuity battery's F column reads inconclusive), never REFUTED. Mathlib's instance for printing reals is unsafe, so
-where a test of a statement over the reals is built, the kernel refuses it before it runs, with the same reading.
+(plausible's, inside Mathlib). A definition, opaque constant or recursor that the replay added has no compiled code at
+all, so the probe cannot test a statement over a module's own data constant of those kinds: it stops before asking
+Lean's compiler, and the statement is PROBE_ONLY with a note (the vacuity battery's F column reads inconclusive), never
+REFUTED. A module's own axiom never comes this far: the replay refuses a module that declares one. Mathlib's instance
+for printing reals is unsafe, so where a test of a statement over the reals is built, the kernel refuses it before it
+runs, with the same reading.
 
 Until step 5, one check was NOT isolated this way: the closure audit. `audit-closure` ran `lake env lean` in the
 submission's project on a script that imported its modules, so the project's lakefile and the modules' initializers

@@ -486,12 +486,14 @@ def render_callback(theorem: str, witness: str | None, *, heartbeats: int = HEAR
         f"      for c in e.getUsedConstants do\n"
         f"        if stuck.isNone && !TelperionProbe.isLib env c && c != ``TelperionProbe.runCheck then\n"
         f"          if let some ci := env.find? c then\n"
-        f"            if ci matches .defnInfo _ | .opaqueInfo _ then\n"
+        # G7-8i (bb, H-3 P2): a definition, opaque constant, axiom or recursor stops it. The axiom arm (bb, H-5):
+        # unreachable through any door today: the replay refuses a module's axiom first (checks/lean_replay.py).
+        f"            if ci matches .defnInfo _ | .opaqueInfo _ | .axiomInfo _ | .recInfo _ then\n"
         f"              let p ← isProp ci.type\n"
         f"              let tf ← isTypeFormerType ci.type\n"
         f"              if !p && !tf then stuck := some c\n"
         f"      if let some c := stuck then\n"
-        f'        {line} s!"NEGATION UNAVAILABLE the check would run {{c}}, a definition the replay added without '
+        f'        {line} s!"NEGATION UNAVAILABLE the check would run {{c}}, a constant the replay added without '
         f'compiled code"\n'
         f"        return\n"
         f"      let act ← unsafe evalExpr (IO TelperionProbe.Outcome)\n"

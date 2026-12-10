@@ -19,8 +19,9 @@ LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the 
          "exists) and library definitions one step at a time, except the relations it reads whole (LE.le, LT.lt, "
          "GE.ge, GT.gt, Eq, HEq, Dvd.dvd, and membership outside a Set), whose arguments it reads in depth. It does "
          "not open, and reports UNREACHED: an or and any other inductive with more than one constructor, a proposition "
-         "the module itself declares, unless it is a structure or a definition, a variable inside the conclusion whose "
-         "type Lean cannot show inhabited, a subset of two sets, a predicate or a set passed as an argument, a "
+         "the module itself declares, unless it is a structure or a definition, a head that is a projection of a "
+         "structure term or any other term that is not a constant or a variable, a variable inside the conclusion "
+         "whose type Lean cannot show inhabited, a subset of two sets, a predicate or a set passed as an argument, a "
          "proposition or a predicate anywhere inside a relation's arguments (an if's condition: such a statement reads "
          "UNREACHED even when the condition can hold, so UNREACHED is not read as 'suspect'; a decide; a filter's "
          "test) or a constant of the module's own there or in its instance, a proof field that a later field depends "
@@ -31,7 +32,7 @@ LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the 
          "and a statement true for a trivial reason. It notes, and does not examine, the outer instance arguments and "
          "types that V5 skips, so an instance argument whose class cannot hold is not seen. A hypothesis group the "
          "tactic does not refute is not shown to be satisfiable, and an iff with an unsatisfiable side reads vacuous. "
-         "The read-back is the control.")   # G7-8g
+         "The read-back is the control.")   # G7-8g; G7-8i (the head item)
 G7 = ("every check-built mission record needs a signoff ('signoff: <who>' in the [checks] note); the INNER reading is "
       "recorded and shown")   # G7-8g2 (bb's ruling (A))
 ISLAND = ("The island table reads the label as check-built gives it on the registered challenge's statements (the "

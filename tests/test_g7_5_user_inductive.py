@@ -26,14 +26,15 @@ def test_a_head_constant_that_is_not_library_is_unopened():
     u = _def("unopened")
     test = "if !TelperionProbe.isLib (← getEnv) c then return true"
     assert u.count(test) == 1
-    const = u.index("if let .const c _ := e.getAppFn then")
+    const = u.index("  | .const c _ =>\n")                     # G7-8i: the constant arm of the head match
     assert const < u.index("if c == ``True then return false") < u.index(test) < u.index("i.ctors.length != 1")
 
 
 def test_a_local_variable_head_stays_an_atom():
     u = _def("unopened")
-    branch = u.split("if let .const c _ := e.getAppFn then", 1)[1].split("  for a in e.getAppArgs do", 1)[0]
+    branch = u.split("  | .const c _ =>\n", 1)[1].split("  | .fvar _ => pure ()\n", 1)[0]   # G7-8i: the arm
     assert "TelperionProbe.isLib" in branch                      # only a constant head is asked
+    assert "  | .fvar _ => pure ()\n  | _ => return true\n  for a in e.getAppArgs do\n" in u   # a variable: the loops
 
 
 def test_struct_like_is_still_tried_first():

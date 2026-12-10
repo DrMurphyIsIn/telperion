@@ -41,7 +41,7 @@ from telperion.kernel.sections import AuditSection, FingerprintSection, ProbeSec
 
 FIX = Path(__file__).parent / "fixtures" / "k3_render"
 MANIFEST = FIX / "MANIFEST.json"
-MANIFEST_MD5 = "345fba112dd5b44c66d4b8590e1a57bf"   # G7-8d; G7-7d 49fa7443; G7-7c 0c9ae04a; G7-7b 2a1a2a8f
+MANIFEST_MD5 = "4578a5d6ecabf9a6965e48e571cf85b4"   # G7-8i; G7-8d 345fba11; G7-7d 49fa7443; G7-7c 0c9ae04a
 CASES = {"tele_t_partial": lambda: T.render_tele_section("S3Zoo_t_partial.t_partial", "Tele_1")}
 
 TAG = "TR0123456789abcdef0123456789abcdef"
@@ -556,8 +556,10 @@ def _plans():
 # md5 of render_composite for each plan, taken at 9543b45 (tree = f74c8d8's src) BEFORE any K3-0 source edit;
 # G7-7c moved k1, s3 and probe_s3 for the probe's atomProblem line (bb ccc13985; were d17215ec, 52d69b8d, fb2bcb79);
 # G7-8c moved them again for the F guard (bb 94263bfc; were 73cc1174, ad3b6d09, 29ddca3f)
-BEFORE = {"k1": "b17cfb75eb6065cdb13b6a3c67336593", "s3": "1744616c92723d328a9192651ca04c5c",
-          "probe_s3": "71330ae12c23401d2803d9b7bf7ab576", "k2": "c89f3f7bfee55f120771ee638825f5ce"}
+# G7-8i moved k1, s3 and probe_s3 for the guard's four kinds and its sentence (bb ca878532 P2; were b17cfb75,
+# 1744616c, 71330ae1)
+BEFORE = {"k1": "24780dbb2ffb2b3e4d9ad30aadab05c6", "s3": "bafe6b053806917847849e552871f4cb",
+          "probe_s3": "47843273993abf5f2d14a0a95d601eef", "k2": "c89f3f7bfee55f120771ee638825f5ce"}
 
 
 @pytest.mark.parametrize("name", sorted(BEFORE))

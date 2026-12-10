@@ -552,18 +552,19 @@ def label_v3(x: LabelV3Input) -> str:
     and library definitions one step at a time, except the relations it reads whole (LE.le, LT.lt, GE.ge, GT.gt, Eq,
     HEq, Dvd.dvd, and membership outside a Set), whose arguments it reads in depth. It does not open, and reports
     UNREACHED: an or and any other inductive with more than one constructor, a proposition the module itself declares,
-    unless it is a structure or a definition, a variable inside the conclusion whose type Lean cannot show inhabited, a
-    subset of two sets, a predicate or a set passed as an argument, a proposition or a predicate anywhere inside a
-    relation's arguments (an if's condition: such a statement reads UNREACHED even when the condition can hold, so
-    UNREACHED is not read as 'suspect'; a decide; a filter's test) or a constant of the module's own there or in its
-    instance, a proof field that a later field depends on, more than 16 hypothesis groups, and anything deeper than 64
-    steps. It reads as nothing inside, and does not examine: a relation whose meaning comes from a library instance (the
-    order on functions over an empty index, a finite subset over an empty element type, a limit along the bottom
-    filter), a value that is junk by convention (division by zero, truncated subtraction), functions, finite sets and
-    sums over an empty index, and a statement true for a trivial reason. It notes, and does not examine, the outer
-    instance arguments and types that V5 skips, so an instance argument whose class cannot hold is not seen. A
-    hypothesis group the tactic does not refute is not shown to be satisfiable, and an iff with an unsatisfiable side
-    reads vacuous. The read-back is the control."""
+    unless it is a structure or a definition, a head that is a projection of a structure term or any other term that is
+    not a constant or a variable, a variable inside the conclusion whose type Lean cannot show inhabited, a subset of
+    two sets, a predicate or a set passed as an argument, a proposition or a predicate anywhere inside a relation's
+    arguments (an if's condition: such a statement reads UNREACHED even when the condition can hold, so UNREACHED is not
+    read as 'suspect'; a decide; a filter's test) or a constant of the module's own there or in its instance, a proof
+    field that a later field depends on, more than 16 hypothesis groups, and anything deeper than 64 steps. It reads as
+    nothing inside, and does not examine: a relation whose meaning comes from a library instance (the order on functions
+    over an empty index, a finite subset over an empty element type, a limit along the bottom filter), a value that is
+    junk by convention (division by zero, truncated subtraction), functions, finite sets and sums over an empty index,
+    and a statement true for a trivial reason. It notes, and does not examine, the outer instance arguments and types
+    that V5 skips, so an instance argument whose class cannot hold is not seen. A hypothesis group the tactic does not
+    refute is not shown to be satisfiable, and an iff with an unsatisfiable side reads vacuous. The read-back is the
+    control."""
     return _label_v3(x, [])
 
 
@@ -578,18 +579,19 @@ def label_v3_parts(x: LabelV3Input) -> tuple:
     and library definitions one step at a time, except the relations it reads whole (LE.le, LT.lt, GE.ge, GT.gt, Eq,
     HEq, Dvd.dvd, and membership outside a Set), whose arguments it reads in depth. It does not open, and reports
     UNREACHED: an or and any other inductive with more than one constructor, a proposition the module itself declares,
-    unless it is a structure or a definition, a variable inside the conclusion whose type Lean cannot show inhabited, a
-    subset of two sets, a predicate or a set passed as an argument, a proposition or a predicate anywhere inside a
-    relation's arguments (an if's condition: such a statement reads UNREACHED even when the condition can hold, so
-    UNREACHED is not read as 'suspect'; a decide; a filter's test) or a constant of the module's own there or in its
-    instance, a proof field that a later field depends on, more than 16 hypothesis groups, and anything deeper than 64
-    steps. It reads as nothing inside, and does not examine: a relation whose meaning comes from a library instance (the
-    order on functions over an empty index, a finite subset over an empty element type, a limit along the bottom
-    filter), a value that is junk by convention (division by zero, truncated subtraction), functions, finite sets and
-    sums over an empty index, and a statement true for a trivial reason. It notes, and does not examine, the outer
-    instance arguments and types that V5 skips, so an instance argument whose class cannot hold is not seen. A
-    hypothesis group the tactic does not refute is not shown to be satisfiable, and an iff with an unsatisfiable side
-    reads vacuous. The read-back is the control."""
+    unless it is a structure or a definition, a head that is a projection of a structure term or any other term that is
+    not a constant or a variable, a variable inside the conclusion whose type Lean cannot show inhabited, a subset of
+    two sets, a predicate or a set passed as an argument, a proposition or a predicate anywhere inside a relation's
+    arguments (an if's condition: such a statement reads UNREACHED even when the condition can hold, so UNREACHED is not
+    read as 'suspect'; a decide; a filter's test) or a constant of the module's own there or in its instance, a proof
+    field that a later field depends on, more than 16 hypothesis groups, and anything deeper than 64 steps. It reads as
+    nothing inside, and does not examine: a relation whose meaning comes from a library instance (the order on functions
+    over an empty index, a finite subset over an empty element type, a limit along the bottom filter), a value that is
+    junk by convention (division by zero, truncated subtraction), functions, finite sets and sums over an empty index,
+    and a statement true for a trivial reason. It notes, and does not examine, the outer instance arguments and types
+    that V5 skips, so an instance argument whose class cannot hold is not seen. A hypothesis group the tactic does not
+    refute is not shown to be satisfiable, and an iff with an unsatisfiable side reads vacuous. The read-back is the
+    control."""
     box: list = []
     text = _label_v3(x, box)
     return text, (list(box[0]) if box else None)

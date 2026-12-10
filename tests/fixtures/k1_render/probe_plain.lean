@@ -242,12 +242,12 @@ def TelperionReplay.callback : TermElabM Unit := do
       for c in e.getUsedConstants do
         if stuck.isNone && !TelperionProbe.isLib env c && c != ``TelperionProbe.runCheck then
           if let some ci := env.find? c then
-            if ci matches .defnInfo _ | .opaqueInfo _ then
+            if ci matches .defnInfo _ | .opaqueInfo _ | .axiomInfo _ | .recInfo _ then
               let p ← isProp ci.type
               let tf ← isTypeFormerType ci.type
               if !p && !tf then stuck := some c
       if let some c := stuck then
-        TelperionReplay.line s!"NEGATION UNAVAILABLE the check would run {c}, a definition the replay added without compiled code"
+        TelperionReplay.line s!"NEGATION UNAVAILABLE the check would run {c}, a constant the replay added without compiled code"
         return
       let act ← unsafe evalExpr (IO TelperionProbe.Outcome)
         (mkApp (mkConst ``IO) (mkConst ``TelperionProbe.Outcome)) e

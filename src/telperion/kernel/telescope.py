@@ -155,13 +155,19 @@ def propArg (a : Expr) : MetaM Bool := do
 
 /-- Step 5, fail closed: true when the head is UNOPENED. G7-5 (bb 941adc36 u-1): after structLike? has declined it, a
 head constant that is not library (the replayed module or an untrusted import) is UNOPENED whatever its kind; a local
-variable as head stays an atom. -/
+variable as head stays an atom. G7-8i (bb, H-3 P1): a head that is neither a constant nor a local variable (a
+projection of a structure term, or any other term) is UNOPENED. Known false alarm: a relation taken from a
+structure variable (`s.r a a` for `s : Setoid A`, or a class relation off the stop list over a variable instance)
+reads UNREACHED. -/
 def unopened (e : Expr) : MetaM Bool := do
-  if let .const c _ := e.getAppFn then
+  match e.getAppFn with
+  | .const c _ =>
     if c == ``True then return false
     if !TelperionProbe.isLib (← getEnv) c then return true
     if let some (.inductInfo i) := (← getEnv).find? c then
       if i.ctors.length != 1 then return true
+  | .fvar _ => pure ()
+  | _ => return true
   for a in e.getAppArgs do
     if ← propArg a then return true
   for a in e.getAppArgs do
