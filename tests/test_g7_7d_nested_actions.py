@@ -4,15 +4,28 @@ harmless for the reason given beside it. Lean's do-notation lifts a nested actio
 and runs it before the statement, so `a && (← b)` runs `b` whatever `a` is: G7-7b (telescope.py's walk) and G7-7c (the
 probe's atomProblem) were that.
 
-A flagged line holds `(← ` or `(<- ` after `&&`, `||` or `<|>` on the same line, or follows a line that ends in one of
-them. Two scans: every .py file under src/telperion, flagged texts and their counts equal to the allow-list's; and the
-rendered texts of the K-1 renderers, the TELE callback and section, and a composite of every section kind, the SET of
-flagged texts equal to the allow-list's (a composite repeats its sections' lines, so counts there say nothing).
+A flagged line holds an arrow, `←` or `<-`, with or without its own `(`, in the text after its first `&&`, `||` or
+`<|>`; or it ends in one of the three and the next line holds an arrow anywhere (flagged as the two lines). So
+`(← x)`, `{← x}` in an `s!` string, `[← x]`, `#[← x, ..]` and `, ← x` all count; G7-8b (G7_CLOSE_NOTE v0.1 section
+2.2) added the forms without their own `(`. Two scans: every .py file under src/telperion, flagged texts and their
+counts equal to the allow-list's; and the rendered texts of the K-1 renderers, the TELE callback and section, and a
+composite of every section kind, the SET of flagged texts equal to the allow-list's (a composite repeats its sections'
+lines, so counts there say nothing).
 
 What this does NOT prove: it reads the words of the text, not what Lean runs; only Lean shows that (the run's TpG7q,
-W335t and W335n rows). It does not see a nested action in the branch of a term-level `if` or `match`, one under an
-operator not listed here, or one hidden by a Python string split inside a Lean line; the rendered scan covers only the
-renderers it calls."""
+W335t and W335n rows). The window it reads has two limits:
+- one line: an arrow is seen on its operator's own line, or on the next line when the operator ends its line. An
+  operand that goes on past a line break with no operator at the line's end (`a && f b`, then `(← c)` on the next
+  line), or an arrow two or more lines after its operator, is not seen;
+- the first operator: only the text after a line's first operator is searched, and an arrow before it is not seen.
+  That is right when the arrow sits in the leftmost operand, which always runs, but the scan does not check that it
+  does: a line that goes on with an operand begun on the line before can hold one there (`a && f b`, then
+  `(← c) || d`).
+It does not see a nested action in the branch of a term-level `if` or `match`, one under an operator not listed here,
+or one hidden by a Python string split inside a Lean line; the rendered scan covers only the renderers it calls. The
+other way, it flags an arrow after an operator that is not a nested action in an operand (`a && b; let c ← d` on one
+line, a tactic `rw [← h]` after `<|>`, the `<-` of `<->`): a false alarm is named and ruled like any flagged line; none
+stands today."""
 from __future__ import annotations
 
 import re
@@ -46,7 +59,7 @@ ALLOW = {
         (1, _FP_OR),
 }
 _OP = re.compile(r"&&|\|\||<\|>")
-_ACTION = re.compile(r"\((?:←|<-)")
+_ACTION = re.compile(r"←|<-")      # G7-8b: with or without its own "(" (was r"\((?:←|<-)")
 _ENDS = re.compile(r"(?:&&|\|\||<\|>)\s*$")
 NONCE = "0123456789abcdef0123456789abcdef"
 WITNESS = "⟨4, by norm_num, trivial⟩"
@@ -126,7 +139,11 @@ def test_every_allowed_line_says_why():
 def test_the_scan_flags_the_lifted_forms():
     for bad in ("if !p && (← emptyData t bi) then", "if a || !(← b) then", "x <|> (← y)",
                 "if a &&\n    (← b) then",
-                "if a && f (← b) then", "if a || (<- b) then"):
+                "if a && f (← b) then", "if a || (<- b) then",
+                # G7-8b: an arrow without its own parenthesis, on the operator's line or the next
+                'a && s!"..{← x}.."', "a || f #[← x]", "x <|> g [← y]", "if a && (f x, ← y).1 then",
+                "if a || f [<- b] then", "if a ||\n    f #[← b] then"):
         assert flagged(bad), bad
-    for good in ("if (← isProp t) && b.hasLooseBVars then return true", "if ← c then", "let x := a && b"):
+    for good in ("if (← isProp t) && b.hasLooseBVars then return true", "if ← c then", "let x := a && b",
+                 "let y ← f a && b"):
         assert not flagged(good), good
