@@ -89,7 +89,8 @@ def island_entry(*, vac: dict | None = None, **over) -> dict:
     """One island theorem's entry: PROBE_ONLY (an island has no witness), its declaration keyed (V1 PASS), open
     V4=PROBE_ONLY and V9=UNDECLARED: the island table's passing row (D-K5-4). `over` changes any key."""
     kw = dict(verdict="PROBE_ONLY", passing=False, probe_verdict="PROBE_ONLY",
-              audit_verdict="NOT_JUDGED")                                   # G7-S: the statements-only object
+              audit_verdict="NOT_JUDGED",                                   # G7-S: the statements-only object
+              inner="0/0/0/0/NONE")                     # G7-I: measured, nothing inside (the table's unread pass)
     kw.update(over)
     return entry(vac=vac if vac is not None else facts(witnessed=False), **kw)
 

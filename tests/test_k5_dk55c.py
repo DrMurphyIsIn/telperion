@@ -25,7 +25,10 @@ LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the 
          "iff with an unsatisfiable side reads vacuous. The read-back is the control.")   # G7-2b, G7-5
 G7 = ("no check-built record passes without a reviewer's 'signoff: <who>' in the [checks] note; the INNER reading is "
       "recorded and shown, and is not a pass rule (the user's rule of 2026-12-09 stands)")        # G7-4 (bb Q-3)
-ISLAND = "The island table reads the label as check-built gives it, the INNER reading included; it has no signoff."
+ISLAND = ("The island table reads the label as check-built gives it on the registered challenge's statements (the "
+          "statements-only object), the INNER reading included. A theorem passes unread only when nothing is inside "
+          "its conclusion; any other reading passes only when a named reader registered it, and the replay must equal "
+          "it. The reader's line is text a person typed, not a check. The table has no signoff.")   # G7-I
 PROBE_ONLY = dict(verdict="PROBE_ONLY", passing=False, probe_verdict="PROBE_ONLY")
 
 

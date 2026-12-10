@@ -10,7 +10,10 @@ from telperion.kernel import telescope as T
 from telperion.missions import check_record
 
 SRC = T.render_tele_section("TpK.t", "Tele_1")
-ISLAND = "The island table reads the label as check-built gives it, the INNER reading included; it has no signoff."
+ISLAND = ("The island table reads the label as check-built gives it on the registered challenge's statements (the "
+          "statements-only object), the INNER reading included. A theorem passes unread only when nothing is inside "
+          "its conclusion; any other reading passes only when a named reader registered it, and the replay must equal "
+          "it. The reader's line is text a person typed, not a check. The table has no signoff.")   # G7-I
 
 
 def _flat(s: str) -> str:

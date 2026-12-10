@@ -3536,10 +3536,30 @@ def cmd_island_check(args) -> int:
                     print(f"  - {p}")
             else:
                 print(f"VERIFIED {name}")
+                line = islands.inner_line(islands.load_island(root, name))   # G7-I (bb e-2): one text for all
+                if line:
+                    print(f"  {line}")
         return 1 if bad else 0
     except Exception as exc:  # the CLI never prints a traceback (fail closed)
         print(f"island check: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
+
+
+def cmd_island_read_inner(args) -> int:
+    """G7-I: `island read-inner NAME --check-json FILE --theorem T --reader WHO --line TEXT`: register T's INNER
+    reading, copied from the statements-only object FILE (islands.read_inner). Exit 0 when registered, 1 otherwise."""
+    import datetime as _dt
+
+    from . import islands
+    try:
+        data = Path(args.check_json).read_bytes()
+        r = islands.read_inner(Path(args.root), args.name, check_json=data, theorem=args.theorem, reader=args.reader,
+                               line=args.line, date=args.date or _dt.date.today().isoformat())
+    except (OSError, islands.IslandError) as exc:
+        print(f"island read-inner: {exc}", file=sys.stderr)
+        return 1
+    print(f"REGISTERED {args.name} {args.theorem}: INNER reading {r.reading}, read by {r.reader} on {r.date}")
+    return 0
 
 
 def cmd_island_add(args) -> int:
@@ -3832,8 +3852,11 @@ _STATEMENTS_LIMIT = ("The statements-only mode records the challenge's axiom lis
                      "uses (which would leave the statement saying nothing definite); the Comparator, which holds "
                      "the solution to the same statements without sorryAx, and the reader at registration refuse the "
                      "second.")
-_ISLAND_LIMIT = ("The island table reads the label as check-built gives it, the INNER reading included; it has no "
-                 "signoff.")   # G7-2b (bb i-3)
+_ISLAND_LIMIT = ("The island table reads the label as check-built gives it on the registered challenge's statements "
+                 "(the statements-only object), the INNER reading included. A theorem passes unread only when "
+                 "nothing is inside its conclusion; any other reading passes only when a named reader registered it, "
+                 "and the replay must equal it. The reader's line is text a person typed, not a check. The table has "
+                 "no signoff.")   # G7-I (islands.ISLAND_LIMIT)
 #: K-5 K5-2 (K5_NOTE v0.4 3.2, c-4, e-2): at most this many theorems per composite (the largest island today);
 #: K5-4a (z-3): a run splits a longer list into bound composites, at most CHECK_MAX_RUN theorems in one run
 from .trust.policy import CHECK_COMPOSITE_MAX as CHECK_MAX_THEOREMS, CHECK_RUN_MAX as CHECK_MAX_RUN  # noqa: E402 v-3
@@ -4867,6 +4890,27 @@ def main(argv=None) -> int:
                         "lock); default: the command in TELPERION_LEAN_WRAPPER, if set")
     p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
     p.set_defaults(fn=cmd_island_replay)
+    p = isp_sub.add_parser("read-inner",
+                           help="register one theorem's INNER reading, copied from a statements-only object, with a "
+                                "named reader's line (G7-I)",
+                           description="The reading is copied from the check JSON (`telperion island check-statements` "
+                                       "of the island's registered challenge), never typed. The line is text a named "
+                                       "person typed, like a mission signoff: it is a person's reading, not a check. "
+                                       "island.toml is in the public repository: the reader's identity and line are "
+                                       "published when committed. An extract of the check (the theorem's entry and "
+                                       "three digests, no detail) is stored under replay/; it, the reader and the line "
+                                       "are refused if they name a path under a home directory. An existing reading "
+                                       "is never overwritten. " + _ISLAND_LIMIT,
+                           epilog="exit 0 registered; 1 refused (nothing written)")
+    p.add_argument("name")
+    p.add_argument("--check-json", required=True, metavar="FILE",
+                   help="`telperion island check-statements` output for the island's challenge")
+    p.add_argument("--theorem", required=True, help="one of the island's registered theorems")
+    p.add_argument("--reader", required=True, help="the named person who read the theorem (published)")
+    p.add_argument("--line", required=True, help="what the reader read, at most 500 characters (published)")
+    p.add_argument("--date", default=None, help="ISO date (default: today)")
+    p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
+    p.set_defaults(fn=cmd_island_read_inner)
     p = isp_sub.add_parser("check-statements",
                            help="the island route's check of the registered challenge's STATEMENTS (G7-S): "
                                 "check-built's replay with the closure audit not judged; never a check of a proof",
