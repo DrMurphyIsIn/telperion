@@ -68,7 +68,8 @@ def test_read_inner_copies_the_reading_and_stores_an_extract(tmp_path):
     assert hashlib.sha256(data).hexdigest() == reg.extract_sha256
     got = json.loads(data)
     assert set(got) == {"theorem", "inner", "label_v3", "examined_full", "V3FULL", "S3_HEAD", "fingerprint",
-                        "check_sha256", "olean_sha256", "source_sha256"}
+                        "check_sha256", "olean_sha256", "source_sha256",
+                        "commit", "trusted_env_sha256"}         # B-1 (bb f-1): the commit and the env
     assert got["inner"] == "0/0/1/0/NONE" and "detail" not in got
 
 
@@ -179,16 +180,16 @@ def test_island_check_says_verified_without_an_inner_reading(tmp_path, capsys):
     root = _island(tmp_path)
     rc = cli.main(["island", "check", "demo", "--root", str(root)])
     out = capsys.readouterr().out
-    assert rc == 0 and "verified without an INNER reading: no reading of its statements is registered" in out
+    assert rc == 0 and "  theorems without a registered INNER reading: 2 of 2" in out.splitlines()       # B-1: the count replaces G7-I's line
 
 
-def test_a_registered_reading_removes_that_line_and_a_tampered_extract_is_refused(tmp_path, capsys):
+def test_a_registered_reading_lowers_the_count_and_a_tampered_extract_is_refused(tmp_path, capsys):
     root = _island(tmp_path)
     _read_inner(root, tmp_path, _doc(**{T0: "0/0/1/0/NONE"}))
     capsys.readouterr()
     rc = cli.main(["island", "check", "demo", "--root", str(root)])
     out = capsys.readouterr().out
-    assert rc == 0 and "verified without an INNER reading" not in out, out   # G7-8f0 (bb g-1): the outcome too
+    assert rc == 0 and "  theorems without a registered INNER reading: 1 of 2" in out.splitlines(), out   # B-1
     ex = next((root / "islands" / "demo" / "readings").glob("inner_*.json"))
     ex.write_text(ex.read_text().replace("0/0/1/0/NONE", "0/0/0/0/NONE"))
     assert any("extract" in p for p in islands.island_problems(root, "demo"))

@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from telperion import islands  # noqa: E402
 from telperion.checks import kernel_policy as kp  # noqa: E402
-from k5_check_fixtures import register_readings  # noqa: E402
+from k5_check_fixtures import FPRINT, register_readings  # noqa: E402
 
 NANODA = (ROOT / "NANODA_REV").read_text().strip()
 CHALLENGE = b"import Mathlib\n\nnamespace Demo.Challenge\n\ntheorem main : 1 + 1 = 2 := sorry\n\nend Demo.Challenge\n"
@@ -96,10 +96,10 @@ def _fp_doc(theorems=THEOREMS, fp=FP, **patch) -> dict:
 
 def _check_doc(theorems=THEOREMS, *, module="Challenge.Basic", source_sha256=CHALLENGE_SHA, **kw) -> dict:
     """K5-4b (D-K5-1 (a); bb m-4): the ONE `telperion check-built --json` object for the island's theorems, built by
-    the shared helper (tests/k5_check_fixtures.island_doc), every fingerprint FP. `kw` as island_doc's (`top`, `per`,
+    the shared helper (tests/k5_check_fixtures.island_doc), every fingerprint FPRINT. `kw` as island_doc's (`top`, `per`,
     and any entry key for every theorem)."""
     from k5_check_fixtures import island_doc
-    kw.setdefault("fingerprint", FP)
+    kw.setdefault("fingerprint", FPRINT)                # B-1 (bb f-1, g-2): the readings' fingerprint (register_readings)
     return island_doc(theorems, module=module, source_sha256=source_sha256, **kw)
 
 
@@ -866,8 +866,8 @@ def test_replay_pass_writes_replay_table(tmp_path):
     rep = isl.replay
     assert rep.verdict == "pass" and rep.commit == COMMIT and rep.challenge_sha256 == CHALLENGE_SHA
     assert rep.nanoda_rev == NANODA and rep.comparator_tag == "v4.35.0" and rep.date == "2026-10-31"
-    assert {t: (c.probe, c.fingerprint) for t, c in rep.checks} == {THEOREMS[0]: ("PROBE_ONLY", FP),
-                                                                  THEOREMS[1]: ("PROBE_ONLY", FP)}
+    assert {t: (c.probe, c.fingerprint) for t, c in rep.checks} == {THEOREMS[0]: ("PROBE_ONLY", FPRINT),
+                                                                  THEOREMS[1]: ("PROBE_ONLY", FPRINT)}   # B-1 g-2
     assert rep.source == "check-built"
     log = (tmp_path / "tools" / "islands" / "demo" / "comparator.log").read_text()
     assert log.splitlines()[0] == f"ISLAND-HEADER island=demo commit={COMMIT} challenge_sha256={CHALLENGE_SHA}"
@@ -1111,8 +1111,10 @@ def test_replay_and_record_replay_share_one_verdict(tmp_path, monkeypatch):
     real = islands.evaluate_check_replay
     monkeypatch.setattr(islands, "evaluate_check_replay",
                         lambda *a, **k: seen.append(k.get("log_text")) or real(*a, **k))
-    _replay(tmp_path / "a", FakeRun())
-    _record(tmp_path / "b")
+    with pytest.raises(islands.IslandError, match="nothing recorded"):   # B-1 (bb F-1): no reading, so both refuse
+        _replay(tmp_path / "a", FakeRun())
+    with pytest.raises(islands.IslandError, match="nothing recorded"):
+        _record(tmp_path / "b")
     assert len(seen) >= 2
 
 
@@ -2172,7 +2174,8 @@ def test_replay_snapshots_the_challenge_build_and_refuses_a_change(tmp_path):
 
 def test_replay_hands_non_env_packages_to_the_checks(tmp_path):
     run = TouchingRun()
-    _replay(tmp_path, run)
+    with pytest.raises(islands.IslandError, match="nothing recorded"):   # B-1 (bb F-1): no reading registered
+        _replay(tmp_path, run)
     checks = [c for c in run.calls if "check-statements" in c]                # K5-4b, G7-S: the one check
     assert len(checks) == 1
     for c in checks:
