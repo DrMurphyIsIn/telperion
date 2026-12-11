@@ -8,14 +8,15 @@ Li's criterion (Xian-Jin Li 1997), formalized upstream in
 
 i.e. RH ⟺ every Li–Keiper coefficient of the Riemann ξ has nonnegative real
 part.  This emitter certifies a FINITE PREFIX of that ladder: for a chosen `n`,
-`0 ≤ (taylorCoeff riemannXi n).re` — the n-th rung — from a rigorous positive
-rational lower bound on the coefficient.
+`0 ≤ (taylorCoeff riemannXi n).re` — the n-th rung — from a positive rational `lo` the
+caller supplies as a lower bound on the coefficient (nothing here computes or checks it).
 
 HONESTY SEAM (identical discipline to RH-in-a-box / the effective dVP region): the
-lower bound `lo ≤ (taylorCoeff riemannXi n).re` is an EXTERNAL numeric input (Arb /
-mpmath interval arithmetic on ξ's Taylor coefficient at 0), carried as the theorem
-HYPOTHESIS `hlo`.  The kernel proves only the trivial `0 ≤ lo ⟹ 0 ≤ coeff` step;
-it does NOT evaluate the transcendental coefficient.  Certifying the n-th rung is
+lower bound `lo ≤ (taylorCoeff riemannXi n).re` is an EXTERNAL input: `lo` is the caller's
+number (meant to come from interval arithmetic on ξ's Taylor coefficient at 0; nothing here
+computes or checks it), carried as the theorem HYPOTHESIS `hlo`.  The emitted theorem's own
+step is only the trivial `0 ≤ lo ⟹ 0 ≤ coeff` (Lean checks it only when someone builds the
+text); it does NOT evaluate the transcendental coefficient.  Certifying the n-th rung is
 NOT progress toward RH: the uniform `∀ n` is exactly `li_criterion_rh_iff`'s RHS,
 which IS RH.  `conjecture1_proved = False`.
 
@@ -60,7 +61,8 @@ def _exact_rational(lo) -> sp.Rational:
     mpmath `identify` heuristic is a 1e-15-tolerance CLOSED-FORM SEARCH: on the
     12-significant-digit literals of rungs n ≳ 150 it returned radicals
     (`60*2**(39/245)*...`, a TypeError) and could in principle return a nearby
-    DIFFERENT rational silently.  The heuristic path is kept only for strings.
+    DIFFERENT rational silently.  Any other input (a string, a Decimal, a sympy Float, ...) is refused
+    (TypeError), not converted (B-4b, GQ-17).
     (Found by the B1 throughput trial at N = 200; the committed 20 rungs were
     unaffected — their regeneration is byte-identical before and after.)
     """
@@ -72,7 +74,9 @@ def _exact_rational(lo) -> sp.Rational:
         raise TypeError(
             f"li_positivity REFUSED: a float lower bound ({lo!r}) is not an exact certificate; "
             "pass a fractions.Fraction or sympy Rational")
-    return sp.Rational(sp.nsimplify(lo))
+    raise TypeError(
+        f"li_positivity REFUSED: a lower bound of type {type(lo).__name__} ({str(lo)[:60]!r}) is not an exact "
+        "rational; pass a fractions.Fraction, an int or a sympy Rational")
 
 
 def li_rung_certificate(n, lo) -> LiRungCert:
@@ -102,7 +106,7 @@ def certify_li_positivity_point(family, pt, name):
 @dataclass
 class LiPositivityLadderEmitter(Emitter):
     """Emit the n-th Li-criterion rung `0 ≤ (taylorCoeff riemannXi n).re` from a
-    positive rational lower bound (the Arb enclosure enters as hypothesis `hlo`).
+    positive rational `lo` given by the caller (the fact `lo ≤ coefficient` is the hypothesis `hlo`).
     Deterministic `le_trans (by norm_num) hlo`.  Feeds the upstream
     `LiCriterion.li_criterion_rh_iff` (a finite prefix of its RHS)."""
 
@@ -115,6 +119,7 @@ class LiPositivityLadderEmitter(Emitter):
         self.requires_prelude = ("riemannXi", "taylorCoeff")
 
     def emit_body(self, fam, profile: LeanProfile) -> tuple[str, int]:
+        from .trust.claims import nonkernel_line
         lines: list[str] = []
         n_thm = 0
         for inst in fam.instances:
@@ -123,9 +128,9 @@ class LiPositivityLadderEmitter(Emitter):
             coeff = f"(taylorCoeff riemannXi {cert.n}).re"
             nm = inst.lean_name
             lines.append(
-                f"-- {nm}: Li-criterion rung n={cert.n} — 0 ≤ (taylorCoeff riemannXi {cert.n}).re, "
-                f"witnessed by the certified lower bound lo={cert.lo}.\n"
-                f"-- Trust seam: hlo (the Arb enclosure of ξ's Taylor coefficient) is a HYPOTHESIS.\n"
+                f"-- {nm}: Li-criterion rung n={cert.n}: 0 ≤ (taylorCoeff riemannXi {cert.n}).re IF hlo: lo ≤ that "
+                f"coefficient, with lo={cert.lo} the caller's number (nothing here computes or checks it).\n"
+                f"-- " + nonkernel_line("conditional", hyps="hlo") + ".\n"
                 f"-- Feeds LiCriterion.li_criterion_rh_iff (RH ⟺ ∀ n, 0 ≤ this); a finite rung, NOT RH.\n"
                 f"theorem {nm} (hlo : ({lo} : ℝ) ≤ {coeff}) : 0 ≤ {coeff} :=\n"
                 f"  le_trans (by norm_num : (0:ℝ) ≤ {lo}) hlo\n"
@@ -135,7 +140,8 @@ class LiPositivityLadderEmitter(Emitter):
 
 
 def li_refutation_atom_lean() -> str:
-    """The ladder's falsifiability face, emitted ONCE per generated file.
+    """The ladder's falsifiability face: Lean text for a generated file's preamble.  No code in this package writes
+    it into a file (it has no caller in src).
 
     Through the upstream equivalence, a certified NEGATIVE upper bound on ANY
     rung refutes RH outright: if ``(taylorCoeff riemannXi n).re ≤ hi < 0`` then

@@ -13,13 +13,15 @@ the companion's log-derivative on `Re s > 1` as the von Mangoldt log-prime (Brag
     (truncated log-prime Bragg amplitude at s₀, over p^k ≤ N)  −  (certified tail)  ≥  floor(n),
 
 a pure rational inequality discharged by `norm_num`.  The truncated amplitude lower bound, the tail
-upper bound, and the floor upper bound are Arb-enclosed numeric inputs (python-flint) — the documented
-trust seam, identical to the Li ladder.
+upper bound and the floor upper bound are the caller's numbers — the documented trust seam, identical to
+the Li ladder.  `bragg_coeff.enclose_bragg_floor` computes such numbers with Arb (python-flint), but nothing
+on the certify path calls it or checks the inputs against it.
 
 WHAT THE CERTIFICATE CERTIFIES (read this before citing it)
 -----------------------------------------------------------
-The emitted theorem certifies ONLY the finite, Arb-enclosed rational inequality above.  It is
-category-(b): finite, kernel-checkable, consistent with RH, and PROVES NOTHING about RH.
+The emitted theorem states ONLY a finite inequality between three rational literals (n, s₀, Λ and Γℝ do
+not appear in it).  It is category-(b): finite, Lean text that nothing here builds, consistent with RH, and
+PROVES NOTHING about RH.
 
 It does NOT assert that the truncated Bragg amplitude equals `(taylorCoeff zetaPoleCompanion n).re`.
 That passage — from the finite Bragg datum at a fixed `s₀ > 1` to the companion coefficient at the Li
@@ -60,8 +62,9 @@ from .workflow import Emitter
 @dataclass(frozen=True)
 class BraggFloorCert:
     """One order-`n` Bragg-floor certificate: the truncated amplitude lower bound `bragg_lo`, the
-    tail upper bound `tail_hi`, and the archimedean floor upper bound `floor_hi`, all rational
-    (Arb-enclosed).  The certified claim is the finite inequality `bragg_lo − tail_hi ≥ floor_hi`."""
+    tail upper bound `tail_hi`, and the archimedean floor upper bound `floor_hi`, all rational, given by the
+    caller (meant as Arb enclosures; not computed here).  The certified claim is the finite inequality
+    `bragg_lo − tail_hi ≥ floor_hi`."""
 
     n: int
     s0: sp.Rational
@@ -76,7 +79,7 @@ class BraggFloorCert:
 
 
 def bragg_floor_certificate(data: BraggFloorData) -> BraggFloorCert:
-    """Build (and exactly re-check) a Bragg-floor certificate from Arb-enclosed data.
+    """Build (and exactly re-check) a Bragg-floor certificate from the caller's data.
 
     REFUSES a non-positive margin: the truncated amplitude (net of its certified tail) must strictly
     clear the archimedean floor, else the finite inequality is false and we do NOT emit it (an honest
@@ -113,7 +116,7 @@ def certify_bragg_floor_point(family, pt, name):
 
 @dataclass
 class BraggFloorEmitter(Emitter):
-    """Emit the order-`n` diffraction inequality `bragg_lo − tail_hi ≥ floor(n)` from Arb-enclosed
+    """Emit the order-`n` diffraction inequality `bragg_lo − tail_hi ≥ floor(n)` from the caller's three
     rationals (the finite Bragg partial sum net of its tail clears the explicit archimedean floor).
     Deterministic `norm_num`.  The emitted theorem is the honest finite certificate; its connection
     to `companion_below_floor_refutes_rh` is the conditional seam, stated but not discharged."""
@@ -131,14 +134,13 @@ class BraggFloorEmitter(Emitter):
             flo = rat_lean(cert.floor_hi)
             nm = inst.lean_name
             lines.append(
-                f"-- {nm}: Route P Brick D3 diffraction rung, order n={cert.n}.  At base point "
-                f"s0={cert.s0} the truncated log-prime (von Mangoldt / Bragg) amplitude over "
-                f"p^k ≤ {cert.cutoff},\n"
-                f"-- bounded below by braggLo={cert.bragg_lo}, net of the certified tail "
-                f"tailHi={cert.tail_hi}, clears the explicit archimedean floor "
-                f"floorHi={cert.floor_hi} ≥ -(1+Re taylorCoeff Γℝ {cert.n}).\n"
-                f"-- Trust seam: braggLo/tailHi/floorHi are Arb (python-flint) enclosures — the "
-                f"documented non-kernel input.\n"
+                f"-- {nm}: Route P Brick D3 diffraction rung, labelled order n={cert.n}: the theorem compares "
+                f"three rational literals, floorHi={cert.floor_hi} ≤ braggLo={cert.bragg_lo} − "
+                f"tailHi={cert.tail_hi};\n"
+                f"-- n, s0={cert.s0}, the cutoff p^k ≤ {cert.cutoff}, Λ and Γℝ do not appear in it.\n"
+                f"-- Trust seam: braggLo/tailHi/floorHi are the caller's numbers, meant as the Arb (python-flint) "
+                f"bounds of the truncated amplitude, its tail and the floor -(1+Re taylorCoeff Γℝ {cert.n}); "
+                f"nothing here computes or checks them.\n"
                 f"-- This is a FINITE inequality (category-b), proves NOTHING about RH; the passage "
                 f"to (taylorCoeff zetaPoleCompanion {cert.n}).re runs through the CONDITIONAL, "
                 f"RH-hard\n"
@@ -151,7 +153,9 @@ class BraggFloorEmitter(Emitter):
 
 
 def bragg_below_floor_refutes_rh_lean() -> str:
-    """The diffraction ladder's falsifiability face, emitted ONCE per generated file.
+    """The diffraction ladder's falsifiability face: Lean text for a generated file's preamble.  No code in this
+    package writes it into a file, and `companion_below_floor_refutes_rh`, which its proof calls, is not in this
+    package.
 
     A certified Bragg amplitude (net of its tail) falling strictly BELOW the archimedean floor would,
     THROUGH THE CONDITIONAL seam, refute RH via Route P.  The seam is made explicit: the theorem takes
@@ -189,7 +193,8 @@ def bragg_floor_family(
     constants: dict | None = None,
 ) -> InequalityFamily:
     """Build a Bragg-floor family (kind ``bragg_floor``).  ``spec: pt -> BraggFloorData`` — the
-    Arb-enclosed order-`n` data (amplitude lower bound, tail upper bound, floor upper bound)."""
+    caller's order-`n` data (amplitude lower bound, tail upper bound, floor upper bound; meant as Arb
+    enclosures, not computed here)."""
     return InequalityFamily(
         name=name,
         symbols=(),

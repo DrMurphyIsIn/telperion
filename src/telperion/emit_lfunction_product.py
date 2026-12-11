@@ -15,10 +15,11 @@ so that
 The canonical instance is the de la Vallée-Poussin / Mertens tuple
 `(a_0, a_1, a_2) = (3, 4, 1)`, whose cosine polynomial is `3 + 4 cos θ + cos 2θ =
 2 (1 + cos θ)^2 ≥ 0`, giving the workhorse product inequality
-`‖ζ(σ)‖^3 ‖ζ(σ+it)‖^4 ‖ζ(σ+2it)‖ ≥ 1`.  This emitter COUPLES the nonneg-cosine
-positivity kernel (as in `emit_zero_free_cosine`) to that L-product lower bound
-and emits kernel-ready Lean specialized to `riemannZeta`, mirroring the shipped
-`ZeroFreeElementary.lean:zeta_norm_product_ge_one`.
+`‖ζ(σ)‖^3 ‖ζ(σ+it)‖^4 ‖ζ(σ+2it)‖ ≥ 1`.  This emitter checks a cosine tuple's nonnegativity in Python
+(as in `emit_zero_free_cosine`) and, for the tuple (3,4,1) only, returns Lean text (not built here) for
+Mathlib's 3-4-1 lemma at the trivial character, restated for `riemannZeta` as
+`ZeroFreeElementary.lean:zeta_norm_product_ge_one` does.  The cosine certificate does not enter the Lean: the
+coupling is in comments only.
 
 CERTIFICATE (anti-phantom; everything re-verified exactly, sympy, exact rational):
   * every cosine coefficient `a_k` is a NONNEGATIVE rational (the cone);
@@ -39,12 +40,11 @@ is stated with the exponents (3, 4, 1) HARD-CODED:
 `a`-tuple form exposed.  So the EMITTED Lean is faithful ONLY for the (3,4,1)
 tuple: the emitter re-emits the (3,4,1) instance for `riemannZeta` exactly as
 `zeta_norm_product_ge_one` does (via `LFunction_modOne_eq`, `norm_mul`,
-`norm_pow`).  The VALUE-ADD is (i) the exact Fejér-admissibility gate on the
-coefficient tuple, and (ii) the named coupling of that positivity kernel to the
-Mathlib L-product lemma.  A non-(3,4,1) admissible tuple still CERTIFIES (its
-positivity is real and re-checked), but Lean emission is gated on Mathlib
-exposing the matching product lemma — such a tuple emits a documented, honest
-`sorry`-free STUB-FREE refusal rather than an unfaithful theorem.
+`norm_pow`).  What this adds is (i) the exact Fejér-admissibility gate on the
+coefficient tuple (Python) and (ii) a comment naming the Mathlib L-product lemma; no Lean step uses the gate.
+A non-(3,4,1) admissible tuple passes `certify()` (its cosine polynomial is checked nonnegative), but no
+L-product bound is stated, proved or emitted for it: emission refuses it, since Mathlib exposes only the (3,4,1)
+lemma.
 
 conjecture1_proved = False.
 """
@@ -93,7 +93,8 @@ def cosine_to_chebyshev(a: Sequence[sp.Rational], x: sp.Symbol) -> sp.Expr:
 
 @dataclass(frozen=True)
 class LFunctionProductCertificate:
-    """A verified nonneg-cosine / Fejér-admissible tuple + its L-product bound.
+    """A nonneg-cosine / Fejér-admissible tuple, checked exactly in Python; its L-product bound is stated in Lean
+    only for (3,4,1) (``mathlib_faithful``), as Mathlib's lemma.
 
     ``a`` is the cosine-coefficient tuple ``(a_0, …, a_m)`` (every ``a_k ≥ 0``);
     the cosine polynomial ``Σ a_k cos kθ ≥ 0`` for all ``θ`` (the FEJÉR cone),
@@ -222,10 +223,11 @@ class LFunctionProductEmitter(Emitter):
     For the (3,4,1) tuple (the ONLY exponent triple Mathlib v4.32.0 exposes a
     matching product lemma for) the proof is the fixed 3-4-1 wrapper of
     ``DirichletCharacter.norm_LFunction_product_ge_one`` at modulus 1 +
-    ``LFunction_modOne_eq`` (@[simp]) + ``norm_mul``/``norm_pow`` — only reliable,
-    kernel-verified tactics.  A non-(3,4,1) admissible tuple is CERTIFIED (its
-    positivity is real) but NOT emitted as a theorem: the emitter refuses, since
-    emitting an unfaithful statement would be a phantom."""
+    ``LFunction_modOne_eq`` (@[simp]) + ``norm_mul``/``norm_pow`` — a fixed
+    `rw`/`simp only`/`exact` wrapper with no search (nothing here builds it).  A non-(3,4,1)
+    admissible tuple passes certify() (its cosine positivity is checked) but has no L-product
+    theorem and is NOT emitted: the emitter refuses, since emitting an unfaithful statement
+    would be a phantom."""
 
     def __post_init__(self):
         self.kind = "lfunction_product"
@@ -245,7 +247,8 @@ class LFunctionProductEmitter(Emitter):
             if not cert.mathlib_faithful:
                 raise ValueError(
                     f"lfunction_product '{inst.lean_name}' REFUSED to emit: tuple "
-                    f"[{a_str}] is admissible and CERTIFIED, but Mathlib v4.32.0 only "
+                    f"[{a_str}] is admissible (its cosine polynomial is checked nonnegative), but no "
+                    f"L-product bound exists for it here: Mathlib v4.32.0 only "
                     f"exposes the (3,4,1) product lemma "
                     f"(DirichletCharacter.norm_LFunction_product_ge_one); a "
                     f"non-(3,4,1) tuple has no faithful theorem to emit")
@@ -261,8 +264,9 @@ class LFunctionProductEmitter(Emitter):
                 f"--   Σ a_k cos kθ = p(cos θ) ≥ 0 with p(x) = {sp.factor(cert.p)}\n"
                 f"--   (Handelman/Fejér–Riesz witness on [−1,1]: {hand}).\n"
                 f"-- The classical 3-4-1: 3 + 4 cos θ + cos 2θ = 2(1+cos θ)^2 ≥ 0.\n"
-                f"-- Coupled to DirichletCharacter.norm_LFunction_product_ge_one\n"
-                f"-- (modulus 1) + LFunction_modOne_eq (@[simp]) + norm_mul/norm_pow.\n"
+                f"-- The theorem is DirichletCharacter.norm_LFunction_product_ge_one at modulus 1, restated\n"
+                f"-- for riemannZeta (LFunction_modOne_eq, norm_mul/norm_pow);\n"
+                f"-- the cosine tuple and its witness above are checked in Python and do not enter the proof.\n"
                 f"theorem {inst.lean_name} {{x : ℝ}} (hx : 0 < x) (y : ℝ) :\n"
                 f"    (1:ℝ) ≤ ‖riemannZeta (1 + x)‖ ^ {a0} "
                 f"* ‖riemannZeta (1 + x + Complex.I * y)‖ ^ {a1}\n"

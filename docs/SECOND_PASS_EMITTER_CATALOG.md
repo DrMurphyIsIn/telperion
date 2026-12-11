@@ -119,7 +119,7 @@ generator-producible / kernel-checkable certificate boundary.
 ## Built after this catalog
 
 ### `weil_form_enclosure` — the E8 pairing itself, as a named-hypothesis trust seam  [BUILT 2026-09-18]
-- **The gap it closed.** `bragg_floor` certifies finite Bragg amplitudes against an archimedean
+- **The gap it closed.** `bragg_floor` emits inequalities between three caller literals, labelled Bragg amplitudes against an archimedean
   floor per Li order `n`, but NOTHING in Telperion evaluated the E8 pairing — the finite prime
   sum `Σ_{n ≤ e^R} Λ(n)/√n (g(log n) + g(−log n))`, the two pole terms `h(±i/2)`, the `−g(0) log π`
   term, and the digamma integral `(1/2π) ∫ h(r) Re ψ(1/4 + ir/2) dr` — for a concrete `C_c^∞` test

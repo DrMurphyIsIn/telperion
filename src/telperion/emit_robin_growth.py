@@ -2,21 +2,22 @@
 
 Robin's theorem (Guy Robin 1984): RH ⟺  σ(n) < e^γ · n · log log n  for every
 integer n > 5040, where σ is the sum-of-divisors function and γ is the
-Euler–Mascheroni constant.  Each n verified is a finite, kernel-checkable shadow
+Euler–Mascheroni constant.  Each n is a finite instance, emitted as Lean text that nothing here builds,
 of temperedness — the FQ-grade dual-comb growth clause named in the QC rigidity
 memo.  The uniform "∀ n > 5040" IS RH; a single rung is NOT.
 
 Per-n certificate: the EXACT divisor sum σ(n) (an integer, computed and carried
-exactly), together with a rigorous rational LOWER bound ``Llo`` on the
-transcendental Robin right-hand side ``R(n) = e^γ · n · log log n`` obtained from
-flint/Arb ball arithmetic (``robin_rhs_lower_bound``).  The certificate is
-accepted only when
+exactly), together with a rational ``Llo`` the CALLER supplies as a lower bound on the
+transcendental Robin right-hand side ``R(n) = e^γ · n · log log n``.  ``robin_rhs_lower_bound``
+computes such a bound with flint/Arb ball arithmetic, but nothing on the certify path calls it or
+checks ``Llo`` against it.  The certificate is accepted only when
 
     σ(n) < Llo          (an exact ℤ-vs-ℚ inequality) AND  n > 5040.
 
 HONESTY SEAM (identical discipline to li_positivity / RH-in-a-box): the fact
-``Llo ≤ R(n)`` is an EXTERNAL numeric input (the Arb enclosure), carried as the
-emitted theorem's HYPOTHESIS ``hR``.  The kernel proves only the trivial chain
+``Llo ≤ R(n)`` is an EXTERNAL input (the caller's number; not checked here), carried as the
+emitted theorem's HYPOTHESIS ``hR``.  The emitted theorem's own step is only the trivial chain
+(Lean checks it only when someone builds the text)
 
     (σ(n) : ℝ) < Llo ≤ R(n)   ⟹   (σ(n) : ℝ) < R(n),
 
@@ -27,9 +28,9 @@ n-th rung is NOT progress toward RH.  conjecture1_proved = False.
 NEGATIVE CONTROL: a forged ``Llo`` that is NOT strictly above σ(n) (so the
 per-n inequality is false or vacuous), or an ``n ≤ 5040`` (outside Robin's
 range, where the inequality genuinely fails at colossally-abundant n), is
-REFUSED at certification with a ``ValueError``.  The tightest test case is a
-colossally-abundant n (e.g. n = 10080) where the true margin is thin: a lower
-bound placed above the true R(n) must be refused.
+REFUSED at certification with a ``ValueError``.  A ``Llo`` above the true R(n) is NOT refused:
+nothing here evaluates R(n), so such a certificate is accepted and its hypothesis ``hR`` is false
+(B-4b's OPEN row M-40 measures it).
 """
 from __future__ import annotations
 
@@ -92,8 +93,8 @@ def robin_rhs_lower_bound(n: int, prec_bits: int = 256) -> Fraction:
 
 @dataclass(frozen=True)
 class RobinGrowthCert:
-    """The n-th Robin rung: exact σ(n) and a rigorous rational lower bound ``Llo``
-    on ``e^γ · n · log log n`` with ``σ(n) < Llo`` and ``n > 5040``."""
+    """The n-th Robin rung: exact σ(n) and the caller's rational ``Llo`` (meant as a lower bound on
+    ``e^γ · n · log log n``; not checked) with ``σ(n) < Llo`` and ``n > 5040``."""
 
     n: int
     sigma: int
@@ -144,14 +145,18 @@ def certify_robin_growth_point(family, pt, name):
 @dataclass
 class RobinGrowthEmitter(Emitter):
     """Emit the n-th Robin rung ``(σ(n) : ℝ) < R`` (with ``R = e^γ n log log n``
-    the certified RHS carried as hypothesis ``hR : Llo ≤ R``) from the exact
-    σ(n) and a certified rational lower bound.  Deterministic
+    the RHS carried as hypothesis ``hR : Llo ≤ R``) from the exact σ(n) and the caller's
+    rational ``Llo``.  Deterministic
     ``lt_of_lt_of_le (by norm_num) hR``."""
 
     def __post_init__(self):
         self.kind = "robin_growth"
 
     def emit_body(self, fam, profile: LeanProfile) -> tuple[str, int]:
+        try:  # normal package import
+            from .trust.claims import nonkernel_line
+        except ImportError:  # run directly (the module's own __main__)
+            from telperion.trust.claims import nonkernel_line
         lines: list[str] = []
         n_thm = 0
         for inst in fam.instances:
@@ -163,8 +168,11 @@ class RobinGrowthEmitter(Emitter):
                 f"-- {nm}: Robin rung n={cert.n} (> {ROBIN_THRESHOLD}) — σ({cert.n}) = {sig} < "
                 f"e^γ·{cert.n}·log log {cert.n} = R.\n"
                 f"-- R is the transcendental Robin RHS, carried as hypothesis hR : Llo ≤ R,\n"
-                f"-- Llo = {cert.Llo} the certified Arb lower bound (the trust seam).\n"
-                f"-- Kernel proves (σ:ℝ) < Llo (norm_num on exact literals) ≤ R.  A finite rung of\n"
+                f"-- Llo = {cert.Llo}, the caller's number (nothing here computes or checks it; hR is the trust "
+                f"seam).\n"
+                f"-- " + nonkernel_line("conditional", hyps="hR") + ".\n"
+                f"-- The theorem's own step is (σ:ℝ) < Llo (norm_num on exact literals); ≤ R is the hypothesis "
+                f"hR.  A finite rung of\n"
                 f"-- Robin's RH-equivalence (RH ⟺ ∀ n > {ROBIN_THRESHOLD}, σ(n) < R(n)); NOT RH.\n"
                 f"theorem {nm} (R : ℝ) (hR : ({Llo} : ℝ) ≤ R) : (({sig} : ℝ)) < R :=\n"
                 f"  lt_of_lt_of_le (by norm_num) hR\n"
@@ -174,7 +182,8 @@ class RobinGrowthEmitter(Emitter):
 
 
 def robin_refutation_atom_lean() -> str:
-    """Robin's falsifiability face, emitted ONCE per generated file.
+    """Robin's falsifiability face: Lean text for a generated file's preamble.  No code in this package writes
+    it into a file (only this module's `__main__` prints it); the theorem is generic in `P`.
 
     Through Robin's equivalence, a certified UPPER bound on the RHS strictly
     below σ(n) at some n > 5040 would refute the Robin inequality there, hence

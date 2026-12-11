@@ -147,11 +147,14 @@ B4_HEADER_KINDS = frozenset({
     "argument_principle", "full_argument_principle", "rect_argument_principle", "box_residue_sum", "rect_winding",
     "slit_loop_winding_zero", "winding_box_zero", "disjoint_discs", "logderiv_region",
 })
+#: B-4b (bb's ruling on R2B5-H1 part 2, section 2; GQ-39 and GQ-53): six more kinds whose header says the same.
+B4B_HEADER_KINDS = frozenset({"lfunction_product", "zero_sum_majorant", "robin_growth", "baez_duarte",
+                              "bagchi_recurrence", "bragg_floor"})
 
 
 def header(family: InequalityFamily, ihash: str, n_theorems: int, n_checks: int) -> str:
     special = getattr(family, "special", None)
-    if special is not None and special[0] in B4_HEADER_KINDS:
+    if special is not None and special[0] in B4_HEADER_KINDS | B4B_HEADER_KINDS:
         from .trust.claims import nonkernel_line
         counts = nonkernel_line("header", n_theorems=str(n_theorems), n_checks=str(n_checks))
     else:

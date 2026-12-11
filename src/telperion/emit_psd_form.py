@@ -1,5 +1,5 @@
-"""Positive-definite quadratic-form emitter — a deterministic, cvxpy-free PSD
-certificate via exact rational LDLᵀ congruence.
+"""Positive-SEMIdefinite quadratic-form emitter (the theorem is `0 ≤ xᵀMx`; positive definiteness is never stated)
+— a deterministic, cvxpy-free PSD certificate via exact rational LDLᵀ congruence.
 
 The recurring shape across the SoS / P=NP moment-matrix work and the BG
 Gram-bridges is "this explicit rational symmetric matrix M is positive
@@ -43,8 +43,26 @@ class PSDCertificate:
     sos_terms: tuple         # ((cᵢ, baseᵢ), ...): xᵀMx = Σ cᵢ·baseᵢ², every cᵢ > 0
 
 
+def _exact(x, where: str) -> sp.Rational:
+    """B-4b (GQ-28): ``x`` as a sympy Rational when it IS an exact rational (an int, a sympy Rational, or an object
+    with integer ``numerator`` and ``denominator`` such as fractions.Fraction); otherwise REFUSE (ValueError). A
+    float, a string or a sympy Float is never converted: default ``nsimplify`` could certify a nearby different
+    value (0.1 became 1/10, not the float's exact value)."""
+    if isinstance(x, sp.Rational):
+        return x
+    if isinstance(x, int):
+        return sp.Integer(x)
+    num, den = getattr(x, "numerator", None), getattr(x, "denominator", None)
+    if isinstance(num, int) and isinstance(den, int):
+        return sp.Rational(num, den)
+    raise ValueError(
+        f"PSD-form REFUSED: {where} = {str(x)[:60]!r} ({type(x).__name__}) is not an exact rational; pass an int, "
+        "a fractions.Fraction or a sympy Rational")
+
+
 def _to_matrix(M) -> sp.Matrix:
-    return sp.Matrix([[sp.nsimplify(v) for v in row] for row in M])
+    """The matrix with every entry an exact rational; an entry that is not one is REFUSED (B-4b, GQ-28)."""
+    return sp.Matrix([[_exact(v, f"M[{i}][{j}]") for j, v in enumerate(row)] for i, row in enumerate(M)])
 
 
 def psd_certificate(M) -> PSDCertificate:

@@ -48,8 +48,9 @@ two-sided: d²_2 = 1 − ln 2 exactly and 0 ≤ U_2 − (1 − ln 2) ≈ 6.25·1
 HONESTY SEAM (Arb-trust class, like winding_box / li_positivity): the fact
 ``d²_N ≤ Uexact`` — the inf-inequality plus the exact-rational evaluation above —
 is the EXTERNAL numeric input, carried as the emitted theorem's hypothesis
-``hval : dN2 ≤ Uexact``.  The kernel proves only the trivial rounding
-``Uexact ≤ U`` (norm_num) and chains ``dN2 ≤ Uexact ≤ U``.  Certifying one N is
+``hval : dN2 ≤ Uexact``.  The emitted theorem's own step is only the trivial rounding
+``Uexact ≤ U`` (norm_num; Lean checks it only when someone builds the text), chaining
+``dN2 ≤ Uexact ≤ U``.  Certifying one N is
 NOT progress toward RH: unconditionally liminf (log N)·d²_N > 0 (Burnol 2002),
 so no finite rung can approach the limit.  conjecture1_proved = False.
 
@@ -198,6 +199,10 @@ class BaezDuarteEmitter(Emitter):
         self.kind = "baez_duarte"
 
     def emit_body(self, fam, profile: LeanProfile) -> tuple[str, int]:
+        try:  # normal package import
+            from .trust.claims import nonkernel_line
+        except ImportError:  # run directly (the module's own __main__)
+            from telperion.trust.claims import nonkernel_line
         lines: list[str] = []
         n_thm = 0
         for inst in fam.instances:
@@ -213,7 +218,9 @@ class BaezDuarteEmitter(Emitter):
                 f"-- Witnessing coefficient vector: {cvec}.  Its form value\n"
                 f"-- Q(c) = Σ_n (1 − Σ c_k{{n/k}})²/(n(n+1)) ≥ d²_N is certified ≤ Uexact\n"
                 f"-- (the trust seam, hypothesis hval).\n"
-                f"-- Kernel proves d²_N ≤ Uexact ≤ U (norm_num).  A finite spectral rung; NOT RH.\n"
+                f"-- The theorem's own step is Uexact ≤ U (norm_num); dN2 ≤ Uexact is the hypothesis hval, and dN2 "
+                f"is a free real in the theorem.  A finite spectral rung; NOT RH.\n"
+                f"-- " + nonkernel_line("conditional", hyps="hval") + ".\n"
                 f"theorem {nm} (dN2 : ℝ) (hval : dN2 ≤ ({Ue} : ℝ)) : dN2 ≤ ({U} : ℝ) :=\n"
                 f"  le_trans hval (by norm_num)\n"
             )
@@ -222,7 +229,8 @@ class BaezDuarteEmitter(Emitter):
 
 
 def baez_duarte_refutation_atom_lean() -> str:
-    """The Báez-Duarte falsifiability face, emitted ONCE per generated file.
+    """The Báez-Duarte falsifiability face: Lean text for a generated file's preamble.  No code in this package
+    writes it into a file (only this module's `__main__` prints it).
 
     The kernel statement is generic in P, dN2, L, eps.  It may be instantiated
     with dN2 = the Bagchi-family d²_N of this file, for which RH ⟹ d²_N → 0 is a

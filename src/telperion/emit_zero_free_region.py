@@ -1,4 +1,4 @@
-"""Zero-free-region assembly emitter.
+"""Region-constant arithmetic for the elementary zero-free-region route (the emitted theorem names no zeta function).
 
 The de la Vallee Poussin / elementary route turns three growth-and-positivity bounds into a
 zero-free region for the Riemann zeta function. At `sigma = 2 - beta`, height `gamma >= 1`, given
@@ -12,6 +12,9 @@ one derives  `1 - beta >= 1 / (16 c1^3 c2 c4^4 · gamma^{5 theta})`, i.e. the ze
 
     Re s > 1 - c / |t|^{5 theta},   c = 1 / (16 c1^3 c2 c4^4).
 
+The emitted theorem is this arithmetic step for five real numbers: the four bounds are its hypotheses `hprod`,
+`hpole`, `hstrip`, `hcauchy`. Nothing here proves them for ζ or computes c1, c2, c4; those are the caller's.
+
 WHY THIS IS A CERTIFICATE (not a template). Telperion is the CHECKER; this generator is UNTRUSTED.
 The load-bearing claim is the exact identity
 
@@ -21,7 +24,8 @@ The load-bearing claim is the exact identity
 constant and exponent. `verify_region` re-derives BOTH sides symbolically (exact sympy) and REFUSES
 to emit unless they coincide and the coefficients are positive (anti-phantom: a wrong constant, a wrong
 exponent, or a nonpositive coefficient is rejected). Only then is Lean written; the emitted proof mirrors
-the kernel-checked `zeta_zero_free_poly_of` (ZeroFreeElementary.lean): `gcongr` bounds the product,
+the `zeta_zero_free_poly_of` lemma of ZeroFreeElementary.lean (a file outside this package): `gcongr` bounds
+the product,
 `field_simp; ring` proves the identity, `nlinarith` closes.
 
 theta = 1 is the crude-growth polynomial region (the current |t|^{-5}); a SHARPER growth bound (smaller
@@ -68,9 +72,9 @@ def verify_region(cert: ZeroFreeRegionCert) -> tuple[bool, sp.Rational, sp.Expr]
 
 
 def emit_zero_free_region_lean(cert: ZeroFreeRegionCert, thm_name: str) -> str:
-    """Emit the kernel-ready region-assembly lemma for the given coefficients. REFUSES on a failed
-    certificate. Currently emits the integer-`theta` case (natural power `gamma^{5 theta}` in Lean);
-    `theta = 1` reproduces `zeta_zero_free_poly_of`."""
+    """Return the Lean text of the region-arithmetic lemma (nothing here builds it; no Emitter, dispatch or adapter
+    calls this function). For the given coefficients it REFUSES on a failed certificate. Currently emits the
+    integer-`theta` case (natural power `gamma^{5 theta}` in Lean); `theta = 1` reproduces `zeta_zero_free_poly_of`."""
     ok, const, expo = verify_region(cert)
     if not ok:
         raise ValueError(
@@ -84,10 +88,13 @@ def emit_zero_free_region_lean(cert: ZeroFreeRegionCert, thm_name: str) -> str:
     e = int(expo)
     gpow = f"γ ^ {e}"
     gth = "γ" if cert.theta == 1 else f"γ ^ {int(cert.theta)}"
+    from .trust.claims import nonkernel_line
+    cond = nonkernel_line("conditional", hyps="hprod, hpole, hstrip, hcauchy")
     return f"""\
-/-- Zero-free-region assembly for `ζ` at `σ = 2 - β`: from the 3-4-1 positivity + pole (c1={cert.c1}),
-    growth (c2={cert.c2}·γ^{int(cert.theta)}), Cauchy (c4={cert.c4}·γ^{int(cert.theta)}) bounds, the region
-    constant is 1/{K} and the rate is `Re s > 1 - c/|t|^{e}`. Re-derived exactly before emission. -/
+/-- Region-constant arithmetic at `σ = 2 - β` for five real numbers (no ζ appears): IF the 3-4-1 product (hprod),
+    pole (hpole, c1={cert.c1}), growth (hstrip, c2={cert.c2}·γ^{int(cert.theta)}) and Cauchy
+    (hcauchy, c4={cert.c4}·γ^{int(cert.theta)}) bounds hold, THEN 1/({K}·γ^{e}) ≤ 1 - β.
+    {cond}. -/
 theorem {thm_name} {{β γ Zσ Zσt Zσ2t : ℝ}}
     (hβ1 : β < 1) (hγ : 1 ≤ γ)
     (hZσ : 0 ≤ Zσ) (hZσt : 0 ≤ Zσt) (hZσ2t : 0 ≤ Zσ2t)
@@ -132,7 +139,8 @@ def _self_test() -> None:
         raise AssertionError("must refuse nonpositive coefficient")
     except ValueError:
         pass
-    print("emit_zero_free_region self-test: OK")
+    print("emit_zero_free_region self-test: Python checks passed (the region arithmetic and substrings of the Lean "
+          "text); no Lean ran")
 
 
 if __name__ == "__main__":

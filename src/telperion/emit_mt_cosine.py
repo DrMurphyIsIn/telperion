@@ -1,12 +1,14 @@
-"""Mossinghoff–Trudgian-style OPTIMAL nonnegative-cosine polynomials, with an exact,
-search-free Fejér–Riesz sum-of-squares certificate.
+"""Mossinghoff–Trudgian-style nonnegative-cosine polynomials (found by a local numeric search; not shown optimal),
+with an exact, search-free Fejér–Riesz sum-of-squares certificate.
 
 `emit_zero_free_cosine` realizes only the de la Vallée-Poussin slice `(1+cosθ)^n` of the
 nonnegative-cosine cone.  The zero-free-region functional
 `F(P) = (√a₁ − √a₀)² / Σ_{k≥1} a_k` is NOT maximized on that slice — Mossinghoff and
 Trudgian optimize it over the whole admissible cone `{a_k ≥ 0, P(θ) ≥ 0, a₁ ≥ a₀}` to get
-a wider region.  This module supplies (i) the exact SOS certificate for any such optimized
-polynomial, and (ii) the verified degree-4 optimum that beats the VP slice.
+a wider region.  This module supplies (i) the exact SOS certificate for any such polynomial, and
+(ii) one degree-4 polynomial, MT_DEG4, from a seeded local search then rounded, whose F exceeds the VP slice's at
+degree 4 (a float comparison).  The emitted theorem is `0 ≤ p(x)` on `[−1, 1]`: admissibility, F and the
+zero-free region exist only in Python and in comments.
 
 THE CERTIFICATE (exact, no Positivstellensatz search).  A nonnegative trig polynomial
 factors Fejér–Riesz as `P(θ) = |Q(e^{iθ})|²`, `Q(z) = Σ_{j=0}^d b_j z^j`.  Writing
@@ -23,10 +25,11 @@ so `p ≥ 0` on `[−1,1]` by construction — a Putinar/SOS witness on `{1 − 
 directly from `b`, with NO search and NO floating point in the certificate.  The Lean
 discharge is a one-line `nlinarith [sq_nonneg A, mul_nonneg h_(1−x²) (sq_nonneg B)]`.
 
-`fejer_riesz_sos` builds `(A, B, p, a)` from a rational `b` and asserts the identity; the
-UNTRUSTED emitter ships Lean the kernel re-checks.  The optimization that FINDS a
-region-improving `b` is a separate numeric step (scipy) recorded in the module docstring —
-the shipped constant `MT_DEG4` is its verified rational output.  conjecture1_proved = False.
+`fejer_riesz_sos` builds `(A, B, p, a)` from a rational `b` and asserts the identity;
+`mt_cosine_cert_lean` returns Lean text for the kernel to check when someone builds it (nothing in this package
+calls it or builds it).  The optimization that FINDS a large-F `b` is a separate numeric step (scipy,
+mt_optimize) — the shipped constant `MT_DEG4` is its rounded rational output, checked admissible in Python.
+conjecture1_proved = False.
 """
 from __future__ import annotations
 
@@ -83,8 +86,9 @@ def mt_cosine_cert_lean(name: str, b, *, doc: str | None = None, x_name: str = "
 
     The proof is `nlinarith [sq_nonneg A, mul_nonneg (0 ≤ 1−x²) (sq_nonneg B)]` — the goal
     equals the sum of those two nonnegative terms as a ring identity, so it closes with
-    unit coefficients.  Admissibility (`a_k ≥ 0`, `a₁ ≥ a₀`) is asserted here and surfaced
-    in the docstring; a violation raises before emitting.
+    unit coefficients.  Admissibility (`a_k ≥ 0`, `a₁ ≥ a₀`) is checked here in Python (a
+    violation raises before emitting); the theorem does not state it, and the Lean doc comment is
+    the caller's `doc` text, not generated.
     """
     A, B, p, a = fejer_riesz_sos(b)
     if any(c < 0 for c in a):
@@ -107,11 +111,11 @@ def mt_cosine_cert_lean(name: str, b, *, doc: str | None = None, x_name: str = "
     )
 
 
-# ── Verified degree-4 optimum ────────────────────────────────────────────────
-# Found by maximizing F over the Fejér cone (scipy SLSQP over b with a_k ≥ 0, a₁ ≥ a₀),
+# ── A degree-4 polynomial from a local search (not shown optimal) ───────────
+# Found by a seeded SLSQP search for large F over the Fejér cone (b with a_k ≥ 0, a₁ ≥ a₀),
 # then rationalizing b at denominator 8.  Cosine spectrum a = (65/64, 7/4, 9/8, 1/2, 1/8),
-# F = 2(√7/2 − √65/8)²/7 ≈ 0.028367 vs the VP-degree-4 slice's ≈ 0.026411 (a 7.4% wider
-# region functional).  `b` here reproduces A = -2x⁴-2x³+¾x²+x+⅛, B = -2x³-2x²-x/4.
+# F = 2(√7/2 − √65/8)²/7 ≈ 0.028367 vs the VP-degree-4 slice's ≈ 0.026411 (floats; nothing
+# bounds F over the cone).  `b` here reproduces A = -2x⁴-2x³+¾x²+x+⅛, B = -2x³-2x²-x/4.
 MT_DEG4 = {
     "b": [sp.Rational(-1, 4), sp.Rational(-1, 2), sp.Rational(-5, 8), sp.Rational(-1, 2), sp.Rational(-1, 4)],
     "a": [sp.Rational(65, 64), sp.Rational(7, 4), sp.Rational(9, 8), sp.Rational(1, 2), sp.Rational(1, 8)],

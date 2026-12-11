@@ -11,22 +11,26 @@ prime sum `sum_{n <= e^R} Lambda(n)/sqrt n (g(log n) + g(-log n))`, the two pole
 
 THE DISCIPLINE (identical to `BraggDefect`'s `hexp` seam and the Li ladder's `henc`)
 ------------------------------------------------------------------------------------
-`telperion.weil_form_eval` computes an outward-rounded RATIONAL enclosure `[lo, hi]` of
-`Re weilForm f` with rigorous Arb ball arithmetic (interior-cut collars, an `N`-fold
-integration-by-parts archimedean tail, and an explicit `|Re psi| <= log(|y|+2) + 4.4` bound --
-see that module's docstring for every step).  The EMITTED LEAN never asserts that enclosure.
+An evaluator outside this package (`weil_form_eval`, a lab module; it is not in telperion) is meant
+to compute an outward-rounded RATIONAL enclosure `[lo, hi]` of `Re weilForm f` with Arb ball arithmetic
+(interior-cut collars, an `N`-fold integration-by-parts archimedean tail, and an explicit
+`|Re psi| <= log(|y|+2) + 4.4` bound).  This module takes the boxes as given and evaluates nothing.
+The EMITTED LEAN never asserts that enclosure.
 It takes the enclosure as a NAMED HYPOTHESIS
 
     henc : (lo : R) <= (weilForm (autocorr g)).re AND (weilForm (autocorr g)).re <= hi
 
-and the kernel proves only its CONSEQUENCE.  Two consequences are emitted:
+and the emitted theorem's own step is only its CONSEQUENCE (Lean checks it only when someone builds the
+text).  Two consequences are emitted:
 
   * `positivity` -- `0 < (weilForm (autocorr g)).re` from `0 < lo`: the concrete instance of
-    Weil positivity that RH predicts for an autocorrelation, checked rather than assumed.
+    Weil positivity that RH predicts for an autocorrelation, ASSUMED through the box hypothesis
+    `henc` (the box is the caller's), not checked here.
   * `gram_minor` -- from the three boxes of a `2 x 2` cross-correlation block,
-    `0 < W_ii` and `0 < W_ii * W_jj - W_ij^2`: the leading principal minors of the Weil-Gram
-    block are positive, i.e. that block is POSITIVE DEFINITE (Sylvester).  This is the datum a
-    Gram-inertia consumer wants, in the only form a kernel can hold it.
+    `0 < W_ii` and `0 < W_ii * W_jj - W_ij^2` for the REAL parts W of the three pairings.  For
+    complex tests the Gram block is Hermitian, and positive definiteness needs `|W_ij|^2`, not
+    `(Re W_ij)^2`; so this does not show the block positive definite.  This is the datum a
+    Gram-inertia consumer wants only for real tests.
 
 Both route through two abstract helper lemmas (`box_pos`, `box_minor_pos`, emitted once in the
 prelude) so that every instance's load-bearing content is exactly its rational literals inside
@@ -34,7 +38,8 @@ prelude) so that every instance's load-bearing content is exactly its rational l
 
 WHAT THIS CERTIFIES, AND WHAT IT DOES NOT (read before citing it)
 -----------------------------------------------------------------
-Certified: a finite, kernel-checkable consequence of one Arb enclosure.  Category-(b): finite,
+Emitted: Lean text for a finite consequence of one enclosure, the enclosure being the hypothesis (no Lean
+runs here).  Category-(b): finite,
 consistent with RH, PROVING NOTHING about RH.  A positive `weilForm (autocorr g)` is what RH
 PREDICTS; observing it confirms nothing (Weil positivity over EVERY admissible test function is
 RH-equivalent, and no finite family of test functions approaches "every").  The falsifiability
@@ -237,7 +242,8 @@ def _wf(var: str, other: str | None = None) -> str:
 
 
 def weil_form_prelude_lean() -> str:
-    """The two abstract box lemmas plus the falsifiability atom, emitted ONCE per file.
+    """The two abstract box lemmas plus the falsifiability atom: Lean text for a generated file's preamble.  No code
+    in this package writes it into a file.
 
     `box_pos` and `box_minor_pos` are pure real-arithmetic facts (no zeta content): given an
     enclosure box, the stated consequence follows.  Keeping them abstract puts every instance's
@@ -290,9 +296,9 @@ def weil_form_prelude_lean() -> str:
 
 @dataclass
 class WeilFormEnclosureEmitter(Emitter):
-    """Emit the kernel CONSEQUENCE of an Arb enclosure of the E8 Weil pairing: positivity of a
-    certified autocorrelation pairing, or positive-definiteness of a 2x2 Weil-Gram block.  The
-    enclosure itself is the NAMED HYPOTHESIS (`henc`), never an assertion."""
+    """Emit Lean text for the CONSEQUENCE of an enclosure box of the E8 Weil pairing (the box is the caller's,
+    carried as a NAMED HYPOTHESIS, never an assertion): positivity of the pairing, or the two Sylvester
+    inequalities for the real parts of a 2x2 Weil-Gram block (not positive definiteness of the complex block)."""
 
     def __post_init__(self):
         self.kind = "weil_form_enclosure"
@@ -313,15 +319,14 @@ class WeilFormEnclosureEmitter(Emitter):
     def _emit_positivity(self, cert: WeilFormEnclosureCert, nm: str) -> str:
         b = cert.boxes[0]
         lo, hi = rat_lean(sp.Rational(b.lo)), rat_lean(sp.Rational(b.hi))
+        from .trust.claims import nonkernel_line
         return (
-            f"-- {nm}: the E8 Weil pairing of the autocorrelation of the test function "
-            f"'{b.label_i}'\n"
-            f"-- (smooth, compactly supported, support radius {cert.support_radius}) is "
-            f"Arb-enclosed in\n"
-            f"-- [{sp.Rational(b.lo)}, {sp.Rational(b.hi)}]; the kernel derives only the "
-            f"consequence 0 < weilForm.\n"
-            f"-- Arb seam: archimedean quadrature to |r| <= {cert.arch_T} with an "
-            f"{cert.n_byparts}-fold integration-by-parts tail.\n"
+            f"-- {nm}: for EVERY g with IsWeilTest g (the caller labels the intended test '{b.label_i}', support "
+            f"radius {cert.support_radius}; g is not fixed): IF henc puts the pairing of g's autocorrelation in\n"
+            f"-- [{sp.Rational(b.lo)}, {sp.Rational(b.hi)}], THEN 0 < it.  The box and the data (|r| <= "
+            f"{cert.arch_T}, {cert.n_byparts}-fold by-parts tail) are the caller's; nothing here evaluates the "
+            f"pairing.\n"
+            f"-- " + nonkernel_line("conditional", hyps="henc") + ".\n"
             f"-- This is what RH PREDICTS for an autocorrelation (Weil positivity); observing it "
             f"confirms\n"
             f"-- NOTHING -- positivity over EVERY admissible test is RH-equivalent and no finite "
@@ -340,15 +345,16 @@ class WeilFormEnclosureEmitter(Emitter):
         blo, bhi = rat_lean(sp.Rational(b.lo)), rat_lean(sp.Rational(b.hi))
         clo, chi = rat_lean(sp.Rational(c.lo)), rat_lean(sp.Rational(c.hi))
         gi, gj = "g0", "g1"
+        from .trust.claims import nonkernel_line
         return (
-            f"-- {nm}: the 2x2 Weil-Gram block of the test pair "
-            f"('{a.label_i}', '{b.label_i}').  Each\n"
-            f"-- cross-correlation pairing is Arb-enclosed; the kernel derives Sylvester's two "
-            f"leading\n"
-            f"-- principal minors, i.e. the block is POSITIVE DEFINITE.  Worst-case determinant "
-            f"over the\n"
-            f"-- boxes: {cert.margin} > 0.  Arb seam: |r| <= {cert.arch_T}, "
-            f"{cert.n_byparts}-fold by-parts tail; widths <= {cert.max_width}.\n"
+            f"-- {nm}: for EVERY pair g0 g1 with IsWeilTest (the caller labels the intended pair ('{a.label_i}', "
+            f"'{b.label_i}'); g0, g1 are not fixed): IF h00, h11, h01 put\n"
+            f"-- the real parts of the three pairings in the caller's boxes, THEN 0 < W00 and 0 < W00*W11 - W01^2 "
+            f"for those real parts.  That is not positive definiteness of the complex\n"
+            f"-- Hermitian block (it needs |W01|^2).  Worst-case determinant over the boxes: {cert.margin} > 0.  The "
+            f"caller's data: |r| <= {cert.arch_T}, {cert.n_byparts}-fold by-parts tail; widths <= "
+            f"{cert.max_width}.\n"
+            f"-- " + nonkernel_line("conditional", hyps="h00, h11, h01") + ".\n"
             f"-- Finite category-b: consistent with RH, PROVING NOTHING about it.  "
             f"conjecture1_proved = False.\n"
             f"theorem {nm} ({gi} {gj} : ℝ → ℂ)\n"

@@ -95,8 +95,9 @@ ANTI-PHANTOM REFUSALS (the forge face; `zero_sum_majorant_certificate` refuses, 
   here: `|rho|` is not bounded below on the strip, located witness `Re rho` small, `Im rho = 0`;
 * `h` not in `{0, 1, 2}` (the near set must be a BOUNDED ordinate window) and `window` other than
   `"ordinate"` (no finiteness lemma stands behind any other near set);
-* `support` other than `"hypothesis_free"` (the support fact must be the
-  `zeroMult_eq_zero_of_not_nontrivial` rewrite, never a conditional claim);
+* `support` other than the label `"hypothesis_free"`.  It is a label checked by equality, nothing more: the
+  emitted theorems take the support fact as their hypothesis `hzero`, and nothing here checks it for a caller's
+  family;
 * a denominator outside the certified-positive list, and `den_kind = "ordinate_sq"` with `h = 0`
   (`D = (Im rho - a)^2` vanishes on the strip: no `Summable` claim survives a zero denominator);
 * a supplied term list with a negative coefficient, a malformed exponent vector, or an expansion
@@ -146,7 +147,8 @@ ZERO_WINDOW_FACES = ("strip", "majorant", "summable")
 #: Faces of the `tail_envelope` mode.
 TAIL_FACES = ("envelope", "rate")
 
-#: The only support fact and near set the kind accepts.
+#: The only support LABEL and near set the kind accepts (the support fact itself is the emitted theorems'
+#: hypothesis `hzero`).
 SUPPORT = "hypothesis_free"
 WINDOW = "ordinate"
 
@@ -1193,7 +1195,8 @@ class ZeroSumMajorantEmitter(Emitter):
     """Emit the zero-sum majorant shape: the certified strip inequality, the `zeroBoundAt`
     composite and the `Summable` corollary (and, in `tail_envelope` mode, the consumer envelope
     and the rate-splitting companion).  No search beyond `linarith only` over the emitted
-    certificate facts, no `decide`; the Lean kernel is the arbiter.  conjecture1_proved = False."""
+    certificate facts, no `decide`; the Lean kernel decides when the text is built, and nothing here builds it.
+    conjecture1_proved = False."""
 
     def __post_init__(self):
         self.kind = "zero_sum_majorant"

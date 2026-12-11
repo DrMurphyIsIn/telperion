@@ -43,7 +43,7 @@ Telperion can now discharge without re-deriving it.
 | `MagnitudeSplitBoundEmitter` | `magnitude_split` | `‖A+B−C‖ ≤ α+β+γ` triangle assembly | |
 | `LogDerivRegionCoreEmitter` | `logderiv_region` | the dVP region gap `4k/(σ−β) ≤ 3/(σ−1)+3A+5AL` (ζ'/ζ bounds as hypotheses) | |
 | `OrderBalanceEmitter` | `order_balance` | the integer zero/pole-order hinge at `Re=1` (`ζ(1+it)≠0`) | |
-| `LFunctionProductEmitter` | `lfunction_product` | `∏ₖ‖ζ(σ+ikt)‖^{aₖ} ≥ 1` from a Fejér-admissible cosine tuple | emits the (3,4,1) instance Mathlib exposes |
+| `LFunctionProductEmitter` | `lfunction_product` | `∏ₖ‖ζ(σ+ikt)‖^{aₖ} ≥ 1` for the (3,4,1) tuple only (Mathlib's lemma); another Fejér-admissible tuple is checked in Python, with no bound stated | emits the (3,4,1) instance Mathlib exposes |
 | `ParametricHolomorphyEmitter` | `parametric_holomorphy` | holomorphy of a parametric tail integral | thin/heavy — borderline; natural home is the lemma pack |
 
 ## Proof complexity / SoS
@@ -140,11 +140,11 @@ get Lean text, kernel-check it. All in `src/telperion/`, all with unit tests. La
 |---|---|---|
 | `emit_nonneg_orthant` | `nonneg_orthant_cert(name, poly, syms)` | `0 < p` on the nonneg orthant for an all-nonneg-coeff poly + positive constant; **auto-generates** per-monomial `mul_nonneg` hint chains (any arity). A specialized/optimized `emit_handelman`. |
 | `emit_domain_to_orthant` | `domain_to_orthant_cert(name, poly, constraints)` | positivity on a **simplicial cone** (`var_i ≥ lower_i`, e.g. `pA ≥ pB ≥ 1`) via slack reparametrization; theorem stated in ORIGINAL vars, handles bodies with negative coeffs (positive only on the cone). |
-| `emit_mt_cosine` | `fejer_riesz_sos(b)`, `mt_cosine_cert_lean(name, b)` | nonneg trig poly → exact **Fejér–Riesz constrained-SOS** `A²+(1−x²)B²` (a Putinar cert on `{1−x²≥0}`); flagship `MT_DEG4` beats the VP zero-free slice by 7.4% (F-functional). |
+| `emit_mt_cosine` | `fejer_riesz_sos(b)`, `mt_cosine_cert_lean(name, b)` | nonneg trig poly → exact **Fejér–Riesz constrained-SOS** `A²+(1−x²)B²` (a Putinar cert on `{1−x²≥0}`); flagship `MT_DEG4`: its F-functional exceeds the VP zero-free slice's by 7.4% (a float measurement of a local search, not a bound). |
 | `emit_spectral_factorization` | `spectral_factor(a)`, `emit_spectral_sos_cert(name, a)` | the `a→b` front-end (palindromic assoc-poly root-find) so ANY nonneg trig poly (given the tuple) gets the Fejér–Riesz SOS; `target='exact'` for perfect squares (VP), `'nearby'` otherwise. |
 | `emit_order_residue` | `emit_order_residue_cert(name, n)` | packages the PROVEN `residue_logDeriv` — "residue of `f'/f` at an order-`n` point = `n`" — as a re-export at a fixed integer order (complex-analysis, upstreamable). |
 | `cert_leaf` (pipeline) | `positivity_leaf(prefix, specs, module_doc, namespace)` | a family of cert specs (`kind=orthant/domain/rational`) → one **hazard-safe self-building Lean leaf**; `scan_hazards` RAISES on a `-/` in docstring prose (the `3-/4` bug, via stray-`-/`-in-code detection) or leaked `**`. Reproduces `R47R7KelmansTwoHubCert` byte-for-byte. |
-| `mt_optimize` (pipeline) | `optimize_cosine(d, denom=…)` | discovers a VP-beating admissible cosine polynomial at any degree (scipy F-max over the Fejér cone with `a_k≥0, a₁≥a₀`, then robust rationalization); scipy lazy-imported. The F-functional saturates ~0.0286 by degree 4–6. |
+| `mt_optimize` (pipeline) | `optimize_cosine(d, denom=…)` | searches for an admissible cosine polynomial whose F-functional, as a float, exceeds the VP slice's at a given degree (seeded scipy SLSQP over the Fejér cone with `a_k≥0, a₁≥a₀`, then robust rationalization); raises when it finds none; scipy lazy-imported. The F-functional saturates ~0.0286 by degree 4–6 (a float measurement of a local search, not a bound). |
 
 | `emit_borel_caratheodory` | `emit_borel_caratheodory_cert(name, form=)` | wraps Mathlib's `Complex.borelCaratheodory`/`_zero` (value form is UPSTREAM as of v4.32) — packaging re-export; region gate gone. |
 | `emit_reexport` | `reexport_cert(name, lemma, binders=, hyps=, conclusion=, args=)` | the general wrapper-emitter shape: package ANY proven/upstream theorem as a named re-export; reproduces `emit_order_residue` + `emit_borel_caratheodory`. |

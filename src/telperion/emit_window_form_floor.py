@@ -39,14 +39,17 @@ This emitter is that type.  Its certified datum is the bundle
 
 THE DISCIPLINE (identical to ``emit_weil_form_enclosure``'s ``henc`` seam and the Li ladder)
 --------------------------------------------------------------------------------------------
-`lam0`, `epsD` and `epsB` are multiprecision / interval-arithmetic outputs (Zhu uses mpmath with
-the gmpy2 backend at 50 digits; this program's equivalent is Arb via python-flint).  The EMITTED
-LEAN never asserts them.  The kernel proves only the finite rational inequality
+`lam0`, `epsD` and `epsB` are the caller's numbers: in the paper they are multiprecision outputs (mpmath with
+the gmpy2 backend at 50 digits); nothing in this package computes them.  The EMITTED
+LEAN never asserts them.  The emitted theorem's own step (checked by Lean only when someone builds the text)
+is only the finite rational inequality
 
     0 < min(lam0, beta* - epsD) - epsB
 
-by `norm_num`, and the passage to a window floor runs through FOUR NAMED, UNDISCHARGED analytic
-hypotheses, which are exactly the analytic content of Theorem 1.1 that this program does not have:
+by `norm_num`, and the passage to a window floor runs through ONE hypothesis of each emitted theorem,
+`hred : WindowFloor L (raw floor)`: the window-floor statement itself at the raw constant.  A proof of `hred` would
+need the four analytic inputs below, which are exactly the analytic content of Theorem 1.1 that this program does
+not have; none of them is a named Lean hypothesis here:
 
   * ``hQrep`` -- Zhu eq. (2), the frequency-side symbol representation
     `Q(f) = 2 F(i/2)^2 + (1/2pi) int |F|^2 Psi_L`.  A rearrangement of the PROVED node
@@ -61,14 +64,16 @@ hypotheses, which are exactly the analytic content of Theorem 1.1 that this prog
 
 The two moves of Theorem 1.1 that ARE provable in Lean today -- the two-block bound (eq. 13,
 `lambda_min(M_R) >= min(lambda_min(A), lambda_min(D)) - ||B||`) and the Cholesky residual bound
-(Lemma 5.2, `lambda_min(M') >= -(r+s)` from `L~ L~^T >= 0` and Weyl) -- are recorded in the prelude
-as the discharge targets.  They are not proved here; this emitter emits certificates, not analysis.
+(Lemma 5.2, `lambda_min(M') >= -(r+s)` from `L~ L~^T >= 0` and Weyl) -- are the discharge targets.  They are
+neither proved nor stated in the emitted prelude (which holds only `WindowFloor` and `windowFloor_of_le`); this
+emitter emits certificates, not analysis.
 
 THE ANTI-PHANTOM FACE, AND WHY IT IS UNUSUALLY STRONG
 ------------------------------------------------------
-``window_form_floor_certificate`` RE-DERIVES the two finite constants rather than trusting them:
+``window_form_floor_certificate`` checks the two DECLARED finite constants against an exact re-derivation:
 `A_L` by exact von Mangoldt summation over `log n < 2L` (strict), and `beta*` from `(T#, A_L)`.
-It refuses any instance whose declared values disagree beyond `const_tol`.
+It refuses an instance whose declared values differ from the re-derived ones by more than `const_tol`, a field of
+the caller's data (default `1e-6`); the DECLARED values, not the re-derived ones, are written into the Lean.
 
 That is the guard that catches the paper's OWN RETRACTED CLAIM.  An earlier draft of Zhu's work
 substituted the per-prime constant `A_eff = -sum_p min_theta sum_k c_{p,k} cos(k theta)` for `A_L`
@@ -94,10 +99,10 @@ Full refusal list:
 
 WHAT THIS CERTIFIES, AND WHAT IT DOES NOT (read before citing it)
 -----------------------------------------------------------------
-Certified: a finite, kernel-checkable rational inequality, plus the bookkeeping that the constants
-in it are the ones their definitions produce.  Category-(b): finite, consistent with RH, PROVING
-NOTHING about RH.  Positivity of the Weil form on a bounded window is what RH predicts; observing it
-on one window confirms nothing, since Weil positivity over EVERY support is RH-equivalent.
+Emitted: Lean text for a finite rational inequality (no Lean runs here), plus the check that the declared
+constants are within the caller's `const_tol` of the ones their definitions produce.  Category-(b): finite,
+consistent with RH, PROVING NOTHING about RH.  Positivity of the Weil form on a bounded window is what RH
+predicts; observing it on one window confirms nothing, since Weil positivity over EVERY support is RH-equivalent.
 
 And the route is CLOSED, provably, by the same paper.  Theorem 1.4: any application of Theorem 1.1
 needs `T# > T_1(L) = 2 pi e^{A_L}` with `A_L = (4 + o(1)) e^L` by PNT, so `T_1 = 2 pi exp(4 e^L)` and
@@ -203,8 +208,9 @@ def comb_mass(L, terms: bool = False, n_max: int = 10 ** 6):
 class WindowFormFloorData:
     """Raw input to the certificate layer.
 
-    `comb_mass` and `beta_star` are DECLARED values, re-derived and checked rather than trusted;
-    `lam0`, `eps_d`, `eps_b` are the Arb/mpmath enclosures (the documented non-kernel trust seam);
+    `comb_mass` and `beta_star` are DECLARED values, checked against an exact re-derivation within `const_tol`
+    (the caller's field); the declared ones go into the Lean.  `lam0`, `eps_d`, `eps_b` are the caller's numbers
+    (meant to be Arb/mpmath enclosures; nothing here computes them; the documented non-kernel trust seam);
     `n_modes` is `N`, the number of retained even Legendre modes (first discarded order `2N`).
     """
 
@@ -361,16 +367,18 @@ def window_form_floor_prelude_lean() -> str:
         the Weil pairing `Re weilForm (autocorr f)` of every smooth compactly supported test
         function supported in `[-L, L]` is at least `lam * ||f||_2^2`.  `WindowFloor L lam` with
         `lam > 0` at a fixed `L` is a finite fragment of RH; `forall L, WindowFloor L 0` is the
-        RH-equivalent clause and is NOT touched here.
+        RH-equivalent clause and is NOT touched here.  It quantifies over every complex-valued Weil test
+        supported in `[-L, L]`, which is more than Theorem 1.1's 'every real even f': `hred` at the raw
+        constant is not that theorem's conclusion as stated.
       * ``windowFloor_of_le`` -- monotonicity in the floor, PROVED: a window floor at `lam`
         implies one at any `mu <= lam`, because `int ||f||^2 >= 0`.
 
     That lemma is what each instance uses, and it is the reason the emitted theorems are honest.
     Zhu's Theorem 1.2 does exactly this rounding in its last line: the raw certified constant is
     `lam0 - (r+s) - epsB = 9e-18 - 4e-43 - 1e-100`, and the published floor is the rounded-down
-    `8.9e-18`.  The kernel here proves that the rounding is SOUND; it proves nothing about the raw
-    constant, which arrives as the hypothesis `hred` (the Arb/mpmath trust seam together with the
-    four undischarged analytic inputs of Theorem 1.1).
+    `8.9e-18`.  The emitted theorem's own step is only that the rounding is SOUND (Lean checks it only
+    when someone builds the text); it proves nothing about the raw constant, which arrives as the hypothesis
+    `hred` (the Arb/mpmath trust seam together with the four undischarged analytic inputs of Theorem 1.1).
 
     Requires `WeilFormDefs` (the `WeilExplicit` / `WeilForm` vocabulary mirrored from the proved
     node `RH_limit_explicit_formula`).  conjecture1_proved = False.
@@ -384,7 +392,8 @@ def window_form_floor_prelude_lean() -> str:
         "conjecture1_proved = False. -/\n"
         "\n"
         "open MeasureTheory in\n"
-        "/-- The window floor predicate (Zhu eq. 1, written with the registry's E8 vocabulary). -/\n"
+        "/-- The window floor predicate (after Zhu eq. 1, written with the registry's E8 vocabulary).  It ranges\n"
+        "over every complex-valued Weil test in [-L, L], more than the paper's real even f. -/\n"
         "def WindowFloor (L lam : \u211d) : Prop :=\n"
         "  \u2200 f : \u211d \u2192 \u2102, WeilExplicit.IsWeilTest f \u2192\n"
         "    tsupport f \u2286 Set.Icc (-L) L \u2192\n"
@@ -408,8 +417,9 @@ def window_form_floor_prelude_lean() -> str:
 @dataclass
 class WindowFormFloorEmitter(Emitter):
     """Emit Zhu's window-floor certificate: the finite rational inequality
-    `0 < min(lam0, beta* - epsD) - epsB` discharged by `norm_num`, with the four analytic inputs of
-    Theorem 1.1 and the Arb block floor carried as NAMED, UNDISCHARGED hypotheses."""
+    `0 < min(lam0, beta* - epsD) - epsB` discharged by `norm_num`, with the window floor at the raw
+    constant carried as ONE undischarged hypothesis, `hred` (which a proof would build from Theorem 1.1's
+    four analytic inputs and the block floor)."""
 
     def __post_init__(self):
         self.kind = "window_form_floor"
@@ -430,16 +440,17 @@ class WindowFormFloorEmitter(Emitter):
                 f"-- {nm}: Zhu arXiv:2608.24827 Thm 1.1 instantiated at L = {cert.L} "
                 f"(autocorrelation support {2 * cert.L}), T# = {cert.t_sharp}, N = {cert.n_modes} "
                 f"even Legendre modes.\n"
-                f"-- FINITE constants, RE-DERIVED by the emitter and never trusted: comb mass "
-                f"A_L = {float(cert.comb_mass):.10g} = sum_(log n < 2L) 2*Lambda(n)/sqrt(n) (a "
-                f"finite von Mangoldt sum); and\n"
+                f"-- FINITE constants as DECLARED by the caller, each within the caller's tolerance const_tol "
+                f"of its exact re-derivation: comb mass A_L = {float(cert.comb_mass):.10g} (re-derived as "
+                f"sum_(log n < 2L) 2*Lambda(n)/sqrt(n), a finite von Mangoldt sum); and\n"
                 f"-- beta* = log(T#/2pi) - 1/T# - A_L = {float(cert.beta_star):.10g} > 0, which is "
                 f"exactly the condition T# > T_1 = 2*pi*e^(A_L) = {float(cert.t_one):.6g}, the "
                 f"Thm 1.4 barrier threshold\n"
                 f"-- (unimprovable within pointwise-envelope certificates by Lemma 3.2, "
                 f"sup_t P_L(t) = A_L exactly via Weyl equidistribution on (log p)).\n"
-                f"-- TRUST SEAM, NON-KERNEL: lam0 = {float(cert.lam0):.6g} is an Arb / mpmath "
-                f"certified least-eigenvalue floor for the leading Legendre block; eps_d = "
+                f"-- TRUST SEAM, NON-KERNEL: lam0 = {float(cert.lam0):.6g} is the caller's number (meant to "
+                f"be an Arb / mpmath least-eigenvalue floor for the leading Legendre block; nothing here "
+                f"computes it); eps_d = "
                 f"{float(cert.eps_d):.6g} (tail-block deviation) and\n"
                 f"-- eps_b = {float(cert.eps_b):.6g} (leading-tail coupling norm) are the "
                 f"super-exponentially small constants bounded in the proof.  The kernel asserts "
@@ -448,8 +459,8 @@ class WindowFormFloorEmitter(Emitter):
                 f"of Thm 1.1: eq. (2) the frequency-side symbol representation, Lemma 3.1 the "
                 f"digamma envelope,\n"
                 f"-- eqs. (6) and (12) the Legendre / spherical-Bessel localization, and the block "
-                f"floor itself.  What the kernel DOES prove is that the published rounding is "
-                f"sound.\n"
+                f"floor itself.  The theorem's own step is only that the published rounding is sound (Lean "
+                f"checks it only when someone builds the text).\n"
                 f"-- Category-(b): finite, consistent with RH, PROVES NOTHING about RH.  The route "
                 f"is closed by Thm 1.4 at doubly exponential cost.  conjecture1_proved = False.\n"
                 f"theorem {nm}\n"

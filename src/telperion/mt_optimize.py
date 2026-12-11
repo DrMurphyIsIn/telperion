@@ -1,5 +1,5 @@
-"""Mossinghoff–Trudgian cosine optimizer: the pipeline that DISCOVERS a region-improving
-nonnegative-cosine polynomial at any degree, then hands it to the exact SOS certificate.
+"""Mossinghoff–Trudgian cosine optimizer: a seeded local search (SLSQP) for a nonnegative-cosine polynomial with
+larger F at a given degree, then handed to the exact SOS certificate.
 
 `emit_mt_cosine` ships one hand-found flagship (`MT_DEG4`).  This module codifies how it was
 found, for arbitrary degree `d`:
@@ -9,12 +9,12 @@ found, for arbitrary degree `d`:
      automatically), subject to the ADMISSIBILITY constraints `a_k ≥ 0` and `a₁ ≥ a₀`
      — WITHOUT which the maximization is degenerate (it drives `a₁ → 0` or `a_k < 0`);
   2. rationalize `b` at a chosen denominator (any rational `b` keeps `P = |Q|² ≥ 0` exactly);
-  3. verify the resulting exact rational spectrum `a` is admissible and beats the de la
-     Vallée-Poussin slice at the same degree.
+  3. check that the exact rational spectrum `a` is admissible (exact) and that its F, compared as floats,
+     exceeds the de la Vallée-Poussin slice's at the same degree.
 
 The returned `b` feeds `emit_mt_cosine.mt_cosine_cert_lean` for the exact, search-free
-`A² + (1−x²)B²` certificate.  Numerics (scipy) are used ONLY to DISCOVER `b`; the shipped
-certificate is exact rational and kernel-checked — the optimizer is untrusted scaffolding.
+`A² + (1−x²)B²` certificate.  Numerics (scipy) are used ONLY to find `b`; the certificate text
+is exact rational Lean, which nothing in this package builds — the optimizer is untrusted scaffolding.
 SciPy is imported lazily so this module never breaks the core import graph.
 conjecture1_proved = False.
 """
@@ -41,15 +41,16 @@ def _require_scipy():
 
 
 def optimize_cosine(d: int, *, trials: int = 120, denom: int = 8):
-    """Find a degree-`d` nonnegative-cosine polynomial that BEATS the de la Vallée-Poussin
-    slice on the functional `F`, and return a dict with the exact rational data:
+    """Find a degree-`d` nonnegative-cosine polynomial whose F, compared as floats, exceeds the de la Vallée-Poussin
+    slice's on the functional `F`, and return a dict with the exact rational data:
 
         {"b": [Rational…], "a": [Rational…], "F": Rational-ish, "F_vp": float,
          "gain": float, "beats_vp": bool}
 
     `b` is the (rationalized) Fejér–Riesz factor; `a = autocorr(b)` is the certified exact
     cosine spectrum.  Raises if no admissible rational improvement is found at `denom`
-    (try a larger `denom`).  `beats_vp` is guaranteed True on a successful return.
+    (try a larger `denom`).  `beats_vp` is True on every successful return: it records that float comparison,
+    nothing more.
     """
     np, minimize = _require_scipy()
 

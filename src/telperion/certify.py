@@ -233,7 +233,7 @@ _SPECIAL_KINDS = (
     "two_moment_count",
     "rank_trace_scalar",
     # Li positivity ladder (2026-09-09, RH-roadmap Track 2): the n-th Li-criterion rung
-    # 0 ≤ (taylorCoeff riemannXi n).re from a certified positive lower bound; feeds the
+    # 0 ≤ (taylorCoeff riemannXi n).re from a caller-supplied positive lower bound (hypothesis hlo); feeds the
     # upstream LiCriterion.li_criterion_rh_iff. Finite prefix, NOT RH.
     "li_positivity",
     # Second-pass zeta-23-lean catalog emitters (2026-09-09): enclosure_interval_fold
@@ -391,8 +391,8 @@ _SPECIAL_KINDS = (
     # lehmer_pair carries none: its theorem compares two rationals.  A finite rung per
     # face, NOT a step toward RH.
     #   robin_growth  -- Face 2 (temperedness): σ(n) < e^γ·n·log log n for n > 5040
-    #                    (Robin 1984, RH ⟺ ∀ such n).  Exact σ(n) < certified Arb
-    #                    lower bound on the RHS, chained by lt_of_lt_of_le.
+    #                    (Robin 1984, RH ⟺ ∀ such n).  Exact σ(n) < the caller's lower bound Llo
+    #                    on the RHS (not checked; hypothesis hR), chained by lt_of_lt_of_le.
     #   baez_duarte   -- Face 6 (spectral): a rational UPPER bound on the
     #                    Báez-Duarte / Bagchi distance d²_N in L²(0,1) for
     #                    g_k = {1/(kx)} − {1/x}/k (RH ⟺ d²_N → 0: Báez-Duarte 2003;
@@ -400,8 +400,9 @@ _SPECIAL_KINDS = (
     #                    from an explicit coefficient vector's certified form value.
     #   lehmer_pair   -- Face 5 (de Bruijn–Newman): the quality inequality of a close
     #                    ("Lehmer") consecutive-zero pair; no Λ bound is emitted.
-    #   bagchi_recurrence -- Face 4 (recurrence): a certified sup bound
-    #                    sup_{s∈K}|ζ(s+iτ) − target(s)| < ε on a rational grid
+    #   bagchi_recurrence -- Face 4 (recurrence): the max over a finite rational grid of Arb
+    #                    upper bounds on |ζ(s+iτ) − ζ(s)| is ≤ ε (a grid max, not a sup over K;
+    #                    the deviation enters Lean as the hypothesis hdev)
     #                    (Bagchi 1981, RH ⟺ ζ strongly recurrent); Arb-trust class.
     "robin_growth",
     "baez_duarte",
@@ -416,10 +417,12 @@ _SPECIAL_KINDS = (
     # Interval-inertia certificate (2026-09-18): the exact signature (posIndex, defect)
     # shared by EVERY Hermitian matrix inside a rational interval box, via RHLinalg's
     # Sylvester subspace bounds.  Island-pinned to the ported RHLinalg block (v4.32.0).
-    # Zhu's one-stroke window reduction (2026-09-19, arXiv:2608.24827 Thm 1.1): a finite
-    # Arb-certified Legendre-block floor lam0 lifted to a floor on the Weil form over the WHOLE
-    # window supp f in [-L,L], carrying beta* = log(T#/2pi) - 1/T# - A_L and the tail constants
-    # eps_d / eps_b.  The emitter RE-DERIVES A_L and beta* (the retraction guard).  Category-b.
+    # Zhu's one-stroke window reduction (2026-09-19, arXiv:2608.24827 Thm 1.1): a caller-supplied
+    # Legendre-block floor lam0, with the window floor at the raw constant as the hypothesis hred
+    # (the lift to the WHOLE window supp f in [-L,L] is not proved here), carrying
+    # beta* = log(T#/2pi) - 1/T# - A_L and the tail constants eps_d / eps_b.  The emitter
+    # checks the declared A_L and beta* against their re-derivation within the caller's
+    # const_tol.  Category-b.
     "window_form_floor",
     "interval_gram_inertia",
     # E8 Weil pairing (2026-09-18): the Arb-enclosed value of archSide - primeSide for a
