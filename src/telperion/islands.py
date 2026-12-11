@@ -90,6 +90,7 @@ LOG_ARCHIVE = "comparator.log.xz"
 FINGERPRINT_ARCHIVE = "fingerprint.json"
 #: K-5 K5-4a: the one `telperion check-built --json` object of a check-built record (source "check-built")
 CHECK_ARCHIVE = "check.json"
+CHECK_BUILT = "check-built"                             # B-1: a record's [replay] source for one archived check object
 
 #: Upper bound on every registry file. A real one is a few kilobytes; refusing anything larger before decoding keeps
 #: a hostile file from costing more than a stat.
@@ -1332,6 +1333,8 @@ class ReplayVerdict:
     problems: tuple[str, ...]                 # empty iff the evidence passes
     checks: dict                              # theorem -> TheoremCheck, for each theorem fully evidenced
     notes: tuple[str, ...] = ()               # K5-4b (bb v-1): lines for REPLAY.md and stderr, not problems
+    reading_problems: tuple[str, ...] = ()    # B-1 (bb F-1, Q-5): the subset of `problems` from the table's reading
+                                              # rules; only the recording doors act on it
 
 
 def evaluate_replay(isl: Island, *, log_text: str, probe_docs: Sequence, fingerprint_doc,
@@ -1500,6 +1503,7 @@ def evaluate_check_replay(isl: Island, *, log_text: str, check_doc, nanoda_rev: 
                      f"{cr._cut([a for a in axioms if a not in allowed], 300)}")
     checks: dict[str, TheoremCheck] = {}
     notes: list[str] = []
+    reading: list[str] = []
     for thm in isl.theorems:
         if thm not in got:
             continue
@@ -1519,11 +1523,19 @@ def evaluate_check_replay(isl: Island, *, log_text: str, check_doc, nanoda_rev: 
         why = island_table_problem(e, dict(isl.inner).get(thm))
         if why is not None:
             probs.append(f"theorem {thm!r}: {why}")
+            if _is_reading_problem(why):                # B-1 (bb F-1): no reading, or a count not the registered
+                reading.append(f"theorem {thm!r}: {why}")
             continue
         checks[thm] = TheoremCheck(e["probe_verdict"], e["fingerprint"], label_v3=e["label_v3"],
                                    examined_full=e["examined_full"], V1elab=e["V1elab"],
                                    open_columns=tuple(e["open_columns"]), inner=e["inner"])
-    return ReplayVerdict(problems=tuple(probs), checks=checks, notes=tuple(notes))
+    return ReplayVerdict(problems=tuple(probs), checks=checks, notes=tuple(notes), reading_problems=tuple(reading))
+
+
+def _is_reading_problem(why: str) -> bool:
+    """B-1: the table's two reading returns (island_table_problem): no registered reading, or a replay's INNER
+    reading that is not the registered one."""
+    return why == NO_READING or (why.startswith("the INNER reading ") and " is not the registered " in why)
 
 
 # --- validation -------------------------------------------------------------------------------------------------------
@@ -1822,6 +1834,7 @@ def _inner_problems(root: Path, isl: Island) -> list[str]:
     probs = [f"{READINGS_DIR}/{n} is named by no [inner] entry: if a registration's registry write failed, run the "
              f"same `island read-inner` again to complete it; if its entry was removed in a reviewed diff, remove "
              f"this file in that diff" for n in sorted(present - named)]
+    record = None                                       # B-1: the check-built record's binding, read once
     for thm, r in isl.inner:
         data, problem = _read(root, isl.name, _extract_name(thm))
         if data is None:
@@ -1837,12 +1850,169 @@ def _inner_problems(root: Path, isl: Island) -> list[str]:
             continue
         if not isinstance(ex, dict) or ex.get("theorem") != thm or ex.get("inner") != r.reading:
             probs.append(f"[inner] {thm!r}: the registered reading is not its extract's")
+            continue
+        if record is None:
+            record = _record_binding(root, isl)
+        b = reading_binding(ex, isl, thm, *record)
+        if b is not None:
+            probs.append(_inner_words(thm, b, isl.sha_key))
     return probs
 
 
+#: B-1 (B1_DELTA_NOTE v0.2 5; bb s-2): how a stale reading is put right
+_STALE_TAIL = "read it again, and remove this entry and its extract file in the same reviewed diff"
+#: B-1 (bb f-1): the two keys an extract must hold, besides the reading's own
+_BINDING_KEYS = ("commit", "trusted_env_sha256")
+
+
+def _record_binding(root: Path, isl: Island) -> tuple[Optional[dict], Optional[str]]:
+    """B-1 (bb f-1): `(checks, env)` of a check-built record, the fingerprints and the archived check object's
+    trusted env, which a reading's extract is held to; `(None, None)` for a three-replays record or none, whose
+    fingerprints come from another door and are not compared (a stated limit, sentence 5.7). When the archived
+    object cannot be read, `_evidence_problems` names that, and the env and fingerprint are not compared here."""
+    rep_ = isl.replay
+    if rep_ is None or rep_.source != CHECK_BUILT:
+        return None, None
+    data, _problem = read_guarded(Path(root) / ISLANDS_DIR / isl.name / REPLAY_DIR / CHECK_ARCHIVE,
+                                  label=f"{REPLAY_DIR}/{CHECK_ARCHIVE}", max_bytes=MAX_BYTES)
+    if data is None or hashlib.sha256(data).hexdigest() != rep_.check_sha256:
+        return None, None
+    try:
+        env = json.loads(data.decode("utf-8")).get("trusted_env_sha256")
+    except (ValueError, AttributeError):
+        return None, None
+    return {t: c.fingerprint for t, c in rep_.checks}, env if isinstance(env, str) else None
+
+
+def reading_binding(ex: dict, isl: Island, thm: str, fingerprints: Optional[dict],
+                    env: Optional[str]) -> Optional[tuple[str, object, object, str]]:
+    """B-1 (B1_DELTA_NOTE v0.2 2.1.1; bb f-1): why a registered reading's extract does not bind the island as it
+    stands, as `(key, the extract's value, the other value, whose)`, or None. In order: the two keys present; the
+    island's commit; the challenge's sha256 (G7-Ib's one rule); and, given a check-built record's `fingerprints` and
+    `env` (or a new replay's), the env, then the fingerprint once the envs are equal. `whose` is "island" or
+    "record". A missing key gives `(key, None, None, "missing")`."""
+    for key in _BINDING_KEYS:
+        if not isinstance(ex.get(key), str) or not ex.get(key):
+            return key, None, None, "missing"
+    if ex["commit"] != isl.commit:
+        return "commit", ex["commit"], isl.commit, "island"
+    if ex.get("source_sha256") != isl.challenge_sha256:
+        return "source_sha256", ex.get("source_sha256"), isl.challenge_sha256, "island"
+    if fingerprints is None:
+        return None
+    if ex["trusted_env_sha256"] != env:
+        return "trusted_env_sha256", ex["trusted_env_sha256"], env, "record"
+    if thm in fingerprints and ex.get("fingerprint") != fingerprints[thm]:
+        return "fingerprint", ex.get("fingerprint"), fingerprints[thm], "record"
+    return None
+
+
+def _inner_words(thm: str, b: tuple, sha_key: str = "challenge_sha256") -> str:
+    """B1_DELTA_NOTE v0.2 5.2, 5.2c, 5.3, 5.3e, 5.5: a stale reading as `island check` says it."""
+    key, mine, other, whose = b
+    if whose == "missing":
+        return f"[inner] {thm!r}: its extract has no {key} (an extract written before B-1): {_STALE_TAIL}"
+    if key == "commit":
+        what = f"its extract was read at commit {mine}, not the island's commit {other}"
+    elif key == "source_sha256":
+        what = f"its extract was read on source_sha256 {mine}, not the registered {sha_key} {other}"
+    elif key == "trusted_env_sha256":
+        return (f"[inner] {thm!r}: its extract was read under trusted env {mine}, and the check-built replay ran "
+                f"under {other}: read under another env; {_STALE_TAIL}")
+    else:
+        what = f"its extract's fingerprint {mine} is not the check-built replay's {other} ([replay.checks])"
+    return f"[inner] {thm!r}: {what}: the reading is of another statement; {_STALE_TAIL}"
+
+
+def _recording_words(thm: str, b: tuple) -> str:
+    """B1_DELTA_NOTE v0.2 5.4: a stale reading as a recording door says it."""
+    key, mine, other, whose = b
+    if whose == "missing":
+        return f"theorem {thm!r}: its extract has no {key} (an extract written before B-1)"
+    here = "the island has" if whose == "island" else "this replay has"
+    return f"theorem {thm!r}: its registered reading was read with {key} {mine}, and {here} {other}: the reading is " \
+           "of another statement"
+
+
+def _registered_extracts(root: Path, isl: Island) -> tuple[dict, list[str]]:
+    """B-1: each registered reading's extract, read by its sha256 as `_inner_problems` reads it, and the
+    problems of the ones that cannot be read (recording words)."""
+    out, probs = {}, []
+    for thm, r in isl.inner:
+        data, problem = _read(root, isl.name, _extract_name(thm))
+        if data is None or hashlib.sha256(data).hexdigest() != r.extract_sha256:
+            probs.append(f"theorem {thm!r}: its registered reading's extract cannot be read by its sha256"
+                         + (f" ({problem})" if problem else ""))
+            continue
+        try:
+            ex = json.loads(data)
+        except ValueError:
+            probs.append(f"theorem {thm!r}: its registered reading's extract is not JSON")
+            continue
+        out[thm] = ex if isinstance(ex, dict) else {}
+    return out, probs
+
+
+def _stale_before_the_run(root: Path, isl: Island) -> list[str]:
+    """B-1 (bb f-2): what needs no run, checked before the build: each registered reading's keys, commit and
+    challenge, in recording words."""
+    extracts, probs = _registered_extracts(root, isl)
+    for thm, ex in extracts.items():
+        b = reading_binding(ex, isl, thm, None, None)
+        if b is not None:
+            probs.append(_recording_words(thm, b))
+    return probs
+
+
+def _stale_against(root: Path, isl: Island, check_doc) -> list[str]:
+    """B-1: every registered reading against the island and a NEW replay's check object (its env, then each
+    fingerprint), in recording words."""
+    extracts, probs = _registered_extracts(root, isl)
+    doc = check_doc if isinstance(check_doc, dict) else {}
+    thms = doc.get("theorems") if isinstance(doc.get("theorems"), dict) else {}
+    fps = {t: e.get("fingerprint") for t, e in thms.items() if isinstance(e, dict)}
+    env = doc.get("trusted_env_sha256")
+    for thm, ex in extracts.items():
+        b = reading_binding(ex, isl, thm, fps, env if isinstance(env, str) else None)
+        if b is not None:
+            probs.append(_recording_words(thm, b))
+    return probs
+
+
+def _recording_problems(root: Path, isl: Island, v: "ReplayVerdict", check_doc,
+                        other: Sequence[str] = ()) -> list[str]:
+    """B-1 (bb F-1, accepted): the problems a recording concludes with. Reading problems (a stale binding, the
+    table's two reading returns) REFUSE the recording, nothing written and nothing removed, when they are the only
+    problems; when the replay also fails on its own (`other`, or a problem of `v` that is not a reading one) it is a
+    FAIL as today, the reading problems listed with the rest: an earlier record is dropped only because a replay
+    failed, never because a reading is stale."""
+    stale = _stale_against(root, isl, check_doc) if check_doc is not None else []
+    own = list(other) + [p for p in v.problems if p not in v.reading_problems]
+    reading = stale + list(v.reading_problems)
+    if reading and not own:
+        raise IslandError(f"island {isl.name!r}: nothing recorded: " + "; ".join(reading))
+    return list(other) + list(v.problems) + stale
+
+
+#: B-1 (B1_DELTA_NOTE v0.2 5.7): `island check`'s line under a three-replays record that has a reading
+THREE_REPLAYS_LINE = ("readings on a three-replays record are bound to the challenge's sha256 and the island's commit; "
+                      "their fingerprints and env are not compared with the record's, which come from another door")
+
+
 def inner_line(isl: Island) -> Optional[str]:
-    """G7-I (bb e-2): `island check`'s one line for a verified island with no registered reading, else None."""
-    return None if isl.inner else "verified without an INNER reading: no reading of its statements is registered"
+    """B-1 (B1_DELTA_NOTE v0.2 2.2, 5.1; bb f-3): the count of the island's theorems with no registered reading,
+    for `island check` and `island list` alike, under either status; None when every theorem has one. The count is
+    of registered entries, not of sound readings (bb s-1)."""
+    registered = dict(isl.inner)
+    n = sum(1 for t in isl.theorems if t not in registered)
+    return f"theorems without a registered INNER reading: {n} of {len(isl.theorems)}" if n else None
+
+
+def three_replays_line(isl: Island) -> Optional[str]:
+    """B-1 (5.7): the stated limit, printed by `island check` under a three-replays record with a reading."""
+    if isl.inner and isl.replay is not None and isl.replay.source != CHECK_BUILT:
+        return THREE_REPLAYS_LINE
+    return None
 
 
 def read_inner(root: Path, name: str, *, check_json: bytes, theorem: str, reader: str, line: str,
@@ -1892,7 +2062,8 @@ def read_inner(root: Path, name: str, *, check_json: bytes, theorem: str, reader
     extract = {"theorem": theorem, "inner": e["inner"], "label_v3": e["label_v3"],
                "examined_full": e["examined_full"], "V3FULL": e["V3FULL"], "S3_HEAD": e["S3_HEAD"],
                "fingerprint": e["fingerprint"], "check_sha256": hashlib.sha256(check_json).hexdigest(),
-               "olean_sha256": doc["olean_sha256"], "source_sha256": doc["source_sha256"]}
+               "olean_sha256": doc["olean_sha256"], "source_sha256": doc["source_sha256"],
+               "commit": isl.commit, "trusted_env_sha256": doc["trusted_env_sha256"]}   # B-1 (bb f-1)
     data = (json.dumps(extract, indent=1, sort_keys=True, ensure_ascii=True) + "\n").encode("ascii")
     hp = home_path_problem(data.decode("ascii"))
     if hp:
@@ -2755,7 +2926,8 @@ def record_replay(root: Path, name: str, *, log, probe_jsons: Sequence = (), fin
         raise IslandError(f"island {name!r}: cannot read the pinned nanoda rev: {problem}")
     v = evaluate_check_replay(isl, log_text=log_text, check_doc=check_doc, nanoda_rev=pinned,
                               comparator_tag=comparator_tag, config_sha256=_config_sha256(root, name))
-    return _conclude(root, isl, v.problems, v.checks, how="island record-replay", date=date, tag=comparator_tag,
+    problems = _recording_problems(root, isl, v, check_doc)   # B-1 (bb F-1): refused, or the problems to conclude
+    return _conclude(root, isl, problems, v.checks, how="island record-replay", date=date, tag=comparator_tag,
                      nanoda_rev=pinned, log_bytes=log_bytes, fp_raw=None, probes=[],
                      raw_log=raw_log if scratch_prefix is not None else None, scratch_hits=hits,
                      check_raw=check_raw, notes=v.notes)
@@ -2865,6 +3037,9 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
         raise IslandError(f"island {name!r}: {exc}") from None
     isl = _registered(root, name)
     _check_built_toolchain(isl)
+    stale = _stale_before_the_run(root, isl)            # B-1 (bb f-2): what needs no run, before anything runs
+    if stale:
+        raise IslandError(f"island {name!r}: nothing recorded: " + "; ".join(stale))
     date = date or datetime.date.today().isoformat()
     _check_date(name, date)
     tools = Path(tools or DEFAULT_TOOLS)
@@ -2998,7 +3173,7 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
     else:
         v = evaluate_check_replay(isl, log_text=log_bytes.decode("utf-8"), check_doc=check_doc, nanoda_rev=pinned,
                                   comparator_tag=tag, config_sha256=_config_sha256(root, name))
-    problems = run_probs + list(v.problems)
+    problems = _recording_problems(root, isl, v, check_doc, other=run_probs)   # B-1 (bb F-1)
     return _conclude(root, isl, problems, v.checks, how="island replay", date=date, tag=tag, nanoda_rev=pinned,
                      log_bytes=log_bytes, probes=[], fp_raw=None, commands=commands, check_raw=check_raw,
                      notes=v.notes)

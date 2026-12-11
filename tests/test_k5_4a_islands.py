@@ -319,6 +319,10 @@ def test_record_replay_check_json_pass_archives_and_verifies(tmp_path):
 
 
 def test_record_replay_check_json_fail_writes_no_replay(tmp_path):
+    # B-1 (bb F-1): readings registered, so the replay's own failure (the label) is what fails it; with no reading
+    # the reading problem alone would refuse the recording instead
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")
     root, res = _record(tmp_path, _isl_doc(vac=_synthetic(["V3FULL=inconclusive", "V4=PROBE_ONLY",
                                                            "V9=UNDECLARED"])))
     assert res.verdict == "fail" and islands.load_island(root, "demo").replay is None

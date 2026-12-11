@@ -160,6 +160,8 @@ def test_R2_replay_log_shows_the_wrapper_as_one_token(monkeypatch, tmp_path):
     run = TI.FakeRun(probes={TI.THEOREMS[1]: TI._probe_doc(TI.THEOREMS[1], "WITNESSED")})
     root = tmp_path / "repo"
     TI._island(root, replay=None)
+    from k5_check_fixtures import register_readings     # B-1 (bb F-1): readings, so the run concludes and is logged
+    register_readings(root, {t: islands.INNER_NOTHING for t in TI.THEOREMS}, reader="test-reader", name="demo")
     tools = TI._tools(tmp_path)
     islands.replay_island(root, "demo", run=run, tools=tools, date="2026-10-31", leanlock=islands.FROM_SETTING)
     assert any(c[:4] == ["env", "SLOTS_FOR_TEST=1", "--ignore-environment-not", str(w)] for c in run.calls)
