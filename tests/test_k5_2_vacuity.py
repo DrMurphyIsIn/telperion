@@ -187,8 +187,8 @@ def test_more_than_12_theorems_is_refused(monkeypatch):
     lock = K1.Lock()
     monkeypatch.setattr(KL, "cli_lock", lock)
     fake = T.Fake(T._good())
-    rc, out, err = K1.run(monkeypatch, fake, theorems=[f"TpK.t{i}" for i in range(49)])
-    assert rc == 10 and "at most 48" in err and fake.calls == [] and lock.taken == 0
+    rc, out, err = K1.run(monkeypatch, fake, theorems=[f"TpK.t{i}" for i in range(33)])    # G7-5b: 32 now
+    assert rc == 10 and "at most 32" in err and fake.calls == [] and lock.taken == 0
 
 
 def test_a_theorem_name_check_name_refuses_is_refused(monkeypatch):

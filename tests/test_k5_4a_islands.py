@@ -27,7 +27,7 @@ import k3_corpus_v3 as kc
 import test_k1_pipeline as T
 import test_k5_1_check_built as K1
 from test_k5_1_check_built import lock  # noqa: F401  (the kernel-lock stand-in fixture)
-from k5_check_fixtures import BERN, FPRINT, REFL, SOSREF, entry, facts
+from k5_check_fixtures import BERN, FPRINT, REFL, SOSREF, entry, facts, register_readings
 from test_islands import CHALLENGE_SHA, THEOREMS, _island, _log
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -122,20 +122,20 @@ def test_z1_every_registered_v1elab_value_is_read(monkeypatch):
         read_check_json(_doc_with(monkeypatch, V1elab=v))
 
 
-# ---------------------------------------------------------------- z-3: composites of at most 12, at most 48 in a run
-@pytest.mark.parametrize("n,sizes", [(1, [1]), (12, [12]), (13, [12, 1]), (25, [12, 12, 1]), (48, [12, 12, 12, 12])])
-def test_z3_composites_of_at_most_12(n, sizes):
+# ---------------------------------------------------------------- z-3: composites of at most 8, at most 32 (G7-5b)
+@pytest.mark.parametrize("n,sizes", [(1, [1]), (4, [4]), (5, [4, 1]), (9, [4, 4, 1]), (32, [4] * 8)])   # G7-5c
+def test_z3_composites_of_at_most_12(n, sizes):           # G7-5b: the bound is 8 now; the test keeps its name
     from telperion.kernel import pipeline as P
     names = [f"TpK.t{i}" for i in range(n)]
     chunks = P.composites(names)
     assert [len(c) for c in chunks] == sizes and [t for c in chunks for t in c] == names
 
 
-def test_z3_more_than_48_is_refused(monkeypatch, lock):
-    with pytest.raises(ValueError, match="48"):
-        KernelPipeline.check_built("TpK", [f"TpK.t{i}" for i in range(49)], project=Path("/p"))
-    rc, out, err = K1.run(monkeypatch, T.Fake(T._good()), theorems=[f"TpK.t{i}" for i in range(49)])
-    assert rc == 10 and out == "" and "48" in err and lock.taken == 0
+def test_z3_more_than_48_is_refused(monkeypatch, lock):    # G7-5b: the run bound is 32 now; the test keeps its name
+    with pytest.raises(ValueError, match="32"):
+        KernelPipeline.check_built("TpK", [f"TpK.t{i}" for i in range(33)], project=Path("/p"))
+    rc, out, err = K1.run(monkeypatch, T.Fake(T._good()), theorems=[f"TpK.t{i}" for i in range(33)])
+    assert rc == 10 and out == "" and "32" in err and lock.taken == 0
 
 
 def _cv(theorems, *, olean=T.OLEAN, closure=T.CLOSURE, env=T.ENV, status="OK", verdict="PROBE_ONLY"):
@@ -157,7 +157,7 @@ def test_z3_a_split_run_binds_its_composites(monkeypatch):
     calls = _split(monkeypatch, lambda i, ts: _cv(ts))
     names = [f"TpK.t{i}" for i in range(13)]
     cv = KernelPipeline.check_built("TpK", names, project=Path("/p"))
-    assert [len(c) for c in calls] == [12, 1]
+    assert [len(c) for c in calls] == [4, 4, 4, 1]           # G7-5c: 13 names split 4 + 4 + 4 + 1
     assert list(cv.theorems) == names and all(v.verdict == "PROBE_ONLY" for v in cv.theorems.values())
     assert (cv.olean_sha256, cv.trusted_env_sha256, cv.replay_status) == (T.OLEAN, T.ENV, "OK")
 
@@ -212,6 +212,8 @@ def _evaluate(tmp_path, doc, log=None):
 
 
 def test_the_island_table_passes_probe_only_with_v4_and_v9_open(tmp_path):
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-2)
     v = _evaluate(tmp_path, _isl_doc())
     assert v.problems == () and set(v.checks) == set(THEOREMS)
     c = v.checks[THEOREMS[0]]
@@ -221,6 +223,8 @@ def test_the_island_table_passes_probe_only_with_v4_and_v9_open(tmp_path):
 
 
 def test_d_k5_4_v1_not_run_is_accepted(tmp_path):
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-2)
     vac = facts(decl=None, witnessed=False)
     assert vac["open_columns"] == ["V1=NOT_RUN", "V4=PROBE_ONLY", "V9=UNDECLARED"]
     assert _evaluate(tmp_path, _isl_doc(vac=vac)).problems == ()
@@ -242,12 +246,14 @@ def _synthetic(cols):
     (dict(vac=facts(decl=REFL, witnessed=False)), "VACUOUS"),
 ], ids=["V3FULL-inconclusive", "V5-unchecked", "F", "V4-not-run", "null-list", "error-form", "vacuous-label"])
 def test_the_island_table_fails(tmp_path, over, needle):
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-2)
     v = _evaluate(tmp_path, _isl_doc(**over))
     assert v.problems and any(needle in p for p in v.problems), v.problems
 
 
 @pytest.mark.parametrize("over,needle", [
-    (dict(verdict="WITNESSED", passing=True, probe_verdict="PROBE_ONLY"), "probe_verdict"),
+    (dict(verdict="PROBE_ONLY", probe_verdict="WITNESSED"), "probe_verdict"),   # G7-S: no WITNESSED verdict here
     (dict(verdict="VACUOUS", probe_verdict="VACUOUS"), "VACUOUS"),
     (dict(verdict="ERROR(binding)", probe_verdict="WITNESSED"), "ERROR(binding)"),
 ], ids=["verdict-not-probe", "vacuous", "error-binding"])
@@ -293,6 +299,8 @@ def _record(tmp_path, doc=None, *, tag="v4.35.0", **island_kw):
 
 
 def test_record_replay_check_json_pass_archives_and_verifies(tmp_path):
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-1)
     root, res = _record(tmp_path)
     assert res.verdict == "pass", res.problems
     assert islands.island_problems(root, "demo") == [] and islands.status(root, "demo") == "verified"
@@ -318,6 +326,8 @@ def test_record_replay_check_json_fail_writes_no_replay(tmp_path):
 
 
 def test_a_tampered_archived_check_json_is_seen_by_the_check(tmp_path):
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-1)
     root, res = _record(tmp_path)
     assert res.verdict == "pass"
     p = root / "islands" / "demo" / "replay" / "check.json"
@@ -361,6 +371,8 @@ def test_the_cli_takes_check_json(tmp_path):
     from telperion import cli
     root = tmp_path / "repo"
     _island(root, replay=None)
+    register_readings(root, {t: islands.INNER_NOTHING for t in THEOREMS}, reader="test-reader",
+                      name="demo")                                            # G7-8f (bb p-1)
     ext = _ext(tmp_path, _isl_doc())
     rc = cli.main(["island", "record-replay", "demo", "--log", str(ext["log"]), "--check-json",
                    str(ext["check_json"]), "--date", "2026-12-08", "--comparator-tag", "v4.35.0", "--root", str(root)])

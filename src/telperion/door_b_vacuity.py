@@ -21,9 +21,23 @@ or vacuity_probes), and check_built calls it as the injected `vacuity` function.
   c-1).
 
 K-5 (C) (bb 7305c96e c-2): The vacuity label examines the hypotheses it reaches by unfolding the module's own
-definitions at the head and opening the statement's binders. An implication inside a structure (a user structure, an
-and, an iff, an exists), inside a library definition (a negation, a subset) or behind any other head is not examined,
-for any label. The read-back is the control."""
+definitions at the head and opening the statement's binders, and, where the INNER reading was made, inside the
+conclusion: it opens implications and for-alls, the fields of a one-constructor structure (a user structure, an and, an
+iff, an exists) and library definitions one step at a time, except the relations it reads whole (LE.le, LT.lt, GE.ge,
+GT.gt, Eq, HEq, Dvd.dvd, and membership outside a Set), whose arguments it reads in depth. It does not open, and reports
+UNREACHED: an or and any other inductive with more than one constructor, a proposition the module itself declares,
+unless it is a structure or a definition, a head that is a projection of a structure term or any other term that is not
+a constant or a variable, a variable inside the conclusion whose type Lean cannot show inhabited, a subset of two sets,
+a predicate or a set passed as an argument, a proposition or a predicate anywhere inside a relation's arguments (an if's
+condition: such a statement reads UNREACHED even when the condition can hold, so UNREACHED is not read as 'suspect'; a
+decide; a filter's test) or a constant of the module's own there or in its instance, a proof field that a later field
+depends on, more than 16 hypothesis groups, and anything deeper than 64 steps. It reads as nothing inside, and does not
+examine: a relation whose meaning comes from a library instance (the order on functions over an empty index, a finite
+subset over an empty element type, a limit along the bottom filter), a value that is junk by convention (division by
+zero, truncated subtraction), functions, finite sets and sums over an empty index, and a statement true for a trivial
+reason. It notes, and does not examine, the outer instance arguments and types that V5 skips, so an instance argument
+whose class cannot hold is not seen. A hypothesis group the tactic does not refute is not shown to be satisfiable, and
+an iff with an unsatisfiable side reads vacuous. The read-back is the control."""
 from __future__ import annotations
 
 from dataclasses import replace
@@ -41,7 +55,8 @@ V9_DOOR_B = "UNDECLARED"
 
 def _error(why: str) -> dict:
     return {"label_v3": f"ERROR | {why} | {V9_DOOR_B}"[:1500], "label_kind": "ERROR", "examined": "ERROR",
-            "examined_full": "ERROR", "V3FULL": "ERROR", "open_columns": None, "V1elab": "ERROR"}
+            "examined_full": "ERROR", "V3FULL": "ERROR", "open_columns": None, "V1elab": "ERROR",
+            "inner": "ERROR", "S3_HEAD": None}                     # G7-3
 
 
 def door_b_vacuity(*, theorem: str, s3, tele, witness=None, witness_problem: str | None = None,
@@ -69,4 +84,6 @@ def door_b_vacuity(*, theorem: str, s3, tele, witness=None, witness_problem: str
                                                          same=T.same_telescope(tele, s3), head=s3.HEAD, author=None))
     return {"label_v3": label, "label_kind": _kind(label), "examined": examined,
             "examined_full": full.examined_full, "V3FULL": full.V3FULL, "open_columns": open_cols,
-            "V1elab": s3.V1elab}
+            "V1elab": s3.V1elab,
+            # G7-3 (G7_3_NOTE v0.1 section 2): the INNER reading, and S3's HEAD as information
+            "inner": T.inner_value(tele), "S3_HEAD": s3.HEAD if isinstance(s3.HEAD, str) and s3.HEAD else None}

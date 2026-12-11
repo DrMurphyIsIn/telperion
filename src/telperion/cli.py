@@ -2644,9 +2644,12 @@ def _checks_record_from_check_json(args, camp_root, node, slug, art, refuse) -> 
     except (OSError, ValueError) as exc:
         return refuse(f"cannot read the check JSON {args.check_json}: {exc}")
     try:
-        read_check_json(doc)
+        doc = read_check_json(doc)              # G7-3: the reader's copy (a /1 object reads as NOT_MEASURED)
     except CheckJsonRefused as exc:
         return refuse(f"the check JSON {args.check_json}: {exc}")
+    if doc["mode"] == "statements_only":                # G7-S (bb daafb52a): one mode per route
+        return refuse(f"the check JSON {args.check_json} is a statements-only check (the island route's object): it "
+                      "is not a check of a proof; it cannot make a mission record")
     # Final review I1: the node's OWN theorem.
     ga = _judge._guard_anchors()
     try:
@@ -2700,7 +2703,7 @@ def _checks_record_from_check_json(args, camp_root, node, slug, art, refuse) -> 
             probe_verdict=e["probe_verdict"], closure_verdict=closure_verdict,
             statement_fingerprint=e["fingerprint"], theorem=target, note=args.note, axioms=tuple(sorted(axioms)),
             closure_isolated=True, toolchain_status="", source="check-built", label_v3=e["label_v3"],
-            examined_full=e["examined_full"],
+            examined_full=e["examined_full"], inner=e["inner"],
             open_columns=tuple(e["open_columns"]) if e["open_columns"] is not None else None)
     except SchemaError as exc:
         return refuse(str(exc))
@@ -3533,10 +3536,30 @@ def cmd_island_check(args) -> int:
                     print(f"  - {p}")
             else:
                 print(f"VERIFIED {name}")
+                line = islands.inner_line(islands.load_island(root, name))   # G7-I (bb e-2): one text for all
+                if line:
+                    print(f"  {line}")
         return 1 if bad else 0
     except Exception as exc:  # the CLI never prints a traceback (fail closed)
         print(f"island check: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
+
+
+def cmd_island_read_inner(args) -> int:
+    """G7-I: `island read-inner NAME --check-json FILE --theorem T --reader WHO --line TEXT`: register T's INNER
+    reading, copied from the statements-only object FILE (islands.read_inner). Exit 0 when registered, 1 otherwise."""
+    import datetime as _dt
+
+    from . import islands
+    try:
+        data = Path(args.check_json).read_bytes()
+        r = islands.read_inner(Path(args.root), args.name, check_json=data, theorem=args.theorem, reader=args.reader,
+                               line=args.line, date=args.date or _dt.date.today().isoformat())
+    except (OSError, islands.IslandError) as exc:
+        print(f"island read-inner: {exc}", file=sys.stderr)
+        return 1
+    print(f"REGISTERED {args.name} {args.theorem}: INNER reading {r.reading}, read by {r.reader} on {r.date}")
+    return 0
 
 
 def cmd_island_add(args) -> int:
@@ -3771,7 +3794,8 @@ def _probe_full_reading(args, theorem: str, res) -> tuple[dict, str]:
     gate = "a gate reads `telperion check-built`"
 
     def not_run(why: str) -> tuple[dict, str]:
-        return {"examined": None, "label_v3": None}, f"{head} the full-telescope reading was not run ({why[:300]}); {gate}"
+        return ({"examined": None, "label_v3": None, "inner": None},
+                f"{head} the full-telescope reading was not run ({why[:300]}); {gate}")
     if res.verdict == "ERROR" or res.olean_sha256 is None:
         return not_run(f"the probe did not replay the module: {res.verdict}")
     if getattr(args, "island", None) is not None:
@@ -3794,10 +3818,11 @@ def _probe_full_reading(args, theorem: str, res) -> tuple[dict, str]:
         pinned_toolchain=PINNED_TOOLCHAIN, **kw)
     if status == "not-run":
         return not_run(why)
-    fields = {"examined": facts.get("examined"), "label_v3": facts.get("label_v3")}
+    fields = {"examined": facts.get("examined"), "label_v3": facts.get("label_v3"),
+              "inner": facts.get("inner")}                                   # G7-3: information only
     kind = facts.get("label_kind", "ERROR")
     line = (f"{head} its VACUOUS check examined {facts.get('examined')} (the full telescope: "
-            f"{facts.get('examined_full')}); the full telescope's label is {kind}")
+            f"{facts.get('examined_full')}); the full telescope's label is {kind}; inner {facts.get('inner')}")
     if kind in ("VACUOUS", "REFUTED", "INCONSISTENT", "ERROR") and res.verdict in ("PROBE_ONLY", "WITNESSED"):
         line += (f"; the old verdict {res.verdict} passes, but the full telescope's label is {kind}: the old verdict "
                  "says nothing about it")
@@ -3811,12 +3836,38 @@ CHECK_EXIT = {"PASS": 0, "INFRA": 9, "INPUT_REFUSED": 10, "GATE_ERROR": 11, "CHE
 #: K-5 (C) (bb c53943d7, 7305c96e): missions.check_record.LABEL_LIMIT and islands.ISLAND_LIMIT, written here for the
 #: help texts (cli builds its parser without importing either module; tests/test_k5_dk55c.py checks each help)
 _LABEL_LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the "
-                "head and opening the statement's binders. An implication inside a structure (a user structure, an "
-                "and, an iff, an exists), inside a library definition (a negation, a subset) or behind any other head "
-                "is not examined, for any label. The read-back is the control.")
-_ISLAND_LIMIT = ("The island table has no signoff and does not look inside a conclusion (G-7); an island's statements "
-                 "are read when the island is registered.")
-#: K-5 K5-2 (K5_NOTE v0.4 3.2, c-4, e-2): at most this many theorems per composite (the largest island today);
+                "head and opening the statement's binders, and, where the INNER reading was made, inside the "
+                "conclusion: it opens implications and for-alls, the fields of a one-constructor structure (a user "
+                "structure, an and, an iff, an exists) and library definitions one step at a time, except the "
+                "relations it reads whole (LE.le, LT.lt, GE.ge, GT.gt, Eq, HEq, Dvd.dvd, and membership outside a "
+                "Set), whose arguments it reads in depth. It does not open, and reports UNREACHED: an or and any other "
+                "inductive with more than one constructor, a proposition the module itself declares, unless it is a "
+                "structure or a definition, a head that is a projection of a structure term or any other term that is "
+                "not a constant or a variable, a variable inside the conclusion whose type Lean cannot show inhabited, "
+                "a subset of two sets, a predicate or a set passed as an argument, a proposition or a predicate "
+                "anywhere inside a relation's arguments (an if's condition: such a statement reads UNREACHED even when "
+                "the condition can hold, so UNREACHED is not read as 'suspect'; a decide; a filter's test) or a "
+                "constant of the module's own there or in its instance, a proof field that a later field depends on, "
+                "more than 16 hypothesis groups, and anything deeper than 64 steps. It reads as nothing inside, and "
+                "does not examine: a relation whose meaning comes from a library instance (the order on functions over "
+                "an empty index, a finite subset over an empty element type, a limit along the bottom filter), a value "
+                "that is junk by convention (division by zero, truncated subtraction), functions, finite sets and sums "
+                "over an empty index, and a statement true for a trivial reason. It notes, and does not examine, the "
+                "outer instance arguments and types that V5 skips, so an instance argument whose class cannot hold is "
+                "not seen. A hypothesis group the tactic does not refute is not shown to be satisfiable, and an iff "
+                "with an unsatisfiable side reads vacuous. The read-back is the control.")
+#: G7-S (bb daafb52a v-1): islands.STATEMENTS_LIMIT, written here for `island check-statements`' help
+_STATEMENTS_LIMIT = ("The statements-only mode records the challenge's axiom list but cannot tell a sorryAx that is "
+                     "the theorem's proof (expected in a challenge) from a sorryAx inside a definition the statement "
+                     "uses (which would leave the statement saying nothing definite); the Comparator, which holds "
+                     "the solution to the same statements without sorryAx, and the reader at registration refuse the "
+                     "second.")
+_ISLAND_LIMIT = ("The island table reads the label as check-built gives it on the registered challenge's statements "
+                 "(the statements-only object), the INNER reading included. Every registered theorem needs a reading "
+                 "registered by a named reader, and the replay must equal it; a theorem with no registered reading "
+                 "is refused. The reader's line is text a person typed, not a check. The table has no "
+                 "signoff.")   # G7-I, G7-8f (islands.ISLAND_LIMIT)
+#: K-5 K5-2 (K5_NOTE v0.4 3.2, c-4, e-2): at most this many theorems per composite (G7-5b: measured, trust.policy);
 #: K5-4a (z-3): a run splits a longer list into bound composites, at most CHECK_MAX_RUN theorems in one run
 from .trust.policy import CHECK_COMPOSITE_MAX as CHECK_MAX_THEOREMS, CHECK_RUN_MAX as CHECK_MAX_RUN  # noqa: E402 v-3
 _WITNESS_MAX = 2000
@@ -3855,6 +3906,7 @@ def cmd_check_built(args) -> int:
         print(status_line(Status.INPUT_REFUSED, why=why), file=sys.stderr)
         return CHECK_EXIT["INPUT_REFUSED"]
 
+    statements_only = bool(getattr(args, "statements_only", False))   # G7-S: set only by `island check-statements`
     try:
         name_components(args.module)
     except ValueError as exc:
@@ -3909,7 +3961,8 @@ def cmd_check_built(args) -> int:
                                             wrapper=prefix,
                                             timeout=args.timeout, witnesses=witnesses, vacuity=door_b_vacuity,
                                             pinned_toolchain=PINNED_TOOLCHAIN,
-                                            source_text=source_text, **_trust_kwargs(args))
+                                            source_text=source_text, statements_only=statements_only,
+                                            **_trust_kwargs(args))
     except ValueError as exc:                           # bb n-1: the input was refused above, so this is the path's
         print(status_line(Status.GATE_ERROR, stage="replay"), file=sys.stderr)
         print(f"telperion: detail: {type(exc).__name__}: {exc}"[:500], file=sys.stderr)
@@ -3917,6 +3970,16 @@ def cmd_check_built(args) -> int:
     finally:
         held.release()
     doc = to_check_json(cv, source_sha256=_source_sha256(args.file))
+    if statements_only:                                 # G7-S: the island entry point always prints its object
+        print(_json.dumps(doc))
+        verdicts = [v.verdict for v in cv.theorems.values()]
+        if any(v == "ERROR(INFRA)" for v in verdicts):
+            return CHECK_EXIT["INFRA"]
+        if any(v.startswith("ERROR") or v.startswith("REFUSED") for v in verdicts):
+            return CHECK_EXIT["GATE_ERROR"]
+        if any(e["inner"] in ("NOT_MEASURED", "ERROR") for e in doc["theorems"].values()):
+            return CHECK_EXIT["GATE_ERROR"]                  # a theorem without a reading
+        return CHECK_EXIT["PASS"]                        # the object written, a reading for every theorem
     if args.json:
         print(_json.dumps(doc))
     else:
@@ -3929,6 +3992,17 @@ def cmd_check_built(args) -> int:
     if any(v.startswith("ERROR") for v in verdicts):
         return CHECK_EXIT["GATE_ERROR"]
     return CHECK_EXIT["PASS"] if all(v.passing for v in cv.theorems.values()) else CHECK_EXIT["CHECK_NOT_PASSING"]
+
+
+def cmd_island_check_statements(args) -> int:
+    """G7-S (G7_STMT_NOTE v0.1; bb daafb52a Q-3): the island route's check: check-built's replay of the registered
+    CHALLENGE in the statements-only mode (the closure audit runs and is recorded, judged NOT_JUDGED; the axioms are
+    recorded, not judged; no witness; nothing passes). It always prints one telperion.check/2 object of mode
+    "statements_only", which `mission checks-record` refuses. Exits: 0 the object written with a reading for every
+    theorem (nothing about passing; the island table judges later); 9 INFRA, 10 INPUT_REFUSED, 11 GATE_ERROR (also a
+    theorem without a reading) as check-built's; check-built's 13 does not occur."""
+    args.statements_only, args.witnesses, args.json = True, None, True
+    return cmd_check_built(args)
 
 
 def cmd_fingerprint(args) -> int:
@@ -4783,7 +4857,13 @@ def main(argv=None) -> int:
     p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
     p.set_defaults(fn=cmd_island_list)
     p = isp_sub.add_parser("check", help="print what keeps an island from verified; exit 1 unless every island "
-                                         "checked is verified")
+                                         "checked is verified",
+                           description="A stored check-built record (one archived check object) is judged again by "
+                                       "`island check` under the table of the Telperion that runs it, the uniform "
+                                       "rule included: every registered theorem needs a registered reading equal "
+                                       "to the replay's. A three-replays record is judged by its probe and "
+                                       "fingerprint files and never meets the table; an island with no registered "
+                                       "reading then gets a line saying so (G7-8f).")
     p.add_argument("name", nargs="?", default=None, help="one island (default: all of them)")
     p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
     p.set_defaults(fn=cmd_island_check)
@@ -4826,6 +4906,51 @@ def main(argv=None) -> int:
                         "lock); default: the command in TELPERION_LEAN_WRAPPER, if set")
     p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
     p.set_defaults(fn=cmd_island_replay)
+    p = isp_sub.add_parser("read-inner",
+                           help="register one theorem's INNER reading, copied from a statements-only object, with a "
+                                "named reader's line (G7-I)",
+                           description="The reading is copied from the check JSON (`telperion island check-statements` "
+                                       "of the island's registered challenge), never typed. The line is text a named "
+                                       "person typed, like a mission signoff: it is a person's reading, not a check. "
+                                       "island.toml is in the public repository: the reader's identity and line are "
+                                       "published when committed. An extract of the check (the theorem's entry and "
+                                       "three digests, no detail) is stored under readings/; it, the reader and the "
+                                       "line are refused if they name a path under a home directory. An existing "
+                                       "reading "
+                                       "is never overwritten. " + _ISLAND_LIMIT,
+                           epilog="exit 0 registered; 1 refused (nothing written)")
+    p.add_argument("name")
+    p.add_argument("--check-json", required=True, metavar="FILE",
+                   help="`telperion island check-statements` output for the island's challenge")
+    p.add_argument("--theorem", required=True, help="one of the island's registered theorems")
+    p.add_argument("--reader", required=True, help="the named person who read the theorem (published)")
+    p.add_argument("--line", required=True, help="what the reader read, at most 500 characters (published)")
+    p.add_argument("--date", default=None, help="ISO date (default: today)")
+    p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
+    p.set_defaults(fn=cmd_island_read_inner)
+    p = isp_sub.add_parser("check-statements",
+                           help="the island route's check of the registered challenge's STATEMENTS (G7-S): "
+                                "check-built's replay with the closure audit not judged; never a check of a proof",
+                           description="Lean runs on the challenge module you name, replayed into the pinned trusted "
+                                       "env; there is NO OS sandbox. It prints one telperion.check/2 object of mode "
+                                       "statements_only, which `island record-replay` reads with the Comparator's "
+                                       "log, and which `mission checks-record` refuses. " + _STATEMENTS_LIMIT,
+                           epilog="exit 0 the object written with a reading for every theorem (nothing about passing); "
+                                  "9 INFRA; 10 INPUT_REFUSED; 11 GATE_ERROR (a replay, section or protocol error, or a "
+                                  "theorem without a reading); check-built's 13 does not occur; 2 a usage error")
+    p.add_argument("--project", required=True, help="the Lake project in which the challenge module is built")
+    p.add_argument("--import", dest="module", required=True, metavar="MODULE", help="the built challenge module")
+    p.add_argument("--theorem", dest="theorems", action="append", required=True, metavar="THEOREM",
+                   help="a registered theorem of the island (repeatable; each at most once)")
+    p.add_argument("--file", required=True, help="the challenge file (hashed into the object's source_sha256)")
+    p.add_argument("--wrapper", default=None, help="command prefix before the pinned `lean`, as check-built's")
+    p.add_argument("--timeout", type=int, default=3600, help="seconds for each Lean run")
+    p.add_argument("--trusted-env", default=None, metavar="DIR", help="the PINNED Lean env, as check-built's")
+    p.add_argument("--trusted-manifest", default=None, metavar="FILE", help="its sha256 manifest, as check-built's")
+    p.add_argument("--olean-dir", dest="olean_dirs", action="append", default=None, metavar="DIR",
+                   help="an extra untrusted olean dir (repeatable)")
+    p.add_argument("--memory-mb", type=int, default=None, metavar="MB", help="Lean's --memory bound (default 8192)")
+    p.set_defaults(fn=cmd_island_check_statements)
     p = isp_sub.add_parser("record-replay", help="ingest a replay run in the sandbox: its Comparator log and the "
                                                  "probe and fingerprint JSONs, judged as `island replay` judges",
                            description=_LABEL_LIMIT + " " + _ISLAND_LIMIT)
@@ -4836,9 +4961,9 @@ def main(argv=None) -> int:
     p.add_argument("--fingerprint-json", default=None, metavar="FILE",
                    help="`telperion fingerprint --json --file <challenge>` output covering every theorem")
     p.add_argument("--check-json", default=None, metavar="FILE",
-                   help="`telperion check-built --json --file <challenge>` output for all the island's theorems "
-                        "(K-5; alone, never with --probe-json or --fingerprint-json); the island must be on the "
-                        "pinned toolchain")
+                   help="`telperion island check-statements --file <challenge>` output for all the island's "
+                        "theorems (K-5, G7-S: the statements-only object; alone, never with --probe-json or "
+                        "--fingerprint-json); the island must be on the pinned toolchain")
     p.add_argument("--scratch-prefix", default=None, metavar="PATH",
                    help="the sandbox's session scratch path (absolute, no whitespace): replaced by $SCRATCH in the "
                         "log before it is judged and archived, so the public archive does not carry it")
@@ -4922,8 +5047,8 @@ def main(argv=None) -> int:
                    help="the Lake project in which the module is built (its .lake/build/lib/lean is untrusted)")
     p.add_argument("--import", dest="module", required=True, metavar="MODULE", help="the built module to check")
     p.add_argument("--theorem", dest="theorems", action="append", required=True, metavar="THEOREM",
-                   help="a fully qualified theorem of the module (repeatable; each at most once; at most 48, "
-                        "checked in composites of at most 12, bound by their digests)")
+                   help="a fully qualified theorem of the module (repeatable; each at most once; at most 32, "
+                        "checked in composites of at most 4, bound by their digests)")
     p.add_argument("--witness", dest="witnesses", action="append", default=None, metavar="THEOREM=TERM",
                    help="a term proving the theorem's hypotheses satisfiable; run as its own replay, bound to the "
                         "composite's olean digests (repeatable, one per theorem)")

@@ -114,6 +114,7 @@ class CheckVerdict:
     fingerprints: object = None                       # the FP section's Fingerprints (or ValueError)
     probes: dict[str, object] = field(default_factory=dict)   # theorem -> ProbeResult (composite or witnessed run)
     vacuity: dict[str, dict] = field(default_factory=dict)    # K5-2: theorem -> the injected vacuity function's facts
+    mode: str = "full"                                # G7-S: "full", or "statements_only" (the island route's object)
 
 
 def _same_binding(a, b) -> bool:
@@ -209,7 +210,8 @@ def _merge(module: str, parts: list[CheckVerdict]) -> CheckVerdict:
     probes = {t: r for c in parts for t, r in c.probes.items()}
     vacuity = {t: f for c in parts for t, f in c.vacuity.items()}
     return CheckVerdict(module, theorems, head.replay_status, head.replay_detail, head.axioms, head.olean_sha256,
-                        list(head.olean_closure), head.trusted_env_sha256, audit, fps, probes, vacuity)
+                        list(head.olean_closure), head.trusted_env_sha256, audit, fps, probes, vacuity,
+                        mode=parts[0].mode)
 
 
 class KernelPipeline:
@@ -218,13 +220,19 @@ class KernelPipeline:
                     trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
                     timeout: int = 3600, memory_mb: int | None = DEFAULT_MEMORY_MB, allow_sorry: bool = True,
                     witnesses: dict[str, str] | None = None, vacuity: Callable | None = None,
-                    source_text: str | None = None, pinned_toolchain: str | None = None) -> CheckVerdict:
+                    source_text: str | None = None, pinned_toolchain: str | None = None,
+                    statements_only: bool = False) -> CheckVerdict:
         """K5-4a (z-3): at most RUN_MAX theorems, checked in composites of at most COMPOSITE_MAX
         (`_check_composite` each, one after another, with these arguments), bound into one CheckVerdict by
-        `_merge`."""
+        `_merge`. G7-S (G7_STMT_NOTE v0.1; bb daafb52a): `statements_only` is the island route's mode, reached only
+        through `telperion island check-statements`: the audit runs and is recorded but rows 4 to 6 (its judgement
+        and the axioms) are not judged, no witness is taken, and no theorem passes."""
+        if statements_only and witnesses:
+            raise ValueError("check_built: a witness is not taken in the statements-only mode (an island has none)")
         kw = dict(project=project, untrusted_paths=untrusted_paths, trusted_env=trusted_env, manifest=manifest,
                   elan_home=elan_home, wrapper=wrapper, timeout=timeout, memory_mb=memory_mb, allow_sorry=allow_sorry,
-                  witnesses=witnesses, vacuity=vacuity, source_text=source_text, pinned_toolchain=pinned_toolchain)
+                  witnesses=witnesses, vacuity=vacuity, source_text=source_text, pinned_toolchain=pinned_toolchain,
+                  statements_only=statements_only)
         if not theorems:
             raise ValueError("check_built needs at least one theorem")
         if len(theorems) > RUN_MAX:
@@ -297,7 +305,8 @@ class KernelPipeline:
                          trusted_env=None, manifest=None, elan_home=None, wrapper: list[str] | None = None,
                          timeout: int = 3600, memory_mb: int | None = DEFAULT_MEMORY_MB, allow_sorry: bool = True,
                          witnesses: dict[str, str] | None = None, vacuity: Callable | None = None,
-                         source_text: str | None = None, pinned_toolchain: str | None = None) -> CheckVerdict:
+                         source_text: str | None = None, pinned_toolchain: str | None = None,
+                         statements_only: bool = False) -> CheckVerdict:
         """ONE composite (at most COMPOSITE_MAX theorems). See the module docstring. K-5 K5-2 (K5_NOTE v0.4 3.2): with `vacuity` (injected from above the kernel layer,
         as on the --kernel path: telperion.door_b_vacuity), every theorem also gets an S3 and a TELE section in the
         composite, a witnessed theorem a second separate replay (the witnessed S3 callback) bound to the composite by
@@ -359,10 +368,11 @@ class KernelPipeline:
         if r.status == "OK":
             _, protocol = split_sections(r.output, r.tag, plan_of(sections), sections)
         verdicts = {t: _verdict(t, r, protocol, audit, fps, probes.get(t), witnessed_runs.get(t), sections, plain,
-                                vac=facts.get(t), vac_on=vacuity is not None)
+                                vac=facts.get(t), vac_on=vacuity is not None, statements_only=statements_only)
                     for t in theorems}
         return CheckVerdict(module, verdicts, r.status, r.detail, r.axioms, r.olean_sha256, list(r.olean_closure),
-                            r.trusted_env_sha256, audit, fps, probes, facts)
+                            r.trusted_env_sha256, audit, fps, probes, facts,
+                            mode="statements_only" if statements_only else "full")
 
 
 def _section_error(sections, plain, t, r) -> str | None:
@@ -384,7 +394,7 @@ def _section_error(sections, plain, t, r) -> str | None:
 
 
 def _verdict(t: str, r, protocol, audit, fps, probe, witnessed, sections, plain, *, vac=None,
-             vac_on: bool = False) -> TheoremVerdict:
+             vac_on: bool = False, statements_only: bool = False) -> TheoremVerdict:
     def v(verdict, detail="", passing=False):
         return TheoremVerdict(t, verdict, passing, detail)
 
@@ -402,13 +412,14 @@ def _verdict(t: str, r, protocol, audit, fps, probe, witnessed, sections, plain,
     if not isinstance(audit, AuditResult):                                                   # 4
         return v("ERROR", f"audit section: {audit}")
     target = next((x for x in audit.targets if x.name == t), None)
-    if target is None or target.kind == "missing" or audit.verdict != "PASS":
-        return v("AUDIT_FAIL", f"audit {audit.verdict or 'no verdict'}: {'; '.join(audit.failures)[:500]}")
-    if not set(target.axioms) <= set(r.axioms or []):                                        # 5
-        return v("ERROR(axioms)", f"{t}'s axioms {sorted(target.axioms)} are not in the module's {r.axioms}")
-    _clean, refused, other = classify_axioms(target.axioms)                                  # 6
-    if refused or other:
-        return v("AXIOMS_UNCLEAN", f"refused {list(refused)}, not clean {list(other)}")
+    if not statements_only:                           # G7-S: rows 4 to 6 are not judged in the statements-only mode
+        if target is None or target.kind == "missing" or audit.verdict != "PASS":
+            return v("AUDIT_FAIL", f"audit {audit.verdict or 'no verdict'}: {'; '.join(audit.failures)[:500]}")
+        if not set(target.axioms) <= set(r.axioms or []):                                    # 5
+            return v("ERROR(axioms)", f"{t}'s axioms {sorted(target.axioms)} are not in the module's {r.axioms}")
+        _clean, refused, other = classify_axioms(target.axioms)                              # 6
+        if refused or other:
+            return v("AXIOMS_UNCLEAN", f"refused {list(refused)}, not clean {list(other)}")
     if not isinstance(fps, Fingerprints) or t not in fps:                                    # 7
         return v("ERROR(fingerprint)", str(fps)[:500] if not isinstance(fps, Fingerprints) else "not printed")
     if not isinstance(probe, ProbeResult):

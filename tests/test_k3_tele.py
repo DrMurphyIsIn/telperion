@@ -41,7 +41,7 @@ from telperion.kernel.sections import AuditSection, FingerprintSection, ProbeSec
 
 FIX = Path(__file__).parent / "fixtures" / "k3_render"
 MANIFEST = FIX / "MANIFEST.json"
-MANIFEST_MD5 = "8fe55412139b372897c53fb5b7ae7b05"   # K3-3c re-write (bb lifted the STOP rule for the V5 line)
+MANIFEST_MD5 = "4578a5d6ecabf9a6965e48e571cf85b4"   # G7-8i; G7-8d 345fba11; G7-7d 49fa7443; G7-7c 0c9ae04a
 CASES = {"tele_t_partial": lambda: T.render_tele_section("S3Zoo_t_partial.t_partial", "Tele_1")}
 
 TAG = "TR0123456789abcdef0123456789abcdef"
@@ -67,6 +67,7 @@ def _s3(premises=2, **kw):
 
 
 V5_NONE = "DONE self= hyp= unknown= skipped="
+INNER_NONE = "TELE INNER TpK.t 0 0 0 0 NONE"          # G7-2: TeleSection.parse (the live path) requires INNER
 
 
 def _tele(p, k, n, m, false="FAILED", triv="NONE", name="TpK.t", v5=V5_NONE):
@@ -129,7 +130,8 @@ def test_render_each_kind_has_its_own_budget():
     sig = "def kind {α : Type} (k tgt : String)"              # TelperionTele.kind (TelperionProbe.kind is another)
     assert src.count(sig) == 1 and "maxHeartbeats := " in src.split(sig, 1)[1].split("\n\n", 1)[0]
     cb = _callback_part(src)
-    assert [m.group(1) for m in re.finditer(r'TelperionTele\.kind "(\w+)"', cb)] == ["COUNTS", "FALSE", "TRIV", "V5"]
+    assert [m.group(1) for m in re.finditer(r'TelperionTele\.kind "(\w+)"', cb)] == ["COUNTS", "FALSE", "TRIV", "V5",
+                                                                           "INNER"]   # G7-2
 
 
 @pytest.mark.parametrize("bad", ["", "TpK..t", "TpK.t x", "TpK.«t»", "TpK.def", "1t", "TpK.t\nend"])
@@ -551,9 +553,13 @@ def _plans():
             "k2": prove_sections("0123456789abcdef", audit_nonce=a, fp_nonce=f)}
 
 
-# md5 of render_composite for each plan, taken at 9543b45 (tree = f74c8d8's src) BEFORE any K3-0 source edit
-BEFORE = {"k1": "d17215ec65cd364f41793327474068a8", "s3": "52d69b8d3c295526f7bcc032fa725ab7",
-          "probe_s3": "fb2bcb7980ee15815c413d4648e5680c", "k2": "c89f3f7bfee55f120771ee638825f5ce"}
+# md5 of render_composite for each plan, taken at 9543b45 (tree = f74c8d8's src) BEFORE any K3-0 source edit;
+# G7-7c moved k1, s3 and probe_s3 for the probe's atomProblem line (bb ccc13985; were d17215ec, 52d69b8d, fb2bcb79);
+# G7-8c moved them again for the F guard (bb 94263bfc; were 73cc1174, ad3b6d09, 29ddca3f)
+# G7-8i moved k1, s3 and probe_s3 for the guard's four kinds and its sentence (bb ca878532 P2; were b17cfb75,
+# 1744616c, 71330ae1)
+BEFORE = {"k1": "24780dbb2ffb2b3e4d9ad30aadab05c6", "s3": "bafe6b053806917847849e552871f4cb",
+          "probe_s3": "47843273993abf5f2d14a0a95d601eef", "k2": "c89f3f7bfee55f120771ee638825f5ce"}
 
 
 @pytest.mark.parametrize("name", sorted(BEFORE))
@@ -583,7 +589,7 @@ def _replay(output):
 
 def _run(s3_body, tele_body):
     secs = [S3Section(SPEC), T.TeleSection(SPEC)]
-    out = _out(_sec("S3", 0, s3_body) + _sec("TELE", 1, tele_body))
+    out = _out(_sec("S3", 0, s3_body) + _sec("TELE", 1, [*tele_body, INNER_NONE]))     # G7-2: the live path's INNER
     return secs, K.section_results(secs, _replay(out))
 
 
@@ -616,7 +622,7 @@ def test_other_protocol_lines_in_a_tele_slice_are_foreign(extra, tagged):
 
 def test_an_untagged_raw_line_in_a_tele_slice_is_not_foreign():
     secs = [S3Section(SPEC), T.TeleSection(SPEC)]
-    body = [(t, True) for t in _tele(2, 1, 2, 3)] + [("some elaborator noise", False)]
+    body = [(t, True) for t in [*_tele(2, 1, 2, 3), INNER_NONE]] + [("some elaborator noise", False)]   # G7-2
     out = _out(_sec("S3", 0, _s3_lines(2)) + [("SEC TELE 1 BEGIN", True), *body, ("SEC TELE 1 END", True)])
     assert K.section_results(secs, _replay(out))[1].status == "COUNTS"
 

@@ -24,6 +24,7 @@ import pytest
 from k3_world import VacuityWorld
 from test_k2_pipeline_prove import ev
 from telperion.cli import main
+from telperion.checks import lean_replay
 from telperion.kernel import pipeline as P
 from telperion.kernel_vacuity import vacuity_outcome
 from telperion.trust.claims import SENTENCE, Status, status_line
@@ -44,6 +45,17 @@ def _door(monkeypatch, tmp_path, argv, **world):
     monkeypatch.setattr("telperion.prove.kernel_rungs", lambda *a, **k: w.source([ev()]))
     rc, out, err = _run(["prove", "1 + u", "--kernel", "--name", "goal", *argv])
     return w, rc, out, err
+
+
+#: G7-8a (G7_CLOSE_NOTE v0.1 section 2.1): the line lean_replay.default_wrapper prints once per process when the
+#: wrapper setting is unset. The first door test of a process is its first caller, so a status line read by its
+#: position (line 0) failed when this file ran alone.
+_NOTICE = f"telperion: no Lean lock wrapper is set ({lean_replay.WRAPPER_VAR}); Lean runs unwrapped"
+
+
+def _status(err: str) -> str:
+    """stderr's status line: its first line that is not the unset-wrapper notice."""
+    return next(x for x in err.splitlines() if x != _NOTICE)
 
 
 OPEN = dict(witness_line="WITNESS TIMEOUT x")
@@ -121,8 +133,8 @@ def test_plain_prove_json_is_discharges_own():
 def test_full_through_the_door(monkeypatch, tmp_path):
     w, rc, out, err = _door(monkeypatch, tmp_path, [])
     assert rc == 0 and out and "theorem" in out
-    assert err.splitlines()[0].endswith(" - vacuity: verified, non-vacuous")
-    assert err.splitlines()[0].startswith("telperion: KERNEL_CHECKED via ")
+    assert _status(err).endswith(" - vacuity: verified, non-vacuous")
+    assert _status(err).startswith("telperion: KERNEL_CHECKED via ")
 
 
 def test_open_names_the_columns_on_line_0(monkeypatch, tmp_path):
@@ -130,20 +142,20 @@ def test_open_names_the_columns_on_line_0(monkeypatch, tmp_path):
     e-1)."""
     w, rc, out, err = _door(monkeypatch, tmp_path, [], **OPEN)
     assert rc == 0 and out
-    assert err.splitlines()[0].endswith(" - vacuity OPEN: V4=PROBE_ONLY; --strict-vacuity makes this exit 8")
+    assert _status(err).endswith(" - vacuity OPEN: V4=PROBE_ONLY; --strict-vacuity makes this exit 8")
 
 
 def test_open_with_strict_exits_8_with_no_stdout(monkeypatch, tmp_path):
     w, rc, out, err = _door(monkeypatch, tmp_path, ["--strict-vacuity"], **OPEN)
     assert (rc, out) == (8, "")
-    assert err.splitlines()[0].startswith("telperion: VACUITY_OPEN via ") and "V4=PROBE_ONLY" in err.splitlines()[0]
+    assert _status(err).startswith("telperion: VACUITY_OPEN via ") and "V4=PROBE_ONLY" in _status(err)
 
 
 def test_vacuous_exits_12_with_no_stdout(monkeypatch, tmp_path):
     """Q-3, t-4: nothing on stdout on 12; the status line is first on stderr."""
     w, rc, out, err = _door(monkeypatch, tmp_path, [], **VAC)
     assert (rc, out) == (12, "")
-    assert err.splitlines()[0].startswith("telperion: VACUOUS via ") and "hypotheses contradictory" in err
+    assert _status(err).startswith("telperion: VACUOUS via ") and "hypotheses contradictory" in err
 
 
 def _json(monkeypatch, tmp_path, argv=(), **world):

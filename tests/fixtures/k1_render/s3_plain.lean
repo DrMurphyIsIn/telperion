@@ -111,8 +111,9 @@ def atomProblem (what : String) (t : Expr) : MetaM (Option String) := do
     | return some s!"{what} `{← ppExpr t}` is not an atom (an allowed head applied to data)"
   unless okHeads.contains n do
     return some s!"{what} `{← ppExpr t}` is not an atom: its head {n} is not allowed"
-  if n == ``Eq && t.getAppNumArgs == 3 && (← whnf t.appFn!.appFn!.appArg!).isForall then
-    return some s!"{what} `{← ppExpr t}` is a function equality (funext can hide an empty domain)"
+  if n == ``Eq && t.getAppNumArgs == 3 then
+    if (← whnf t.appFn!.appFn!.appArg!).isForall then
+      return some s!"{what} `{← ppExpr t}` is a function equality (funext can hide an empty domain)"
   for a in t.getAppArgs do
     if let some w ← dataProblem a then return some s!"{what} `{← ppExpr t}` has {w}"
   return none
@@ -371,6 +372,18 @@ def TelperionReplay.callback : TermElabM Unit := do
       let cfg : Plausible.Configuration := { numInst := 200, quiet := true,
                                                randomSeed := some 271828 }
       let e ← mkAppOptM ``TelperionProbe.runCheck #[tgt', inst, toExpr cfg]
+      let env ← getEnv
+      let mut stuck : Option Name := none
+      for c in e.getUsedConstants do
+        if stuck.isNone && !TelperionProbe.isLib env c && c != ``TelperionProbe.runCheck then
+          if let some ci := env.find? c then
+            if ci matches .defnInfo _ | .opaqueInfo _ | .axiomInfo _ | .recInfo _ then
+              let p ← isProp ci.type
+              let tf ← isTypeFormerType ci.type
+              if !p && !tf then stuck := some c
+      if let some c := stuck then
+        TelperionReplay.line s!"NEGATION UNAVAILABLE the check would run {c}, a constant the replay added without compiled code"
+        return
       let act ← unsafe evalExpr (IO TelperionProbe.Outcome)
         (mkApp (mkConst ``IO) (mkConst ``TelperionProbe.Outcome)) e
       match ← act with

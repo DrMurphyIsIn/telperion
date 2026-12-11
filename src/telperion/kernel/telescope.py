@@ -30,7 +30,7 @@ here (d-4). The text has never met Lean: first contact is in the K-3 block."""
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ..checks import negation_probe, vacuity_sections
 from ..checks.lean_replay import ReplayResult, as_section
@@ -71,6 +71,207 @@ def emptiness (t : Expr) (owners : Array (Nat × Expr)) : TermElabM (Nat × Arra
   return (2, #[])
 
 end TelperionTele
+
+"""
+
+#: G7-2 (G7_NOTE v0.3 section 2.2; bb's ruling t-1: R-D): the relation heads INNER reads whole, and its fuel. Pinned
+#: against the Lean text below and named in missions.check_record.LABEL_LIMIT (tests/test_g7_2_inner_lean.py).
+INNER_STOP_LIST = ("LE.le", "LT.lt", "GE.ge", "GT.gt", "Eq", "HEq", "Dvd.dvd")
+INNER_FUEL = 64
+#: G7-2b (bb i-1, G7_2b_NOTE v0.1): at most this many counted groups run FALSE; past it one UNOPENED, and the walk
+#: stops everywhere (the spike measured at most 2 on the 35 and the 17).
+INNER_MAX_GROUPS = 16
+
+#: G7-2: the INNER walk, the G-7 spike's R-D text (arch/r2/g7/spike_v2/inputs/G7SpikeD.lean, md5 e9e88996, measured in
+#: run_20261209T123523Z) with these changes, each named in G7-2's commit: (a) R-D only (no Rule; `unopened` without
+#: R-C's indexed-inductive exemption); (b) depPropField: a structure-like head with a Prop field that a later field
+#: depends on is UNOPENED (bb's ruling on note v0.3), so `fields` has no dependent branch; (c) FALSE's constant is
+#: `_telperion_tele_inner_<ctr>`, its tactic and budget rendered from negation_probe; (d) `run` replaces the spike's
+#: runOne: it runs inside TelperionTele.kind "INNER" and restores the message log, as TELE FALSE does.
+#: G7-5 (bb 941adc36 u-1): `unopened` counts a non-library head constant that structLike? declined.
+#: G7-7 (bb e800e301): `emptyData`, asked in walk's forall branch only, for a data binder inside the conclusion.
+_INNER = """namespace TelperionInner
+open Lean Meta Elab Term
+
+/-- R-D's stop list (G7_NOTE v0.3 section 2.2): relation heads on data, read as atoms; membership too, unless in a
+Set. -/
+def stopList : List Name := [``LE.le, ``LT.lt, ``GE.ge, ``GT.gt, ``Eq, ``HEq, ``Dvd.dvd]
+
+def setMembership (e : Expr) : Bool :=
+  e.isAppOf ``Membership.mem && ((e.getAppArgs[1]?).map (fun t => t.isAppOf ``Set)).getD false
+
+def unfold1 (e : Expr) : MetaM (Option Expr) := withTransparency .all (unfoldDefinition? e)
+
+/-- R-D: reducible whnf; stop at a binder, at a stop-list head or a non-Set membership; else unfold a definition one
+step and repeat, at most `fuel` times. G7-7d (bb S7): with the term, whether the fuel ran out while one more unfold was
+due; the walk counts that term one UNOPENED (a silent cap is the fail-open form of a bound). -/
+partial def reduceD (e : Expr) (fuel : Nat) : MetaM (Expr × Bool) := do
+  let e ← whnfR e
+  if e.isForall then return (e, false)
+  match e.getAppFn with
+  | .const c _ =>
+    if stopList.contains c || (c == ``Membership.mem && !setMembership e) then return (e, false)
+    match (← getEnv).find? c with
+    | some (.defnInfo _) =>
+      if fuel == 0 then return (e, true)
+      match ← unfold1 e with
+      | some e' => reduceD e' (fuel - 1)
+      | none => return (e, false)
+    | _ => return (e, false)
+  | _ => return (e, false)
+
+structure Acc where
+  g : Nat := 0
+  q : Nat := 0
+  u : Nat := 0
+  r : Nat := 0
+  st : String := "NONE"
+  ctr : Nat := 0
+  stopped : Bool := false
+
+/-- FALSE as TELE runs it: FALSE_TACTIC on `False` with the chain's binders in context, in an empty local context (the
+closed type `∀ chain, False`), the proof kernel-checked and its axioms judged clean. -/
+def falseStatus (lps : List Name) (xs : Array Expr) (ctr : Nat) : TermElabM String := do
+  let ty ← mkForallFVars xs (mkConst ``False)
+  let tac ← `(tactic| __FALSE_TACTIC__)
+  withTheReader Core.Context (fun c => { c with maxHeartbeats := __HEARTBEATS__ * 1000 }) do
+    withCurrHeartbeats do
+      tryCatchRuntimeEx
+        (do
+          match ← withLCtx {} #[] (TelperionS3.close ty xs.size tac) with
+          | none => return "INCOMPLETE"
+          | some pf =>
+            let axs ← TelperionS3.check (Name.mkSimple s!"_telperion_tele_inner_{ctr}") lps ty pf
+            return if TelperionS3.clean axs then "PROVED CLEAN" else "PROVED UNCLEAN")
+        (fun ex => return if ex.isMaxHeartbeat then "TIMEOUT" else if ex.isRuntime then "RUNTIME" else "FAILED")
+
+/-- s-2: an argument that is a proposition, or a function into Prop that is not a local variable. -/
+def propArg (a : Expr) : MetaM Bool := do
+  if ← isProp a then return true
+  if a.isFVar then return false
+  let ty ← whnf (← inferType a)
+  if !ty.isForall then return false
+  forallTelescopeReducing ty fun _ b => return b.isProp
+
+/-- Step 5, fail closed: true when the head is UNOPENED. G7-5 (bb 941adc36 u-1): after structLike? has declined it, a
+head constant that is not library (the replayed module or an untrusted import) is UNOPENED whatever its kind; a local
+variable as head stays an atom. G7-8i (bb, H-3 P1): a head that is neither a constant nor a local variable (a
+projection of a structure term, or any other term) is UNOPENED. Known false alarm: a relation taken from a
+structure variable (`s.r a a` for `s : Setoid A`, or a class relation off the stop list over a variable instance)
+reads UNREACHED. -/
+def unopened (e : Expr) : MetaM Bool := do
+  match e.getAppFn with
+  | .const c _ =>
+    if c == ``True then return false
+    if !TelperionProbe.isLib (← getEnv) c then return true
+    if let some (.inductInfo i) := (← getEnv).find? c then
+      if i.ctors.length != 1 then return true
+  | .fvar _ => pure ()
+  | _ => return true
+  for a in e.getAppArgs do
+    if ← propArg a then return true
+  for a in e.getAppArgs do
+    if (← TelperionProbe.dataProblem a).isSome then return true
+  return false
+
+def structLike? (e : Expr) : MetaM (Option (ConstructorVal × Array Expr × List Level)) := do
+  let .const c us := e.getAppFn | return none
+  if c == ``True then return none
+  let some (.inductInfo i) := (← getEnv).find? c | return none
+  if i.ctors.length != 1 || i.numIndices != 0 || e.getAppNumArgs != i.numParams then return none
+  let some (.ctorInfo k) := (← getEnv).find? i.ctors.head! | return none
+  return some (k, e.getAppArgs, us)
+
+/-- bb's ruling on G7_NOTE v0.3: true when a Prop field of the constructor type `ty` is one a later field depends on;
+the head is then UNOPENED (fail closed), never walked with the field as a hypothesis of its neighbours. -/
+partial def depPropField (ty : Expr) : MetaM Bool := do
+  match ← whnfR ty with
+  | .forallE n t b bi =>
+    if (← isProp t) && b.hasLooseBVars then return true
+    withLocalDecl n bi t fun x => depPropField (b.instantiate1 x)
+  | _ => return false
+
+/-- G7-2b (bb i-1): the counted groups that may run FALSE; the walk's breadth bound. -/
+def maxGroups : Nat := __MAX_GROUPS__
+
+/-- G7-7 (bb 7fffaf5b f-2, e800e301 h-1): a data binder the walk opens inside the conclusion whose type Lean cannot
+show inhabited. A type (a Sort) is skipped; an instance-implicit binder is inhabited when its instance is found; any
+other needs a Nonempty instance. A search that throws counts as empty (fail closed). -/
+def emptyData (t : Expr) (bi : BinderInfo) : MetaM Bool := do
+  if (← whnfR t).isSort then return false
+  try
+    if bi.isInstImplicit then
+      if (← synthInstance? t).isSome then return false
+    return (← synthInstance? (← mkAppM ``Nonempty #[t])).isNone
+  catch _ => return true
+
+def note (acc : IO.Ref Acc) (grp : Nat) (st : String) : TermElabM Unit :=
+  acc.modify fun a => { a with g := a.g + 1, q := a.q + grp,
+                               st := if st == "PROVED CLEAN" || a.st == "NONE" then st else a.st }
+
+mutual
+partial def walk (acc : IO.Ref Acc) (lps : List Name) (e : Expr) (chain : Array Expr) (grp : Nat)
+    (fuel : Nat) : TermElabM Unit := do
+  if (← acc.get).stopped then return
+  if fuel == 0 then
+    acc.modify fun a => { a with u := a.u + 1 }
+    return
+  let (e, cut) ← reduceD e __FUEL__
+  if let .forallE n t b bi := e then
+    let p ← isProp t
+    if !p then                                    -- G7-7b: the search inside the branch, so it runs only here
+      if (← emptyData t bi) then acc.modify fun a => { a with u := a.u + 1 }
+    withLocalDecl n bi t fun x => do
+      walk acc lps (b.instantiate1 x) (chain.push x) (if p then grp + 1 else grp) (fuel - 1)
+    return
+  if e.isConstOf ``False then
+    if grp > 0 then acc.modify fun a => { a with r := a.r + 1 }
+    return
+  if grp > 0 then
+    if (← acc.get).g ≥ maxGroups then
+      acc.modify fun a => { a with u := a.u + 1, stopped := true }
+      return
+    let ctr ← acc.modifyGet fun a => (a.ctr, { a with ctr := a.ctr + 1 })
+    note acc grp (← falseStatus lps chain ctr)
+  if cut then                                     -- G7-7d (bb S7): R-D's own cap ran out on this term
+    acc.modify fun a => { a with u := a.u + 1 }
+    return
+  match ← structLike? e with
+  | some (k, args, us) =>
+    let cty ← instantiateForall (k.type.instantiateLevelParams k.levelParams us) args
+    if ← depPropField cty then
+      acc.modify fun a => { a with u := a.u + 1 }
+    else
+      fields acc lps cty chain (fuel - 1)
+  | none =>
+    if ← unopened e then acc.modify fun a => { a with u := a.u + 1 }
+
+partial def fields (acc : IO.Ref Acc) (lps : List Name) (ty : Expr) (chain : Array Expr)
+    (fuel : Nat) : TermElabM Unit := do
+  match ← whnfR ty with
+  | .forallE n t b bi =>
+    if ← isProp t then
+      walk acc lps t chain 0 fuel
+      fields acc lps b chain fuel
+    else
+      withLocalDecl n bi t fun x => fields acc lps (b.instantiate1 x) (chain.push x) fuel
+  | _ => pure ()
+end
+
+/-- The INNER reading of `info` (G7_NOTE v0.3 section 2): the walk from `forallTelescope`'s body of `expandLocal`'s
+term, the outer binders in context; (g, q, u, r, st). The environment and the message log are left as they were. -/
+def run (info : ConstantInfo) : TermElabM (Nat × Nat × Nat × Nat × String) := withoutModifyingEnv do
+  let msgs := (← getThe Core.State).messages
+  try
+    let ty ← TelperionProbe.expandLocal info.type
+    let acc ← IO.mkRef ({} : Acc)
+    forallTelescope ty fun xs body => walk acc info.levelParams body xs 0 __FUEL__
+    let a ← acc.get
+    return (a.g, a.q, a.u, a.r, a.st)
+  finally
+    modifyThe Core.State fun s => { s with messages := msgs }
+
+end TelperionInner
 
 """
 
@@ -159,11 +360,36 @@ def TelperionReplay.callback : TermElabM Unit := do
     TelperionReplay.line (s!"TELE V5 {{tgt}} DONE self={{",".intercalate own.toList}} " ++
       s!"hyp={{",".intercalate hyp.toList}} unknown={{",".intercalate unknown.toList}} " ++
       s!"skipped={{",".intercalate skipped.toList}}")
+  let _ ← TelperionTele.kind "INNER" tgt do
+    let (g, q, u, r, st) ← TelperionInner.run info
+    TelperionReplay.line s!"TELE INNER {{tgt}} {{g}} {{q}} {{u}} {{r}} {{st}}"
 """
 _NAT = r"(0|[1-9][0-9]*)"
 _COUNTS_RE = re.compile(rf"TELE COUNTS (\S+) {_NAT} {_NAT} {_NAT} {_NAT}")
 _ALONE_RE = re.compile(rf"TELE (?:({'|'.join(REFUSALS)}) (\S+)|COUNTS (\S+) ({'|'.join(FAILS)}))")
 _FALSE_RE = re.compile(rf"TELE FALSE (\S+) ({'|'.join(FALSE_STATUSES)})")
+#: G7-1 (G7_NOTE v0.2 section 2.3): `TELE INNER <name> <g> <q> <u> <r> <st>`, or the kind's own FAILED|TIMEOUT|RUNTIME
+INNER_STATUSES = (*FALSE_STATUSES, "NONE")
+_INNER_RE = re.compile(rf"TELE INNER (\S+) {_NAT} {_NAT} {_NAT} {_NAT} ({'|'.join(INNER_STATUSES)})")
+_INNER_FAIL_RE = re.compile(rf"TELE INNER (\S+) ({'|'.join(FAILS)})")
+#: G7-3 (G7_3_NOTE v0.1 section 1): the `inner` value check.json /2 and the [checks] record carry. NOT_MEASURED: no
+#: INNER line (or no TELE result); g/q/u/r/<st>: the reading; FAILED|TIMEOUT|RUNTIME: the kind did not finish; ERROR:
+#: the TELE result is an ERROR.
+INNER_FORMS = re.compile(rf"NOT_MEASURED|ERROR|{'|'.join(FAILS)}|"
+                         rf"{_NAT}/{_NAT}/{_NAT}/{_NAT}/({'|'.join(INNER_STATUSES)})")
+
+
+def inner_value(tele) -> str:
+    """G7-3: the one spelling of a TELE result's INNER reading (INNER_FORMS)."""
+    if not isinstance(tele, TeleResult):
+        return "NOT_MEASURED"
+    if tele.status == "ERROR":
+        return "ERROR"
+    if tele.inner is None:
+        return "NOT_MEASURED"
+    if isinstance(tele.inner, str):
+        return tele.inner
+    return "/".join(map(str, tele.inner))
 _TRIV_RE = re.compile(rf"TELE TRIV (\S+) (FLAG {_NAT}|NONE|NA nohyp|NA depends|{'|'.join(FAILS)})")
 _N = r"(?:0|[1-9][0-9]*)"
 _LIST = rf"(?:{_N}(?:,{_N})*)?"
@@ -181,6 +407,8 @@ def render_tele_callback(theorem: str) -> str:
     return (f"{helpers}\n"
             + vacuity_sections._HELPERS
             + _KIND.replace("__HEARTBEATS__", beats)
+            + _INNER.replace("__HEARTBEATS__", beats).replace("__FALSE_TACTIC__", negation_probe.FALSE_TACTIC)
+                    .replace("__FUEL__", str(INNER_FUEL)).replace("__MAX_GROUPS__", str(INNER_MAX_GROUPS))
             + f"def TelperionProbe.target : Lean.Name := {negation_probe._lean_name_expr(theorem)}\n"
             + f"def TelperionProbe.targetStr : String := {negation_probe._lean_string(theorem)}\n\n"
             + _CALLBACK)
@@ -202,13 +430,14 @@ class TeleResult:
     triv: str | None = None        # TRIV's status (COUNTS only)
     v5: str | None = None          # V5's status (COUNTS only; K3-3c)
     detail: str = ""
+    inner: tuple | str | None = None   # G7-1: (g, q, u, r, st) | FAILED|TIMEOUT|RUNTIME | None (INNER NOT MEASURED)
 
 
 def _err(detail: str) -> TeleResult:
     return TeleResult("ERROR", detail=detail)
 
 
-def parse_tele(view: ReplayResult, subject: str) -> TeleResult:
+def parse_tele(view: ReplayResult, subject: str, require_inner: bool = False) -> TeleResult:
     """The TELE result, read ONLY from the TELE slice (e-2): exactly one line that stands alone, or exactly COUNTS,
     FALSE, TRIV in that order, every line well formed and naming `subject`. Anything else is ERROR."""
     if view.status != "OK":
@@ -219,15 +448,39 @@ def parse_tele(view: ReplayResult, subject: str) -> TeleResult:
         if not m:
             if _COUNTS_RE.fullmatch(lines[0]):
                 return _err("COUNTS without FALSE and TRIV")
-            if _FALSE_RE.fullmatch(lines[0]) or _TRIV_RE.fullmatch(lines[0]) or _V5_RE.fullmatch(lines[0]):
+            if (_FALSE_RE.fullmatch(lines[0]) or _TRIV_RE.fullmatch(lines[0]) or _V5_RE.fullmatch(lines[0])
+                    or _INNER_RE.fullmatch(lines[0]) or _INNER_FAIL_RE.fullmatch(lines[0])):
                 return _err(f"a {lines[0].split()[1]} line cannot stand alone")
             return _err(f"malformed TELE line {lines[0][:120]!r}")
         name = m.group(2) if m.group(1) else m.group(3)
         if name != subject:
             return _err(f"the TELE line names {name[:120]!r}, not {subject!r}")
         return TeleResult(m.group(1) or f"COUNTS {m.group(4)}")
-    if len(lines) != 4:
-        return _err(f"the TELE slice holds {len(lines)} tagged lines, not one or four")
+    if len(lines) == 4 and require_inner:                 # G7-1: G7-2's live path requires INNER
+        return _err("the TELE slice has four tagged lines and no INNER line, which is required here")
+    inner = None
+    if len(lines) == 5:                                   # G7-1: the fifth line is INNER
+        last = lines[4]
+        mi, mf = _INNER_RE.fullmatch(last), _INNER_FAIL_RE.fullmatch(last)
+        if not (mi or mf):
+            what = "a malformed TELE INNER line" if last.startswith("TELE INNER ") else "not INNER"
+            return _err(f"the TELE slice holds 5 tagged lines and the fifth is {what}: {last[:120]!r}")
+        name = (mi or mf).group(1)
+        if name != subject:
+            return _err(f"the TELE INNER line names {name[:120]!r}, not {subject!r}")
+        if mf:
+            inner = mf.group(2)
+        else:
+            g, q, u, r = (int(mi.group(i)) for i in range(2, 6))
+            st = mi.group(6)
+            if (g == 0) != (q == 0) or q < g:
+                return _err(f"TELE INNER counts g={g} q={q}: q holds at least one binder per group, and none without")
+            if (g == 0) != (st == "NONE"):
+                return _err(f"TELE INNER status {st} with g={g}: NONE exactly when there is no group")
+            inner = (g, q, u, r, st)
+        lines = lines[:4]
+    elif len(lines) != 4:
+        return _err(f"the TELE slice holds {len(lines)} tagged lines, not one, four or five")
     kinds = (_COUNTS_RE, _FALSE_RE, _TRIV_RE, _V5_RE, _ALONE_RE)
     for ln in lines:
         if not any(r.fullmatch(ln) for r in kinds):
@@ -246,7 +499,8 @@ def parse_tele(view: ReplayResult, subject: str) -> TeleResult:
         why = _v5_positions_problem(_v5_lists(v.group(2)), m)
         if why:
             return _err(why)
-    return TeleResult("COUNTS", *(int(c.group(i)) for i in range(2, 6)), f.group(2), t.group(2), v.group(2))
+    return TeleResult("COUNTS", *(int(c.group(i)) for i in range(2, 6)), f.group(2), t.group(2), v.group(2),
+                      inner=inner)
 
 
 def _ints(field: str) -> list[int]:
@@ -322,10 +576,12 @@ def _error(why: str) -> str:
 class FullColumns:
     V3FULL: str
     V3FULL_probe: str              # V3FULL[probe]: the refutation route only (B1 (ii)), else "-"
-    examined_full: str             # examined[full]: n/n or N/A(no hypotheses), by construction
+    examined_full: str             # examined[full]: n/n or N/A(no hypotheses), by construction; G7-1: UNREACHED(<why>)
     V6FULL: str
     V5FULL: str                    # K3-3c: V5 from TELE (by itself VACUOUS[elab]; by hypothesis EMPTY_BY_HYPOTHESIS)
     V5_note: str = ""              # K3-3c: the by-hypothesis note, or ""
+    inner_note: str = ""           # G7-1: the inner reading, only when INNER ran and g + u + r > 0
+    skipped_note: str = ""         # G7-8e: the binders V5 skipped (types or instance arguments), or ""
 
 
 def _false_value(st: str) -> str:
@@ -379,9 +635,41 @@ def full_columns(tele: TeleResult | None, s3) -> FullColumns:
     if isinstance(v5, str):                                     # a failed V5 tie (k-6): every column ERROR
         return FullColumns(*(v5,) * 5)
     probe = _false_value(tele.false)
-    v3full, v3probe = (REFUTATION, probe) if _refutation(s3) else (probe, "-")
     full = NO_HYPOTHESES if tele.n == 0 else f"{tele.n}/{tele.n}"
-    return FullColumns(v3full, v3probe, full, _triv_value(tele.triv), *v5)
+    note, inner = "", tele.inner
+    if isinstance(inner, str):                                  # G7-1: INNER did not finish
+        full = f"UNREACHED(inner reading did not finish: {inner})"
+    elif inner is not None:                                     # G7-1: the descent into the conclusion
+        g, q, u, r, st = inner
+        if st != "NONE":
+            probe = _worse(probe, _false_value(st))
+        total = tele.n + q
+        full = f"UNREACHED({u} heads not opened)" if u else (NO_HYPOTHESES if total == 0 else f"{total}/{total}")
+        if g + u + r:
+            note = (f"inner: {g} group(s), {q} hypotheses" + (f", {u} unopened" if u else "")
+                    + (f", {r} refutation" if r else ""))
+    v3full, v3probe = (REFUTATION, probe) if _refutation(s3) else (probe, "-")
+    skipped = [] if tele.v5 is None or tele.v5 in FAILS else _v5_lists(tele.v5)[3]
+    return FullColumns(v3full, v3probe, full, _triv_value(tele.triv), *v5, inner_note=note,
+                       skipped_note=_skipped_note(skipped, tele.m))
+
+
+def _skipped_note(js: list[int], m: int) -> str:
+    """G7-8e (G7_CLOSE_NOTE v0.1 section 2.6; bb b1e5ef48 (a), 6b259c94 Q-3): the binders TELE's V5 skipped, named,
+    or "". V5 does not ask whether a type or an instance argument can be empty, and its line does not say which a
+    skipped binder is, so the note names them all. A note, not an open column and not a count: island and mission
+    rules read the open columns, the label's kind and examined_full, which it does not touch."""
+    if not js:
+        return ""
+    return (f"note: V5 skipped {_binders(js, m)}: types or instance arguments are not checked for emptiness, so an "
+            "instance argument whose class cannot hold is not seen")
+
+
+def _worse(a: str, b: str) -> str:
+    """G7-1: the outer and the inner FALSE readings together: VACUOUS if either is, else an inconclusive one, else a."""
+    if "VACUOUS" in (a, b):
+        return "VACUOUS"
+    return next((v for v in (a, b) if v.startswith("inconclusive")), a)
 
 
 _S3_EMPTY_NOTE = "V5[elab] empty binder(s): "                  # vacuity_sections._v5's note, fixed text
@@ -475,7 +763,7 @@ def same_telescope(tele: TeleResult | None, s3) -> str | None:
     (e-3). Never a choice between the two sides."""
     if tele is None or tele.status != "COUNTS" or tele.p != tele.m:
         return None
-    c = full_columns(tele, s3)
+    c = full_columns(replace(tele, inner=None), s3)     # G7-1: S3 reads the OUTER telescope only; INNER is not tied
     if c.V3FULL.startswith("ERROR("):
         return None
     ref = _refutation(s3)
@@ -503,7 +791,7 @@ class TeleSection(Section):
         return render_tele_section(self.spec.theorem, ns)
 
     def parse(self, view: ReplayResult) -> TeleResult:
-        return parse_tele(view, self.subject)
+        return parse_tele(view, self.subject, require_inner=True)    # G7-2: the live path requires INNER
 
     def foreign(self, line: str, tagged: bool) -> bool:
         """U-5: any tagged `@@` line, any untagged `FP-` line, and any tagged line not beginning `TELE `."""

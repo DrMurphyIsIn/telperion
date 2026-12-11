@@ -12,7 +12,7 @@ from telperion import cli, islands
 from telperion.kernel import pipeline as P
 from telperion.trust import policy
 
-from k5_check_fixtures import facts
+from k5_check_fixtures import facts, register_readings
 from test_islands import (FakeRun, THEOREMS, _check_doc, _cli, _dump, _inputs, _island, _probe_doc, _record,
                           _tools)
 
@@ -64,6 +64,8 @@ def test_island_replay_refuses_the_toolchain_before_anything_runs(tmp_path, tool
 def test_v1_a_full_label_passes_with_the_not_expected_line(tmp_path, capsys):
     label = "verified, non-vacuous | UNDECLARED | V2=NOT_APPLICABLE(no certificate) | V3=PROBE_ONLY examined 1/1"
     vac = {**facts(witnessed=False), "label_v3": label, "label_kind": "FULL", "open_columns": []}
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-1)
     root, res = _record(tmp_path, check=_check_doc(per={THEOREMS[0]: dict(vac=vac)}))
     assert res.verdict == "pass", res.problems
     line = "label FULL under author None: not expected"
@@ -84,11 +86,11 @@ def test_v2_a_check_json_disagreeing_with_the_permitted_axioms_is_inconsistent(t
 
 # ---------------------------------------------------------------- v-3: one definition of each bound
 def test_v3_the_bounds_are_defined_once():
-    assert (policy.CHECK_COMPOSITE_MAX, policy.CHECK_RUN_MAX) == (12, 48)
+    assert (policy.CHECK_COMPOSITE_MAX, policy.CHECK_RUN_MAX) == (4, 32)          # G7-5c (G7-5b 8; K-5 12, 48)
     assert (cli.CHECK_MAX_THEOREMS, cli.CHECK_MAX_RUN) == (P.COMPOSITE_MAX, P.RUN_MAX) == \
         (policy.CHECK_COMPOSITE_MAX, policy.CHECK_RUN_MAX)
     src = Path(cli.__file__).read_text() + Path(P.__file__).read_text()
-    assert "CHECK_MAX_THEOREMS = 12" not in src and "COMPOSITE_MAX = 12" not in src and "RUN_MAX = 48" not in src
+    assert "CHECK_MAX_THEOREMS = 4" not in src and "COMPOSITE_MAX = 4" not in src and "RUN_MAX = 32" not in src
 
 
 def test_record_replay_refuses_a_mixed_form_with_a_valid_check_json(tmp_path):

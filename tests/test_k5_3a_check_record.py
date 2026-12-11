@@ -41,7 +41,7 @@ def _problem(mroot: Path, **change) -> str:
 def test_the_default_object_reads_strictly_and_is_row_5(tmp_path):
     mroot = _cli_campaign(tmp_path)
     doc = check_doc(mroot)
-    assert read_check_json(doc) is doc
+    assert read_check_json(doc) == doc                               # G7-3: the reader returns a copy
     assert M().target_entry(doc, "lemma_ck") is doc["theorems"]["lemma_ck"]
     assert rec(mroot, tmp_path, doc, *SIGNOFF) == 0                  # (C): row 5's shape passes only signed
     assert M().is_row_5(_node(mroot).checks)
@@ -378,9 +378,9 @@ def test_the_record_equals_the_three_json_record_field_by_field(tmp_path):
     assert rec(mroot, tmp_path, check_doc(mroot), *SIGNOFF) == 0            # (C): signed, on both paths
     rb = dataclasses.asdict(_node(mroot).checks)
     ra = dataclasses.asdict(_rec(_art_sha(mroot / "demo", _node(mroot)), note=SIGNOFF[1]))
-    new = ("date", "source", "label_v3", "examined_full", "open_columns")
+    new = ("date", "source", "label_v3", "examined_full", "open_columns", "inner")         # G7-3: inner
     assert {k: v for k, v in ra.items() if k not in new} == {k: v for k, v in rb.items() if k not in new}
-    assert [ra[k] for k in new[1:]] == ["", "", "", None]
+    assert [ra[k] for k in new[1:]] == ["", "", "", None, ""] and rb["inner"] == "NOT_MEASURED"
 
 
 # ---------------------------------------------------------------- bb 6e92b655: Q-c in words, x-2, x-4 (K5-3a2)

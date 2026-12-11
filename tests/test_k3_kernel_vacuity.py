@@ -171,7 +171,7 @@ def test_the_vacuity_plan_render_is_pinned():
     assert hashlib.md5(K.render_composite(secs).encode("utf-8")).hexdigest() == VACUITY_PLAN_MD5
 
 
-VACUITY_PLAN_MD5 = "e2dffd38a316f037a95e2de44daf40ae"   # the K3-5 plan's render, pinned at K3-5's GREEN
+VACUITY_PLAN_MD5 = "dfa4b6f2771442dee2079f2be5c7d6d1"   # G7-8i; G7-8d c826a51e; G7-8c 7a84f1ab; G7-7d 6be5e4b2
 
 TAG = "TR" + "0" * 32
 

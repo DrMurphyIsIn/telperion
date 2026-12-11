@@ -52,8 +52,8 @@ def art_path(mroot: Path) -> Path:
 def entry(*, vac: dict | None = None, **over) -> dict:
     """One theorem's entry: WITNESSED, audited, FPRINT, row 5's vacuity facts by default."""
     e = dict(verdict="WITNESSED", passing=True, detail="synthetic", audit_kind="theorem", audit_axioms=["propext"],
-             fingerprint=FPRINT, probe_verdict="WITNESSED", probe_detail="synthetic",
-             **(vac if vac is not None else facts()))
+             fingerprint=FPRINT, probe_verdict="WITNESSED", probe_detail="synthetic", audit_verdict="PASS",
+             **(vac if vac is not None else facts()))                     # G7-S: audit_verdict
     e.update(over)
     return e
 
@@ -66,7 +66,8 @@ def check_doc(mroot: Path, *, top: dict | None = None, vac: dict | None = None, 
                source_sha256=hashlib.sha256(art_path(mroot).read_bytes()).hexdigest(), replay_status="OK",
                replay_detail="", axioms=["propext"], olean_sha256=OLEAN,
                olean_closure=[["Demo.Proof", "olean", "f" * 64]], trusted_env_sha256=FP_ENV, isolated=True,
-               theorems=theorems if theorems is not None else {"lemma_ck": entry(vac=vac, **entry_over)})
+               theorems=theorems if theorems is not None else {"lemma_ck": entry(vac=vac, **entry_over)},
+               mode="full")                                                 # G7-S
     doc.update(top or {})
     return doc
 
@@ -87,7 +88,9 @@ def check_record(mroot: Path, tmp_path: Path, doc, *extra: str) -> int:
 def island_entry(*, vac: dict | None = None, **over) -> dict:
     """One island theorem's entry: PROBE_ONLY (an island has no witness), its declaration keyed (V1 PASS), open
     V4=PROBE_ONLY and V9=UNDECLARED: the island table's passing row (D-K5-4). `over` changes any key."""
-    kw = dict(verdict="PROBE_ONLY", passing=False, probe_verdict="PROBE_ONLY")
+    kw = dict(verdict="PROBE_ONLY", passing=False, probe_verdict="PROBE_ONLY",
+              audit_verdict="NOT_JUDGED",                                   # G7-S: the statements-only object
+              inner="0/0/0/0/NONE")                     # G7-I: measured, nothing inside; G7-8f: no unread pass
     kw.update(over)
     return entry(vac=vac if vac is not None else facts(witnessed=False), **kw)
 
@@ -103,6 +106,26 @@ def island_doc(theorems, *, module: str, source_sha256: str, top: dict | None = 
         ents[t] = p.pop("entry") if "entry" in p else island_entry(**{**over, **p})
     doc = dict(schema=CHECK_SCHEMA, module=module, source_sha256=source_sha256, replay_status="OK", replay_detail="",
                axioms=["propext"], olean_sha256=OLEAN, olean_closure=[[module, "olean", "f" * 64]],
-               trusted_env_sha256=FP_ENV, isolated=True, theorems=ents)
+               trusted_env_sha256=FP_ENV, isolated=True, theorems=ents, mode="statements_only")   # G7-S
     doc.update(top or {})
     return doc
+
+
+def register_readings(root: Path, readings: dict, *, reader: str, name: str) -> None:
+    """G7-8f (bb p-1): register each theorem's INNER reading in `readings` on island `name`, through `island
+    read-inner` (the only writer of a reading), from ONE statements-only object of the island's registered challenge
+    holding exactly those readings. Nothing here has a default: every call names the readings, the reader (a test
+    name, never a person's) and the island, so a flow says in its own text that it registered readings, and by whom."""
+    from telperion import islands
+    isl = islands.load_island(root, name)
+    per = {}
+    for t, v in readings.items():
+        _g, q, u, _r, _st = v.split("/")
+        ex = "UNREACHED(1 heads not opened)" if int(u) else f"{1 + int(q)}/{1 + int(q)}"
+        per[t] = dict(inner=v, examined_full=ex)
+    doc = island_doc(list(isl.theorems), module=isl.challenge_module, source_sha256=isl.challenge_sha256, per=per,
+                     inner=islands.INNER_NOTHING)
+    raw = (json.dumps(doc) + "\n").encode("utf-8")
+    for t in readings:
+        islands.read_inner(root, name, check_json=raw, theorem=t, reader=reader,
+                           line=f"a test registration by {reader}", date="2026-12-10")

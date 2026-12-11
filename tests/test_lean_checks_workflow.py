@@ -13,6 +13,11 @@ every shard prints its progress as it runs (the collection order first, then -v,
 F-B (CI_FB_SHEET v0.1): hosted runners differ by about a factor of two (run 47263644279: the replay shard 2.07 times
 slower than the run before), so every shard's limit is 120 minutes: one literal job-level value that every shard
 inherits, with no per-shard override. The rebalance rule reads on the median of pytest time over several runs.
+
+G7-path (b089bc49 R2; bb's answer to ASK T1-1, a message): four modules that shape what the Lean tests assert without
+matching a pattern (kernel_vacuity, door_b_names, statement_authors, nonvacuity) and K-1's render pins join both path
+lists, named by the coverage test; cli.py stays out, its reason said in the workflow; and tests/test_g7_inner_lean.py
+runs whole in a seventh shard of its own, the tie shard back to its two files.
 """
 import os
 import re
@@ -33,8 +38,10 @@ SHARDS = [
     ("fingerprint-2", [FINGERPRINT]),
     ("replay", ["tests/test_lean_replay.py", "tests/test_closure_audit_replay.py"]),
     # test_missions_checks.py was in the path filter but never run by this workflow: a failure there is NEW
-    # information for bb, never fixed unread (sheet F-3)
+    # information for bb, never fixed unread (sheet F-3).
     ("tie", ["tests/test_statement_tie_lean.py", "tests/test_missions_checks.py"]),
+    # G7-path (bb's answer to ASK T1-1): the INNER readings' test (G7-8h), in a shard of its own, the whole file
+    ("inner", ["tests/test_g7_inner_lean.py"]),
 ]
 ENV_STEPS = [
     "Check free disk space (at least 10 GB)",
@@ -171,6 +178,10 @@ def test_f3_any_skip_fails_a_shard_but_deselected_tests_are_not_skips():
 HELPERS = ["tests/lean_env.py", "tests/fake_lean_cli.py", "scripts/guard_anchors.py",
            ".github/workflows/lean-checks.yml"]
 PACKAGES = ("telperion.checks", "telperion.kernel", "telperion.trust")
+# G7-path (b089bc49 R2): what shapes the Lean tests' assertions but no shard file reaches through checks, kernel or
+# trust: named in BOTH lists by the coverage test
+SHAPERS = ["src/telperion/kernel_vacuity.py", "src/telperion/door_b_names.py", "src/telperion/statement_authors.py",
+           "src/telperion/nonvacuity.py", "tests/fixtures/k1_render/**"]
 
 
 def _path_lists() -> tuple[list[str], list[str]]:
@@ -255,6 +266,8 @@ def test_f4_the_two_path_lists_are_one_list():
 def test_f4_cli_out_kernel_trust_and_vacuity_in():
     push, _ = _path_lists()
     assert "src/telperion/cli.py" not in push
+    # G7-path (b089bc49 R2): the reason it stays out is said in the comment of each list
+    assert WORKFLOW.read_text(encoding="utf-8").count("it changes with almost every step") == 2
     for p in ("src/telperion/checks/**", "src/telperion/kernel/**", "src/telperion/trust/**",
               "src/telperion/vacuity_*.py", "src/telperion/missions/**"):
         assert p in push, p
@@ -263,10 +276,14 @@ def test_f4_cli_out_kernel_trust_and_vacuity_in():
 
 
 def test_f4_the_path_list_covers_the_shards_and_their_imports():
-    push, _ = _path_lists()
+    push, pr = _path_lists()
     files = sorted({f for _, fs in SHARDS for f in fs})
     for f in files + HELPERS:
         assert _covered(f, push), f
+    for p in SHAPERS:                                   # G7-path (b089bc49 R2): named, in both lists
+        assert p in push and p in pr, p
+    for f in [p for p in SHAPERS if "*" not in p] + ["tests/fixtures/k1_render/MANIFEST.json"]:
+        assert (ROOT / f).is_file() and _covered(f, push) and _covered(f, pr), f
     closure = _import_closure(files)
     mods = sorted(m for m in closure if any(m == p or m.startswith(p + ".") for p in PACKAGES))
     # the graph reaches checks and trust (through the tests' imports of cli, the checks and lean_env) and, since K-2,
@@ -276,6 +293,44 @@ def test_f4_the_path_list_covers_the_shards_and_their_imports():
     assert "telperion.checks.negation_probe" in mods and "telperion.trust.policy" in mods
     missing = [m for m in mods if not _covered(_module_file(m).relative_to(ROOT).as_posix(), push)]
     assert missing == []
+
+
+# G7-8h (G7_CLOSE_NOTE v0.1 section 2.9; bb 6b259c94 Q-1 and Q-4): a change to the INNER readings' test, to the two
+# files that shape Lean results without matching a pattern of the list (H-2's F-3: door_b_vacuity, check-built's
+# injected vacuity; islands), or to the rendered TELE text's byte pin triggers the job. G7-path (bb's answer to ASK
+# T1-1): the test runs in a shard of its own.
+G7_INNER = "tests/test_g7_inner_lean.py"
+G7_INNER_PATHS = ["src/telperion/door_b_vacuity.py", "src/telperion/islands.py", "tests/fixtures/k3_render/**",
+                  G7_INNER]
+
+
+def test_g78h_the_inner_test_and_what_shapes_its_readings_are_in_both_path_lists():
+    push, pr = _path_lists()
+    for p in G7_INNER_PATHS:
+        assert p in push and p in pr, p
+    for f in ("src/telperion/door_b_vacuity.py", "src/telperion/islands.py",
+              "tests/fixtures/k3_render/MANIFEST.json", "tests/fixtures/k3_render/tele_t_partial.lean", G7_INNER):
+        assert _covered(f, push) and _covered(f, pr), f
+
+
+def test_g7path_the_inner_test_runs_whole_in_a_shard_of_its_own():
+    """bb's answer to ASK T1-1 (a message, no file): the INNER readings' test is the one file of one shard, with no
+    -k, and in no other shard; the tie shard is back to its two files."""
+    with_it = [e for e in _matrix() if G7_INNER in e["files"].split()]
+    assert len(with_it) == 1 and with_it[0]["files"].split() == [G7_INNER] and not with_it[0].get("k"), with_it
+    tie = [e for e in _matrix() if e["shard"] == "tie"]
+    assert len(tie) == 1 and tie[0]["files"].split() == ["tests/test_statement_tie_lean.py",
+                                                         "tests/test_missions_checks.py"], tie
+
+
+def test_g78h_the_inner_test_is_collected_here_and_each_lean_test_is_marked():
+    """On a machine without Lean: the file collects (a broken file fails here, before any Lean run), its 28 Lean tests
+    carry the `lean` marker (the guard skips them without --lean-block), and its one other test is the texts' md5s."""
+    every = _collect([G7_INNER], None)
+    lean = _collect([G7_INNER], None, "lean")
+    other = sorted(set(every) - set(lean))
+    assert len(every) == 29 and len(lean) == 28, (len(every), len(lean))
+    assert other == [f"{G7_INNER}::test_the_fixture_texts_are_the_g7_7_runs_byte_for_byte"], other
 
 
 # F-5: the weekly controls. The Monday cron stays and runs every shard (the matrix has no event condition), and the

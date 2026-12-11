@@ -546,10 +546,25 @@ def label_v3(x: LabelV3Input) -> str:
     """Label v3 (sheet v0.5 section 2 with bb h-1..h-5, Q-2): see the outcomes in order below. `label` (v2) and
     `_label_refutation` are not edited; the refutation shapes go through `_label_refutation` unchanged.
 
-    K-5 (C): The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the
-    head and opening the statement's binders. An implication inside a structure (a user structure, an and, an iff,
-    an exists), inside a library definition (a negation, a subset) or behind any other head is not examined, for any
-    label. The read-back is the control."""
+    K-5 (C): The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the head
+    and opening the statement's binders, and, where the INNER reading was made, inside the conclusion: it opens
+    implications and for-alls, the fields of a one-constructor structure (a user structure, an and, an iff, an exists)
+    and library definitions one step at a time, except the relations it reads whole (LE.le, LT.lt, GE.ge, GT.gt, Eq,
+    HEq, Dvd.dvd, and membership outside a Set), whose arguments it reads in depth. It does not open, and reports
+    UNREACHED: an or and any other inductive with more than one constructor, a proposition the module itself declares,
+    unless it is a structure or a definition, a head that is a projection of a structure term or any other term that is
+    not a constant or a variable, a variable inside the conclusion whose type Lean cannot show inhabited, a subset of
+    two sets, a predicate or a set passed as an argument, a proposition or a predicate anywhere inside a relation's
+    arguments (an if's condition: such a statement reads UNREACHED even when the condition can hold, so UNREACHED is not
+    read as 'suspect'; a decide; a filter's test) or a constant of the module's own there or in its instance, a proof
+    field that a later field depends on, more than 16 hypothesis groups, and anything deeper than 64 steps. It reads as
+    nothing inside, and does not examine: a relation whose meaning comes from a library instance (the order on functions
+    over an empty index, a finite subset over an empty element type, a limit along the bottom filter), a value that is
+    junk by convention (division by zero, truncated subtraction), functions, finite sets and sums over an empty index,
+    and a statement true for a trivial reason. It notes, and does not examine, the outer instance arguments and types
+    that V5 skips, so an instance argument whose class cannot hold is not seen. A hypothesis group the tactic does not
+    refute is not shown to be satisfiable, and an iff with an unsatisfiable side reads vacuous. The read-back is the
+    control."""
     return _label_v3(x, [])
 
 
@@ -558,10 +573,25 @@ def label_v3_parts(x: LabelV3Input) -> tuple:
     the label comes from the ordinary rule (outcome 6), else None). Door B's pass rule reads the list, never the
     printed string.
 
-    K-5 (C): The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the
-    head and opening the statement's binders. An implication inside a structure (a user structure, an and, an iff,
-    an exists), inside a library definition (a negation, a subset) or behind any other head is not examined, for any
-    label. The read-back is the control."""
+    K-5 (C): The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the head
+    and opening the statement's binders, and, where the INNER reading was made, inside the conclusion: it opens
+    implications and for-alls, the fields of a one-constructor structure (a user structure, an and, an iff, an exists)
+    and library definitions one step at a time, except the relations it reads whole (LE.le, LT.lt, GE.ge, GT.gt, Eq,
+    HEq, Dvd.dvd, and membership outside a Set), whose arguments it reads in depth. It does not open, and reports
+    UNREACHED: an or and any other inductive with more than one constructor, a proposition the module itself declares,
+    unless it is a structure or a definition, a head that is a projection of a structure term or any other term that is
+    not a constant or a variable, a variable inside the conclusion whose type Lean cannot show inhabited, a subset of
+    two sets, a predicate or a set passed as an argument, a proposition or a predicate anywhere inside a relation's
+    arguments (an if's condition: such a statement reads UNREACHED even when the condition can hold, so UNREACHED is not
+    read as 'suspect'; a decide; a filter's test) or a constant of the module's own there or in its instance, a proof
+    field that a later field depends on, more than 16 hypothesis groups, and anything deeper than 64 steps. It reads as
+    nothing inside, and does not examine: a relation whose meaning comes from a library instance (the order on functions
+    over an empty index, a finite subset over an empty element type, a limit along the bottom filter), a value that is
+    junk by convention (division by zero, truncated subtraction), functions, finite sets and sums over an empty index,
+    and a statement true for a trivial reason. It notes, and does not examine, the outer instance arguments and types
+    that V5 skips, so an instance argument whose class cannot hold is not seen. A hypothesis group the tactic does not
+    refute is not shown to be satisfiable, and an iff with an unsatisfiable side reads vacuous. The read-back is the
+    control."""
     box: list = []
     text = _label_v3(x, box)
     return text, (list(box[0]) if box else None)
@@ -584,6 +614,8 @@ def _label_v3(x: LabelV3Input, box: list) -> str:
         return f"INCONSISTENT | {_INCONSISTENT}: V8={r.V8} | {v9}"
     # 4. VACUOUS, by kind, on any shape, before the refutation route (h-2)
     note = f" | {x.full.V5_note}" if x.full.V5_note else ""      # K3-3c: emptiness by the statement's hypothesis
+    note += f" | {x.full.skipped_note}" if x.full.skipped_note else ""   # G7-8e: the binders V5 skipped, a note only
+    note += f" | {x.full.inner_note}" if x.full.inner_note else ""  # G7-1: the descent into the conclusion
     kind = _vacuous_kind(x)
     if kind is not None:
         return f"VACUOUS | {kind} | {v9}{note}"

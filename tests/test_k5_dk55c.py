@@ -14,13 +14,31 @@ from k5_check_fixtures import check_record as rec
 from test_missions_checks import _cli_campaign, _grant, _node
 
 LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the head "
-         "and opening the statement's binders. An implication inside a structure (a user structure, an and, an iff, "
-         "an exists), inside a library definition (a negation, a subset) or behind any other head is not examined, "
-         "for any label. The read-back is the control.")
-G7 = ("no check-built record passes without a reviewer's 'signoff: <who>' in the [checks] note until the vacuity "
-      "telescope examines implications inside the conclusion (G-7)")
-ISLAND = ("The island table has no signoff and does not look inside a conclusion (G-7); an island's statements are "
-          "read when the island is registered.")
+         "and opening the statement's binders, and, where the INNER reading was made, inside the conclusion: it opens "
+         "implications and for-alls, the fields of a one-constructor structure (a user structure, an and, an iff, an "
+         "exists) and library definitions one step at a time, except the relations it reads whole (LE.le, LT.lt, "
+         "GE.ge, GT.gt, Eq, HEq, Dvd.dvd, and membership outside a Set), whose arguments it reads in depth. It does "
+         "not open, and reports UNREACHED: an or and any other inductive with more than one constructor, a proposition "
+         "the module itself declares, unless it is a structure or a definition, a head that is a projection of a "
+         "structure term or any other term that is not a constant or a variable, a variable inside the conclusion "
+         "whose type Lean cannot show inhabited, a subset of two sets, a predicate or a set passed as an argument, a "
+         "proposition or a predicate anywhere inside a relation's arguments (an if's condition: such a statement reads "
+         "UNREACHED even when the condition can hold, so UNREACHED is not read as 'suspect'; a decide; a filter's "
+         "test) or a constant of the module's own there or in its instance, a proof field that a later field depends "
+         "on, more than 16 hypothesis groups, and anything deeper than 64 steps. It reads as nothing inside, and does "
+         "not examine: a relation whose meaning comes from a library instance (the order on functions over an empty "
+         "index, a finite subset over an empty element type, a limit along the bottom filter), a value that is junk by "
+         "convention (division by zero, truncated subtraction), functions, finite sets and sums over an empty index, "
+         "and a statement true for a trivial reason. It notes, and does not examine, the outer instance arguments and "
+         "types that V5 skips, so an instance argument whose class cannot hold is not seen. A hypothesis group the "
+         "tactic does not refute is not shown to be satisfiable, and an iff with an unsatisfiable side reads vacuous. "
+         "The read-back is the control.")   # G7-8g; G7-8i (the head item)
+G7 = ("every check-built mission record needs a signoff ('signoff: <who>' in the [checks] note); the INNER reading is "
+      "recorded and shown")   # G7-8g2 (bb's ruling (A))
+ISLAND = ("The island table reads the label as check-built gives it on the registered challenge's statements (the "
+          "statements-only object), the INNER reading included. Every registered theorem needs a reading registered by "
+          "a named reader, and the replay must equal it; a theorem with no registered reading is refused. The reader's "
+          "line is text a person typed, not a check. The table has no signoff.")   # G7-I, G7-8f
 PROBE_ONLY = dict(verdict="PROBE_ONLY", passing=False, probe_verdict="PROBE_ONLY")
 
 
@@ -69,7 +87,7 @@ def test_c_1_the_row_6_message_says_the_rule_once_then_label_limit_from_the_cons
     capsys.readouterr()
     assert rec(mroot, tmp_path, check_doc(mroot)) == 1
     err = _flat(capsys.readouterr().err)
-    assert err.count("G-7") == 1 and G7 + ". " + LIMIT in err, err
+    assert err.count(G7) == 1 and G7 + ". " + LIMIT in err, err      # G7-4: the rule (no "G-7" in it) once
 
 
 def test_label_limit_is_bb_s_sentence():
@@ -79,7 +97,7 @@ def test_label_limit_is_bb_s_sentence():
 
 def _help(monkeypatch, capsys, *argv) -> str:
     from telperion import cli
-    monkeypatch.setenv("COLUMNS", "1000")                 # argparse would wrap (and may break at a hyphen)
+    monkeypatch.setenv("COLUMNS", "100000")   # argparse would wrap (and may break at a hyphen); G7-2b: 1000 < help
     with pytest.raises(SystemExit) as ei:
         cli.main([*argv, "--help"])
     assert ei.value.code == 0

@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from telperion import islands  # noqa: E402
 from telperion.checks import kernel_policy as kp  # noqa: E402
+from k5_check_fixtures import register_readings  # noqa: E402
 
 NANODA = (ROOT / "NANODA_REV").read_text().strip()
 CHALLENGE = b"import Mathlib\n\nnamespace Demo.Challenge\n\ntheorem main : 1 + 1 = 2 := sorry\n\nend Demo.Challenge\n"
@@ -818,8 +819,8 @@ class FakeRun:
             return islands.RunResult(self.build_rc, "Build completed successfully.\n", 1.5, 1000)
         if "comparator" in argv:
             return islands.RunResult(self.comparator_rc, self.comparator, 60.0, 2000)
-        if "check-built" in argv:                # K5-4b: one check for every theorem (13: an answer, not passing)
-            return islands.RunResult(13, json.dumps(self.check or _check_doc()) + "\n", 4.0, 700)
+        if "check-statements" in argv:           # K5-4b, G7-S: one statements-only check for every theorem (0)
+            return islands.RunResult(0, json.dumps(self.check or _check_doc()) + "\n", 4.0, 700)
         if "probe-negation" in argv:
             thm = argv[argv.index("--theorem") + 1]
             doc = self.probes.get(thm) or _probe_doc(thm)
@@ -854,9 +855,11 @@ def _replay(tmp_path, run, **kw):
 
 def test_replay_pass_writes_replay_table(tmp_path):
     from k5_check_fixtures import facts
-    # K5-4b: one check-built for both theorems; THEOREMS[1] WITNESSED (a tied witness: V4 passes, only V9 open)
-    run = FakeRun(check=_check_doc(per={THEOREMS[1]: dict(verdict="WITNESSED", passing=True,
-                                                          probe_verdict="WITNESSED", vac=facts())}))
+    # K5-4b: one check for both theorems. G7-S: the island route's object is statements-only, which takes no
+    # witness and in which nothing passes, so a WITNESSED entry cannot arrive here (it was THEOREMS[1] before G7-S)
+    run = FakeRun(check=_check_doc(per={THEOREMS[1]: dict(vac=facts(witnessed=False))}))
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-1)
     root, res = _replay(tmp_path, run)
     assert res.verdict == "pass", res.problems
     isl = islands.load_island(root, "demo")
@@ -864,7 +867,7 @@ def test_replay_pass_writes_replay_table(tmp_path):
     assert rep.verdict == "pass" and rep.commit == COMMIT and rep.challenge_sha256 == CHALLENGE_SHA
     assert rep.nanoda_rev == NANODA and rep.comparator_tag == "v4.35.0" and rep.date == "2026-10-31"
     assert {t: (c.probe, c.fingerprint) for t, c in rep.checks} == {THEOREMS[0]: ("PROBE_ONLY", FP),
-                                                                  THEOREMS[1]: ("WITNESSED", FP)}
+                                                                  THEOREMS[1]: ("PROBE_ONLY", FP)}
     assert rep.source == "check-built"
     log = (tmp_path / "tools" / "islands" / "demo" / "comparator.log").read_text()
     assert log.splitlines()[0] == f"ISLAND-HEADER island=demo commit={COMMIT} challenge_sha256={CHALLENGE_SHA}"
@@ -885,7 +888,7 @@ def test_replay_pass_writes_replay_table(tmp_path):
     # the runner binds the log to our comparator.json
     cfg_sha = _sha((root / "islands" / "demo" / "comparator.json").read_bytes())
     assert f"COMPARATOR_CONFIG sha256 {cfg_sha}" in log.splitlines()
-    checks = [c for c in run.calls if "check-built" in c]          # K5-4b: ONE check-built, every theorem
+    checks = [c for c in run.calls if "check-statements" in c]     # K5-4b, G7-S: ONE check, every theorem
     assert len(checks) == 1 and [c for i, c in enumerate(checks[0]) if i and checks[0][i - 1] == "--theorem"] == THEOREMS
     assert not any("probe-negation" in c or "fingerprint" in c for c in run.calls)
     cmp = next(c for c in run.calls if "comparator" in c)
@@ -993,6 +996,8 @@ def _record(tmp_path, *, tag="v4.35.0", date="2026-10-31", **inputs):
 
 
 def test_record_replay_pass_archives_evidence_and_verifies(tmp_path):
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-1)
     root, res = _record(tmp_path)
     assert res.verdict == "pass", res.problems
     assert islands.island_problems(root, "demo") == []
@@ -1046,6 +1051,8 @@ def test_record_replay_fail_writes_no_replay(tmp_path, inputs, needle):
 
 
 def test_record_replay_fail_drops_an_earlier_replay(tmp_path):
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-1)
     root, res = _record(tmp_path)
     assert res.verdict == "pass" and islands.status(root, "demo") == "verified"
     _, res = _record(tmp_path, log=_log(rc=1))
@@ -1126,6 +1133,8 @@ def test_replay_and_record_replay_agree_on_each_defect(tmp_path, defect):
 
 def test_cli_record_replay(tmp_path):
     root = _island(tmp_path / "repo", replay=None)
+    register_readings(root, {t: islands.INNER_NOTHING for t in THEOREMS}, reader="test-reader",
+                      name="demo")                                            # G7-8f (bb p-1)
     kw = _inputs(tmp_path)
     argv = ["island", "record-replay", "demo", "--root", str(root), "--log", str(kw["log"]),
             "--check-json", str(kw["check_json"]), "--date", "2026-10-31", "--comparator-tag", "v4.35.0"]
@@ -1266,6 +1275,8 @@ def test_strict_replay_evidence_schema(tmp_path, patch):
 def test_record_replay_writes_toml_island_check_reads(tmp_path):
     # the writer's island.toml round-trips through the strict schema: every key, nothing else (K5-4b: a check-built
     # record's key set)
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-1)
     root, res = _record(tmp_path)
     doc = tomllib.loads((root / "islands" / "demo" / "island.toml").read_text())
     assert set(doc["replay"]) == {"date", "commit", "challenge_sha256", "nanoda_rev", "comparator_tag", "log_sha256",
@@ -1385,6 +1396,8 @@ def test_archived_log_with_sorryax_exported_is_self_reported(tmp_path):
 ])
 def test_comparator_config_line(tmp_path, line, ok):
     _island(tmp_path / "repo", replay=None)
+    register_readings(tmp_path / "repo", {t: islands.INNER_NOTHING for t in THEOREMS}, reader="test-reader",
+                      name="demo")                                            # G7-8f (bb p-1)
     cfg_sha = _sha((tmp_path / "repo" / "islands" / "demo" / "comparator.json").read_bytes())
     right = f"COMPARATOR_CONFIG sha256 {cfg_sha}"
     extra = {None: [], "right": [right], "two": [right, right]}.get(line, [line])
@@ -1396,6 +1409,8 @@ def test_comparator_config_line(tmp_path, line, ok):
 
 def test_comparator_json_rewritten_after_replay_is_seen(tmp_path):
     # a replay that bound itself to our comparator.json's bytes stops counting when those bytes change
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-1)
     root, res = _replay(tmp_path, FakeRun())
     assert res.verdict == "pass" and islands.status(root, "demo") == "verified"
     cfg = root / "islands" / "demo" / "comparator.json"
@@ -1411,6 +1426,8 @@ def test_record_replay_normalizes_the_scratch_prefix(tmp_path):
     # Ruling 7: what is judged is what is archived, and it names no session scratch path
     raw = _log(before_exit=[f"project {SCRATCH}/island/rjfresh", f"COMPARATOR_LANDRUN {SCRATCH}/pub/shim.sh"])
     root = _island(tmp_path / "repo", replay=None)
+    register_readings(root, {t: islands.INNER_NOTHING for t in THEOREMS}, reader="test-reader",
+                      name="demo")                                            # G7-8f (bb p-1)
     res = islands.record_replay(root, "demo", date="2026-10-31", comparator_tag="v4.35.0", scratch_prefix=SCRATCH,
                                 **_inputs(tmp_path, log=raw))
     assert res.verdict == "pass", res.problems
@@ -1435,6 +1452,8 @@ def test_scratch_prefix_is_refused_unless_a_plain_absolute_path_in_the_log(tmp_p
 
 def test_cli_record_replay_scratch_prefix(tmp_path):
     root = _island(tmp_path / "repo", replay=None)
+    register_readings(root, {t: islands.INNER_NOTHING for t in THEOREMS}, reader="test-reader",
+                      name="demo")                                            # G7-8f (bb p-1)
     kw = _inputs(tmp_path, log=_log(before_exit=[f"project {SCRATCH}/island"]))
     argv = ["island", "record-replay", "demo", "--root", str(root), "--log", str(kw["log"]), "--scratch-prefix",
             SCRATCH, "--check-json", str(kw["check_json"]), "--date", "2026-10-31", "--comparator-tag", "v4.35.0"]
@@ -1491,6 +1510,8 @@ def test_xz_memlimit(tmp_path, monkeypatch):
 def test_a_large_passing_log_stays_verified(tmp_path):
     # M3: a log record-replay accepts must not read self-reported because its archive exceeds a smaller cap
     noise = [os.urandom(48).hex() for _ in range(25000)]                     # ~2.4 MB, incompressible
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-1)
     _, res = _record(tmp_path, log=_log(before_exit=noise))
     assert res.verdict == "pass", res.problems
     archive = tmp_path / "repo" / "islands" / "demo" / "replay" / "comparator.log.xz"
@@ -1604,6 +1625,8 @@ def test_replay_refuses_a_hidden_info_exclude(tmp_path):
         _replay(tmp_path, run)
     assert not any("lake" in c for c in run.calls)
     exclude.write_text("# only comments, as `git init` writes it\n\n")
+    register_readings(tmp_path / "repo", {t: islands.INNER_NOTHING for t in THEOREMS}, reader="test-reader",
+                      name="demo")                                            # G7-8f (bb p-1)
     root, res = _replay(tmp_path, FakeRun())
     assert res.verdict == "pass", res.problems
 
@@ -1637,6 +1660,8 @@ def test_record_replay_refuses_a_second_session_path_after_normalizing(tmp_path)
 
 def test_plain_tmp_paths_are_not_session_paths(tmp_path):
     root = _island(tmp_path / "repo", replay=None)
+    register_readings(root, {t: islands.INNER_NOTHING for t in THEOREMS}, reader="test-reader",
+                      name="demo")                                            # G7-8f (bb p-1)
     kw = _inputs(tmp_path, log=_log(before_exit=["landrun-bwrap: ro=[/ /tmp/tmp.XXWhqYh9] cmd=/elan/bin/lean",
                                                  "/tmp/claude-0/no-uuid-here/x"]))
     res = islands.record_replay(root, "demo", date="2026-10-31", comparator_tag="v4.35.0", **kw)
@@ -1648,6 +1673,8 @@ def test_record_replay_normalizes_the_jsons_too(tmp_path):
     check = _check_doc(top=dict(replay_detail=f"modules=[Challenge.Basic] env {SCRATCH}/lean-env"),
                        per={THEOREMS[0]: dict(detail=f"no counterexample ({SCRATCH}/env)")})
     root = _island(tmp_path / "repo", replay=None)
+    register_readings(root, {t: islands.INNER_NOTHING for t in THEOREMS}, reader="test-reader",
+                      name="demo")                                            # G7-8f (bb p-1)
     kw = _inputs(tmp_path, log=_log(before_exit=[f"project {SCRATCH}/island"]), check=check)
     res = islands.record_replay(root, "demo", date="2026-10-31", comparator_tag="v4.35.0", scratch_prefix=SCRATCH, **kw)
     assert res.verdict == "pass", res.problems
@@ -1881,6 +1908,8 @@ def test_overlay_sha_mismatch_is_refused(tmp_path):
 
 def test_overlay_record_replay_binds_the_overlay_sha(tmp_path):
     root = _ov_island(tmp_path / "repo")
+    register_readings(root, {t: islands.INNER_NOTHING for t in OV_THEOREMS}, reader="test-reader",
+                      name="demo")                                            # G7-8f (bb p-1)
     res = islands.record_replay(root, "demo", date="2026-11-06", comparator_tag="v4.35.0", **_ov_evidence(tmp_path))
     assert res.verdict == "pass", res.problems
     assert islands.status(root, "demo") == "verified"
@@ -1968,6 +1997,8 @@ def _ov_tools(tmp_path) -> Path:
 
 def test_overlay_replay_places_the_overlay_and_builds_it(tmp_path):
     root = _ov_island(tmp_path / "repo")
+    register_readings(root, {t: islands.INNER_NOTHING for t in OV_THEOREMS}, reader="test-reader",
+                      name="demo")                                            # G7-8f (bb p-1)
     tools = _ov_tools(tmp_path)
     run = OverlayRun(head=OV_COMMIT, comparator="\n".join(_ov_log().splitlines()[4:-1]) + "\n", check=_ov_check())
     res = islands.replay_island(root, "demo", run=run, tools=tools, date="2026-11-06", leanlock=None)
@@ -1977,7 +2008,7 @@ def test_overlay_replay_places_the_overlay_and_builds_it(tmp_path):
     assert log.splitlines()[0] == f"ISLAND-HEADER island=demo commit={OV_COMMIT} overlay_sha256={OVERLAY_SHA}"
     build = next(c for c in run.calls if "build" in c and "lake" in c)
     assert build[build.index("build") + 1:] == [OV_MODULE]                     # R-1: the challenge only
-    check = next(c for c in run.calls if "check-built" in c)                   # K5-4b: the one check
+    check = next(c for c in run.calls if "check-statements" in c)              # K5-4b, G7-S: the one check
     assert check[check.index("--import") + 1] == OV_MODULE and check[check.index("--file") + 1].endswith(OV_PATH)
     assert islands.status(root, "demo") == "verified"
     # a second replay on the same clone is refused: the overlay is already there, so it is not a fresh copy
@@ -2108,6 +2139,8 @@ class TouchingRun(FakeRun):
 def test_replay_never_builds_the_solution_before_comparator(tmp_path):
     # R-1: the only pre-build names the challenge; Comparator compiles the solution after its challenge export
     run = FakeRun()
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-1)
     root, res = _replay(tmp_path, run)
     assert res.verdict == "pass", res.problems
     lake = [c for c in run.calls if "lake" in c]
@@ -2121,6 +2154,8 @@ def test_replay_never_builds_the_solution_before_comparator(tmp_path):
 
 def test_replay_snapshots_the_challenge_build_and_refuses_a_change(tmp_path):
     tools = _tools(tmp_path)
+    register_readings(_island(tmp_path / "repo", replay=None), {t: islands.INNER_NOTHING for t in THEOREMS},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-1)
     root, res = _replay(tmp_path, TouchingRun())
     assert res.verdict == "pass", res.problems
     snap = (tools / "islands" / "demo" / "prebuild.sha256").read_text().splitlines()
@@ -2138,7 +2173,7 @@ def test_replay_snapshots_the_challenge_build_and_refuses_a_change(tmp_path):
 def test_replay_hands_non_env_packages_to_the_checks(tmp_path):
     run = TouchingRun()
     _replay(tmp_path, run)
-    checks = [c for c in run.calls if "check-built" in c]                     # K5-4b: the one check
+    checks = [c for c in run.calls if "check-statements" in c]                # K5-4b, G7-S: the one check
     assert len(checks) == 1
     for c in checks:
         dirs = [c[i + 1] for i, a in enumerate(c) if a == "--olean-dir"]
@@ -2165,7 +2200,7 @@ def _replay_calls(tmp_path, kind):
         run = FakeRun()
         _replay(tmp_path, run)
         return run.calls, "Solution.Basic", "Challenge.Basic"
-    root = _ov_island(tmp_path / "repo")
+    root = tmp_path / "repo"                       # G7-8f: the test made the island and registered its readings
     tools = _ov_tools(tmp_path)
     run = OverlayRun(head=OV_COMMIT, comparator="\n".join(_ov_log().splitlines()[4:-1]) + "\n", check=_ov_check())
     res = islands.replay_island(root, "demo", run=run, tools=tools, date="2026-11-06", leanlock=None)
@@ -2178,6 +2213,9 @@ def test_replay_call_order_never_compiles_the_solution_before_comparator(tmp_pat
     # R-1 (bb): in the recorded subprocess sequence, no step before Comparator names the solution module, the only
     # build before it is `lake build <challenge>` (never a default-target `lake build`), and Comparator is the first
     # step that can compile the solution
+    root = _island(tmp_path / "repo", replay=None) if kind == "upstream" else _ov_island(tmp_path / "repo")
+    register_readings(root, {t: islands.INNER_NOTHING for t in islands.load_island(root, "demo").theorems},
+                      reader="test-reader", name="demo")                      # G7-8f (bb p-1)
     calls, solution, challenge = _replay_calls(tmp_path, kind)
     cmp_idx = next(i for i, c in enumerate(calls) if "comparator" in c and "env" in c)
     before = calls[:cmp_idx]

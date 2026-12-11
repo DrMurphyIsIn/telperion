@@ -49,7 +49,7 @@ def test_w4_probe_negations_second_replay_with_a_bad_setting_is_not_run(bad):
                            timeout=60, trusted_env=None, trusted_manifest=None, olean_dirs=None, memory_mb=None)
     res = ProbeResult("PROBE_ONLY", "no counterexample", T.OLEAN, list(T.CLOSURE), ["propext"])
     fields, line = cli._probe_full_reading(args, "TpK.t", res)
-    assert fields == {"examined": None, "label_v3": None}
+    assert fields == {"examined": None, "label_v3": None, "inner": None}          # G7-3: inner
     assert "full-telescope reading was not run" in line and VAR in line
 
 

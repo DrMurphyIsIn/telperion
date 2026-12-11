@@ -31,8 +31,9 @@ _N_OF_N = re.compile(r"([1-9][0-9]*)/([1-9][0-9]*)")
 NO_HYPOTHESES = "N/A(no hypotheses)"
 #: x-2 (bb 6e92b655): the forms examined_full is registered to take on this path (kernel.telescope.full_columns:
 #: n/n or N/A(no hypotheses) by construction; ERROR(<why>, no parentheses inside) from its ties; door_b_vacuity's
-#: bare ERROR). Any other value is refused at the strict read.
-_EXAMINED_FORMS = re.compile(r"([1-9][0-9]*)/\1|N/A\(no hypotheses\)|ERROR|ERROR\([^()]*\)")
+#: bare ERROR). Any other value is refused at the strict read. G7-1: UNREACHED(<why>), the descent into the
+#: conclusion's form when a head was not opened or INNER did not finish: neither n/n nor N/A, so never row 5 or 5n.
+_EXAMINED_FORMS = re.compile(r"([1-9][0-9]*)/\1|N/A\(no hypotheses\)|ERROR|ERROR\([^()]*\)|UNREACHED\([^()]*\)")
 #: D-K5-5 (the user's decision of 12-09; bb 054d3c2d Q-1): row 5n's open columns, exactly a subset of these with V9
 #: among them. With no hypotheses there is nothing to witness, so V4 can only be PROBE_ONLY.
 ROW5N_OPEN = ("V4=PROBE_ONLY", "V9=UNDECLARED")
@@ -40,12 +41,49 @@ ROW5N_OPEN = ("V4=PROBE_ONLY", "V9=UNDECLARED")
 #: check-built's and probe-negation's help, label v3's documentation, the island side). It replaces D-K5-5's k-1
 #: sentence, which the K-5 v5 block's K2a and K2b showed wrong (K5_DK55_K2B_NOTE v0.1).
 LABEL_LIMIT = ("The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the "
-               "head and opening the statement's binders. An implication inside a structure (a user structure, an "
-               "and, an iff, an exists), inside a library definition (a negation, a subset) or behind any other head "
-               "is not examined, for any label. The read-back is the control.")
-#: K-5 (C) (the user's choice of 12-09; bb e397825e, 7305c96e c-1): the one rule row 6 states
-G7_RULE = ("no check-built record passes without a reviewer's 'signoff: <who>' in the [checks] note until the vacuity "
-           "telescope examines implications inside the conclusion (G-7)")
+               "head and opening the statement's binders, and, where the INNER reading was made, inside the "
+               "conclusion: it opens implications and for-alls, the fields of a one-constructor structure (a user "
+               "structure, an and, an iff, an exists) and library definitions one step at a time, except the relations "
+               "it reads whole (LE.le, LT.lt, GE.ge, GT.gt, Eq, HEq, Dvd.dvd, and membership outside a Set), whose "
+               "arguments it reads in depth. It does not open, and reports UNREACHED: an or and any other inductive "
+               "with more than one constructor, a proposition the module itself declares, unless it is a structure or "
+               "a definition, a head that is a projection of a structure term or any other term that is not a constant "
+               "or a variable, a variable inside the conclusion whose type Lean cannot show inhabited, a subset of two "
+               "sets, a predicate or a set passed as an argument, a proposition or a predicate anywhere inside a "
+               "relation's arguments (an if's condition: such a statement reads UNREACHED even when the condition can "
+               "hold, so UNREACHED is not read as 'suspect'; a decide; a filter's test) or a constant of the module's "
+               "own there or in its instance, a proof field that a later field depends on, more than 16 hypothesis "
+               "groups, and anything deeper than 64 steps. It reads as nothing inside, and does not examine: a "
+               "relation whose meaning comes from a library instance (the order on functions over an empty index, a "
+               "finite subset over an empty element type, a limit along the bottom filter), a value that is junk by "
+               "convention (division by zero, truncated subtraction), functions, finite sets and sums over an empty "
+               "index, and a statement true for a trivial reason. It notes, and does not examine, the outer instance "
+               "arguments and types that V5 skips, so an instance argument whose class cannot hold is not seen. A "
+               "hypothesis group the tactic does not refute is not shown to be satisfiable, and an iff with an "
+               "unsatisfiable side reads vacuous. The read-back is the control.")
+#: K-5 (C) (the user's choice of 12-09; bb e397825e, 7305c96e c-1): the one rule row 6 states. G7-4 (bb 0ef80a83 Q-3):
+#: made true after G-7's code: the INNER reading is recorded and shown, and the rule stands until the user changes it.
+#: G7-8g2 (bb's ruling (A), 55ece604): a mission record's reading is compared with nothing; equality with a registered
+#: reading is the island table's (islands.ISLAND_LIMIT says it there).
+G7_RULE = ("every check-built mission record needs a signoff ('signoff: <who>' in the [checks] note); the INNER "
+           "reading is recorded and shown")
+#: G7-4 (G7_4_NOTE v0.1, bb 0ef80a83): the INNER reading "measured, nothing inside" (g = q = u = r = 0)
+INNER_NOTHING = "0/0/0/0/NONE"
+
+
+#: G7-3 (bb n-2): the two spellings of "not measured": NOT_MEASURED (copied from a /1 check JSON) and "" (a [checks]
+#: record written before G7-3). Every reader asks inner_measured / inner_shown, never the raw value.
+INNER_NOT_MEASURED = ("", "NOT_MEASURED")
+
+
+def inner_measured(inner: str) -> bool:
+    """G7-3 (bb n-2): False for both spellings of "not measured"; True for any other value."""
+    return inner not in INNER_NOT_MEASURED
+
+
+def inner_shown(inner: str) -> str:
+    """G7-3: the INNER reading as a message shows it: "not measured" for both spellings, else the value."""
+    return inner if inner_measured(inner) else "not measured"
 
 
 def _cut(value, n: int = 80) -> str:
@@ -118,7 +156,7 @@ def target_entry(doc: dict, target: str) -> dict:
                                f"(audit_kind {_cut(e['audit_kind'])})")
     if not _EXAMINED_FORMS.fullmatch(e["examined_full"]):
         raise CheckJsonRefused(f"{target}: examined_full {_cut(e['examined_full'])} is none of the registered forms "
-                               "(n/n, N/A(no hypotheses), ERROR, ERROR(<why>))")
+                               "(n/n, N/A(no hypotheses), ERROR, ERROR(<why>), UNREACHED(<why>))")
     return e
 
 
@@ -156,14 +194,28 @@ def is_row_5n(k) -> bool:
             and k.label_v3.startswith(_OPEN_PREFIX + ", ".join(cols) + " | "))
 
 
+def is_row_5g(k) -> bool:
+    """G7-4 (bb 0ef80a83 Q-1, Q-2): row 5's shape with the INNER reading measured and nothing inside. A pure
+    predicate: it NAMES the shape in row 6's message and passes nothing. Neither spelling of not measured ("",
+    NOT_MEASURED) qualifies, and a refutation shape never does (is_row_5 excludes it)."""
+    return is_row_5(k) and k.inner == INNER_NOTHING
+
+
+def is_row_5ng(k) -> bool:
+    """G7-4: row 5n's shape with the INNER reading measured and nothing inside; a pure predicate, as is_row_5g."""
+    return is_row_5n(k) and k.inner == INNER_NOTHING
+
+
 def rows_5_6(k) -> str:
-    """Rows 5, 5n and 6, after rows 1-4. K-5 (C) (the user's choice of 12-09; bb e397825e, 7305c96e): until the
-    vacuity telescope examines implications inside the conclusion (G-7; the K-5 v5 block's K2b), a check-built record
-    passes ONLY with `signoff:` in its note: "" then; else row 6's words. Row 5's and row 5n's shapes are named in the
-    message, never passed (c-1: the rule once, then LABEL_LIMIT from the constant)."""
+    """Rows 5, 5n and 6, after rows 1-4. K-5 (C) (the user's choice of 12-09; bb e397825e, 7305c96e): a check-built
+    record passes ONLY with `signoff:` in its note: "" then; else row 6's words. G7-4 (bb 0ef80a83): the INNER reading
+    is recorded and shown, and is not a pass rule. Row 5's, 5n's, 5g's and 5ng's shapes are named in the message,
+    never passed (c-1: the rule once, then LABEL_LIMIT from the constant)."""
     if re.search(r"signoff:\s*\S", k.note or ""):
         return ""
-    shape = "row 5's shape" if is_row_5(k) else "row 5n's shape" if is_row_5n(k) else "not row 5 nor row 5n"
+    shape = ("row 5g's shape (row 5's shape, the INNER reading measured with nothing inside)" if is_row_5g(k)
+             else "row 5ng's shape (row 5n's shape, the INNER reading measured with nothing inside)" if is_row_5ng(k)
+             else "row 5's shape" if is_row_5(k) else "row 5n's shape" if is_row_5n(k) else "not row 5 nor row 5n")
     return (f"the check-built record is {shape} (old verdict {k.probe_verdict}, label "
             f"{label_kind(k.label_v3)}, open {list(k.open_columns) if k.open_columns is not None else None}, "
-            f"examined {k.examined_full}); {G7_RULE}. {LABEL_LIMIT} (row 6)")
+            f"examined {k.examined_full}, inner {inner_shown(k.inner)}); {G7_RULE}. {LABEL_LIMIT} (row 6)")

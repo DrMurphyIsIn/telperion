@@ -113,8 +113,9 @@ def atomProblem (what : String) (t : Expr) : MetaM (Option String) := do
     | return some s!"{what} `{← ppExpr t}` is not an atom (an allowed head applied to data)"
   unless okHeads.contains n do
     return some s!"{what} `{← ppExpr t}` is not an atom: its head {n} is not allowed"
-  if n == ``Eq && t.getAppNumArgs == 3 && (← whnf t.appFn!.appFn!.appArg!).isForall then
-    return some s!"{what} `{← ppExpr t}` is a function equality (funext can hide an empty domain)"
+  if n == ``Eq && t.getAppNumArgs == 3 then
+    if (← whnf t.appFn!.appFn!.appArg!).isForall then
+      return some s!"{what} `{← ppExpr t}` is a function equality (funext can hide an empty domain)"
   for a in t.getAppArgs do
     if let some w ← dataProblem a then return some s!"{what} `{← ppExpr t}` has {w}"
   return none
@@ -350,6 +351,189 @@ def emptiness (t : Expr) (owners : Array (Nat × Expr)) : TermElabM (Nat × Arra
 
 end TelperionTele
 
+namespace TelperionInner
+open Lean Meta Elab Term
+
+/-- R-D's stop list (G7_NOTE v0.3 section 2.2): relation heads on data, read as atoms; membership too, unless in a
+Set. -/
+def stopList : List Name := [``LE.le, ``LT.lt, ``GE.ge, ``GT.gt, ``Eq, ``HEq, ``Dvd.dvd]
+
+def setMembership (e : Expr) : Bool :=
+  e.isAppOf ``Membership.mem && ((e.getAppArgs[1]?).map (fun t => t.isAppOf ``Set)).getD false
+
+def unfold1 (e : Expr) : MetaM (Option Expr) := withTransparency .all (unfoldDefinition? e)
+
+/-- R-D: reducible whnf; stop at a binder, at a stop-list head or a non-Set membership; else unfold a definition one
+step and repeat, at most `fuel` times. G7-7d (bb S7): with the term, whether the fuel ran out while one more unfold was
+due; the walk counts that term one UNOPENED (a silent cap is the fail-open form of a bound). -/
+partial def reduceD (e : Expr) (fuel : Nat) : MetaM (Expr × Bool) := do
+  let e ← whnfR e
+  if e.isForall then return (e, false)
+  match e.getAppFn with
+  | .const c _ =>
+    if stopList.contains c || (c == ``Membership.mem && !setMembership e) then return (e, false)
+    match (← getEnv).find? c with
+    | some (.defnInfo _) =>
+      if fuel == 0 then return (e, true)
+      match ← unfold1 e with
+      | some e' => reduceD e' (fuel - 1)
+      | none => return (e, false)
+    | _ => return (e, false)
+  | _ => return (e, false)
+
+structure Acc where
+  g : Nat := 0
+  q : Nat := 0
+  u : Nat := 0
+  r : Nat := 0
+  st : String := "NONE"
+  ctr : Nat := 0
+  stopped : Bool := false
+
+/-- FALSE as TELE runs it: FALSE_TACTIC on `False` with the chain's binders in context, in an empty local context (the
+closed type `∀ chain, False`), the proof kernel-checked and its axioms judged clean. -/
+def falseStatus (lps : List Name) (xs : Array Expr) (ctr : Nat) : TermElabM String := do
+  let ty ← mkForallFVars xs (mkConst ``False)
+  let tac ← `(tactic| first | (exfalso; omega) | linarith | (simp_all; done) | (norm_num at *; done) | aesop)
+  withTheReader Core.Context (fun c => { c with maxHeartbeats := 200000 * 1000 }) do
+    withCurrHeartbeats do
+      tryCatchRuntimeEx
+        (do
+          match ← withLCtx {} #[] (TelperionS3.close ty xs.size tac) with
+          | none => return "INCOMPLETE"
+          | some pf =>
+            let axs ← TelperionS3.check (Name.mkSimple s!"_telperion_tele_inner_{ctr}") lps ty pf
+            return if TelperionS3.clean axs then "PROVED CLEAN" else "PROVED UNCLEAN")
+        (fun ex => return if ex.isMaxHeartbeat then "TIMEOUT" else if ex.isRuntime then "RUNTIME" else "FAILED")
+
+/-- s-2: an argument that is a proposition, or a function into Prop that is not a local variable. -/
+def propArg (a : Expr) : MetaM Bool := do
+  if ← isProp a then return true
+  if a.isFVar then return false
+  let ty ← whnf (← inferType a)
+  if !ty.isForall then return false
+  forallTelescopeReducing ty fun _ b => return b.isProp
+
+/-- Step 5, fail closed: true when the head is UNOPENED. G7-5 (bb 941adc36 u-1): after structLike? has declined it, a
+head constant that is not library (the replayed module or an untrusted import) is UNOPENED whatever its kind; a local
+variable as head stays an atom. G7-8i (bb, H-3 P1): a head that is neither a constant nor a local variable (a
+projection of a structure term, or any other term) is UNOPENED. Known false alarm: a relation taken from a
+structure variable (`s.r a a` for `s : Setoid A`, or a class relation off the stop list over a variable instance)
+reads UNREACHED. -/
+def unopened (e : Expr) : MetaM Bool := do
+  match e.getAppFn with
+  | .const c _ =>
+    if c == ``True then return false
+    if !TelperionProbe.isLib (← getEnv) c then return true
+    if let some (.inductInfo i) := (← getEnv).find? c then
+      if i.ctors.length != 1 then return true
+  | .fvar _ => pure ()
+  | _ => return true
+  for a in e.getAppArgs do
+    if ← propArg a then return true
+  for a in e.getAppArgs do
+    if (← TelperionProbe.dataProblem a).isSome then return true
+  return false
+
+def structLike? (e : Expr) : MetaM (Option (ConstructorVal × Array Expr × List Level)) := do
+  let .const c us := e.getAppFn | return none
+  if c == ``True then return none
+  let some (.inductInfo i) := (← getEnv).find? c | return none
+  if i.ctors.length != 1 || i.numIndices != 0 || e.getAppNumArgs != i.numParams then return none
+  let some (.ctorInfo k) := (← getEnv).find? i.ctors.head! | return none
+  return some (k, e.getAppArgs, us)
+
+/-- bb's ruling on G7_NOTE v0.3: true when a Prop field of the constructor type `ty` is one a later field depends on;
+the head is then UNOPENED (fail closed), never walked with the field as a hypothesis of its neighbours. -/
+partial def depPropField (ty : Expr) : MetaM Bool := do
+  match ← whnfR ty with
+  | .forallE n t b bi =>
+    if (← isProp t) && b.hasLooseBVars then return true
+    withLocalDecl n bi t fun x => depPropField (b.instantiate1 x)
+  | _ => return false
+
+/-- G7-2b (bb i-1): the counted groups that may run FALSE; the walk's breadth bound. -/
+def maxGroups : Nat := 16
+
+/-- G7-7 (bb 7fffaf5b f-2, e800e301 h-1): a data binder the walk opens inside the conclusion whose type Lean cannot
+show inhabited. A type (a Sort) is skipped; an instance-implicit binder is inhabited when its instance is found; any
+other needs a Nonempty instance. A search that throws counts as empty (fail closed). -/
+def emptyData (t : Expr) (bi : BinderInfo) : MetaM Bool := do
+  if (← whnfR t).isSort then return false
+  try
+    if bi.isInstImplicit then
+      if (← synthInstance? t).isSome then return false
+    return (← synthInstance? (← mkAppM ``Nonempty #[t])).isNone
+  catch _ => return true
+
+def note (acc : IO.Ref Acc) (grp : Nat) (st : String) : TermElabM Unit :=
+  acc.modify fun a => { a with g := a.g + 1, q := a.q + grp,
+                               st := if st == "PROVED CLEAN" || a.st == "NONE" then st else a.st }
+
+mutual
+partial def walk (acc : IO.Ref Acc) (lps : List Name) (e : Expr) (chain : Array Expr) (grp : Nat)
+    (fuel : Nat) : TermElabM Unit := do
+  if (← acc.get).stopped then return
+  if fuel == 0 then
+    acc.modify fun a => { a with u := a.u + 1 }
+    return
+  let (e, cut) ← reduceD e 64
+  if let .forallE n t b bi := e then
+    let p ← isProp t
+    if !p then                                    -- G7-7b: the search inside the branch, so it runs only here
+      if (← emptyData t bi) then acc.modify fun a => { a with u := a.u + 1 }
+    withLocalDecl n bi t fun x => do
+      walk acc lps (b.instantiate1 x) (chain.push x) (if p then grp + 1 else grp) (fuel - 1)
+    return
+  if e.isConstOf ``False then
+    if grp > 0 then acc.modify fun a => { a with r := a.r + 1 }
+    return
+  if grp > 0 then
+    if (← acc.get).g ≥ maxGroups then
+      acc.modify fun a => { a with u := a.u + 1, stopped := true }
+      return
+    let ctr ← acc.modifyGet fun a => (a.ctr, { a with ctr := a.ctr + 1 })
+    note acc grp (← falseStatus lps chain ctr)
+  if cut then                                     -- G7-7d (bb S7): R-D's own cap ran out on this term
+    acc.modify fun a => { a with u := a.u + 1 }
+    return
+  match ← structLike? e with
+  | some (k, args, us) =>
+    let cty ← instantiateForall (k.type.instantiateLevelParams k.levelParams us) args
+    if ← depPropField cty then
+      acc.modify fun a => { a with u := a.u + 1 }
+    else
+      fields acc lps cty chain (fuel - 1)
+  | none =>
+    if ← unopened e then acc.modify fun a => { a with u := a.u + 1 }
+
+partial def fields (acc : IO.Ref Acc) (lps : List Name) (ty : Expr) (chain : Array Expr)
+    (fuel : Nat) : TermElabM Unit := do
+  match ← whnfR ty with
+  | .forallE n t b bi =>
+    if ← isProp t then
+      walk acc lps t chain 0 fuel
+      fields acc lps b chain fuel
+    else
+      withLocalDecl n bi t fun x => fields acc lps (b.instantiate1 x) (chain.push x) fuel
+  | _ => pure ()
+end
+
+/-- The INNER reading of `info` (G7_NOTE v0.3 section 2): the walk from `forallTelescope`'s body of `expandLocal`'s
+term, the outer binders in context; (g, q, u, r, st). The environment and the message log are left as they were. -/
+def run (info : ConstantInfo) : TermElabM (Nat × Nat × Nat × Nat × String) := withoutModifyingEnv do
+  let msgs := (← getThe Core.State).messages
+  try
+    let ty ← TelperionProbe.expandLocal info.type
+    let acc ← IO.mkRef ({} : Acc)
+    forallTelescope ty fun xs body => walk acc info.levelParams body xs 0 64
+    let a ← acc.get
+    return (a.g, a.q, a.u, a.r, a.st)
+  finally
+    modifyThe Core.State fun s => { s with messages := msgs }
+
+end TelperionInner
+
 def TelperionProbe.target : Lean.Name := ((["S3Zoo_t_partial", "t_partial"] : List String).foldl Lean.Name.mkStr Lean.Name.anonymous)
 def TelperionProbe.targetStr : String := "S3Zoo_t_partial.t_partial"
 
@@ -438,5 +622,8 @@ def run : TermElabM Unit := do
     TelperionReplay.line (s!"TELE V5 {tgt} DONE self={",".intercalate own.toList} " ++
       s!"hyp={",".intercalate hyp.toList} unknown={",".intercalate unknown.toList} " ++
       s!"skipped={",".intercalate skipped.toList}")
+  let _ ← TelperionTele.kind "INNER" tgt do
+    let (g, q, u, r, st) ← TelperionInner.run info
+    TelperionReplay.line s!"TELE INNER {tgt} {g} {q} {u} {r} {st}"
 
 end TelperionK.Tele_1

@@ -431,6 +431,12 @@ PROBE_VERDICTS = ("VACUOUS", "REFUTED", "PROBE_ONLY", "WITNESSED", "ERROR")
 _SHA256_RE = re.compile(r"[0-9a-f]{64}")
 
 
+def _inner_form(value: str) -> bool:
+    """G7-3: `value` is one of kernel.telescope.INNER_FORMS (imported here, at use)."""
+    from ..kernel.telescope import INNER_FORMS
+    return INNER_FORMS.fullmatch(value) is not None
+
+
 @dataclass(frozen=True)
 class ChecksRecord:
     """The spec 5.2 checks on a node's artifact (step 4 Task 4), written by `mission checks-record`.
@@ -479,6 +485,10 @@ class ChecksRecord:
     examined_full: str = ""
     #: K5-3a (bb w-3): label v3's open columns when the label is the ordinary rule's; None otherwise (never row 5).
     open_columns: Optional[Tuple[str, ...]] = None
+    #: G7-3 (G7_3_NOTE v0.1 section 3): check-built's INNER reading (kernel.telescope.INNER_FORMS), information only:
+    #: no pass rule reads it. "" (a record written before G7-3) and NOT_MEASURED both mean not measured (bb n-2;
+    #: missions.check_record.inner_measured). Written only when set.
+    inner: str = ""
 
     def __post_init__(self):
         if not str(self.date).strip():
@@ -488,6 +498,9 @@ class ChecksRecord:
         for f in ("label_v3", "examined_full"):
             if not isinstance(getattr(self, f), str):
                 raise SchemaError(f"checks.{f} must be a string, not {getattr(self, f)!r}")
+        if not isinstance(self.inner, str) or (self.inner and not _inner_form(self.inner)):
+            raise SchemaError(f"checks.inner must be empty or an INNER reading (NOT_MEASURED, g/q/u/r/<status>, "
+                              f"FAILED, TIMEOUT, RUNTIME, ERROR), not {self.inner!r}")
         if self.open_columns is not None and (not isinstance(self.open_columns, tuple)
                                               or not all(isinstance(c, str) for c in self.open_columns)):
             raise SchemaError(f"checks.open_columns must be a list of strings, not {self.open_columns!r}")
@@ -817,7 +830,7 @@ def _node_to_doc(node: Node) -> dict:
             doc["checks"]["closure_isolated"] = True
         if k.toolchain_status:
             doc["checks"]["toolchain_status"] = k.toolchain_status
-        for f in ("source", "label_v3", "examined_full"):        # K5-3a (c-2): written only when set
+        for f in ("source", "label_v3", "examined_full", "inner"):   # K5-3a (c-2), G7-3: written only when set
             if getattr(k, f):
                 doc["checks"][f] = getattr(k, f)
         if k.open_columns is not None:
@@ -916,7 +929,7 @@ def _doc_to_node(doc: dict, path: Path) -> Node:
                 closure_isolated=k.get("closure_isolated", False),
                 toolchain_status=k.get("toolchain_status", ""),
                 source=k.get("source", ""), label_v3=k.get("label_v3", ""),
-                examined_full=k.get("examined_full", ""),
+                examined_full=k.get("examined_full", ""), inner=k.get("inner", ""),
                 open_columns=tuple(k["open_columns"]) if isinstance(k.get("open_columns"), list)
                 else k.get("open_columns"))
         compose = None

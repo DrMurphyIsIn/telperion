@@ -83,6 +83,9 @@ CHALLENGE_FILE = "challenge.lean"
 COMPARATOR_FILE = "comparator.json"
 REPLAY_FILE = "REPLAY.md"
 REPLAY_DIR = "replay"
+#: G7-8f0 (bb c8d62d2d): the registered readings' extracts, written only by `island read-inner`; no recording of a
+#: replay touches it (replay/ is removed whole on every recording)
+READINGS_DIR = "readings"
 LOG_ARCHIVE = "comparator.log.xz"
 FINGERPRINT_ARCHIVE = "fingerprint.json"
 #: K-5 K5-4a: the one `telperion check-built --json` object of a check-built record (source "check-built")
@@ -172,8 +175,51 @@ _CB_CHECK_KEYS = ("probe", "fingerprint", "label_v3", "examined_full", "V1elab")
 ISLAND_OPEN_OK = ("V9=UNDECLARED", "V4=PROBE_ONLY", "V1=NOT_RUN")
 #: K-5 (C) (bb 7305c96e c-4): the island side's limit, beside missions.check_record.LABEL_LIMIT (the docstring of
 #: island_table_problem and `island record-replay`'s help carry both)
-ISLAND_LIMIT = ("The island table has no signoff and does not look inside a conclusion (G-7); an island's statements "
-                "are read when the island is registered.")
+#: G7-S (G7_STMT_NOTE v0.1; bb daafb52a v-1): what the island route's statements-only object cannot tell, and who
+#: catches it; beside ISLAND_LIMIT, and in `island check-statements`' help (cli._STATEMENTS_LIMIT)
+STATEMENTS_LIMIT = ("The statements-only mode records the challenge's axiom list but cannot tell a sorryAx that is "
+                    "the theorem's proof (expected in a challenge) from a sorryAx inside a definition the statement "
+                    "uses (which would leave the statement saying nothing definite); the Comparator, which holds the "
+                    "solution to the same statements without sorryAx, and the reader at registration refuse the "
+                    "second.")
+#: G7-I (the user's choice on i-2, read at registration; G7_ISLAND_NOTE v0.2, bb b3c3e822)
+ISLAND_LIMIT = ("The island table reads the label as check-built gives it on the registered challenge's statements "
+                "(the statements-only object), the INNER reading included. Every registered theorem needs a reading "
+                "registered by a named reader, and the replay must equal it; a theorem with no registered reading is "
+                "refused. The reader's line is text a person typed, not a check. The table has no signoff.")
+#: G7-8f (the uniform rule; the user's 8b): the table's refusal of a theorem with no registered reading
+NO_READING = ("no registered reading: every island theorem needs a reading registered by a named reader, which the "
+              "replay must equal")
+#: G7-I: the INNER reading "nothing inside"; G7-8f: like every reading, it passes the table only when registered
+INNER_NOTHING = "0/0/0/0/NONE"
+_INNER_KEYS = ("reading", "reader", "line", "date", "extract_sha256")
+_LINE_MAX = 500
+#: G7-I (bb e-1): the product's own rule for a published file: no path under a home directory (as the repo's T-8 test
+#: reads one: a tilde or the HOME variable followed by a slash, or a name under the Users or home root)
+_HOME_PATH_RE = re.compile(r"(?:~|\$HOME|\$\{HOME\})/|/(?:Users|home)/[A-Za-z0-9._-]")
+
+
+def home_path_problem(text: str) -> Optional[str]:
+    """G7-I (bb e-1): why `text` may not be published (it names a path under a home directory), or None."""
+    m = _HOME_PATH_RE.search(text)
+    return None if m is None else f"it names a path under a home directory (at character {m.start()})"
+
+
+def registrable(value) -> bool:
+    """G7-I (Q-1): an INNER value that can be registered and matched: g/q/u/r/<st> with st NONE, FAILED or
+    INCOMPLETE. Not NOT_MEASURED, an ERROR form, a whole-value FAILED/TIMEOUT/RUNTIME (the kind did not read), a
+    TIMEOUT or RUNTIME st (a resource outcome) or a PROVED st (a refuted group is never readable)."""
+    m = re.fullmatch(r"(0|[1-9][0-9]*)/(0|[1-9][0-9]*)/(0|[1-9][0-9]*)/(0|[1-9][0-9]*)/(NONE|FAILED|INCOMPLETE)",
+                     value) if isinstance(value, str) else None
+    return m is not None
+
+
+def _inner_unreadable(value) -> bool:
+    """G7-I: an INNER value that is not a reading at all (refused by the table whatever is registered)."""
+    if not isinstance(value, str) or value in ("NOT_MEASURED", "ERROR", "FAILED", "TIMEOUT", "RUNTIME") \
+            or value.startswith("ERROR"):
+        return True
+    return value.rsplit("/", 1)[-1] in ("TIMEOUT", "RUNTIME")
 _COMPARATOR_KEYS = ("challenge_module", "solution_module", "theorem_names", "permitted_axioms", "enable_nanoda")
 
 
@@ -190,6 +236,18 @@ class TheoremCheck:
     examined_full: str = ""
     open_columns: Optional[tuple] = None
     V1elab: str = ""
+    inner: str = ""                                     # G7-I: the replay's INNER reading ("" on an older record)
+
+
+@dataclass(frozen=True)
+class InnerReading:
+    """G7-I (G7_ISLAND_NOTE v0.2; bb b3c3e822): one theorem's registered INNER reading in island.toml's [inner],
+    written only by `island read-inner` from a statements-only object; the line is text a named person typed."""
+    reading: str
+    reader: str
+    line: str
+    date: str
+    extract_sha256: str
 
 
 @dataclass(frozen=True)
@@ -224,6 +282,7 @@ class Island:
     challenge_source: str = "upstream"          # or OVERLAY
     overlay_path: str = ""                      # overlay islands: where the overlay goes in the tree
     overlay_imports: tuple[str, ...] = ()       # overlay islands: the upstream definition modules it may import
+    inner: tuple = ()                           # G7-I: ((theorem, InnerReading), ...), registered readings
 
     @property
     def is_overlay(self) -> bool:
@@ -442,7 +501,7 @@ def _replay_schema(rep, sha_key: str = "challenge_sha256") -> tuple[Optional[Rep
                 probs.append(f"[replay.checks] {thm!r} must be a table {{ probe, fingerprint }}")
                 continue
             want = _CB_CHECK_KEYS if cb else _CHECK_KEYS
-            sub = _unknown_keys(f"[replay.checks] {thm!r}", entry, want + (("open_columns",) if cb else ()))
+            sub = _unknown_keys(f"[replay.checks] {thm!r}", entry, want + (("open_columns", "inner") if cb else ()))
             sub += [f"[replay.checks] {thm!r} is missing {k!r}" for k in want if k not in entry]
             if cb and not sub:
                 oc = entry.get("open_columns")
@@ -450,6 +509,8 @@ def _replay_schema(rep, sha_key: str = "challenge_sha256") -> tuple[Optional[Rep
                     sub.append(f"[replay.checks] {thm!r}: label_v3, examined_full and V1elab must be strings")
                 if oc is not None and not (isinstance(oc, list) and all(isinstance(c, str) for c in oc)):
                     sub.append(f"[replay.checks] {thm!r} open_columns must be a list of strings")
+                if "inner" in entry and not isinstance(entry["inner"], str):
+                    sub.append(f"[replay.checks] {thm!r} inner must be a string")
             if not sub:
                 if entry["probe"] not in VERDICTS:
                     sub.append(f"[replay.checks] {thm!r} probe {entry['probe']!r} is not one of {', '.join(VERDICTS)}")
@@ -460,7 +521,8 @@ def _replay_schema(rep, sha_key: str = "challenge_sha256") -> tuple[Optional[Rep
             if not sub:
                 extra = {} if not cb else dict(
                     label_v3=entry["label_v3"], examined_full=entry["examined_full"], V1elab=entry["V1elab"],
-                    open_columns=tuple(entry["open_columns"]) if "open_columns" in entry else None)
+                    open_columns=tuple(entry["open_columns"]) if "open_columns" in entry else None,
+                    inner=entry.get("inner", ""))
                 entries.append((thm, TheoremCheck(entry["probe"], entry["fingerprint"], **extra)))
     if probs:
         return None, probs
@@ -477,7 +539,7 @@ def _schema(doc: dict, name: str) -> tuple[Optional[Island], list[str]]:
     overlay = "challenge_source" in doc
     top_keys = _OVERLAY_TOP_KEYS if overlay else _TOP_KEYS
     sha_key = "overlay_sha256" if overlay else "challenge_sha256"
-    probs = _unknown_keys(ISLAND_TOML, doc, top_keys + ("replay",))
+    probs = _unknown_keys(ISLAND_TOML, doc, top_keys + ("replay", "inner"))
     probs += [f"{ISLAND_TOML} is missing {k!r}" for k in top_keys if k not in doc]
     g = doc.get
     if overlay and g("challenge_source") != OVERLAY:
@@ -513,6 +575,10 @@ def _schema(doc: dict, name: str) -> tuple[Optional[Island], list[str]]:
     if "replay" in doc:
         replay, rprobs = _replay_schema(doc["replay"], sha_key)
         probs += rprobs
+    inner: tuple = ()
+    if "inner" in doc:                                  # G7-I: registered INNER readings
+        inner, iprobs = _inner_schema(doc["inner"], theorems if isinstance(theorems, list) else [])
+        probs += iprobs
     if probs:
         return None, probs
     extra = ({"challenge_source": OVERLAY, "overlay_path": g("overlay_path"),
@@ -520,7 +586,40 @@ def _schema(doc: dict, name: str) -> tuple[Optional[Island], list[str]]:
     return Island(name=g("name"), source=g("source"), commit=g("commit"), toolchain=g("toolchain"),
                   licence=g("licence"), challenge_module=g("challenge_module"),
                   solution_module=g("solution_module"), challenge_sha256=g(sha_key),
-                  theorems=tuple(theorems), intended_use=g("intended_use"), replay=replay, **extra), []
+                  theorems=tuple(theorems), intended_use=g("intended_use"), replay=replay, inner=inner, **extra), []
+
+
+def _inner_schema(table, theorems) -> tuple[tuple, list[str]]:
+    """G7-I: island.toml's [inner] { <theorem> = { reading, reader, line, date, extract_sha256 } }."""
+    if not isinstance(table, dict):
+        return (), ["[inner] must be a table"]
+    probs, out = [], []
+    for thm, e in table.items():
+        where = f"[inner] {thm!r}"
+        if thm not in theorems:
+            probs.append(f"{where} is not one of the island's theorems")
+            continue
+        if not isinstance(e, dict):
+            probs.append(f"{where} must be a table {{ {', '.join(_INNER_KEYS)} }}")
+            continue
+        sub = _unknown_keys(where, e, _INNER_KEYS) + [f"{where} is missing {k!r}" for k in _INNER_KEYS if k not in e]
+        if not sub:
+            if not registrable(e["reading"]):
+                sub.append(f"{where} reading {_short(e['reading'])} is not a registrable INNER reading")
+            for k in ("reader", "line"):
+                if not isinstance(e[k], str) or not e[k].strip():
+                    sub.append(f"{where} {k} must be a non-empty string")
+            if isinstance(e["line"], str) and len(e["line"]) > _LINE_MAX:
+                sub.append(f"{where} line is longer than {_LINE_MAX} characters")
+            if not _date_ok(e["date"]):
+                sub.append(f"{where} date must be an ISO date string (YYYY-MM-DD)")
+            p = _hex_problem(f"{where} extract_sha256", e["extract_sha256"], _HEX64, 64)
+            if p:
+                sub.append(p)
+        probs += sub
+        if not sub:
+            out.append((thm, InnerReading(e["reading"], e["reader"], e["line"], e["date"], e["extract_sha256"])))
+    return tuple(sorted(out)), probs
 
 
 def _overlay_path_problem(path) -> Optional[str]:
@@ -1296,19 +1395,37 @@ def evaluate_replay(isl: Island, *, log_text: str, probe_docs: Sequence, fingerp
     return ReplayVerdict(problems=tuple(probs), checks=checks)
 
 
-def island_table_problem(e: dict) -> Optional[str]:
+def island_table_problem(e: dict, reg: Optional[InnerReading] = None) -> Optional[str]:
     """K5-4a: why one theorem's check-JSON entry fails an island, or None (D-K5-2, D-K5-4, D-K5-5; no signoff exists
     on an island): the check's verdict one of PASSING_PROBES and equal to its probe_verdict; label kind OPEN (FULL
-    cannot occur under author None); examined_full n/n with n >= 1, or N/A(no hypotheses) (D-K5-5, decided 12-09:
-    a theorem with no hypotheses passes; every ERROR form fails); open_columns a list (null fails) of
-    ISLAND_OPEN_OK columns only.
+    cannot occur under author None); G7-8f, the uniform rule: the INNER reading a reading at all, registered for the
+    theorem by a named reader and equal to it (no registration is refused, nothing inside included); examined_full
+    agreeing with that reading by the strict read's own rule (G7-8f1, bb u-1: kernel.check_json.inner_problem, called,
+    not copied, so the entry carries V3FULL as every check-JSON entry does) and not an ERROR form; open_columns a list
+    (null fails) of ISLAND_OPEN_OK columns only.
 
     The vacuity label examines the hypotheses it reaches by unfolding the module's own definitions at the head and
-    opening the statement's binders. An implication inside a structure (a user structure, an and, an iff, an
-    exists), inside a library definition (a negation, a subset) or behind any other head is not examined, for any
-    label. The read-back is the control. The island table has no signoff and does not look inside a conclusion
-    (G-7); an island's statements are read when the island is registered. (The K-5 v5 block's K2b: an implication
-    in a structure's field reads N/A(no hypotheses) and passes this table.)"""
+    opening the statement's binders, and, where the INNER reading was made, inside the conclusion: it opens implications
+    and for-alls, the fields of a one-constructor structure (a user structure, an and, an iff, an exists) and library
+    definitions one step at a time, except the relations it reads whole (LE.le, LT.lt, GE.ge, GT.gt, Eq, HEq, Dvd.dvd,
+    and membership outside a Set), whose arguments it reads in depth. It does not open, and reports UNREACHED: an or and
+    any other inductive with more than one constructor, a proposition the module itself declares, unless it is a
+    structure or a definition, a head that is a projection of a structure term or any other term that is not a constant
+    or a variable, a variable inside the conclusion whose type Lean cannot show inhabited, a subset of two sets, a
+    predicate or a set passed as an argument, a proposition or a predicate anywhere inside a relation's arguments (an
+    if's condition: such a statement reads UNREACHED even when the condition can hold, so UNREACHED is not read as
+    'suspect'; a decide; a filter's test) or a constant of the module's own there or in its instance, a proof field that
+    a later field depends on, more than 16 hypothesis groups, and anything deeper than 64 steps. It reads as nothing
+    inside, and does not examine: a relation whose meaning comes from a library instance (the order on functions over an
+    empty index, a finite subset over an empty element type, a limit along the bottom filter), a value that is junk by
+    convention (division by zero, truncated subtraction), functions, finite sets and sums over an empty index, and a
+    statement true for a trivial reason. It notes, and does not examine, the outer instance arguments and types that V5
+    skips, so an instance argument whose class cannot hold is not seen. A hypothesis group the tactic does not refute is
+    not shown to be satisfiable, and an iff with an unsatisfiable side reads vacuous. The read-back is the control. The
+    island table reads the label as check-built gives it on the registered challenge's statements (the statements-only
+    object), the INNER reading included. Every registered theorem needs a reading registered by a named reader, and the
+    replay must equal it; a theorem with no registered reading is refused. The reader's line is text a person typed, not
+    a check. The table has no signoff."""
     from .missions import check_record as cr
     v, pv = e["verdict"], e["probe_verdict"]
     if v not in PASSING_PROBES:
@@ -1318,9 +1435,20 @@ def island_table_problem(e: dict) -> Optional[str]:
     kind = cr.label_kind(e["label_v3"])
     if kind not in ("OPEN", "FULL"):
         return f"label v3 is {kind}: {e['label_v3'][:200]}"
-    ex = e["examined_full"]
-    if ex != cr.NO_HYPOTHESES and not cr.examined_all(ex):
-        return f"examined_full {cr._cut(ex)} is not n/n"
+    inner, ex = e.get("inner", "NOT_MEASURED"), e["examined_full"]
+    if _inner_unreadable(inner):                       # G7-I: not a reading at all
+        return f"the replay's INNER reading is {cr._cut(inner)}, not a reading"
+    if reg is None:                                     # G7-8f: the uniform rule; rule 3 (the unread pass) is gone
+        return NO_READING
+    if inner != reg.reading:                            # G7-I: held to the registered reading
+        return (f"the INNER reading {inner} is not the registered {reg.reading} (read by {cr._cut(reg.reader)} "
+                f"on {reg.date})")
+    from .kernel.check_json import inner_problem       # G7-8f1 (bb u-1): the strict read's own lock, one source
+    why = inner_problem(e)                              # the reading beside examined_full (and V3FULL), both ways
+    if why:
+        return why
+    if ex == "ERROR" or ex.startswith("ERROR("):
+        return f"examined_full {cr._cut(ex)} is an ERROR form"
     oc = e["open_columns"]
     if oc is None:
         return "open_columns is null (a label that is not the ordinary rule's)"
@@ -1344,15 +1472,15 @@ def evaluate_check_replay(isl: Island, *, log_text: str, check_doc, nanoda_rev: 
     if comparator_tag != want_tag:
         probs.append(f"comparator_tag {comparator_tag} differs from the island toolchain's {want_tag}")
     try:
-        read_check_json(check_doc)
+        check_doc = read_check_json(check_doc)              # G7-3: the reader's copy
     except CheckJsonRefused as exc:
         return ReplayVerdict(problems=tuple(probs + [f"the check JSON: {exc}"]), checks={})
     if check_doc["module"] != isl.challenge_module:
         probs.append(f"the check JSON is of module {_short(check_doc['module'])}, not the challenge module "
                      f"{isl.challenge_module!r}")
-    if check_doc["source_sha256"] != isl.challenge_sha256:
-        probs.append(f"the check JSON ran on source_sha256 {_short(check_doc['source_sha256'])}, not the registered "
-                     f"challenge {isl.challenge_sha256} (run check-built with --file <the challenge file>)")
+    sp = source_digest_problem(check_doc, isl)          # G7-Ib (bb o-1): the one rule, the island's own key
+    if sp:
+        probs.append(f"{sp} (run `island check-statements` with --file <the challenge file>)")
     got = check_doc["theorems"]
     probs += [f"the check JSON has no theorem {t!r}" for t in isl.theorems if t not in got]
     probs += [f"the check JSON checks {_short(t)}, which is not one of the island's theorems"
@@ -1360,12 +1488,16 @@ def evaluate_check_replay(isl: Island, *, log_text: str, check_doc, nanoda_rev: 
     # K5-4b (bb v-2): the mission read's two axiom lines; the Comparator log judges the island's axioms, and a check
     # JSON that disagrees with them is an inconsistent file
     from .comparator import CLEAN_AXIOMS
+    if check_doc["mode"] != "statements_only":         # G7-S (bb daafb52a): one mode per route
+        probs.append(f"the check JSON is of mode {_short(check_doc['mode'])}, not the statements-only object of "
+                     "`telperion island check-statements` (the island route reads the challenge's statements only)")
+    allowed = set(CLEAN_AXIOMS) | {"sorryAx"}           # G7-S: a challenge states its theorems with sorry
     axioms = check_doc["axioms"]
     if axioms is None:
         probs.append("the check JSON carries no replay `axioms` list")
-    elif [a for a in axioms if a not in CLEAN_AXIOMS]:
-        probs.append(f"the check JSON's replay axioms include non-standard ones "
-                     f"{cr._cut([a for a in axioms if a not in CLEAN_AXIOMS], 300)}")
+    elif [a for a in axioms if a not in allowed]:
+        probs.append(f"the check JSON's replay axioms include non-standard ones (beyond the clean set and sorryAx) "
+                     f"{cr._cut([a for a in axioms if a not in allowed], 300)}")
     checks: dict[str, TheoremCheck] = {}
     notes: list[str] = []
     for thm in isl.theorems:
@@ -1384,13 +1516,13 @@ def evaluate_check_replay(isl: Island, *, log_text: str, check_doc, nanoda_rev: 
         if e["label_kind"] == "FULL":
             notes.append(f"theorem {thm!r}: label FULL under author None: not expected on this path (K5_NOTE v0.4 "
                          "3.4); read as OPEN's row")
-        why = island_table_problem(e)
+        why = island_table_problem(e, dict(isl.inner).get(thm))
         if why is not None:
             probs.append(f"theorem {thm!r}: {why}")
             continue
         checks[thm] = TheoremCheck(e["probe_verdict"], e["fingerprint"], label_v3=e["label_v3"],
                                    examined_full=e["examined_full"], V1elab=e["V1elab"],
-                                   open_columns=tuple(e["open_columns"]))
+                                   open_columns=tuple(e["open_columns"]), inner=e["inner"])
     return ReplayVerdict(problems=tuple(probs), checks=checks, notes=tuple(notes))
 
 
@@ -1639,7 +1771,156 @@ def island_problems(root: Path, name: str) -> list[str]:
     if isl is None:
         data, problem = _read(root, name, CHALLENGE_FILE)
         return probs + ([problem] if data is None else [])
-    return probs + _registration_problems(root, isl) + _replay_problems(root, isl)
+    return probs + _registration_problems(root, isl) + _replay_problems(root, isl) + _inner_problems(root, isl)
+
+
+def source_digest_problem(doc: dict, isl: Island) -> Optional[str]:
+    """G7-Ib (bb o-1): why a check object's source_sha256 is not the island's registered challenge digest (kept under
+    challenge_sha256, or overlay_sha256 for an overlay island), or None. The one rule for the island route and
+    read-inner."""
+    if doc.get("source_sha256") != isl.challenge_sha256:
+        return (f"the check JSON ran on source_sha256 {_short(doc.get('source_sha256'))}, not the registered "
+                f"{isl.sha_key} {isl.challenge_sha256}")
+    return None
+
+
+def _extract_name(theorem: str) -> str:
+    return f"{READINGS_DIR}/inner_{hashlib.sha256(theorem.encode('utf-8')).hexdigest()[:12]}.json"
+
+
+def _readings_dir_problem(d: Path) -> Optional[str]:
+    """G7-8f0 (bb fdd075d2 (a)): why `<island>/readings/` may not be read or written through, or None (also when it
+    is absent). The guarded reader checks only a path's last component, so the directory is checked here, as
+    replay/ is in `_evidence_problems`."""
+    try:
+        st = (d / READINGS_DIR).lstat()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        return f"{READINGS_DIR}/ could not be read ({exc.strerror or exc})"
+    if stat.S_ISLNK(st.st_mode):
+        return f"{READINGS_DIR}/ is a symlink in the working tree; refusing to read or write the extracts through it"
+    if not stat.S_ISDIR(st.st_mode):
+        return f"{READINGS_DIR} is not a directory"
+    return None
+
+
+def _inner_problems(root: Path, isl: Island) -> list[str]:
+    """G7-I: each [inner] entry's stored extract, read by its sha256, holds the registered reading. G7-8f0 (bb
+    fdd075d2 (a), (b)): readings/ must not be a symlink or a non-directory, and a file there that no [inner] entry
+    names is a problem (left in place, never deleted): a registration whose registry write failed, which the same
+    `island read-inner` completes, or an entry removed in a reviewed diff, which should remove the file too."""
+    d = Path(root) / ISLANDS_DIR / isl.name
+    problem = _readings_dir_problem(d)
+    if problem:
+        return [problem]
+    named = {Path(_extract_name(thm)).name for thm, _ in isl.inner}
+    try:
+        present = set(os.listdir(d / READINGS_DIR)) if (d / READINGS_DIR).exists() else set()
+    except OSError as exc:
+        return [f"{READINGS_DIR}/ could not be listed ({exc.strerror or exc})"]
+    probs = [f"{READINGS_DIR}/{n} is named by no [inner] entry: if a registration's registry write failed, run the "
+             f"same `island read-inner` again to complete it; if its entry was removed in a reviewed diff, remove "
+             f"this file in that diff" for n in sorted(present - named)]
+    for thm, r in isl.inner:
+        data, problem = _read(root, isl.name, _extract_name(thm))
+        if data is None:
+            probs.append(f"[inner] {thm!r}: its extract: {problem}")
+            continue
+        if hashlib.sha256(data).hexdigest() != r.extract_sha256:
+            probs.append(f"[inner] {thm!r}: its extract's sha256 is not the registered extract_sha256")
+            continue
+        try:
+            ex = json.loads(data)
+        except ValueError:
+            probs.append(f"[inner] {thm!r}: its extract is not JSON")
+            continue
+        if not isinstance(ex, dict) or ex.get("theorem") != thm or ex.get("inner") != r.reading:
+            probs.append(f"[inner] {thm!r}: the registered reading is not its extract's")
+    return probs
+
+
+def inner_line(isl: Island) -> Optional[str]:
+    """G7-I (bb e-2): `island check`'s one line for a verified island with no registered reading, else None."""
+    return None if isl.inner else "verified without an INNER reading: no reading of its statements is registered"
+
+
+def read_inner(root: Path, name: str, *, check_json: bytes, theorem: str, reader: str, line: str,
+               date: str) -> InnerReading:
+    """G7-I: `island read-inner`: register `theorem`'s INNER reading, copied from `check_json` (one
+    `telperion island check-statements` object of the island's registered challenge), with `reader`'s `line`.
+    Stores an extract (the theorem's entry and three digests; no detail and no path) under readings/ (G7-8f0: never
+    under replay/, which every recording removes), checked by the product's home-path rule, as are the reader and line
+    (island.toml is public). readings/ is made here only, one level inside the island, and is refused as a symlink or
+    a non-directory before anything is written; the extract is created exclusively. Never overwrites an entry.
+    IslandError on any refusal; nothing is written then."""
+    from .kernel.check_json import CheckJsonRefused, read_check_json
+    from .missions import check_record as cr
+    isl = load_island(root, name)
+    if theorem not in isl.theorems:
+        raise IslandError(f"island {name!r}: {theorem!r} is not one of its theorems")
+    if theorem in dict(isl.inner):
+        raise IslandError(f"island {name!r}: {theorem!r} already has a registered reading (remove it by a reviewed "
+                          "diff of island.toml first)")
+    for what, text in (("reader", reader), ("line", line)):
+        if not isinstance(text, str) or not text.strip():
+            raise IslandError(f"island {name!r}: the {what} must be non-empty")
+        if home_path_problem(text):
+            raise IslandError(f"island {name!r}: the {what} {home_path_problem(text)}; island.toml is published")
+    if len(line) > _LINE_MAX:
+        raise IslandError(f"island {name!r}: the line is longer than {_LINE_MAX} characters")
+    try:
+        doc = read_check_json(json.loads(check_json))
+    except (ValueError, CheckJsonRefused) as exc:
+        raise IslandError(f"island {name!r}: the check JSON: {exc}") from None
+    if doc.get("schema_read") or doc["mode"] != "statements_only":
+        raise IslandError(f"island {name!r}: the check JSON is not a statements-only object (`telperion island "
+                          "check-statements`)")
+    if doc["module"] != isl.challenge_module:
+        raise IslandError(f"island {name!r}: the check JSON is of module {_short(doc['module'])}, not the challenge "
+                          f"module {isl.challenge_module!r}")
+    sp = source_digest_problem(doc, isl)
+    if sp:
+        raise IslandError(f"island {name!r}: {sp}")
+    e = doc["theorems"].get(theorem)
+    if not isinstance(e, dict):
+        raise IslandError(f"island {name!r}: the check JSON has no theorem {theorem!r}")
+    if cr.label_kind(e["label_v3"]) == "VACUOUS":
+        raise IslandError(f"island {name!r}: {theorem!r}'s label is VACUOUS; it cannot be registered as read")
+    if not registrable(e["inner"]):
+        raise IslandError(f"island {name!r}: {theorem!r}'s INNER value {_short(e['inner'])} is not registrable")
+    extract = {"theorem": theorem, "inner": e["inner"], "label_v3": e["label_v3"],
+               "examined_full": e["examined_full"], "V3FULL": e["V3FULL"], "S3_HEAD": e["S3_HEAD"],
+               "fingerprint": e["fingerprint"], "check_sha256": hashlib.sha256(check_json).hexdigest(),
+               "olean_sha256": doc["olean_sha256"], "source_sha256": doc["source_sha256"]}
+    data = (json.dumps(extract, indent=1, sort_keys=True, ensure_ascii=True) + "\n").encode("ascii")
+    hp = home_path_problem(data.decode("ascii"))
+    if hp:
+        raise IslandError(f"island {name!r}: the extract {hp}; it is published, so it is not written")
+    reading = InnerReading(e["inner"], reader, line, date, hashlib.sha256(data).hexdigest())
+    new = Island(**{**isl.__dict__, "inner": tuple(sorted((*isl.inner, (theorem, reading))))})
+    text = _dumps_island(new, isl.replay)
+    d = Path(root) / ISLANDS_DIR / name
+    problem = _readings_dir_problem(d)
+    if problem:
+        raise IslandError(f"island {name!r}: {problem}; nothing registered")
+    if not (d / READINGS_DIR).exists():
+        (d / READINGS_DIR).mkdir()                      # one level: the island directory exists (load_island read it)
+    ex = d / _extract_name(theorem)
+    try:
+        with open(ex, "xb") as fh:
+            fh.write(data)
+    except FileExistsError:                             # G7-Ib (bb o-2): a retry after a failed registry write
+        if ex.is_symlink() or not ex.is_file() or ex.read_bytes() != data:
+            raise IslandError(f"island {name!r}: {_extract_name(theorem)} exists with other content; nothing "
+                              "registered") from None
+    _write_registry(d / ISLAND_TOML, text)
+    return reading
+
+
+def _write_registry(path: Path, text: str) -> None:
+    from .missions import schema as _sch                # looked up at call time (a test fails the write once)
+    _sch.atomic_write_text(path, text)
 
 
 def status(root: Path, name: str) -> str:
@@ -1684,6 +1965,10 @@ def _dumps_island(isl: Island, rep: Optional[Replay]) -> str:
         return q(isl.challenge_sha256 if k == "overlay_sha256" else getattr(isl, k))
 
     lines = [f"{k} = {value(k)}" for k in (_OVERLAY_TOP_KEYS if isl.is_overlay else _TOP_KEYS)]
+    if isl.inner:                                       # G7-I: the registered INNER readings
+        lines += ["", "[inner]"] + [
+            f"{q(t)} = {{ " + ", ".join(f"{k} = {q(getattr(r, k))}" for k in _INNER_KEYS) + " }"
+            for t, r in isl.inner]
     if rep is not None and rep.source == "check-built":   # K5-4a: a check-built record
         lines += ["", "[replay]"]
         lines += [f"{isl.sha_key if k == 'challenge_sha256' else k} = {q(getattr(rep, k))}"
@@ -1696,6 +1981,8 @@ def _dumps_island(isl: Island, rep: Optional[Replay]) -> str:
                      f"examined_full = {q(c.examined_full)}", f"V1elab = {q(c.V1elab)}"]
             if c.open_columns is not None:
                 cells.append(f"open_columns = {q(list(c.open_columns))}")
+            if c.inner:                                 # G7-I: written when set
+                cells.append(f"inner = {q(c.inner)}")
             return "{ " + ", ".join(cells) + " }"
         lines += ["", "[replay.checks]"] + [f"{q(t)} = {row(checks[t])}" for t in isl.theorems if t in checks]
     elif rep is not None:
@@ -2695,10 +2982,11 @@ def replay_island(root: Path, name: str, *, run: Callable[..., RunResult], tools
         r = step(argv, env, timeout)
         log += ["== comparator", *r.output.rstrip("\n").splitlines(), f"ISLAND-replay-EXIT {r.rc}"]
         extra = [x for d in _package_olean_dirs(src) for x in ("--olean-dir", str(d))]
-        # K5-4b: ONE check-built for every theorem (its exit is 0 or 13 on an answer; the JSON is what is judged)
+        # K5-4b, G7-S: ONE statements-only check for every theorem (`island check-statements`: exit 0 when the
+        # object holds a reading for every theorem; the JSON is what is judged)
         thms = [x for t in isl.theorems for x in ("--theorem", t)]
-        r = step([*lock, *py, "check-built", "--project", str(src), "--import", isl.challenge_module, *thms,
-                  "--file", str(src / rel), *extra, "--json"], lock_env, check_timeout)
+        r = step([*lock, *py, "island", "check-statements", "--project", str(src), "--import", isl.challenge_module,
+                  *thms, "--file", str(src / rel), *extra], lock_env, check_timeout)
         check_doc, check_raw = _json_output(r.output)
         if check_doc is None:
             run_probs.append(f"check-built printed no JSON object (exit {r.rc})")
