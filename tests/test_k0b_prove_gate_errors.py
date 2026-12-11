@@ -193,16 +193,19 @@ def test_ma_corpus_changes_no_verdict():
 # ---------------------------------------------------------------- the fixed exit table (sheet v0.2, bb A-5)
 # 0 CERTIFICATE_EMITTED / KERNEL_CHECKED; 2 FALSE; 3 NOT_POLYA; 4 CERTIFIABLE; 11 GATE_ERROR are in use now.
 # Reserved for later milestones, never to be reused: 5 KERNEL_REJECTED, 6 NOT_TIED, 7 AXIOMS_UNCLEAN,
-# 8 VACUITY_OPEN (if D-4), 9 INFRA, 10 INPUT_REFUSED.
+# 8 VACUITY_OPEN (if D-4), 9 INFRA.
+# B-2 (B2_DELTA_NOTE v0.2, bb Q-11): 10 INPUT_REFUSED left this set. Door A has returned 10 for a refused parse since
+# K4-0b, and B-2 adds the theorem name and the namespace; cmd_prove's docstring now names it. The pin moved, named.
 FIXED_EXITS = {"FALSE": 2, "NOT_POLYA_IN_THIS_FORM": 3, "GATE_ERROR": 11}
-RESERVED = {5, 6, 7, 8, 9, 10}
+RESERVED = {5, 6, 7, 8, 9}
 
 
 def test_prove_exit_table_is_the_fixed_one():
     assert cli._PROVE_EXIT == FIXED_EXITS
     assert not RESERVED & set(cli._PROVE_EXIT.values())
     doc = " ".join(cli.cmd_prove.__doc__.split())
-    for line in ("0 = certificate emitted", "2 = FALSE", "3 = NOT_POLYA", "4 = CERTIFIABLE", "11 = GATE_ERROR"):
+    for line in ("0 = certificate emitted", "2 = FALSE", "3 = NOT_POLYA", "4 = CERTIFIABLE", "10 = INPUT_REFUSED",
+                 "11 = GATE_ERROR"):
         assert line in doc, line
     assert not any(f"{n} = " in doc for n in RESERVED)
 

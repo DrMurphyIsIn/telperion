@@ -574,8 +574,10 @@ def cmd_prove(args) -> int:
     the triage goes to stderr.  Exit code:
     0 = certificate emitted (not kernel-checked) without --kernel (with it: _cmd_prove_kernel),
     2 = FALSE (rational counterexample), 3 = NOT_POLYA (hints), 4 = CERTIFIABLE-but-unemitted (coverage gap),
+    10 = INPUT_REFUSED (the expression, the symbols, the theorem name or the namespace was refused; stdout empty,
+    nothing ran; B-2: --name and --namespace pass trust.names' rule, as under --kernel),
     11 = GATE_ERROR (Telperion's own certify or emit step failed and no rung closed; no Lean emitted).
-    The table is fixed for every milestone (sheet v0.2, bb A-5); 5-10 are reserved.
+    The table is fixed for every milestone (sheet v0.2, bb A-5); 5-9 are reserved.
     """
     if getattr(args, "goals", None) is not None:          # K4-0: the batch door
         return _cmd_prove_goals(args)
@@ -588,11 +590,12 @@ def cmd_prove(args) -> int:
         print(status_line(Status.INPUT_REFUSED, why="--strict-vacuity needs --kernel"), file=sys.stderr)
         return 10
 
-    from .parsing import ExpressionRefused, parse_goal
-    from .prove import prove_goal
+    from .parsing import ExpressionRefused, check_names, parse_goal
+    from .prove import door_a_status, prove_goal
 
     try:                                                # K4-0b (bb d-1): one parse step; a refusal is 10
         expr, syms = parse_goal(args.expression, args.symbols)
+        check_names(args.name, args.namespace or None)  # B-2 (PE-1n): the name rule at Door A, as under --kernel
     except ExpressionRefused as exc:
         from .trust.claims import Status, status_line
         print(status_line(Status.INPUT_REFUSED, why=str(exc)), file=sys.stderr)
@@ -616,10 +619,7 @@ def cmd_prove(args) -> int:
                      trials=args.trials)
     if res.proved:
         print(res.lean)
-        line = status_line(Status.CERTIFICATE_EMITTED, emitter=res.emitter)
-        if res.gate_errors:
-            line += f" (earlier rung(s) hit GATE_ERROR: {len(res.gate_errors)}; see --json gate_errors)"
-        print(line, file=sys.stderr)
+        print(door_a_status(res, json_hint=True), file=sys.stderr)   # B-2 (PE-3): one function for both doors
         return 0
     if res.verdict == "GATE_ERROR":
         print(status_line(Status.GATE_ERROR, stage=res.gate_errors[0][1]), file=sys.stderr)
@@ -2246,10 +2246,15 @@ def cmd_mission_audit_crosscheck(args) -> int:
     if not isinstance(targets, list):
         print(f"{args.closure_json}: not `audit-closure --json` output (no \"targets\" list)")
         return 2
-    closure_axioms = {
-        t["name"]: t.get("axioms", [])
-        for t in targets if isinstance(t, dict) and isinstance(t.get("name"), str)
-    }
+    for k, t in enumerate(targets):                     # B-2 (MI-11b): a silent drop shrank the set that was checked
+        if not (isinstance(t, dict) and isinstance(t.get("name"), str)):
+            print(f'{args.closure_json}: target entry {k} is not an object with a string "name"')
+            return 2
+    closure_axioms = {t["name"]: t.get("axioms", []) for t in targets}
+    if not print_axioms and not closure_axioms:         # B-2 (MI-11): no OK word over zero items
+        print(f"nothing to compare: {args.print_axioms_out} holds no #print axioms entry and "
+              f"{args.closure_json} has no target")
+        return 2
 
     try:
         problems = crosscheck_axioms(print_axioms, closure_axioms)

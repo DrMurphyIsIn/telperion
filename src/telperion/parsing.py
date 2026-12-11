@@ -223,6 +223,31 @@ def check_symbols(names) -> tuple[str, ...]:
     return tuple(out)
 
 
+def check_names(name, namespace=None) -> None:
+    """B-2 (B2_DELTA_NOTE v0.2 2.2, PE-1n; bb c774cc76 Q-3, Q-4): the theorem name and the namespace at the doors
+    without --kernel (CLI prove and prove --json, MCP prove_goal, discharge v1, so discharge_json and MCP
+    discharge_goal), by trust.names' rule as kernel/validate's validate_input applies it: the name is one component and
+    its lowercase (the emitters' theorem name) passes too; the namespace, when given, passes component by component.
+    ExpressionRefused, prefixed `the theorem name: ` or `the namespace: `, otherwise."""
+    from .trust.names import check_name
+
+    try:
+        check_name(name.lower())
+    except (ValueError, AttributeError) as exc:
+        raise ExpressionRefused(f"the theorem name: its lowercase is the emitter's theorem name: {exc}") from None
+    try:
+        parts = check_name(name)
+    except ValueError as exc:
+        raise ExpressionRefused(f"the theorem name: {exc}") from None
+    if len(parts) != 1:
+        raise ExpressionRefused(f"the theorem name: {name!r} must be one component")
+    if namespace is not None:
+        try:
+            check_name(namespace)
+        except ValueError as exc:
+            raise ExpressionRefused(f"the namespace: {exc}") from None
+
+
 def _check_lines(expression, max_chars: int, one_line: bool) -> None:
     if not isinstance(expression, str):
         raise ExpressionRefused(f"the expression: a string is needed, not a {type(expression).__name__}")

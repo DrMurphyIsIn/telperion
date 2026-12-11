@@ -23,6 +23,10 @@ import sys
 from fractions import Fraction
 
 
+#: The export format this checker reads (interchange.export_certificates); any other is refused (B-2, Q-7).
+FORMAT = "telperion-certificates-v1"
+
+
 def _frac(s: str) -> Fraction:
     return Fraction(s)
 
@@ -70,17 +74,23 @@ def recheck(doc: dict, trials: int = 30, seed: int = 0) -> list[str]:
         box = inst.get("box")
         eq = inst.get("equation")
         if eq is not None:
+            evaluated, failed = 0, False
             for _ in range(trials):
                 point = [
                     Fraction(rng.randint(0, 400), rng.randint(1, 20)) for _ in syms
                 ]
                 env = dict(zip(syms, point))
                 try:
-                    if eval_ast(eq["lhs"], env) != eval_ast(eq["rhs"], env):
-                        problems.append(f"{name}: IDENTITY FAILS at {env}")
-                        break
+                    same = eval_ast(eq["lhs"], env) == eval_ast(eq["rhs"], env)
                 except ZeroDivisionError:
                     continue
+                evaluated += 1
+                if not same:
+                    problems.append(f"{name}: IDENTITY FAILS at {env}")
+                    failed = True
+                    break
+            if not failed and evaluated == 0:           # B-2 (EM-5b): an OK over no sample is an OK over nothing
+                problems.append(f"{name}: no identity sample evaluated ({trials} draws, each at a pole)")
         for ci, corner in enumerate(inst["corners"]):
             # 1. numerator coefficients nonnegative
             for key, coeff in corner["numerator"].items():
@@ -94,6 +104,7 @@ def recheck(doc: dict, trials: int = 30, seed: int = 0) -> list[str]:
                             f"{name}[{ci}]: non-positive denominator factor coeff"
                         )
             # 3. identity spot-checks
+            evaluated, failed = 0, False
             for _ in range(trials):
                 point = [
                     Fraction(rng.randint(0, 400), rng.randint(1, 20)) for _ in syms
@@ -114,14 +125,19 @@ def recheck(doc: dict, trials: int = 30, seed: int = 0) -> list[str]:
                     den *= eval_poly(fac["poly"], point) ** int(fac["power"])
                 if den == 0:
                     continue
+                evaluated += 1
                 if lhs != num / den:
                     problems.append(
                         f"{name}[{ci}]: IDENTITY FAILS at {dict(zip(syms, map(str, point)))}"
                     )
+                    failed = True
                     break
                 if num < 0:
                     problems.append(f"{name}[{ci}]: numerator NEGATIVE at sample")
+                    failed = True
                     break
+            if not failed and evaluated == 0:           # B-2 (EM-5b)
+                problems.append(f"{name}[{ci}]: no identity sample evaluated ({trials} draws, each at a pole)")
     return problems
 
 
@@ -132,15 +148,25 @@ def main(argv=None) -> int:
         return 2
     with open(args[0]) as f:
         doc = json.load(f)
+    # B-2: the path is printed as given (args[0]), never resolved.
+    fmt = doc.get("format") if isinstance(doc, dict) else None
+    if fmt != FORMAT:                                   # B-2 (Q-7): one refusal
+        print(f"recheck: {args[0]}: not a {FORMAT} file (format {fmt!r}); nothing was verified")
+        return 2
     problems = recheck(doc)
-    n = sum(len(i["corners"]) for i in doc["instances"])
+    n_c = sum(len(i["corners"]) for i in doc["instances"])
+    n_e = sum(1 for i in doc["instances"] if i.get("equation") is not None)
     if problems:
         print(f"RECHECK FAILED ({len(problems)} problem(s)):")
         for p in problems:
             print("  " + p)
         return 1
+    if n_c + n_e == 0:                                  # B-2 (EM-5): no OK word over zero items
+        print(f"recheck EMPTY: {args[0]}: no certificate and no identity equation to check "
+              f"(family {doc['family']}); nothing was verified")
+        return 2
     print(
-        f"recheck OK: {n} certificate(s) of family {doc['family']} verified "
+        f"recheck OK: {n_c} certificate(s) and {n_e} identity equation(s) of family {doc['family']} verified "
         f"(coefficients + factor signs + rational identity spot-checks); "
         f"input-hash {doc['input_hash'][:16]}"
     )
