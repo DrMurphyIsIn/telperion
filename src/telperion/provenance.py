@@ -139,11 +139,27 @@ def family_hash(family: InequalityFamily, profile: LeanProfile) -> str:
     return h.hexdigest()
 
 
+#: B-4 (GP-32, option (b), bb's Q-4): the kinds of the RH-program families whose header line says that the theorems
+#: are Lean text that no Lean has checked. Every other family's header is unchanged; that for all families is a
+#: step of its own, on the user's word.
+B4_HEADER_KINDS = frozenset({
+    "box_localization", "winding_count", "xi_line_zeros", "turing_band", "lehmer_pair", "grid_modulus_nonvanishing",
+    "argument_principle", "full_argument_principle", "rect_argument_principle", "box_residue_sum", "rect_winding",
+    "slit_loop_winding_zero", "winding_box_zero", "disjoint_discs", "logderiv_region",
+})
+
+
 def header(family: InequalityFamily, ihash: str, n_theorems: int, n_checks: int) -> str:
+    special = getattr(family, "special", None)
+    if special is not None and special[0] in B4_HEADER_KINDS:
+        from .trust.claims import nonkernel_line
+        counts = nonkernel_line("header", n_theorems=str(n_theorems), n_checks=str(n_checks))
+    else:
+        counts = f"{n_theorems} theorems, {n_checks} generation-time self-checks passed"
     return (
         f"/- telperion {__version__} | family {family.name} | "
         f"input-hash {ihash[:16]}\n"
-        f"   {n_theorems} theorems, {n_checks} generation-time self-checks passed.\n"
+        f"   {counts}.\n"
         f"   Regenerate & verify:  forge diff --family <module:attr> --manifest "
         f"<manifest.json> --check\n"
         f"   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n"

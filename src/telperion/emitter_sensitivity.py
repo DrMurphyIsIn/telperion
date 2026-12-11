@@ -968,20 +968,19 @@ REGISTRY: dict[str, SensitivityStance] = {
         "literals closed by norm_num) + Mathlib intermediate_value_Icc/Icc' through the kernel lemma "
         "ZetaZeroLocalization.completedZeta_im_eq_zero (Lambda real on the line). The enclosure boxes are "
         "carried as theorem HYPOTHESES (the documented Arb non-kernel input), not a baked-in corruptible "
-        "fact -- a forged enclosure falsifies the hypothesis, leaving the IVT implication kernel-valid; "
+        "fact -- a forged enclosure falsifies the hypothesis, leaving the IVT implication valid; "
         "no separately-supplied witness. conjecture1_proved = False"),
     # --- 2026-09-06: zeta-box-localization (Stage 2A) boundary winding-count emitter. ---
     "WindingCountEmitter": _S(STRUCTURALLY_NONVACUOUS,
-        "Boundary log-derivative winding count Bd(Lambda'/Lambda)=2*pi*i*N. The enclosure boxes are "
-        "documented Arb non-kernel input carried as theorem HYPOTHESES: in the toy z^2 (N=2) the winding "
+        "Boundary log-derivative winding count. In the toy z^2 (N=2) the winding "
         "is proven FROM SCRATCH via the segment/Complex.log branch-split primitive (clog_real + FTC-2 "
         "intervalIntegral.integral_eq_sub_of_hasDerivAt) with the two monodromy jumps log(-x)-log(x)=+-pi*i "
-        "closed over norm_num-decided half-plane facts; in the Lambda [2/5,3/5]x[10,35] instance (N=5) the "
-        "per-pole enclosure brackets (hin, strict rational interior bounds locating each zero) and the "
-        "argument-principle residue decomposition enter as hypotheses, the per-pole winding is DISCHARGED "
-        "from the same from-scratch interior-pole primitive, and Finset linearity telescopes the four "
-        "sides -- a forged enclosure falsifies the hypothesis, leaving the argument-principle implication "
-        "kernel-valid; no separately-supplied witness. conjecture1_proved = False"),
+        "closed over norm_num-decided half-plane facts; in the lambda mode the theorem is about an abstract "
+        "Ld, a Finset s of N points strictly inside the box (hcard, hin: the box's corners) and the pole-sum "
+        "equality on the boundary lines (hd*), all hypotheses; no sample box and no zeta function is in it, "
+        "a forged sample set changes only the numeral N, and the implication holds for every N; the "
+        "per-pole winding is DISCHARGED from the same from-scratch interior-pole primitive; no "
+        "separately-supplied witness. conjecture1_proved = False"),
     # --- 2026-09-06: dVP Blaschke/two-scale atoms. All wrapper/glue/geometry shapes: the numeric data
     #     (radii R,R₀; σ,β,k) is substituted into BOTH hypotheses and goal, never a separately-supplied
     #     corruptible identity certificate — same stance as CauchyDerivBoundEmitter / TwoScale geometry. ---
@@ -1151,8 +1150,10 @@ REGISTRY: dict[str, SensitivityStance] = {
         "enclosures (edge non-vanishing, winding integer, on-line sign-change count) enter as theorem "
         "HYPOTHESES (the documented trust boundary), so a corrupted certificate yields a DIFFERENT "
         "hypothesis set, never a false kernel theorem — there is no corruptible identity certificate "
-        "at the emission layer. Winding == line count is enforced at driver/certify time (refusal "
-        "guard) and the WindingBoxZeroEmitter sidecar re-verifies the winding at doubled precision. "
+        "at the emission layer. On the kind path n and the five edge intervals are the family spec's "
+        "numbers: certify checks only that each interval is ordered and that their sums pin n against "
+        "rational pi bounds; this module computes no winding and no line count and calls no "
+        "WindingBoxZeroEmitter sidecar. "
         "conjecture1_proved = False"),
     "WindingBoxZeroEmitter": _S(STRUCTURALLY_NONVACUOUS,
         "Arb-trust-class winding-number box certificate (the turing_band sidecar trust class): the "
@@ -1174,15 +1175,16 @@ REGISTRY: dict[str, SensitivityStance] = {
         "SpeiserBoxProbe.nonvanishing_of_grid. M, delta and L are SUPPLIED numbers that appear in "
         "the emitted statement AND are what the kernel arithmetic must clear (cover_radius_ok, "
         "gap_ok, column_span_ok, row_tiling_ok, all norm_num on exact rationals), so an understated "
-        "delta or an inflated L yields a FALSE rational theorem the kernel rejects -- hence an "
+        "delta yields a FALSE rational theorem (an inflated L or a shrunk M only makes the gap easier, "
+        "which only certify's refusals catch) -- hence an "
         "adapter, not not_applicable. certify RE-DERIVES every load-bearing quantity from its "
         "definition and REFUSES: a grid that does not actually net the box (column span / row "
         "tiling recomputed from geometry), a delta below the exact cell half-diagonal, a violated "
         "gap, a claimed M the independent |f''| sweep does not support, a claimed L the independent "
         "per-node |f'| evaluation does not support, and any doubled-precision / doubled-density "
         "re-run that disagrees. TRUST CLASS mpmath-numeric -- WEAKER than arb: the numeric facts "
-        "are EVIDENCE and remain OPEN Lean hypotheses (SecondDerivBoundOnBox, "
-        "GridModulusLowerBound), proved nowhere. The shipped instance is the Face-7 pilot box for "
+        "are EVIDENCE and are in no emitted statement; the Lean obligations SecondDerivBoundOnBox and "
+        "GridModulusLowerBound are proved nowhere. The shipped instance is the Face-7 pilot box for "
         "deriv riemannZeta on [1/4,3/8]x[6,10]; that is NOT the Speiser wall (Speiser 1935 makes "
         "the WHOLE open left strip equivalent to RH, and no finite union of boxes exhausts a "
         "strip) and NOT a step toward RH. conjecture1_proved = False",

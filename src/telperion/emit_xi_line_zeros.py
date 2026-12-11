@@ -1,9 +1,11 @@
 """xi_line_zeros emitter (Stage 1 core): on-line zero count via sign changes + IVT.
 
-Given certified real enclosures of the completed Riemann zeta function
+Given real sample boxes for the completed Riemann zeta function
 `Lambda = completedRiemannZeta` at sample points `t_0 < t_1 < ... < t_m` on the
-critical line `Re s = 1/2`, with ALTERNATING signs, this emitter certifies and
-emits a Lean theorem asserting
+critical line `Re s = 1/2` (the boxes are the family spec's, that is the caller's; this
+module computes none), with ALTERNATING signs, this emitter counts the sign changes and
+emits a Lean theorem asserting, UNDER one-sided bounds at the anchor samples taken as its
+hypotheses,
 
     Lambda has >= N zeros on the critical line in [a, b],
 
@@ -31,10 +33,11 @@ when it is 0 (nothing to prove -- the negative control).  A box is "positive" if
 Sign changes are counted between consecutive SIGN-DEFINITE boxes.  All arithmetic
 is EXACT (fractions.Fraction); Lean literals render via `rat_lean`.
 
-NON-KERNEL INPUT.  The enclosure hypotheses `g t_i in [lo_i, hi_i]` are theorem
-HYPOTHESES -- the documented Arb-certified (Task-1 `enclose_lambda`) box membership
-of a transcendental value, which Lean does not re-derive.  The emitted proof is the
-kernel-honest IVT argument that, GIVEN those enclosures, the zeros exist.
+NON-KERNEL INPUT.  For each anchor sample the emitted theorem takes ONE one-sided bound as
+a hypothesis (`gLine t_i <= hi_i` or `lo_i <= gLine t_i`).  The bounds are the caller's
+numbers: `certify_xi_line_zeros_point` calls no enclosure routine, and nothing in Lean
+derives them.  The emitted proof is the IVT argument that, GIVEN those bounds, the zeros
+exist.
 
 conjecture1_proved = False.
 """
@@ -50,6 +53,7 @@ from .certify import CertifiedInstance
 from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
+from .trust.claims import nonkernel_line
 from .workflow import Emitter
 
 
@@ -205,17 +209,18 @@ def certify_xi_line_zeros_point(family, pt, name):
 XI_LINE_ZEROS_PRELUDE = r"""/-!
 # On-line zero localization of the completed Riemann zeta function (Stage 1 core)
 
-Each theorem below states: given certified real enclosures of `Lambda(1/2 + i*t)`
-(the documented Arb-certified NON-KERNEL input, as hypotheses) with alternating
-signs, there exist strictly increasing reals in `[a, b]` at which
-`completedRiemannZeta (1/2 + t*I) = 0`, i.e. `>= N` zeros of `Lambda` on the
-critical line.  The proof lifts to the real part `gLine` (real on the line by the
+Each theorem below states: IF `gLine` (the real part of `Lambda(1/2 + i*t)`) satisfies the
+one-sided bounds `henc_i` at the anchor samples, with alternating signs, THEN there exist
+strictly increasing reals in `[a, b]` at which `completedRiemannZeta (1/2 + t*I) = 0`, i.e.
+`>= N` zeros of `Lambda` on the critical line.
+""" + nonkernel_line("conditional", hyps="henc_i") + r""".
+The proof lifts to the real part `gLine` (real on the line by the
 Task-2 prelude `ZetaZeroLocalization.completedZeta_im_eq_zero`), uses its
 continuity, and applies the intermediate value theorem on each sign-change
 subinterval.
 
-Note: `conjecture1_proved = False`.  This localizes individual nontrivial zeros ON
-the critical line from certified enclosures; it does NOT prove RH.
+Note: `conjecture1_proved = False`.  Under its hypotheses each theorem gives zeros ON
+the critical line; it does NOT prove RH.
 -/
 
 -- Real part of Lambda on the critical line.
@@ -262,9 +267,9 @@ theorem lambda_eq_gLine (t : ℝ) :
 class XiLineZerosEmitter(Emitter):
     """Emit one on-line zero-count theorem per instance.
 
-    The theorem states: given the enclosure hypotheses
-    ``(completedRiemannZeta (1/2 + t_i*I)).re in [lo_i, hi_i]`` for the sign-definite
-    samples and the alternating signs, there exist ``N`` strictly increasing reals in
+    The theorem states: given one one-sided bound per anchor sample as a hypothesis
+    (``gLine t_i <= hi_i`` or ``lo_i <= gLine t_i``) and the alternating signs, there
+    exist ``N`` strictly increasing reals in
     ``[a, b]`` at which ``completedRiemannZeta (1/2 + x*I) = 0``.  The proof lifts to
     ``gLine`` (real part of Lambda on the line, real by the Task-2 prelude), uses its
     continuity, and applies the intermediate value theorem on each sign-change

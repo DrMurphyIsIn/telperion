@@ -173,10 +173,19 @@ def test_T5_trust_is_stdlib_only():
 
 # ---------------------------------------------------------------- T-6 the docs-claim test (scoped)
 
-# bb review b3d59845 N-1: "sound by construction" claims the same thing for a lemma nobody has built yet
-CLAIM = re.compile(r"kernel-check(?:ed|able)|sound by construction", re.IGNORECASE)
+# bb review b3d59845 N-1: "sound by construction" claims the same thing for a lemma nobody has built yet.
+# B-4 (bb's ruling on R2B5-H1, section 1; review of the B-4 note, Q-3): the three kernel words below join, and the
+# files of the RH-program families that B-4 edits join the surfaces.
+CLAIM = re.compile(r"kernel-check(?:ed|able)|sound by construction|kernel[- ]?(?:verified|verifiable|valid)",
+                   re.IGNORECASE)
 SURFACES = ("README.md", "docs/METHODOLOGY.md", "src/telperion/__init__.py", "src/telperion/cli.py",
-            "pyproject.toml", "src/telperion/prove.py", "src/telperion/tactic.py", "src/telperion/mcp_server.py")
+            "pyproject.toml", "src/telperion/prove.py", "src/telperion/tactic.py", "src/telperion/mcp_server.py",
+            *(f"src/telperion/{m}.py" for m in (
+                "emit_box_localization", "driver_empty_band", "emit_winding_count", "arb_enclosure",
+                "emit_xi_line_zeros", "emit_turing_band", "emit_lehmer_pair", "emit_grid_modulus_nonvanishing",
+                "emit_full_argument_principle", "emit_box_residue_sum", "emit_argument_principle",
+                "emit_rect_argument_principle", "emit_rect_winding", "emit_slit_loop_winding_zero",
+                "emitter_sensitivity", "provenance", "arb_dh", "arb_fakes")))
 # (file, text the line must contain, reason with its evidence). Each entry must match exactly one line.
 ALLOWED = (
     ("README.md", "3. **Kernel-checked Lean 4.** Only a family that certified",

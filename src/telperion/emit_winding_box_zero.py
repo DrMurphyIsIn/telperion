@@ -75,7 +75,8 @@ class WindingBackend:
 
 @dataclass(frozen=True)
 class WindingBoxZeroCertificate:
-    """A verified winding-number box certificate.
+    """A winding-number box certificate, labelled with the ``method`` and ``trust_class`` of the backend that
+    produced it; a registered backend's labels are its registrant's, not checked here.
 
     ``winding`` is the zero count for the OPEN rectangle `[re0,re1] × [im0,im1]` computed by ``method``,
     reproduced at doubled precision and a doubled initial subdivision.  ``trust_class`` is the backend's

@@ -656,7 +656,8 @@ def enclose_lambda_segment(
     im_b,
     prec_bits: int,
 ) -> tuple[tuple[Fraction, Fraction], tuple[Fraction, Fraction]]:
-    """Return a certified complex enclosure of Lambda over an axis-aligned segment.
+    """Return the bounding box of the Arb enclosures of Lambda at the two ENDPOINTS of an axis-aligned segment
+    (NOT an enclosure of Lambda on the segment).
 
     Evaluates Lambda at both endpoints via enclose_lambda (acb ball arithmetic)
     and returns the bounding box of the two endpoint enclosures.  This gives a
@@ -683,7 +684,7 @@ def enclose_lambda_segment(
 
     Returns
     -------
-    ((lo_re, hi_re), (lo_im, hi_im)) : certified Fraction enclosure
+    ((lo_re, hi_re), (lo_im, hi_im)) : Fraction bounding box of the two endpoint enclosures
         Bounding box of both endpoint Lambda enclosures.  All four endpoints are
         exact fractions.Fraction.
 
@@ -714,10 +715,11 @@ def enclose_lambda_segments(
     n_per_side: int,
     prec_bits: int,
 ) -> list[tuple[Fraction, tuple[tuple[Fraction, Fraction], tuple[Fraction, Fraction]]]]:
-    """Return an ordered CCW cycle where each entry encloses Lambda over a sub-segment.
+    """Return an ordered CCW cycle of bounding boxes, one per sub-segment, each the hull of Lambda's two
+    endpoint enclosures (NOT an enclosure of Lambda on the sub-segment).
 
-    Traverses the same CCW boundary as enclose_lambda_boundary but produces
-    SEGMENT enclosures rather than point enclosures.  For each consecutive pair
+    Traverses the same CCW boundary as enclose_lambda_boundary but returns, per sub-segment,
+    the bounding box of its two endpoint enclosures.  For each consecutive pair
     of boundary nodes (node k, node k+1), the returned complex_box is a certified
     outer enclosure of Lambda({node_k, node_{k+1}}) -- a bounding box computed
     from the two endpoint acb ball enclosures via enclose_lambda_segment.

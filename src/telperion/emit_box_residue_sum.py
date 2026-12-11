@@ -8,12 +8,14 @@ integral of a Herglotz sum over a box `[x0,x1] × [y0,y1]` equals `2πi` times t
               + i(∫_{y0}^{y1} g(x1+y i)) − i(∫_{y0}^{y1} g(x0+y i)).
 
 This atom discharges the tedious part — Finset linearity of the four segment integrals plus the constant
-pull-out (`intervalIntegral.integral_finsetSum` + `integral_const_mul`) — leaving as the single explicit
-hypothesis the per-pole winding primitive `Bd((z−ρ)⁻¹) = 2πi`.  That primitive is a GENUINE Mathlib gap:
+pull-out (`intervalIntegral.integral_finsetSum` + `integral_const_mul`) — under FIVE hypotheses: the
+per-pole winding primitive `hwind` (`Bd((z−ρ)⁻¹) = 2πi` for every ρ ∈ s) and four integrability facts
+`hb ht hr hl`.  That primitive is a GENUINE Mathlib gap:
 Mathlib's residue lemmas are circle-based (`circleIntegral.integral_sub_inv_of_mem_ball`), and the
 winding number of a non-circular contour about an interior point is not formalized.  So — exactly like
 `full_argument_principle` takes the log-derivative decomposition as a hypothesis — this takes the box
-winding as a hypothesis and delivers the full box argument principle by structural linearity.
+winding as a hypothesis and gives the residue-sum identity for the explicit pole sum `Σ (m ρ)(z−ρ)⁻¹` by
+structural linearity; it counts no function's zeros.
 
 Certificate: a proper box `x0 < x1`, `y0 < y1`.  NEGATIVE CONTROL: a degenerate/inverted box
 (`x1 ≤ x0` or `y1 ≤ y0`) is REFUSED.  conjecture1_proved = False (NOT a proof of RH).

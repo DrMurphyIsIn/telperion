@@ -2,7 +2,7 @@
 
 Computes the integer winding number of an ordered cycle of complex enclosure boxes
 about 0, produces a certificate with per-step half-plane witnesses (numeric core),
-and emits a KERNEL-VERIFIED Lean theorem stating that the four-segment boundary
+and emits a Lean theorem (text; no Lean runs here) stating that the four-segment boundary
 integral of the log-derivative equals ``2*pi*i*N`` (the ``WindingCountEmitter``).
 
 The cycle format matches the output of Task 2's ``enclose_lambda_boundary``:
@@ -20,23 +20,20 @@ TWO EMITTED SHAPES (selected by the family spec's ``mode`` key):
     (the RectWinding segment/``Complex.log`` branch-split proof with pole ``0``).
     NO winding hypothesis -- the winding is proven from scratch.  N = 2.
 
-  * ``mode="lambda"`` -- the completedRiemannZeta instance.  For the box
-    ``[2/5,3/5] x [10,35]`` (5 on-line zeros in [10,35]), the boundary integral of
-    ``Lambda'/Lambda`` equals ``2*pi*i*5``.  The zeros' LOCATIONS enter as
-    hypotheses (the documented Arb-certified enclosure boxes bracketing each zero
-    -- ``hin`` gives strict rational interior bounds per pole), together with the
-    argument-principle residue decomposition of ``Lambda'/Lambda`` on the boundary
-    (``hdb/hdt/hdr/hdl``) and per-side integrability.  The per-pole winding
-    ``Bd((z-rho)^{-1}) = 2*pi*i`` is DISCHARGED from the from-scratch interior-pole
+  * ``mode="lambda"`` -- a theorem about an ABSTRACT function `Ld`, a Finset `s` and
+    multiplicities `m`; neither `riemannZeta` nor `completedRiemannZeta` is in it.  IF `s`
+    has `N` elements (`hcard`), each strictly inside the box (`hin`: the box's own corners,
+    the same for every element) and `Ld` equals the pole sum on the four boundary lines
+    (`hdb/hdt/hdr/hdl`), THEN the boundary integral of `Ld` is `2*pi*i*N`.  The per-pole
+    winding ``Bd((z-rho)^{-1}) = 2*pi*i`` is DISCHARGED from the from-scratch interior-pole
     primitive ``rect_winding_lambda`` (no Mathlib gap left open); Finset linearity
-    telescopes the four sides to ``2*pi*i*5``.
+    telescopes the four sides to ``2*pi*i*N``.
 
-NON-KERNEL INPUT.  The enclosure boxes (Arb ball arithmetic, Task 1/2) are the
-documented non-kernel input.  In ``toy_z2`` they self-certify a winding of 2 (no
-Lean hypothesis needed -- ``z^2`` is exact).  In ``lambda`` they enter the emitted
-theorem as HYPOTHESES (the strict interior brackets ``hin`` locating each zero,
-plus the residue decomposition); a forged enclosure falsifies a hypothesis, leaving
-the argument-principle implication kernel-valid.
+NON-KERNEL INPUT.  The sample boxes are the caller's (the family's spec).  In ``toy_z2``
+the theorem is about the explicit `2z/z^2` and uses none of them.  In ``lambda`` no sample
+box is in the emitted theorem: the boxes enter only through the numeral `N = cert.n`, so a
+different or forged sample set changes `N` and nothing else, and the implication holds for
+every `N`.
 
 conjecture1_proved = False (NOT a proof of RH).
 """
@@ -54,6 +51,7 @@ try:  # normal package import
     from .expr import rat_lean
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
+    from .trust.claims import nonkernel_line
     from .workflow import Emitter
 except ImportError:  # run directly
     import os
@@ -64,6 +62,7 @@ except ImportError:  # run directly
     from telperion.expr import rat_lean
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
+    from telperion.trust.claims import nonkernel_line
     from telperion.workflow import Emitter
 
 # ---------------------------------------------------------------------------
@@ -166,8 +165,9 @@ def winding_number(samples: Sequence[_Sample]) -> int:
     box CENTRES using atan2 on rational-centre floats.  Divide the total by
     2*pi and round to nearest integer.
 
-    The float accumulation is sufficient for the integer result; exact
-    arithmetic lives in the per-step half-plane witnesses.
+    The integer comes from float `atan2` on box centres and is never recomputed
+    exactly; at tiny scales the products underflow and the count can be wrong (B-4's
+    GP-15 row).  Exact arithmetic is only in the per-step half-plane witnesses.
 
     ``samples`` must be a closed cycle (last box == first box in content).
     """
@@ -193,7 +193,11 @@ def winding_number(samples: Sequence[_Sample]) -> int:
 
 @dataclass(frozen=True)
 class WindingCountCertificate:
-    """A verified winding-count certificate.
+    """A winding-count certificate: `n` is the rounded float sum of the argument steps between
+    consecutive sample-box centres, and each consecutive pair of boxes has an exact half-plane
+    witness.  Nothing here encloses the function between two samples, so `n` is the function's
+    winding number only if every sample box encloses the function on a whole boundary segment,
+    which this module does not check.
 
     Attributes:
         box: The query box as (lo_re, hi_re, lo_im, hi_im) -- 4 Fractions.
@@ -263,7 +267,10 @@ def winding_count_certificate(
 
 @dataclass(frozen=True)
 class SegmentWindingCertificate:
-    """A verified segment-winding certificate.
+    """A segment-winding certificate: the float winding and exact half-plane witnesses of
+    `winding_count_certificate`; it is the function's winding number only when each box encloses
+    the function on its whole segment, as `enclose_zeta_segments`' boxes do and
+    `enclose_lambda_segments`' endpoint hulls do not.
 
     Produced by segment_winding_certificate.  Each entry in step_witnesses
     corresponds to a consecutive pair of segment-boxes from the input segments
@@ -414,7 +421,7 @@ def certify_winding_count_point(family, pt, name):
 # emitted once per module.  Referenced by both the toy and Lambda winding-one
 # primitives via `linear_combination`.
 WINDING_COUNT_PRELUDE = r"""/-!
-# Kernel-verified boundary winding count (Stage 2A)
+# Boundary winding-count theorems (Stage 2A)
 
 Each theorem below states that the four-segment boundary integral of a
 log-derivative around a rectangle equals `2*pi*i*N`.
@@ -423,15 +430,15 @@ log-derivative around a rectangle equals `2*pi*i*N`.
 log-derivative `2z/z^2` reduces to `2*z^{-1}`, and the winding-ONE primitive
 `box_inv_winding` (segment/`Complex.log` branch-split, pole 0) gives `N = 2`.
 
-`winding_lambda_five` is the completedRiemannZeta instance on `[2/5,3/5]x[10,35]`:
-GIVEN the 5 on-line zeros' enclosure brackets (`hin`, the documented Arb non-kernel
-input as hypotheses) and the argument-principle residue decomposition of
-`Lambda'/Lambda` on the boundary, the boundary integral equals `2*pi*i*5`.  The
-per-pole winding is DISCHARGED from the interior-pole primitive `rect_winding_lambda`
-(no Mathlib gap); Finset linearity telescopes the four sides.
+A `lambda`-mode theorem is about an abstract function `Ld`: GIVEN a Finset of `N` points
+strictly inside the box (`hcard`, `hin`), unit multiplicities, four integrability facts and
+`Ld` equal to the pole sum on the boundary lines (`hd*`), the boundary integral of `Ld`
+equals `2*pi*i*N`.  The per-pole winding is DISCHARGED from the interior-pole primitive
+`rect_winding_lambda`; Finset linearity telescopes the four sides.
 
-conjecture1_proved = False.  This localizes a winding count from certified
-enclosures; it does NOT prove RH.
+conjecture1_proved = False.
+""" + nonkernel_line("conditional", hyps="hcard, hm, hin, hb, ht, hr, hl, hdb, hdt, hdr, hdl") + r""".
+It does NOT prove RH.
 -/
 
 -- Monodromy jump: `log(-x) - log x = pi*i` when `Im x < 0` (principal branch).
@@ -452,7 +459,7 @@ theorem log_neg_sub_im_pos (x : ℂ) (hx : 0 < x.im) :
 
 @dataclass
 class WindingCountEmitter(Emitter):
-    """Emit one kernel-verified boundary winding-count theorem per instance.
+    """Emit one boundary winding-count theorem per instance (Lean text; no Lean runs here).
 
     The theorem states that the four-segment boundary integral of a log-derivative
     equals ``2*pi*i*N``.  Two shapes (selected by the instance ``mode``):
@@ -723,10 +730,10 @@ class WindingCountEmitter(Emitter):
             f"    ({hn} : {ht})" for hn, ht in hyps
         )
         thm = (
-            f"/-- Λ boundary log-derivative winding count on `[{x0},{x1}]x[{y0},{y1}]`, `N = {N}`.\n"
-            f"    GIVEN the {N} zeros' enclosure brackets (`hin`, the documented Arb non-kernel\n"
-            f"    input as hypotheses) and the argument-principle residue decomposition of\n"
-            f"    `Lambda'/Lambda` on the boundary (`hd*`), the boundary integral equals\n"
+            f"/-- Boundary integral of an abstract `Ld` on `[{x0},{x1}]x[{y0},{y1}]`, `N = {N}` (no zeta\n"
+            f"    function in the statement).  GIVEN `{N}` points of `s` strictly inside the box (`hcard`,\n"
+            f"    `hin`: the box's corners, not per-zero brackets) and `Ld` equal to their pole sum on the\n"
+            f"    four boundary lines (`hd*`), the boundary integral equals\n"
             f"    `2*pi*i*{N}`.  The per-pole winding `Bd((z-ρ)^{{-1}}) = 2*pi*i` is DISCHARGED\n"
             f"    from the interior-pole primitive `{primitive}`; Finset linearity telescopes\n"
             f"    the four sides.  conjecture1_proved = False. -/\n"

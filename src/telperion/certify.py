@@ -381,14 +381,15 @@ _SPECIAL_KINDS = (
     "winding_box_zero",
     #   grid_modulus_nonvanishing -- Lipschitz-net ZERO-FREENESS certificate (NOT a count):
     #                            |f'| <= M on a convex box, a delta-net grid with |f| >= L
-    #                            at every node, and the gap M*delta < L.  Ships the exact
-    #                            rational arithmetic as kernel theorems; the |f|/|f'| numeric
-    #                            facts stay OPEN Lean hypotheses (mpmath-numeric trust class).
+    #                            at every node, and the gap M*delta < L.  Emits the exact
+    #                            rational arithmetic as Lean theorems (text); the |f|/|f'| numeric
+    #                            facts are in no emitted statement (mpmath-numeric trust class).
     "grid_modulus_nonvanishing",
     # RH SEVEN-FACES instruments (2026-09-14, face-emitters agent): per-instance,
-    # kernel-checkable shadows of four RH faces.  Each carries the transcendental /
-    # numeric fact as an Arb-enclosure HYPOTHESIS (the trust seam); the kernel proves
-    # only the trivial chaining.  A finite rung per face, NOT a step toward RH.
+    # Lean texts for four RH faces.  Most carry the transcendental / numeric fact as a
+    # HYPOTHESIS (the trust seam) and the kernel would prove only the trivial chaining;
+    # lehmer_pair carries none: its theorem compares two rationals.  A finite rung per
+    # face, NOT a step toward RH.
     #   robin_growth  -- Face 2 (temperedness): σ(n) < e^γ·n·log log n for n > 5040
     #                    (Robin 1984, RH ⟺ ∀ such n).  Exact σ(n) < certified Arb
     #                    lower bound on the RHS, chained by lt_of_lt_of_le.
@@ -397,8 +398,8 @@ _SPECIAL_KINDS = (
     #                    g_k = {1/(kx)} − {1/x}/k (RH ⟺ d²_N → 0: Báez-Duarte 2003;
     #                    Bagchi 2006 Thm 2, L²(0,1) form Thm 7),
     #                    from an explicit coefficient vector's certified form value.
-    #   lehmer_pair   -- Face 5 (de Bruijn–Newman): a certified de Bruijn–Newman Λ
-    #                    lower bound from a close ("Lehmer") consecutive-zero pair.
+    #   lehmer_pair   -- Face 5 (de Bruijn–Newman): the quality inequality of a close
+    #                    ("Lehmer") consecutive-zero pair; no Λ bound is emitted.
     #   bagchi_recurrence -- Face 4 (recurrence): a certified sup bound
     #                    sup_{s∈K}|ζ(s+iτ) − target(s)| < ε on a rational grid
     #                    (Bagchi 1981, RH ⟺ ζ strongly recurrent); Arb-trust class.

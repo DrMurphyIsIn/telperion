@@ -5,15 +5,18 @@ equals `n_total` (argument principle) and we already exhibit `n_line` DISTINCT z
 critical line `Re = 1/2`, then WHEN `n_line == n_total` those on-line zeros EXHAUST the divisor —
 every zero in `B` is one of them, hence on `Re = 1/2` and simple.
 
-Emitted theorem `box_localization_<name>` (pure Finset counting, real-geometry — the integral is
-already discharged upstream): a sub-Finset `T ⊆ s` of `n` distinct on-line points, each divisor
-`≥ 1`, with `∑_{s} d = n`, forces `s = T` and every `d ρ = 1`; hence every `ρ ∈ s` has `Re = 1/2`.
+Emitted theorem `box_localization_<name>` (pure Finset counting: the total `n` is its hypothesis `hsum`;
+no integral and no zero count is computed or proved here): a sub-Finset `T ⊆ s` of `n` distinct
+on-line points, each divisor `≥ 1`, with `∑_{s} d = n`, forces `s = T` and every `d ρ = 1`; hence
+every `ρ ∈ s` has `Re = 1/2`.
 
 Certificate: `box` (a rational rectangle), `n_line`, `n_total`.  The localization hypothesis is the
 EQUALITY `n_line == n_total` (with `n_line ≥ 1`).  NEGATIVE CONTROL: `n_line > n_total` is impossible
 (more on-line zeros than the total count) and is REFUSED; `n_line != n_total` is likewise REFUSED —
 without equality the on-line zeros cannot be shown to exhaust the divisor, so no localization claim
-may be emitted.  conjecture1_proved = False (this VERIFIES RH inside the box; it is NOT a proof of RH).
+may be emitted.  conjecture1_proved = False.  The emitted theorem is about finite sets `s`, `T` and a
+function `d`; it names no zeta function and no box.  It says nothing about the zeros of zeta in a box unless
+someone supplies a total count and on-line zeros as its hypotheses, and nothing here computes either.
 """
 from __future__ import annotations
 
@@ -29,6 +32,7 @@ try:  # normal package import
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
     from .workflow import Emitter
+    from .trust.claims import nonkernel_line
 except ImportError:  # run directly
     import os
     import sys
@@ -39,11 +43,13 @@ except ImportError:  # run directly
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
     from telperion.workflow import Emitter
+    from telperion.trust.claims import nonkernel_line
 
 
 @dataclass(frozen=True)
 class BoxLocalizationCertificate:
-    """A verified box-localization certificate.
+    """A box-localization certificate: the rational box and the caller's count `n` (`n_line`, checked
+    equal to `n_total`); nothing here counts zeros.
 
     ``re_lo, re_hi, im_lo, im_hi`` describe the rational box `B`; ``n`` is the (equal) on-line and
     total zero count.  The equality `n_line == n_total == n` is the localization hypothesis.
@@ -58,10 +64,11 @@ class BoxLocalizationCertificate:
 
 @dataclass(frozen=True)
 class EmptyBandCertificate:
-    """A verified EMPTY-BAND certificate: a box `[re_lo,re_hi] x [im_lo,im_hi]` whose boundary
-    winding `N == 0`, hence (argument principle, multiplicities >= 1) contains NO zeros of zeta.
+    """An EMPTY-BAND certificate: a box `[re_lo,re_hi] x [im_lo,im_hi]` that excludes the pole `s = 1`, and
+    the caller's count `n_total == 0`.  `empty_band_certificate` computes no winding and does not check that the
+    box holds no zero; the driver `run_empty_band` computes the winding by ball arithmetic before it calls it.
 
-    ``n`` is the total winding count and is ALWAYS 0 (the builder refuses any other value).
+    ``n`` is the caller's ``n_total`` and is ALWAYS 0 (the builder refuses any other value).
     """
 
     re_lo: sp.Rational
@@ -212,7 +219,8 @@ class BoxLocalizationEmitter(Emitter):
                 f"    n_line = n_total = {n}.  Given a support `s` with total divisor `= {n}`, each\n"
                 f"    multiplicity `>= 1`, and `{n}` DISTINCT on-line (`Re = 1/2`) elements of `s`, the\n"
                 f"    on-line zeros EXHAUST the divisor: every `rho in s` has `Re rho = 1/2`.\n"
-                f"    The integral is already discharged upstream; this is pure Finset counting.\n"
+                f"    The count `{n}` is the hypothesis `hsum`: this is pure Finset counting.\n"
+                f"    {nonkernel_line('conditional', hyps='hsum, hTcard, hd1, hline')}.\n"
                 f"    conjecture1_proved = False. -/\n"
                 f"theorem {base} (s T : Finset ℂ) (d : ℂ → ℤ)\n"
                 f"    (hTsub : T ⊆ s) (hTcard : T.card = {n})\n"
@@ -632,7 +640,8 @@ def emit_empty_band_instantiation(
     theorem_name: str | None = None,
     namespace: str = "NoZerosInBox",
 ) -> str:
-    """Emit a standalone Lean file certifying the box `[re_lo,re_hi] x [im_lo,im_hi]` is ZERO-FREE.
+    """Emit a standalone Lean file whose theorem says the box `[re_lo,re_hi] x [im_lo,im_hi]` holds no zeta zero
+    IF its hypotheses `hwind` and `hArb` hold.
 
     The winding-0 empty-band path: instantiate `RHInBoxAnalytic.zeta_count_eq_winding_generic` with
     `N = 0`.  Its conclusion gives a divisor support `s` with `∑_{s} d = 0` and every `d ρ ≥ 1`; a
@@ -645,7 +654,7 @@ def emit_empty_band_instantiation(
     (the routine boundary bundle — the SAME 16 conjuncts as the count-matching atom).  Unlike the
     localization path this exhibits NO on-line zeros: no `hLine`, no Finset, no O(N^2) pairwise
     distinctness, no heartbeat scaling.  `cPB`/`RPB`/`hs1_PB` are top-level so `hArb` forwards
-    straight to the atom.  conjecture1_proved = False (VERIFIES the box is zero-free; NOT a proof
+    straight to the atom.  conjecture1_proved = False (an implication from `hwind` and `hArb`; NOT a proof
     of RH)."""
     if cert.n != 0:
         raise ValueError(f"emit_empty_band_instantiation needs n == 0; got {cert.n}")
@@ -675,11 +684,12 @@ def emit_empty_band_instantiation(
     A = lines.append
 
     A(
-        f"/-  Empty-band (zero-free) certificate for the box `[{s0},{s1}] x [{t0},{t1}]`.\n\n"
+        f"/-  Empty-band (conditional) file for the box `[{s0},{s1}] x [{t0},{t1}]`.\n\n"
         f"    Emitted by telperion `emit_empty_band_instantiation`.  Boundary winding `N = 0`\n"
         f"    (Arb non-kernel input `hwind`) + the routine boundary bundle `hArb` feed\n"
         f"    `RHInBoxAnalytic.zeta_count_eq_winding_generic` at `N = 0`; the resulting divisor\n"
-        f"    support has `∑ d = 0` with `d ≥ 1`, forcing it EMPTY, so the box holds no zeta zero.\n"
+        f"    support has `∑ d = 0` with `d ≥ 1`, forcing it EMPTY, so the box holds no zeta zero IF\n"
+        f"    `hwind` and `hArb` hold.\n"
         f"    Ball center `c = ({cx_s}) + ({cy_s})*I`, radius `R = Real.sqrt ({rsq_s})` (box strictly\n"
         f"    inside, pole `s = 1` strictly outside).  conjecture1_proved = False. -/\n"
         f"import Mathlib\n"
@@ -708,7 +718,8 @@ def emit_empty_band_instantiation(
     A(f"    Real.sqrt_le_sqrt (by norm_num)\n")
     A(f"  linarith [hlt, hle]\n\n")
 
-    A(f"/-- **Zero-free box `[{s0},{s1}] x [{t0},{t1}]` via winding `N = 0`.**  Instantiates\n"
+    A(f"/-- **Box `[{s0},{s1}] x [{t0},{t1}]` free of zeta zeros IF `hwind` and `hArb` hold (winding `N = 0`).**\n"
+      f"    Instantiates\n"
       f"    `RHInBoxAnalytic.zeta_count_eq_winding_generic` at `N = 0`; the empty divisor support\n"
       f"    means no zeta zero lies in the box.  Documented Arb inputs: `hwind` (winding `= 0`) and\n"
       f"    `hArb` (boundary bundle).  conjecture1_proved = False. -/\n")
