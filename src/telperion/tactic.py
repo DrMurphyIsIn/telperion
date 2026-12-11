@@ -84,7 +84,7 @@ from typing import Sequence
 
 import sympy as sp
 
-from .parsing import check_symbols, parse_expression, parse_goal
+from .parsing import check_names, check_symbols, parse_expression, parse_goal
 from .prove import prove_goal
 from .trust.claims import Status
 
@@ -111,6 +111,8 @@ def discharge(
     K4-5c: the symbol names, str or Symbol objects, pass parsing.check_symbols
     (one component under trust.names' rule, once each, not True/False/None);
     otherwise ExpressionRefused (a ValueError) is raised before anything runs.
+    B-2: without kernel, ``aux_name`` passes parsing.check_names (the rule kernel=True's validate_input applies);
+    otherwise ExpressionRefused, before anything runs.
     """
     if kernel:
         return _discharge_v2(target, symbols, aux_name)
@@ -120,6 +122,7 @@ def discharge(
         syms = _resolve_symbols(symbols)
         expr = parse_expression(target, syms) if isinstance(target, str) else target
 
+    check_names(aux_name)                               # B-2 (PE-1n): the name rule, as under --kernel
     res = prove_goal(expr, syms, name=aux_name, namespace=None)
     over_all_reals = res.emitter in _OVER_ALL_REALS_EMITTERS
 

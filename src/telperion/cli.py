@@ -574,8 +574,10 @@ def cmd_prove(args) -> int:
     the triage goes to stderr.  Exit code:
     0 = certificate emitted (not kernel-checked) without --kernel (with it: _cmd_prove_kernel),
     2 = FALSE (rational counterexample), 3 = NOT_POLYA (hints), 4 = CERTIFIABLE-but-unemitted (coverage gap),
+    10 = INPUT_REFUSED (the expression, the symbols, the theorem name or the namespace was refused; stdout empty,
+    nothing ran; B-2: --name and --namespace pass trust.names' rule, as under --kernel),
     11 = GATE_ERROR (Telperion's own certify or emit step failed and no rung closed; no Lean emitted).
-    The table is fixed for every milestone (sheet v0.2, bb A-5); 5-10 are reserved.
+    The table is fixed for every milestone (sheet v0.2, bb A-5); 5-9 are reserved.
     """
     if getattr(args, "goals", None) is not None:          # K4-0: the batch door
         return _cmd_prove_goals(args)
@@ -588,11 +590,12 @@ def cmd_prove(args) -> int:
         print(status_line(Status.INPUT_REFUSED, why="--strict-vacuity needs --kernel"), file=sys.stderr)
         return 10
 
-    from .parsing import ExpressionRefused, parse_goal
-    from .prove import prove_goal
+    from .parsing import ExpressionRefused, check_names, parse_goal
+    from .prove import door_a_status, prove_goal
 
     try:                                                # K4-0b (bb d-1): one parse step; a refusal is 10
         expr, syms = parse_goal(args.expression, args.symbols)
+        check_names(args.name, args.namespace or None)  # B-2 (PE-1n): the name rule at Door A, as under --kernel
     except ExpressionRefused as exc:
         from .trust.claims import Status, status_line
         print(status_line(Status.INPUT_REFUSED, why=str(exc)), file=sys.stderr)
@@ -616,10 +619,7 @@ def cmd_prove(args) -> int:
                      trials=args.trials)
     if res.proved:
         print(res.lean)
-        line = status_line(Status.CERTIFICATE_EMITTED, emitter=res.emitter)
-        if res.gate_errors:
-            line += f" (earlier rung(s) hit GATE_ERROR: {len(res.gate_errors)}; see --json gate_errors)"
-        print(line, file=sys.stderr)
+        print(door_a_status(res, json_hint=True), file=sys.stderr)   # B-2 (PE-3): one function for both doors
         return 0
     if res.verdict == "GATE_ERROR":
         print(status_line(Status.GATE_ERROR, stage=res.gate_errors[0][1]), file=sys.stderr)
@@ -2246,10 +2246,15 @@ def cmd_mission_audit_crosscheck(args) -> int:
     if not isinstance(targets, list):
         print(f"{args.closure_json}: not `audit-closure --json` output (no \"targets\" list)")
         return 2
-    closure_axioms = {
-        t["name"]: t.get("axioms", [])
-        for t in targets if isinstance(t, dict) and isinstance(t.get("name"), str)
-    }
+    for k, t in enumerate(targets):                     # B-2 (MI-11b): a silent drop shrank the set that was checked
+        if not (isinstance(t, dict) and isinstance(t.get("name"), str)):
+            print(f'{args.closure_json}: target entry {k} is not an object with a string "name"')
+            return 2
+    closure_axioms = {t["name"]: t.get("axioms", []) for t in targets}
+    if not print_axioms and not closure_axioms:         # B-2 (MI-11): no OK word over zero items
+        print(f"nothing to compare: {args.print_axioms_out} holds no #print axioms entry and "
+              f"{args.closure_json} has no target")
+        return 2
 
     try:
         problems = crosscheck_axioms(print_axioms, closure_axioms)
@@ -3505,10 +3510,29 @@ def cmd_island_list(args) -> int:
             except islands.IslandError:
                 what = "(invalid registration; see `telperion island check`)"
             print(f"{name}  {'self-reported' if probs else 'verified'}  {what}")
+            line = _island_count_line(islands, root, name)     # B-1 (bb f-3): the count, under either status
+            if line:
+                print(f"  {line}")
         return 1 if problems else 0
     except Exception as exc:  # the CLI never prints a traceback (fail closed)
         print(f"island list: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
+
+
+def _island_count_line(islands, root, name):
+    """B-1: the island's unread count (islands.inner_line), or None when its registration does not load."""
+    try:
+        return islands.inner_line(islands.load_island(root, name))
+    except islands.IslandError:
+        return None
+
+
+def _island_limit_line(islands, root, name):
+    """B-1 (5.7): the three-replays line, or None."""
+    try:
+        return islands.three_replays_line(islands.load_island(root, name))
+    except islands.IslandError:
+        return None
 
 
 def cmd_island_check(args) -> int:
@@ -3536,8 +3560,8 @@ def cmd_island_check(args) -> int:
                     print(f"  - {p}")
             else:
                 print(f"VERIFIED {name}")
-                line = islands.inner_line(islands.load_island(root, name))   # G7-I (bb e-2): one text for all
-                if line:
+            for line in (_island_count_line(islands, root, name), _island_limit_line(islands, root, name)):
+                if line:                                # B-1: one text for both commands (bb e-2), either status
                     print(f"  {line}")
         return 1 if bad else 0
     except Exception as exc:  # the CLI never prints a traceback (fail closed)
@@ -4853,7 +4877,8 @@ def main(argv=None) -> int:
     isp = sub.add_parser("island", help="the island registry (islands/<name>/): external Lean libraries Telperion "
                                         "has replayed itself")
     isp_sub = isp.add_subparsers(dest="island_cmd", required=True)
-    p = isp_sub.add_parser("list", help="each registered island, verified or self-reported")
+    p = isp_sub.add_parser("list", help="each registered island, verified or self-reported, and the count of its "
+                                        "theorems with no registered reading")
     p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
     p.set_defaults(fn=cmd_island_list)
     p = isp_sub.add_parser("check", help="print what keeps an island from verified; exit 1 unless every island "
@@ -4862,8 +4887,10 @@ def main(argv=None) -> int:
                                        "`island check` under the table of the Telperion that runs it, the uniform "
                                        "rule included: every registered theorem needs a registered reading equal "
                                        "to the replay's. A three-replays record is judged by its probe and "
-                                       "fingerprint files and never meets the table; an island with no registered "
-                                       "reading then gets a line saying so (G7-8f).")
+                                       "fingerprint files and never meets the table; every island with a theorem "
+                                       "that has no registered reading gets a line with the count, here and in "
+                                       "`island list` (B-1); the count is of registered entries, not of sound "
+                                       "readings.")
     p.add_argument("name", nargs="?", default=None, help="one island (default: all of them)")
     p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
     p.set_defaults(fn=cmd_island_check)

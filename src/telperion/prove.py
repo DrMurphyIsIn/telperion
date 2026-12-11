@@ -66,6 +66,19 @@ class ProofResult:
         return "\n".join(out)
 
 
+def door_a_status(res: ProofResult, *, json_hint: bool) -> str:
+    """B-2 (PE-3; bb c774cc76 g-4): Door A's words for an emitted certificate, built once for both doors: the
+    CERTIFICATE_EMITTED status line of trust.claims, and, when an earlier rung hit a gate error, how many. The CLI
+    passes json_hint=True (it has --json, so the words point to its gate_errors); the MCP tool passes json_hint=False."""
+    from .trust.claims import Status, status_line
+
+    line = status_line(Status.CERTIFICATE_EMITTED, emitter=res.emitter)
+    if res.gate_errors:
+        line += f" (earlier rung(s) hit GATE_ERROR: {len(res.gate_errors)}"
+        line += "; see --json gate_errors)" if json_hint else ")"
+    return line
+
+
 # A rung builds the (family, emitter) pair for one certificate shape, or returns
 # None when the shape does not apply to this target.  The ladder is tried in
 # order; the first rung that certifies AND emits wins.  This is the Phase-0.1
