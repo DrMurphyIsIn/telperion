@@ -3505,10 +3505,29 @@ def cmd_island_list(args) -> int:
             except islands.IslandError:
                 what = "(invalid registration; see `telperion island check`)"
             print(f"{name}  {'self-reported' if probs else 'verified'}  {what}")
+            line = _island_count_line(islands, root, name)     # B-1 (bb f-3): the count, under either status
+            if line:
+                print(f"  {line}")
         return 1 if problems else 0
     except Exception as exc:  # the CLI never prints a traceback (fail closed)
         print(f"island list: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
+
+
+def _island_count_line(islands, root, name):
+    """B-1: the island's unread count (islands.inner_line), or None when its registration does not load."""
+    try:
+        return islands.inner_line(islands.load_island(root, name))
+    except islands.IslandError:
+        return None
+
+
+def _island_limit_line(islands, root, name):
+    """B-1 (5.7): the three-replays line, or None."""
+    try:
+        return islands.three_replays_line(islands.load_island(root, name))
+    except islands.IslandError:
+        return None
 
 
 def cmd_island_check(args) -> int:
@@ -3536,8 +3555,8 @@ def cmd_island_check(args) -> int:
                     print(f"  - {p}")
             else:
                 print(f"VERIFIED {name}")
-                line = islands.inner_line(islands.load_island(root, name))   # G7-I (bb e-2): one text for all
-                if line:
+            for line in (_island_count_line(islands, root, name), _island_limit_line(islands, root, name)):
+                if line:                                # B-1: one text for both commands (bb e-2), either status
                     print(f"  {line}")
         return 1 if bad else 0
     except Exception as exc:  # the CLI never prints a traceback (fail closed)
@@ -4853,7 +4872,8 @@ def main(argv=None) -> int:
     isp = sub.add_parser("island", help="the island registry (islands/<name>/): external Lean libraries Telperion "
                                         "has replayed itself")
     isp_sub = isp.add_subparsers(dest="island_cmd", required=True)
-    p = isp_sub.add_parser("list", help="each registered island, verified or self-reported")
+    p = isp_sub.add_parser("list", help="each registered island, verified or self-reported, and the count of its "
+                                        "theorems with no registered reading")
     p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
     p.set_defaults(fn=cmd_island_list)
     p = isp_sub.add_parser("check", help="print what keeps an island from verified; exit 1 unless every island "
@@ -4862,8 +4882,10 @@ def main(argv=None) -> int:
                                        "`island check` under the table of the Telperion that runs it, the uniform "
                                        "rule included: every registered theorem needs a registered reading equal "
                                        "to the replay's. A three-replays record is judged by its probe and "
-                                       "fingerprint files and never meets the table; an island with no registered "
-                                       "reading then gets a line saying so (G7-8f).")
+                                       "fingerprint files and never meets the table; every island with a theorem "
+                                       "that has no registered reading gets a line with the count, here and in "
+                                       "`island list` (B-1); the count is of registered entries, not of sound "
+                                       "readings.")
     p.add_argument("name", nargs="?", default=None, help="one island (default: all of them)")
     p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
     p.set_defaults(fn=cmd_island_check)

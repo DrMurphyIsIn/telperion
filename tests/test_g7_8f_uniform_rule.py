@@ -18,6 +18,8 @@ import dataclasses
 import json
 import shutil
 
+import pytest
+
 from k5_check_fixtures import island_doc, island_entry, register_readings
 from test_islands import CHALLENGE_SHA, THEOREMS, _island
 from test_k5_4a_islands import ISL_MODULE, _evaluate, _ext, _isl_doc
@@ -71,19 +73,24 @@ def test_a_replay_without_registered_readings_is_refused_naming_each_theorem(tmp
 
 
 def test_a_whole_recording_without_readings_is_refused_in_the_rules_words(tmp_path):
-    """p-3: a whole record-replay flow with no registration call: refused, nothing recorded."""
+    """p-3: a whole record-replay flow with no registration call: refused, nothing recorded. B-1 (bb F-1): the
+    reading problems are the only problems, so the recording is REFUSED (an IslandError, nothing written), no longer a
+    FAIL."""
     root = _island(tmp_path / "repo", replay=None)
-    res = _record(root, tmp_path)
-    assert res.verdict == "fail" and islands.load_island(root, "demo").replay is None
-    assert [p for p in res.problems if NO_READING in p] == [f"theorem {t!r}: {NO_READING}" for t in THEOREMS]
+    with pytest.raises(islands.IslandError) as ei:
+        _record(root, tmp_path)
+    assert islands.load_island(root, "demo").replay is None and not (root / "islands" / "demo" / "REPLAY.md").exists()
+    assert "nothing recorded: " in str(ei.value)
+    assert [t for t in THEOREMS if f"theorem {t!r}: {NO_READING}" in str(ei.value)] == list(THEOREMS)
 
 
 def test_every_registered_theorem_needs_a_reading_the_one_missing_is_named(tmp_path):
     """p-3: every theorem registered but ONE: refused, naming that one."""
     root = _island(tmp_path / "repo", replay=None)
     register_readings(root, {T0: islands.INNER_NOTHING}, reader=READER, name="demo")
-    res = _record(root, tmp_path)
-    assert res.verdict == "fail" and [p for p in res.problems if NO_READING in p] == [f"theorem {T1!r}: {NO_READING}"]
+    with pytest.raises(islands.IslandError) as ei:             # B-1 (bb F-1): refused, no longer a FAIL
+        _record(root, tmp_path)
+    assert f"theorem {T1!r}: {NO_READING}" in str(ei.value) and f"theorem {T0!r}" not in str(ei.value)
 
 
 def test_equal_registered_readings_pass(tmp_path):
@@ -106,7 +113,7 @@ def test_island_check_a_three_replays_record_without_readings_still_prints_its_l
     root = _island(tmp_path)
     assert islands.load_island(root, "demo").replay.source == "" and islands.load_island(root, "demo").inner == ()
     rc, out = _check(root, capsys)
-    assert rc == 0 and "verified without an INNER reading: no reading of its statements is registered" in out
+    assert rc == 0 and "  theorems without a registered INNER reading: 2 of 2" in out.splitlines()       # B-1: the count replaces G7-I's line
 
 
 def _stored_check_built(tmp_path):
