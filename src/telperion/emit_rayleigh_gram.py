@@ -21,18 +21,18 @@ explicit rational direction ``c`` is the arithmetic heart of the bound.
 This emitter certifies the SELF-CONTAINED CONCRETE-INSTANCE form: given two
 symmetric rational matrices ``J``, ``I``, a rational vector ``c``, and a rational
 threshold ``θ > 0``, the two quadratic forms are exact rationals and the
-inequality is a rational fact the Lean kernel closes by ``norm_num``.  To be
+inequality is a rational fact that ``norm_num`` closes when the text is built.  To be
 LOAD-BEARING (non-vacuous), the emitted theorem does NOT hand the kernel the
 pre-computed literals ``qJ`` / ``qI``: it spells out both contractions as
 explicit finite double-sums ``Σᵢⱼ Jᵢⱼ·cᵢ·cⱼ`` / ``Σᵢⱼ Iᵢⱼ·cᵢ·cⱼ`` over the
 matrix entries and vector components — every ``Jᵢⱼ``, ``Iᵢⱼ``, ``cᵢ`` a rational
-literal — so the kernel re-does the entire Gram contraction and re-checks the
+literal — so the proof, when built, re-does the entire Gram contraction and re-checks the
 inequality from scratch.
 
 HONESTY SEAM.  The emitted theorem is a TRUE, NON-VACUOUS, ``norm_num``-decidable
-rational statement: the kernel verifies the full ``cᵀJc − θ·cᵀIc`` and ``cᵀIc``
-contractions and their sign.  What the kernel does NOT establish is the Gram-
-matrix SEMANTICS — that ``J`` and ``I`` are the correct variational integrals of
+rational statement: the emitted theorem's own step is the full ``cᵀJc − θ·cᵀIc`` and ``cᵀIc``
+contractions and their sign (Lean checks it only when someone builds the text).  What the kernel does NOT
+establish is the Gram-matrix SEMANTICS — that ``J`` and ``I`` are the correct variational integrals of
 a particular polynomial basis (so that the certified sign actually bounds
 ``λ_max`` for the intended operator).  That identification is the documented
 generator-side input, the trust seam, and lives only in the provenance comment.
@@ -84,9 +84,27 @@ class RayleighGramCert:
     gap: sp.Rational
 
 
+def _exact(x, where: str) -> sp.Rational:
+    """B-4b (GQ-28): ``x`` as a sympy Rational when it IS an exact rational (an int, a sympy Rational, or an object
+    with integer ``numerator`` and ``denominator`` such as fractions.Fraction); otherwise REFUSE (ValueError). A
+    float, a string or a sympy Float is never converted: default ``nsimplify`` could certify a nearby different
+    value (0.1 became 1/10, not the float's exact value)."""
+    if isinstance(x, sp.Rational):
+        return x
+    if isinstance(x, int):
+        return sp.Integer(x)
+    num, den = getattr(x, "numerator", None), getattr(x, "denominator", None)
+    if isinstance(num, int) and isinstance(den, int):
+        return sp.Rational(num, den)
+    raise ValueError(
+        f"rayleigh_gram REFUSED: {where} = {str(x)[:60]!r} ({type(x).__name__}) is not an exact rational; pass an "
+        "int, a fractions.Fraction or a sympy Rational")
+
+
 def _as_rational_matrix(M, name: str) -> tuple[tuple[sp.Rational, ...], ...]:
     """Coerce ``M`` (a sympy Matrix or nested sequence) to a square tuple-of-
-    tuples of exact rationals; REFUSE a non-square or non-symmetric matrix."""
+    tuples of exact rationals; REFUSE a non-square or non-symmetric matrix, and an entry that is not an exact
+    rational (B-4b, GQ-28: no float, string or sympy Float is converted)."""
     if isinstance(M, sp.MatrixBase):
         rows = [[M[i, j] for j in range(M.cols)] for i in range(M.rows)]
     else:
@@ -97,7 +115,7 @@ def _as_rational_matrix(M, name: str) -> tuple[tuple[sp.Rational, ...], ...]:
             raise ValueError(
                 f"rayleigh_gram REFUSED: matrix {name} is not square "
                 f"({n} rows, a row of length {len(r)})")
-    R = tuple(tuple(sp.Rational(sp.nsimplify(x)) for x in r) for r in rows)
+    R = tuple(tuple(_exact(x, f"{name}[{i}][{j}]") for j, x in enumerate(r)) for i, r in enumerate(rows))
     for i in range(n):
         for j in range(i + 1, n):
             if R[i][j] != R[j][i]:
@@ -130,7 +148,7 @@ def rayleigh_gram_certificate(J, I, c, theta=4) -> RayleighGramCert:
     inequality is never emitted."""
     Jm = _as_rational_matrix(J, "J")
     Im = _as_rational_matrix(I, "I")
-    cv = tuple(sp.Rational(sp.nsimplify(x)) for x in c)
+    cv = tuple(_exact(x, f"c[{i}]") for i, x in enumerate(c))
     n = len(Jm)
     if len(Im) != n:
         raise ValueError(
@@ -144,7 +162,7 @@ def rayleigh_gram_certificate(J, I, c, theta=4) -> RayleighGramCert:
         raise ValueError(
             f"rayleigh_gram REFUSED: dim={n} exceeds the cap {_MAX_DIM} "
             f"(the emitted sum has dim² = {n * n} rational terms)")
-    theta = sp.Rational(sp.nsimplify(theta))
+    theta = _exact(theta, "theta")
     if theta <= 0:
         raise ValueError(
             f"rayleigh_gram REFUSED: threshold θ={theta} ≤ 0 (need θ > 0)")
@@ -193,7 +211,7 @@ def _sum_src(M: tuple[tuple[sp.Rational, ...], ...],
     """Spell ``Σᵢⱼ Mᵢⱼ·cᵢ·cⱼ`` as an explicit Lean sum of rational-literal
     products, skipping structurally-zero terms (a zero entry or a zero vector
     component contributes nothing).  Every surviving factor is a rational
-    literal, so the kernel re-does the contraction by ``norm_num``."""
+    literal, so ``norm_num`` re-does the contraction when the text is built."""
     n = len(c)
     terms: list[str] = []
     for i in range(n):
@@ -210,7 +228,7 @@ class RayleighGramEmitter(Emitter):
     """Emit ``theorem <name> : (Σᵢⱼ Jᵢⱼcᵢcⱼ − θ·Σᵢⱼ Iᵢⱼcᵢcⱼ > 0) ∧
     (Σᵢⱼ Iᵢⱼcᵢcⱼ > 0) := by norm_num``, with both Gram contractions spelled out
     as explicit finite double-sums of rational literals.  Self-contained over ℚ;
-    the kernel re-does the contraction and closes the sign by ``norm_num``.
+    the proof re-does the contraction and closes the sign by ``norm_num`` when the text is built.
     Concrete-instance shadow of the bgp212 Thm 11.1 generalized-eigenvalue bound
     — NOT the variational lemma (the Gram semantics is the trust seam; see the
     module docstring)."""
@@ -230,10 +248,10 @@ class RayleighGramEmitter(Emitter):
             lines.append(
                 f"-- {nm}: Rayleigh/Gram generalized-eigenvalue certificate "
                 f"(shape of Axiom Math bgp212 Thm 11.1, J_T(F*)−4·I_T(F*)>0):\n"
-                f"-- an explicit rational vector certifies a rigorous lower bound "
-                f"on the largest\n"
-                f"-- generalized eigenvalue λ_max(J,I) ≥ (cᵀJc)/(cᵀIc) > θ.  "
-                f"dim={cert.dim}, θ={cert.theta};\n"
+                f"-- an explicit rational vector c with cᵀJc − θ·cᵀIc > 0 and cᵀIc > 0 (what the theorem "
+                f"states).\n"
+                f"-- Read as λ_max(J,I) ≥ (cᵀJc)/(cᵀIc) > θ only when I is positive definite, which is "
+                f"neither checked here nor stated.  dim={cert.dim}, θ={cert.theta};\n"
                 f"-- cᵀJc = {cert.qJ}, cᵀIc = {cert.qI}, "
                 f"cᵀJc − θ·cᵀIc = {cert.gap} > 0.  Exact-rational, norm_num.\n"
                 f"-- HONESTY: the Gram-matrix SEMANTICS (that J,I are the "

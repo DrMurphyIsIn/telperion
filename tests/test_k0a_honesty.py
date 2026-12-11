@@ -185,7 +185,12 @@ SURFACES = ("README.md", "docs/METHODOLOGY.md", "src/telperion/__init__.py", "sr
                 "emit_xi_line_zeros", "emit_turing_band", "emit_lehmer_pair", "emit_grid_modulus_nonvanishing",
                 "emit_full_argument_principle", "emit_box_residue_sum", "emit_argument_principle",
                 "emit_rect_argument_principle", "emit_rect_winding", "emit_slit_loop_winding_zero",
-                "emitter_sensitivity", "provenance", "arb_dh", "arb_fakes")))
+                "emitter_sensitivity", "provenance", "arb_dh", "arb_fakes",
+                # B-4b (bb's ruling on R2B5-H1 part 2, section 2; review of the B-4b note, Q-5): its 15 family files
+                "emit_zero_free_region", "emit_zero_free_cosine", "emit_mt_cosine", "mt_optimize",
+                "emit_li_positivity", "emit_weil_form_enclosure", "emit_window_form_floor", "emit_rayleigh_gram",
+                "emit_psd_form", "emit_lfunction_product", "emit_zero_sum_majorant", "emit_robin_growth",
+                "emit_baez_duarte", "emit_bagchi_recurrence", "emit_bragg_floor")))
 # (file, text the line must contain, reason with its evidence). Each entry must match exactly one line.
 ALLOWED = (
     ("README.md", "3. **Kernel-checked Lean 4.** Only a family that certified",
@@ -194,6 +199,8 @@ ALLOWED = (
      "a negation: cmd_prove's exit-code doc says the check did NOT happen (sheet C-4)"),
     ("src/telperion/mcp_server.py", "result is kernel-checked only when kernel_checked is true",
      "a condition on the JSON field, the K-4 sheet's required words for prove_kernel's docstring (K4_SHEET v0.4 4)"),
+    ("src/telperion/emit_rayleigh_gram.py", "input, NOT kernel-checked.",
+     "a negation: the emitted comment says the Gram semantics are not checked (B-4b note v0.1 1.3)"),
 )
 
 

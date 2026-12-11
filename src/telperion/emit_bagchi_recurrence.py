@@ -3,8 +3,8 @@
 Bagchi (1981): RH ⟺ the Riemann ζ is STRONGLY RECURRENT in the strip
 1/2 < Re s < 1 — i.e. ζ approximates itself along vertical shifts, for every ε
 and compact K there are arbitrarily large shifts τ with
-sup_{s∈K} |ζ(s+iτ) − ζ(s)| < ε.  Each certified finite recurrence observation is
-a kernel-checkable shadow of this face.
+sup_{s∈K} |ζ(s+iτ) − ζ(s)| < ε.  Each finite recurrence observation is emitted as Lean text (not
+built here) about a free real `dev`.
 
 Per-instance certificate: a shift τ and a compact rational box K = [σ_lo,σ_hi] ×
 [t_lo,t_hi] with a finite rational GRID; at each grid point s the deviation
@@ -15,8 +15,9 @@ Per-instance certificate: a shift τ and a compact rational box K = [σ_lo,σ_hi
 HONESTY / TRUST CLASS (Arb-trust, like winding_box_zero / the ζ-localization
 boxes): each per-point deviation bound is an ``acb.zeta`` enclosure — the EXTERNAL
 numeric input, folded into the certified rational grid-max ``M`` (carried as the
-emitted theorem's hypothesis ``hdev``).  The kernel proves only the trivial
-``M ≤ ε`` (norm_num) and chains ``dev ≤ M ≤ ε`` for a bound variable ``dev``.
+emitted theorem's hypothesis ``hdev``).  The emitted theorem's own step is only the trivial
+``M ≤ ε`` (norm_num; Lean checks it only when someone builds the text), chaining ``dev ≤ M ≤ ε`` for a
+bound variable ``dev``.
 SCOPE (no over-claim): the certified statement is the sup over the finite GRID; a
 continuous sup over K would additionally require a modulus-of-continuity /
 Lipschitz argument between grid points (documented, NOT claimed here).  Certifying
@@ -25,7 +26,8 @@ IS RH.  conjecture1_proved = False.
 
 NEGATIVE CONTROL: a claimed tolerance ``ε`` BELOW the certified grid-max ``M``
 (so ``M ≤ ε`` is false) is REFUSED at certification with a ``ValueError``.  An
-empty grid / degenerate box is also refused.
+empty grid is also refused; a degenerate box (τ = 0, σ outside (1/2, 1), a one-point grid) is NOT
+(B-4b's OPEN row M-46).
 """
 from __future__ import annotations
 
@@ -57,16 +59,20 @@ def _zeta_self_dev_upper(sigma: Fraction, t: Fraction, tau: Fraction,
                          prec_bits: int = 160) -> Fraction:
     """A RIGOROUS rational upper bound on |ζ(σ + i(t+τ)) − ζ(σ + it)| via flint/Arb
     ``acb.zeta``: the ball difference's ``abs_upper`` endpoint (an exact dyadic upper
-    bound of the true modulus), converted to an outward rational."""
-    from flint import acb, ctx
+    bound of the true modulus), converted to an outward rational.  The balls are built from the exact
+    rationals σ, t and t + τ (as arb_winding builds its points), so the bound is for the given point,
+    not for its nearest doubles (B-4b, GQ-44)."""
+    from flint import ctx
 
     from .arb_enclosure import _arb_ball_to_fractions
+    from .arb_winding import _acb_point
 
+    sigma, t, tau = Fraction(sigma), Fraction(t), Fraction(tau)
     old = ctx.prec
     try:
         ctx.prec = prec_bits
-        s1 = acb(float(sigma), float(t) + float(tau)).zeta()
-        s0 = acb(float(sigma), float(t)).zeta()
+        s1 = _acb_point(sigma, t + tau).zeta()     # balls around the EXACT rationals (arb_winding._acb_point)
+        s0 = _acb_point(sigma, t).zeta()
         d = s1 - s0
         ab = d.abs_upper()  # arb: certified upper bound of |d|
         _lo, hi = _arb_ball_to_fractions(ab)
@@ -159,6 +165,10 @@ class BagchiRecurrenceEmitter(Emitter):
         self.kind = "bagchi_recurrence"
 
     def emit_body(self, fam, profile: LeanProfile) -> tuple[str, int]:
+        try:  # normal package import
+            from .trust.claims import nonkernel_line
+        except ImportError:  # run directly (the module's own __main__)
+            from telperion.trust.claims import nonkernel_line
         lines: list[str] = []
         n_thm = 0
         for inst in fam.instances:
@@ -171,10 +181,12 @@ class BagchiRecurrenceEmitter(Emitter):
             lines.append(
                 f"-- {nm}: Bagchi recurrence at shift τ = {cert.tau} over the box K = "
                 f"[{slo},{shi}]×[{tlo},{thi}] ({cert.n_grid} grid points).\n"
-                f"-- Certified grid-max |ζ(s+iτ) − ζ(s)| ≤ M = {cert.M} (Arb acb_zeta, the trust\n"
-                f"-- seam via hypothesis hdev) is ≤ ε = {cert.eps}.  Face 4 (Bagchi 1981: RH ⟺ ζ\n"
+                f"-- Grid-max |ζ(s+iτ) − ζ(s)| ≤ M = {cert.M} over the {cert.n_grid} grid points only "
+                f"(Arb acb_zeta upper bounds, computed here), carried as hypothesis hdev about a free real dev; "
+                f"M ≤ ε = {cert.eps} is the theorem's own step.  Face 4 (Bagchi 1981: RH ⟺ ζ\n"
                 f"-- strongly recurrent).  Scope: sup over the GRID (continuous sup needs a modulus\n"
                 f"-- argument).  A finite recurrence observation; NOT RH.\n"
+                f"-- " + nonkernel_line("conditional", hyps="hdev") + ".\n"
                 f"theorem {nm} (dev : ℝ) (hdev : dev ≤ ({M} : ℝ)) : dev ≤ ({eps} : ℝ) :=\n"
                 f"  le_trans hdev (by norm_num)\n"
             )
@@ -183,7 +195,8 @@ class BagchiRecurrenceEmitter(Emitter):
 
 
 def bagchi_refutation_atom_lean() -> str:
-    """The Bagchi-recurrence falsifiability face, emitted ONCE per file.
+    """The Bagchi-recurrence falsifiability face: Lean text for a generated file's preamble.  No code in this
+    package writes it into a file (only this module's `__main__` prints it); the theorem is generic in `P`.
 
     RH ⟺ ζ strongly recurrent.  If recurrence FAILED — a box K, ε, and shift-free
     lower bound forcing every large shift's deviation ≥ ε > the recurrence

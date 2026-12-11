@@ -1,4 +1,5 @@
-"""Zero-free-region nonnegative-cosine-polynomial emitter.
+"""Nonnegative-cosine-polynomial emitter: the emitted theorem is the polynomial inequality `0 ≤ p(x)` on `[−1, 1]`
+(no θ, no F, no ζ).
 
 A nonnegative cosine polynomial
 
@@ -10,8 +11,8 @@ governed by the functional
 
     F(P) = (√a_1 − √a_0)² / Σ_{k≥1} a_k,
 
-whose supremum over the nonnegative-cosine cone is the Mossinghoff–Trudgian
-constant R_0 = 5.5734… .  The canonical (de la Vallée-Poussin) family
+whose supremum over the nonnegative-cosine cone is given in the literature as
+R_0 = 5.5734… (quoted here; nothing in this module computes or uses it).  The canonical (de la Vallée-Poussin) family
 `P = (1 + cos θ)^n` realizes a monotone slice of this cone: its cosine
 coefficients are the binomial autocorrelations
 
@@ -26,9 +27,9 @@ So the *nonnegativity certificate* is the Fejér–Riesz / Handelman witness on 
 box `{1 + x ≥ 0, 1 − x ≥ 0}`: `p(x) = 1 · (1+x)^n` — a nonnegative combination of
 products of the box constraints.  This is exactly the shape
 `find_handelman_certificate` finds and `HandelmanEmitter` discharges, so this
-emitter REUSES that machinery: it computes the cosine cone data and F (the
-zero-free-region analytic content), reduces to x = cos θ, obtains the exact
-Handelman/SOS certificate, and emits kernel-ready Lean of the form
+emitter REUSES that machinery: it computes the cosine cone data and F in Python
+(neither enters the Lean), reduces to x = cos θ, obtains the exact
+Handelman/SOS certificate, and returns Lean text (not built here) of the form
 
     theorem <name> : ∀ x : ℝ, 0 ≤ 1 + x → 0 ≤ 1 − x → 0 ≤ p(x) := by …
 
@@ -55,7 +56,7 @@ from .workflow import Emitter
 
 
 # --------------------------------------------------------------------------
-# Nonnegative-cosine cone data (the zero-free-region analytic content).
+# Nonnegative-cosine cone data (Python only: no Lean statement mentions it).
 # --------------------------------------------------------------------------
 def vallee_poussin_coeffs(n: int) -> list[sp.Rational]:
     """Cosine coefficients ``[a_0, …, a_n]`` of ``P(θ) = (1 + cos θ)^n``.
@@ -223,9 +224,9 @@ class ZeroFreeCosineEmitter(Emitter):
     nonnegative-cosine polynomial, from its Fejér–Riesz/Handelman certificate
     ``p = Σ c_α ∏ ℓ^α``.  Same Lean shape as `HandelmanEmitter`: each product term
     is nonnegative by a `mul_nonneg`/`pow_nonneg` fold over the box hypotheses,
-    `ring` closes the identity, `linarith` sums.  A doc line records the degree,
-    the cosine coefficients, and the F-functional value (the zero-free-region
-    content).  Deterministic: grid order, then terms as certified."""
+    `ring` closes the identity, `linarith` sums.  A comment records the degree,
+    the cosine coefficients and the F-functional value, none of which the
+    theorem mentions.  Deterministic: grid order, then terms as certified."""
 
     def __post_init__(self):
         self.kind = "zero_free_cosine"
@@ -260,8 +261,8 @@ class ZeroFreeCosineEmitter(Emitter):
             a_str = ", ".join(str(v) for v in a)
             scale_note = f", cleared ×{scale_used}" if scale_used != 1 else ""
             lines.append(
-                f"-- {inst.lean_name}: zero-free-region nonnegative-cosine "
-                f"polynomial P(θ)=(1+cos θ)^{n}.\n"
+                f"-- {inst.lean_name}: the polynomial inequality 0 ≤ p(x) on [−1,1]; p is the Chebyshev "
+                f"form of P(θ)=(1+cos θ)^{n}, a reduction made in Python only (no θ, F or ζ in the theorem).\n"
                 f"-- cosine coeffs a_k = [{a_str}] (all ≥ 0); "
                 f"F=(√a₁−√a₀)²/Σ_{{k≥1}}a_k ≈ {float(F):.6f}.\n"
                 f"-- In x=cos θ: p(x)=Σ a_k T_k(x){scale_note}; nonneg on [−1,1] "

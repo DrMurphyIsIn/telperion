@@ -123,7 +123,10 @@ REGISTRY: dict[str, SensitivityStance] = {
                                 "same shape as HandelmanEmitter: p = Σ c_α ∏ ℓ^α "
                                 "Fejér–Riesz/Handelman witness closed by `ring`; a "
                                 "corrupted coefficient breaks the identity",
-                                checked_in="emit_zero_free_cosine"),
+                                # B-4b (GQ-7): emit_zero_free_cosine never calls assert_certificate_sensitive
+                                # (wired_sensitive_emitters, which reads the module's source, agrees); the
+                                # negative-control adapter negctrl_adapters/adapter_zero_free_cosine.py is the control.
+                                checked_in=None),
     "NullstellensatzEmitter": _S(CERTIFICATE_SENSITIVE,
                                  "p = Σ hᵢ·gᵢ ideal-membership cofactors; a "
                                  "corrupted cofactor breaks linear_combination"),
@@ -172,9 +175,10 @@ REGISTRY: dict[str, SensitivityStance] = {
                                  "integrality atom 2c·x−c² ≤ x² = (x−c)²≥0 via "
                                  "nlinarith [sq_nonneg]; a pure square-positivity fact"),
     "LiPositivityLadderEmitter": _S(STRUCTURALLY_NONVACUOUS,
-                                    "0 ≤ (taylorCoeff riemannXi n).re from a certified "
-                                    "positive lower bound (hypothesis hlo = the Arb enclosure, "
-                                    "the trust seam) via le_trans; positivity, no corruptible identity",
+                                    "0 ≤ (taylorCoeff riemannXi n).re from a caller-supplied "
+                                    "positive lower bound lo (hypothesis hlo: lo ≤ the coefficient, "
+                                    "the trust seam; nothing here computes lo) via le_trans; positivity, "
+                                    "no corruptible identity",
                                     # Structural, yet a kernel control exists: the in-proof
                                     # norm_num gate 0 ≤ lo makes a sign-corrupted lower bound
                                     # kernel-rejected.  See negctrl_adapters/adapter_li_positivity.py.
@@ -188,16 +192,19 @@ REGISTRY: dict[str, SensitivityStance] = {
     "WindowFormFloorEmitter": _S(CERTIFICATE_SENSITIVE,
                                 "Zhu arXiv:2608.24827 Thm 1.1 window-floor bundle "
                                 "(L, T#, A_L, beta*, lam0, eps_d, eps_b, N) closing on "
-                                "0 < min(lam0, beta* - eps_d) - eps_b.  The certificate is "
-                                "IDENTITY-CARRYING: A_L is re-derived by exact von Mangoldt "
-                                "summation over log n < 2L and beta* from (T#, A_L), so a "
-                                "corrupted constant breaks the re-derivation and the instance is "
-                                "refused -- this is the guard that catches the paper's own "
-                                "retracted support-2.38 claim (A_eff substituted for A_L, Remark "
-                                "3.3).  lam0 / eps_d / eps_b are Arb (python-flint) or mpmath "
-                                "enclosures -- the documented non-kernel trust seam; the four "
-                                "analytic inputs of Thm 1.1 (eq. 2, Lemma 3.1, eqs. 6 and 12, and "
-                                "the block floor) are NAMED, UNDISCHARGED Lean hypotheses.  "
+                                "0 < min(lam0, beta* - eps_d) - eps_b.  The certificate CHECKS ITS "
+                                "DECLARED CONSTANTS: A_L is re-derived by exact von Mangoldt "
+                                "summation over log n < 2L and beta* from (T#, A_L), and a declared "
+                                "constant further than const_tol (a field of the caller's data, "
+                                "default 1e-6) from its re-derivation is refused -- at the default "
+                                "this is the guard that catches the paper's own retracted "
+                                "support-2.38 claim (A_eff substituted for A_L, Remark 3.3).  "
+                                "lam0 / eps_d / eps_b are the caller's numbers (meant to be Arb or "
+                                "mpmath enclosures; nothing here computes them) -- the documented "
+                                "non-kernel trust seam.  The four analytic inputs of Thm 1.1 (eq. 2, "
+                                "Lemma 3.1, eqs. 6 and 12, and the block floor) are not Lean "
+                                "hypotheses: they stand behind the ONE hypothesis hred, the window "
+                                "floor at the raw constant.  "
                                 "Finite category-b; the route is closed by Thm 1.4 at doubly "
                                 "exponential cost (conjecture1_proved = False)",
                                 # The semantic assert_certificate_sensitive primitive is not wired
@@ -207,11 +214,12 @@ REGISTRY: dict[str, SensitivityStance] = {
                                 # A_eff-for-A_L instance.  Both are stronger than the generic check.
                                 checked_in=None),
     "BraggFloorEmitter": _S(STRUCTURALLY_NONVACUOUS,
-                            "Route P Brick D3 diffraction rung floorHi ≤ braggLo − tailHi: a concrete "
-                            "rational inequality discharged by norm_num (the truncated von Mangoldt "
-                            "Bragg amplitude net of its certified tail clears the explicit archimedean "
-                            "floor).  braggLo/tailHi/floorHi are Arb (python-flint) enclosures — the "
-                            "documented trust seam; certify REFUSES a non-positive margin, so no "
+                            "Route P Brick D3 diffraction rung floorHi ≤ braggLo − tailHi: three rational "
+                            "literals discharged by norm_num, labelled the truncated von Mangoldt Bragg "
+                            "amplitude, its tail and the explicit archimedean floor (nothing in the theorem "
+                            "ties them to Λ, Γℝ or n).  braggLo/tailHi/floorHi are the caller's numbers "
+                            "(meant as Arb enclosures; not computed here) — the documented trust seam; "
+                            "certify REFUSES a non-positive margin, so no "
                             "vacuous/false inequality ships.  Finite category-b; the passage to the "
                             "companion coefficient is the conditional RH-hard exhaustion seam, never "
                             "discharged (conjecture1_proved = False)",
@@ -1268,8 +1276,8 @@ REGISTRY: dict[str, SensitivityStance] = {
     # --- RH SEVEN-FACES instruments (2026-09-14, face-emitters agent) ---
     "RobinGrowthEmitter": _S(STRUCTURALLY_NONVACUOUS,
         "Robin rung (σ(n):ℝ) < R with R = e^γ·n·log log n carried as hypothesis hR : "
-        "Llo ≤ R (the Arb enclosure trust seam): the exact σ(n) and the certified "
-        "lower bound Llo ARE the statement, the chaining (σ:ℝ) < Llo is re-decided "
+        "Llo ≤ R (the Arb enclosure trust seam): the exact σ(n) and the caller's "
+        "lower bound Llo (not checked against R(n)) ARE the statement, the chaining (σ:ℝ) < Llo is re-decided "
         "in-kernel by norm_num and closed by lt_of_lt_of_le; a non-strict Llo (≤σ) or "
         "n ≤ 5040 (outside Robin's range) refused at certify time (negative control); "
         "no separately-supplied corruptible cofactor"),
@@ -1292,10 +1300,10 @@ REGISTRY: dict[str, SensitivityStance] = {
         "shipped only as the documented WIP hypothesis-carrying skeleton (CNV constant "
         "unverified), NOT a numeric kernel claim; no separately-supplied corruptible cofactor"),
     "BagchiRecurrenceEmitter": _S(STRUCTURALLY_NONVACUOUS,
-        "recurrence sup bound M ≤ ε with M = max_grid |ζ(s+iτ) − target(s)| carried as "
-        "hypothesis hgrid : dev ≤ M-per-point from Arb acb_zeta enclosures (the trust "
-        "seam): the certified per-point deviations and the tolerance ε ARE the statement, "
-        "the grid-max ≤ ε re-decided by norm_num over the finite grid; an ε below the "
+        "grid-max bound M ≤ ε with M = the max over a finite grid of Arb upper bounds on "
+        "|ζ(s+iτ) − ζ(s)|, carried as hypothesis hdev : dev ≤ M about a free real dev (the "
+        "trust seam): the literals M and ε ARE the statement, M ≤ ε re-decided by norm_num; "
+        "an ε below the "
         "certified max deviation refused at certify time (negative control); no "
         "separately-supplied corruptible cofactor"),
 }
