@@ -122,19 +122,24 @@ def prove_goal(expression: str, symbols: str = "u", name: str = "Goal") -> str:
     subgoal: deterministic, no sampling; its soundness is the kernel's, when
     the emitted Lean is built. expression:
     sympy syntax; symbols: comma-separated, e.g. 'u,v'. An input refused at
-    the parse (the symbol names included) returns the INPUT_REFUSED status
-    line (O-14)."""
-    from .parsing import MCP_LIMITS, ExpressionRefused, parse_goal
+    the parse (the symbol names and the theorem name included) returns the
+    INPUT_REFUSED status line (O-14; B-2). On success the text's first line is
+    Door A's status line as a Lean comment (`-- telperion: CERTIFICATE_EMITTED
+    ...`), then the emitted Lean unchanged, so the whole text still compiles
+    (B-2, the user's choice of form)."""
+    from .parsing import MCP_LIMITS, ExpressionRefused, check_names, parse_goal
+    from .prove import door_a_status
     from .prove import prove_goal as _prove_goal
     from .trust.claims import Status, status_line
 
     try:
         expr, syms = parse_goal(expression, symbols, **MCP_LIMITS)
+        check_names(name)                               # B-2 (PE-1n): the name rule, as under --kernel
     except ExpressionRefused as exc:
         return status_line(Status.INPUT_REFUSED, why=str(exc))
     res = _prove_goal(expr, syms, name=name)
     if res.proved:
-        return res.lean
+        return "-- " + door_a_status(res, json_hint=False) + "\n" + res.lean   # B-2 (PE-3): the words, as a comment
     return res.render()
 
 

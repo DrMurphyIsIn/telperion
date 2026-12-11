@@ -35,7 +35,7 @@ def _validate_fill(hole: str, value: str) -> None:
     if "«" in value or "»" in value:
         raise TemplateError(f"hole {hole!r}: fill contains hole markers")
     if hole.endswith("name") or hole == "base":
-        if not _IDENT.match(value):
+        if not _IDENT.fullmatch(value):                 # B-2 (g-2): `$` with .match let a trailing newline pass
             raise TemplateError(f"hole {hole!r}: {value!r} is not a Lean identifier")
     if "binder" in hole:
         if _EMPTY_BINDER.search(value):
@@ -82,6 +82,15 @@ class LeanProfile:
         return self.skeletons.get(kind, DEFAULT_SKELETONS[kind])
 
     def file_shell(self, header: str, body: str) -> str:
+        # B-2 (g-1): the one writer of `namespace`/`end` lines on Door A's path applies the Lean name rule to every
+        # component of every element (an element may be dotted, as the kernel path's TelperionK.<name>), and raises.
+        from .trust.names import check_name
+
+        for ns in self.namespace:
+            try:
+                check_name(ns)
+            except ValueError as exc:
+                raise TemplateError(f"the namespace element {ns!r} is refused: {exc}") from None
         parts = [header]
         parts.extend(f"import {i}" for i in self.imports)
         parts.append("")

@@ -21,31 +21,13 @@ from __future__ import annotations
 
 import re
 
+#: B-2 pass 2 (RV-11, bb Q-2): the three token lists live in trust.lean_tokens, the one list that trust.names' rule
+#: also refuses; they are re-exported here unchanged, under the same names.
+from ..trust.lean_tokens import COMMAND_KEYWORDS, COMMAND_PREFIXES, K1A_TOKENS  # noqa: F401 -- re-exported
 from ..trust.names import check_name
 from ..trust.scan import blank_code, declarations, unmatched_keywords
 
 KINDS = ("stmt", "cert", "tie")
-
-#: command keywords refused anywhere, unless the kind allows them (Stmt allows its one `def`)
-COMMAND_KEYWORDS: tuple[str, ...] = (
-    "def", "abbrev", "instance", "structure", "inductive", "class", "open", "section", "variable", "universe",
-    "mutual", "deriving", "export", "private", "protected", "noncomputable", "local", "scoped", "lemma", "example",
-    "builtin_initialize", "add_decl_doc", "run_meta", "unseal", "irreducible_def",
-    # bb G-2
-    "alias", "notation3", "meta", "omit", "include", "binder_predicate", "unif_hint", "add_aesop_rules", "seal",
-    "recall", "proof_wanted", "suppress_compilation", "compile_inductive", "library_note",
-)
-#: every token beginning with one of these is a command keyword too
-COMMAND_PREFIXES: tuple[str, ...] = ("register_", "declare_")
-#: K1-a's tokens, refused anywhere; `decide := true` is matched as a sequence (below)
-K1A_TOKENS: tuple[str, ...] = (
-    "native_decide", "run_tac", "by_elab", "unsafe", "partial", "opaque", "implemented_by", "extern", "csimp", "macro",
-    "macro_rules", "elab", "elab_rules", "syntax", "declare_syntax_cat", "notation", "infix", "prefix", "postfix",
-    "initialize", "run_cmd", "run_elab", "debug.skipKernelTC", "axiom", "sorry", "admit", "attribute",
-    # bb G-2: build-time code (decide +native, the compiler and reduction trust, simprocs), a file read, a web call
-    "native", "bv_decide", "ofReduceBool", "reduceBool", "reduceNat", "trustCompiler", "polyrith", "include_str",
-    "simproc", "simproc_decl", "dsimproc", "dsimproc_decl", "builtin_simproc",
-)
 #: m-3's exception (bb w-2): dotted library names a corpus text uses that the component match would refuse, each
 #: (name, the corpus text that needs it). Matched only as a whole token. Empty: the section 9 corpus needs none.
 CORPUS_LIBRARY_NAMES: tuple[tuple[str, str], ...] = ()
