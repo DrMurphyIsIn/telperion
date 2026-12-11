@@ -18,8 +18,11 @@ import tokenize
 import sympy as sp
 
 _TOKEN = re.compile(
-    r"\s+|(?P<num>\d+(?:\.\d+)?)|(?P<name>[A-Za-z_][A-Za-z0-9_]*)|(?P<op>\*\*|[-+*/^()])"
+    r"\s+|(?P<num>\d+(?:\.\d+)?)|(?P<name>[A-Za-z_][A-Za-z0-9_]*)|(?P<op>\*\*|[-+*/^()])",
+    re.ASCII,                                           # B-2 pass 2 (TR-18): ASCII digits and spaces only
 )
+#: B-2 pass 2 (TR-6, TR-12): a floor division is not an operation on reals; refused here and by rule S
+_FLOOR_DIV = "//"
 
 
 class UnsafeExpressionError(ValueError):
@@ -30,6 +33,8 @@ def _check_tokens(text: str, symbols) -> None:
     """The token filter of safe_parse_expr, moved here unchanged (K4-0c) so parse_goal's size check runs after it."""
     if len(text) > 20_000:
         raise UnsafeExpressionError("expression too long")
+    if _FLOOR_DIV in text:
+        raise UnsafeExpressionError(f"a floor division '{_FLOOR_DIV}' is not an operation on reals")
     allowed_names = {str(s) for s in symbols}
     pos = 0
     for m in _TOKEN.finditer(text):
@@ -73,7 +78,7 @@ EXP_BITS_MAX = 20                   # K4-0c: a non-literal exponent may be estim
 _PLAIN_INT = re.compile(r"[0-9]+")
 _PLAIN_DEC = re.compile(r"[0-9]+\.[0-9]+")
 _ADD = (ast.Add, ast.Sub)
-_MUL = (ast.Mult, ast.Div, ast.FloorDiv)
+_MUL = (ast.Mult, ast.Div)                     # B-2 pass 2: no ast.FloorDiv, so `//` is a form S does not cover
 
 
 def _segment(src: bytes, starts: list, node) -> str:
@@ -111,10 +116,11 @@ def _estimate(tree, text: str, const_bits: int = CONST_BITS_MAX, exp_bits: int =
     """Rule S (K4-0c; bb g-1, h-1, h-4): an upper estimate, in bits, of the size of every constant the expression can
     produce when sympy evaluates it, computed bottom-up on Python's parse tree with an explicit stack (no recursion).
     Rows: a plain int literal, its bit length; a plain decimal, 4 bits a character; a name, 2; unary + and -, the
-    operand's; + and -, the sum plus 1 (a rational's size adds under +, h-1); *, / and //, the sum; ** with a literal
-    exponent e (an int, or a decimal rounded up), bits(base) * max(1, |e|); ** with any other exponent, bits(base) *
-    2^bits(exponent), refused at once if bits(exponent) > EXP_BITS_MAX. Any node over CONST_BITS_MAX is refused, and so
-    is any node or literal form not in these rows. An upper estimate argued to be safe, not a proof."""
+    operand's; + and -, the sum plus 1 (a rational's size adds under +, h-1); * and /, the sum (B-2 pass 2: a floor
+    division is not a row, so it is refused as a form not covered); ** with a literal exponent e (an int, or a
+    decimal rounded up), bits(base) * max(1, |e|); ** with any other exponent, bits(base) * 2^bits(exponent), refused
+    at once if bits(exponent) > EXP_BITS_MAX. Any node over CONST_BITS_MAX is refused, and so is any node or literal
+    form not in these rows. An upper estimate argued to be safe, not a proof."""
     src = text.encode("utf-8")
     starts, acc = [], 0
     for line in src.splitlines(keepends=True) or [b""]:
@@ -184,6 +190,16 @@ MCP_LIMITS = {"max_chars": 2000, "max_symbols": 8, "one_line": True, "exp_bits":
 
 
 _NOT_NAMES = ("True", "False", "None")
+#: B-2 pass 2 (TR-5; bb Q-1): every name the parser's transformations can write into the code they generate, read from
+#: the pinned sympy 1.14.0's sympy/parsing/sympy_parser.py (7c03b9d1): standard_transformations (:875-877) inject
+#: Lambda (:602), Symbol and Function (:571), Integer and Rational (:728, :733, :740), Integer, Float and I (:771-778),
+#: factorial and factorial2 (:641-643); the module's other transformations inject Symbol (:334), Number (:421) and Eq
+#: (:823), and its evaluate=False transformer Add, Mul, Pow, Or, And and Not (:1105-1115). A declared symbol with one of
+#: these names would take over the parser's own call; it is refused, and a test holds the list against the parser.
+SYMPY_PARSER_NAMES: tuple[str, ...] = (
+    "Integer", "Float", "Rational", "I", "Symbol", "Function", "Lambda", "factorial", "factorial2",
+    "Number", "Eq", "Add", "Mul", "Pow", "Or", "And", "Not",
+)
 
 
 def check_symbols(names) -> tuple[str, ...]:
@@ -217,6 +233,8 @@ def check_symbols(names) -> tuple[str, ...]:
             raise ExpressionRefused(f"the symbols: {n!r} must be one component")
         if n in _NOT_NAMES:
             raise ExpressionRefused(f"the symbols: {n!r} is a Python constant, not a name")
+        if n in SYMPY_PARSER_NAMES:                        # B-2 pass 2 (TR-5)
+            raise ExpressionRefused(f"the symbols: {n!r} is a name sympy's parser writes into the code it generates")
         if n in out:
             raise ExpressionRefused(f"the symbols: {n!r} appears twice")
         out.append(n)
