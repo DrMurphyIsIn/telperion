@@ -294,9 +294,15 @@ def right_halfplane_nonvanishing(name: str, sigma, prec: int = 128) -> dict:
       DH: sum |c(n)| n^{-sigma} = 5^{-sigma}[zeta(sigma,1/5) + kappa zeta(sigma,2/5) + kappa zeta(sigma,3/5) + zeta(sigma,4/5)].
     With n0 the first index where a(n0) != 0 (EP5, DH: n0 = 1; EPQ2: n0 = 2), we need
       R(sigma) = sum_{n > n0} |a(n)| (n0/n)^sigma < |a(n0)|,
-    which is monotone in sigma, so it holds on the whole half-plane Re s >= sigma."""
-    acb, acb_series, arb, ctx = _flint()
+    which is monotone in sigma, so it holds on the whole half-plane Re s >= sigma.
+
+    sigma must be > 1 (ValueError otherwise), as in arb_dh.dh_right_halfplane_nonvanishing: at or below 1 the
+    series of absolute values does not converge, and the number computed would be an analytic continuation, not
+    that sum. The refusal comes before python-flint is imported and before the object's name is checked."""
     sig = Fraction(sigma)
+    if sig <= 1:
+        raise ValueError("right_halfplane_nonvanishing: need sigma > 1")
+    acb, acb_series, arb, ctx = _flint()
     old = ctx.prec
     ctx.prec = prec
     try:
@@ -316,9 +322,12 @@ def right_halfplane_nonvanishing(name: str, sigma, prec: int = 128) -> dict:
     finally:
         ctx.prec = old
     ok = hi < a0
+    from .trust.claims import nonkernel_line
+    claim = (f"{name}(s) != 0 for all Re s >= {sig}" if ok else
+             nonkernel_line("not_certified", why=f"the dominant-term tail bound {float(hi):.6g} is not below {a0}"))
     return {"kind": "dominant_term_nonvanishing", "trust_class": "arb", "object": name, "sigma": str(sig),
             "n0": n0, "a_n0": a0, "tail_upper": str(hi), "tail_upper_float": float(hi), "certified": bool(ok),
-            "claim": f"{name}(s) != 0 for all Re s >= {sig}", "conjecture1_proved": False}
+            "claim": claim, "conjecture1_proved": False}
 
 
 def count_offline(name: str, sigma0, sigma1, t0, t1, cuts, prec: int = 96, log=None) -> dict:

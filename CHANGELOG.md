@@ -119,6 +119,11 @@ Brualdi-Goldwasser and Riemann-hypothesis research it was built for. This is the
 
 ## Earlier -- ALL NONTRIVIAL ZEROS UP TO HEIGHT 100 ON THE LINE (Turing verification, NOT a proof of RH)
 
+> **Correction (2026-12-11, B-4):** `all_nontrivial_zeros_up_to_height_100` is an implication from `hLine` and
+> `hArb`; no enclosure of zeta is checked by the kernel in it. The winding count 29 and the on-line zeros came
+> from ball arithmetic outside the kernel. In this entry, "kernel-verified" and "kernel-checked" mean only that
+> the kernel checked that implication.
+
 - **CONCRETE T=100 certificate (dVP + box combination).**
   `AllZeros_h100.all_nontrivial_zeros_up_to_height_100`
   (`examples/zeta_zero_localization/lean/AllZeros_h100.lean`, committed `lean_lib`)
@@ -169,6 +174,10 @@ Brualdi-Goldwasser and Riemann-hypothesis research it was built for. This is the
 
 ## Earlier -- STAGE 3 CAPSTONE: RH VERIFIED IN A BOX (Turing-style, NOT a proof of RH)
 
+> **Correction (2026-12-11, B-4):** "RH VERIFIED IN A BOX" says more than the theorems of this entry: they are
+> implications whose hypotheses carry the analytic facts (for `rh_in_box_2d5_3d5_0_100`, `hLine` and `hArb`); no
+> enclosure of zeta is checked by the kernel in them.
+
 - **Parameterized generic theorem + T=100 milestone (Tasks 3-5).**
   `RHInBox.rh_in_box_of_certificate` (`lean/RHInBox.lean` over
   `RHInBoxCore.lean`/`RHInBoxAnalytic.lean`) is the box-generic RH-in-box
@@ -185,6 +194,10 @@ Brualdi-Goldwasser and Riemann-hypothesis research it was built for. This is the
   super-quadratic in `N`).  `conjecture1_proved = False`.  Tests:
   `tests/test_rhinbox.py::test_height_100_winding_equals_online` (Arb agreement)
   and `::test_height_100_milestone_builds_sorry_free` (build + clean axioms).
+
+  **Correction (2026-12-11, B-4):** "RH VERIFIED IN `[2/5,3/5]x[0,100]`" says more than the theorem:
+  `rh_in_box_2d5_3d5_0_100` is an implication from `hLine` and `hArb`; no enclosure of zeta is checked by the
+  kernel in it. The winding `N == N_line == 29` and the on-line zeros came from ball arithmetic outside the kernel.
 - **`BoxLocalization.all_nontrivial_zeros_in_box_on_critical_line`**
   (`examples/zeta_zero_localization/lean/BoxLocalization.lean`) -- kernel-verified
   capstone: EVERY nontrivial zero of `riemannZeta` in `B = [2/5,3/5] x [10,35]`
@@ -198,6 +211,12 @@ Brualdi-Goldwasser and Riemann-hypothesis research it was built for. This is the
   `conjecture1_proved = False`: this VERIFIES RH inside the box; it is NOT a proof
   of RH.  `BlaschkeBox.zeta_blaschke_split_box` gained kernel conjuncts `d rho >=
   1` and "every zeta zero in the ball is in the support".
+
+  **Correction (2026-12-11, B-4):** "this VERIFIES RH inside the box" says more than the theorem:
+  `all_nontrivial_zeros_in_box_on_critical_line` is an implication from its hypotheses, which carry the winding
+  integer 5, the edge non-vanishing and the value enclosures named above as Arb-certified NON-KERNEL input; no
+  enclosure of zeta is checked by the kernel in it. The same holds for "kernel-verified capstone" above. Its Lean
+  file, `examples/zeta_zero_localization/lean/BoxLocalization.lean`, is not in this repository.
 - **`emit_box_localization.py` (kind `box_localization`, STRUCTURALLY_NONVACUOUS)**
   -- certificate + `BoxLocalizationEmitter` for the counting step; NEGATIVE
   CONTROL refuses `n_line > n_total` and `n_line != n_total` (no exhaustion
@@ -208,6 +227,11 @@ Brualdi-Goldwasser and Riemann-hypothesis research it was built for. This is the
   `lake build BoxLocalization BoxArgPrincipleZeta BlaschkeBox RigorousWinding`.
 
 ## Unreleased -- MILESTONE: first kernel-verified on-line nontrivial-zero count for zeta
+
+> **Correction (2026-12-11, B-4):** "first kernel-verified on-line nontrivial-zero count" says more than the
+> theorem: `XiLineZeros.lambda_five_zeros_10_35` is an implication from hypotheses that carry the Arb enclosures
+> of `completedRiemannZeta` at its sample points; no enclosure of zeta is checked by the kernel in it. Its Lean
+> file is not in this repository.
 
 - **`XiLineZeros.lambda_five_zeros_10_35`** (`examples/zeta_zero_localization/`) --
   Lean theorem asserting 5 strictly increasing zeros of `completedRiemannZeta` on

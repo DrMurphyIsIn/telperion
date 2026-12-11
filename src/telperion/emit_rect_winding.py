@@ -16,8 +16,10 @@ has `Re>0` throughout, giving `log(ρ−D) − log(ρ−A)`.  Telescoping leaves
 `[log(ρ−A) − log(A−ρ)] + [log(D−ρ) − log(ρ−D)]`, and the two `log(−w) − log(w) = ±iπ` monodromy jumps
 (`Complex.arg_neg_eq_arg_±pi`, sign from `Im w`) sum to `iπ + iπ = 2πi`.
 
-This DISCHARGES the `hwind` hypothesis of `box_residue_sum` — combined, they give the UNCONDITIONAL box
-argument principle.  Certificate: a proper box `x0 < x1`, `y0 < y1`.  NEGATIVE CONTROL: a
+This can discharge the `hwind` hypothesis of `box_residue_sum` for poles strictly inside the box;
+combined, they give the residue-sum identity for an explicit pole sum, still under `box_residue_sum`'s
+four integrability hypotheses, and no zero count of any function.  Certificate: a proper box
+`x0 < x1`, `y0 < y1`.  NEGATIVE CONTROL: a
 degenerate/inverted box (`x1 ≤ x0` or `y1 ≤ y0`) is REFUSED.  conjecture1_proved = False (NOT RH).
 """
 from __future__ import annotations

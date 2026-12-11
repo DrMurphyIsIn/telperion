@@ -614,7 +614,10 @@ def dh_right_halfplane_nonvanishing(sigma, prec: int = 128) -> dict:
         lo, hi = _frac_interval(total - 1)
     finally:
         ctx.prec = old
+    from .trust.claims import nonkernel_line
+    claim = (f"D(s) != 0 for all Re s >= {sig}" if hi < 1 else
+             nonkernel_line("not_certified", why=f"the dominant-term tail bound {float(hi):.6g} is not below 1"))
     return {"kind": "dominant_term_nonvanishing", "trust_class": "arb", "object": "DH",
             "sigma": str(sig), "tail_upper": str(hi), "tail_upper_float": float(hi),
-            "certified": bool(hi < 1), "claim": f"D(s) != 0 for all Re s >= {sig}",
+            "certified": bool(hi < 1), "claim": claim,
             "conjecture1_proved": False}

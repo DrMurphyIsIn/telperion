@@ -22,6 +22,7 @@ from fractions import Fraction
 import sympy as sp
 
 from telperion.emit_box_localization import _rat_lean, choose_ball, _heartbeats_for
+from telperion.trust.claims import nonkernel_line
 
 __all__ = [
     "emit_turing_band_instantiation", "choose_ball_tight",
@@ -64,9 +65,10 @@ def turing_band_certificate(*, n, re_lo, re_hi, im_lo, im_hi, edges,
     * `n < 1` (an empty band belongs to the empty-band route);
     * an invalid box (σ-range not straddling 1/2 inside [-1,2], or Im ≤ 0);
     * a non-interval edge enclosure (L > H);
-    * edge sums that fail the kernel's `hpin` pinning conditions at `n` — the
-      RvM-count == on-line-count cross-check, in exact rational arithmetic
-      against the same rational π bounds (3.14 < π < 3.1416) the kernel uses."""
+    * edge sums that fail the `hpin` pinning conditions at `n`, in exact rational
+      arithmetic against the rational pi bounds 3.14 < pi < 3.1416.  `n` and the
+      edge intervals are both the caller's: this compares one input with another
+      and computes neither count."""
     if not isinstance(n, int) or n < 1:
         raise ValueError(f"turing_band_certificate: n must be an int >= 1; got {n!r}")
     rl, rh = Fraction(re_lo), Fraction(re_hi)
@@ -191,11 +193,13 @@ def _render_turing_band(cert: TuringBandCertificate, *, tag: str,
 
     lines: list[str] = []
     A = lines.append
-    A(f"/-  T5 TURING-BAND certificate for `[{s0},{s1}] x [{t0},{t1}]` with `N = {n}`:\n"
+    A(f"/-  T5 TURING-BAND file for `[{s0},{s1}] x [{t0},{t1}]` with `N = {n}`:\n"
       f"    the RvM edge decomposition (no boundary winding integral, no in-strip edges).\n"
       f"    Emitted by telperion `emit_turing_band_instantiation`.\n"
-      f"    Arb non-kernel inputs: `hLine` ({n} on-line zeros) + `hArbT` (edge non-vanishing,\n"
-      f"    confinement, five edge argument-change enclosures).  conjecture1_proved = False. -/\n")
+      f"    N, the five edge intervals in `hArbT` and the zeros in `hLine` are inputs given to the\n"
+      f"    emitter; nothing in this module computes them or checks them against zeta.\n"
+      f"    {nonkernel_line('conditional', hyps='hLine, hArbT')}.\n"
+      f"    conjecture1_proved = False. -/\n")
     A("import Mathlib\nimport RHInBox\nimport TuringBand\nimport BoxLocalization\n\n")
     A("open Complex MeasureTheory Real\nopen scoped Topology\n\n")
     A(f"set_option maxHeartbeats {_heartbeats_for(n)}\n\n")

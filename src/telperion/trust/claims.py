@@ -12,6 +12,7 @@ Every sentence is ASCII only, so a status line prints the same under any locale 
 """
 from __future__ import annotations
 
+import string
 from enum import Enum
 
 
@@ -56,6 +57,30 @@ STAGE_SENTENCE: dict[str, str] = {
     "inconsistent": ("the Lean kernel accepted a proof of a statement that is False after unfolding; the trusted "
                      "environment or Telperion is inconsistent (please report it); no Lean shown"),
 }
+
+#: B-4 (bb's ruling on R2B5-H1, section 1): what the RH-program families print, stamp into a file or return about
+#: what was and was not established. None is a front-door Status and none has an exit code: no Lean runs on these
+#: paths. Built on CERTIFICATE_EMITTED's sentence, so "NOT kernel-checked" keeps one source. ASCII only (bb F-2).
+NONKERNEL_SENTENCE: dict[str, str] = {
+    "header": ("{n_theorems} theorem(s): " + SENTENCE[Status.CERTIFICATE_EMITTED]
+               + "; {n_checks} generation-time Python self-check(s) passed"),
+    "conditional": (SENTENCE[Status.CERTIFICATE_EMITTED]
+                    + ": a conditional theorem whose hypotheses {hyps} are inputs, not proved here"),
+    "ball_winding": "boundary winding N={n} by ball arithmetic (python-flint), not a Lean result",
+    "regenerated": "{file} regenerates byte-for-byte (a text comparison; no Lean ran)",
+    "not_certified": "NOT certified: {why}; nothing is claimed",
+}
+
+
+def nonkernel_line(key: str, **fields: str) -> str:
+    """NONKERNEL_SENTENCE[key] with its fields filled. A missing or an extra field raises ValueError, as status_line
+    does (the field names come from string.Formatter().parse of the sentence)."""
+    text = NONKERNEL_SENTENCE[key]
+    want = {name for _lit, name, _spec, _conv in string.Formatter().parse(text) if name}
+    if set(fields) != want:
+        raise ValueError(f"{key} takes the fields {tuple(sorted(want))}, not {tuple(sorted(fields))}")
+    return text.format(**fields)
+
 
 #: `prove --kernel` exit codes (section 8). 2, 3 and 4 stay prove's (cli._PROVE_EXIT). K3-5: 8 (reserved for K-3
 #: until now) is VACUITY_OPEN, and 12 is VACUOUS.

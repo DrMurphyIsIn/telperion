@@ -177,7 +177,8 @@ def _ing(**kw):
 def _guarded(f):
     """Wrap an evaluator: a ValueError from flint (a ball meeting a pole of an inner factor) or a non-finite result
     becomes a huge finite ball, so arb_fakes' segment test fails and it bisects (and refuses at max depth).  A
-    huge ball is a valid enclosure of 'unknown'; it can never make a segment pass."""
+    huge ball is a valid enclosure of 'unknown', but in the derivative slot it can let a segment pass when the
+    function's own value there is larger still (B-4's GP-35 row)."""
     def g(s):
         acb, acb_series, arb, ctx = _flint()
         try:

@@ -13,7 +13,7 @@ most ``M * delta``, which is not enough to reach `0`.  The Lean side of this is
 WHY A NEW KIND RATHER THAN ``winding_box_zero``.  ``winding_box_zero`` certifies a zero
 COUNT by the argument principle along a contour (segment enclosures since 2026-10-14), and ships ``nthm = 0``
 (a pure Arb sidecar with no Lean identity).  This kind is a different instrument: no
-contour, no integral, no argument principle — and it SHIPS KERNEL THEOREMS, namely the
+contour, no integral, no argument principle — and it EMITS LEAN THEOREMS (text; no Lean runs here), namely the
 rational arithmetic that makes the certificate close.  Its payload (grid geometry, the
 three constants `M`, `delta`, `L`, the gap) has no representation in the winding payload.
 The trade-off is real and stated here: this kind can only ever certify ZERO-FREENESS; it
@@ -40,9 +40,12 @@ quantity from its definition and REFUSES on disagreement:
 TRUST CLASS.  ``"mpmath-numeric"``.  This is WEAKER than the ``"arb"`` trust class: mpmath
 at high precision is not a rigorous interval enclosure, and the sweep-plus-Lipschitz bound
 on ``sup |f''|`` uses a numerically estimated third derivative.  The certificate is
-therefore EVIDENCE plus a REFUSAL INSTRUMENT, never a proof.  That is exactly why the two
-Lean obligations ``SecondDerivBoundOnBox`` and ``GridModulusLowerBound`` remain OPEN
-hypotheses in the emitted Lean and are proved nowhere in this repository.
+therefore EVIDENCE plus a REFUSAL INSTRUMENT, never a proof.  The emitted Lean holds only the
+certificate's rational arithmetic (five definitions and five theorems closed by `norm_num`): no
+statement about `f`, `|f'|` or `|f''|` is in it, neither as a hypothesis nor as a theorem.  The
+Lean obligations ``SecondDerivBoundOnBox`` and ``GridModulusLowerBound`` of
+``SpeiserBoxProbe.nonvanishing_of_grid`` are not in the emitted file and are proved nowhere in
+this repository.
 
 SCOPE.  The shipped instance targets ``deriv riemannZeta`` on ``[1/4, 3/8] x [6, 10]``.
 That is NOT the Speiser wall — Speiser (1935) makes non-vanishing of ``zeta'`` on the WHOLE
@@ -337,9 +340,10 @@ def render_grid_modulus_nonvanishing(
     """Render the CERTIFICATE ARITHMETIC as kernel theorems.
 
     The emitted theorems are exactly the load-bearing rational inequalities the Python
-    checker re-derived.  Corrupting the certificate (understating ``delta``, inflating
-    ``bound_L``, shrinking ``bound_M``, loosening the grid) produces a file whose
-    ``norm_num`` goals FAIL -- the kernel is the second line of defence behind the refusals.
+    checker re-derived.  Understating ``delta`` makes the covering goal false; inflating
+    ``bound_L`` or shrinking ``bound_M`` only makes the gap goal easier, and a gap between
+    middle rows is not stated at all, so against those the Python refusals are the only
+    defence.
 
     The capstone ``theorem <name>`` conjoins all four, so a single name witnesses the whole
     certificate (and the negative-control harness has one theorem to accept or reject)."""
@@ -362,7 +366,8 @@ def render_grid_modulus_nonvanishing(
 
     Re-derived numerically at precision {cert.prec} and again at {2 * cert.prec}:
     observed `sup |f''| = {cert.observed_sup_second}`, observed `min |f'| = {cert.observed_min_first}`.
-    TRUST CLASS {cert.trust_class} -- EVIDENCE, NOT A PROOF.  The Lean obligations stay open. -/
+    TRUST CLASS {cert.trust_class} -- EVIDENCE, NOT A PROOF.  This file states only the rational arithmetic
+    below; no statement about `f` is in it. -/
 def {name}_boundM : \u211a := {_q(cert.bound_M)}
 
 def {name}_delta : \u211a := {_q(cert.delta)}
@@ -393,8 +398,8 @@ theorem {name}_row_tiling_ok :
   unfold {name}_halfHeight; constructor <;> norm_num
 
 /-- **The certificate**, as one proposition: covering radius, gap condition, column span
-    and row tiling together.  These are exactly the facts the Python checker re-derived;
-    a forged certificate makes one of them FALSE and the kernel rejects this theorem. -/
+    and row tiling together.  These are the rational facts the Python checker re-derived;
+    a forged ``M`` or ``L`` keeps them true, so only the Python refusals stand against it. -/
 theorem {name} :
     ({cover}) \u2227 ({gap}) \u2227
     {col} \u2227
@@ -405,15 +410,15 @@ theorem {name} :
 
 @_dataclass
 class GridModulusNonvanishingEmitter(Emitter):
-    """Emit the grid-modulus non-vanishing certificate arithmetic (kernel theorems) plus a
+    """Emit the grid-modulus non-vanishing certificate arithmetic (Lean theorems, as text) plus a
     ``.cert.json`` sidecar recording the re-derived numeric observations.
 
     Ships ``nthm = 5`` per instance: the covering radius, the gap condition, the column
     span, the row tiling, and a capstone conjoining all four -- the exact rational facts
     the Python checker re-derived.
-    The numeric obligations on `|f'|` and `|f''|` are NOT shipped as theorems; they remain
-    open Lean hypotheses, which is the honest trust accounting for a
-    ``mpmath-numeric``-class certificate.  conjecture1_proved = False."""
+    The numeric facts about `|f'|` and `|f''|` are in no emitted statement, neither as a
+    theorem nor as a hypothesis; they rest on the ``mpmath-numeric`` re-derivation in Python
+    only.  conjecture1_proved = False."""
 
     def __post_init__(self):
         self.kind = "grid_modulus_nonvanishing"

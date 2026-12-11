@@ -7,9 +7,9 @@ never leaves the slit plane `ℂ ∖ (−∞,0]`) has vanishing logarithmic-deri
 
 This is winding number ZERO about the origin: `w'/w = (log∘w)'` (Mathlib `HasDerivAt.clog_real`, valid
 since `‖w−1‖<1 ⟹ Re w > 0 ⟹ w ∈ slitPlane`), and FTC-2 (`integral_eq_sub_of_hasDerivAt`) collapses the
-integral to `log(w b) − log(w a) = 0` on the closed loop.  It is the argument-principle-free engine of
-Rouché's theorem — the "dog on a leash": if `f/g` stays in `‖·−1‖<1` on a contour, `∮ (f/g)'/(f/g) = 0`,
-so `f` and `g` have the same number of zeros inside.  (Mathlib has no winding number / Rouché; the
+integral to `log(w b) − log(w a) = 0` on the closed loop.  It is one step a proof of Rouché's theorem
+would use (the "dog on a leash"); the theorem is about an abstract loop `w`, and no statement about the
+zeros of any `f` or `g` is made or proved here.  (Mathlib has no winding number / Rouché; the
 winding-NONZERO primitive `∮_contour (z−ρ)⁻¹ = 2πi` remains a genuine gap — this is the tractable half.)
 
 Certificate: leash radius `0 < r ≤ 1` (the loop is pinned off the branch cut).  NEGATIVE CONTROL: `r > 1`

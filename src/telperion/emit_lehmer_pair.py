@@ -3,33 +3,31 @@
 The de Bruijn–Newman constant Λ satisfies RH ⟺ Λ ≤ 0.  Rodgers–Tao (2018) proved
 Λ ≥ 0, so under RH, Λ = 0.  A *Lehmer pair* — two consecutive zeros γ_n, γ_{n+1}
 of ζ anomalously closer than the mean spacing — yields, via Csordas–Norfolk–Varga
-(1994), a certified LOWER bound Λ ≥ Λ_lo.  A sequence of ever-closer Lehmer pairs
+(1994), a LOWER bound Λ ≥ Λ_lo.  A sequence of ever-closer Lehmer pairs
 pushes Λ_lo up toward 0 (the famous pair near zero #10²⁰ gives Λ > −2.7·10⁻⁹).
-Each certified pair is a finite, kernel-checkable shadow of the criticality face.
+This module emits none of that: per pair it emits one inequality between two
+rational literals.
 
-Per-pair certificate: a certified close consecutive pair (ordinates enclosed by
-``telperion.arb_platt.hardy_z_zeros``) together with a rational lower bound
-``Lexact`` on Λ from the CNV inequality evaluated on the pair's gap and the
-neighboring-zero curvature data.
-
-HONESTY SEAM (Arb-trust class, like winding_box / robin_growth): the fact
-``Lexact ≤ Λ`` — the CNV analytic inequality instantiated at this Arb-certified
-pair — is the EXTERNAL input, carried as the emitted theorem's hypothesis
-``hCNV``.  The kernel proves only the trivial rounding ``L ≤ Lexact`` (norm_num)
-and chains ``L ≤ Lexact ≤ Λ``.  Certifying one pair is NOT progress toward RH;
+Per-pair certificate: the index n, the gap δ and the curvature C_n computed from the
+MIDPOINTS of ``telperion.arb_platt.hardy_z_zeros`` enclosures over a window of up to 40
+zeros on each side, the quality δ²·C_n, and two rationals ``quality_short ≥ δ²·C_n`` and
+``qcap``.  The emitted theorem is ``quality_short ≤ qcap`` (norm_num); it names no zero,
+no Λ and no lower bound.  No ``Lexact`` and no hypothesis ``hCNV`` is in it.  A separate
+function, ``lehmer_lambda_bound_wip_lean()``, returns a skeleton ``L ≤ Lam`` from
+``hCNV : Lexact ≤ Lam`` and ``hround : L ≤ Lexact`` over abstract reals; the emitter does
+not include it.  Certifying one pair is NOT progress toward RH;
 the uniform "Λ_lo → 0" would be the (already-proven, by Rodgers–Tao) Λ ≥ 0, and
 RH itself is Λ ≤ 0.  conjecture1_proved = False.
 
-NEGATIVE CONTROL: a pair that is NOT close (gap ≥ the mean spacing 2π/log(γ), so
-it is not a Lehmer pair and yields no useful bound), or a claimed ``L`` above the
-certified ``Lexact`` (not established), is REFUSED at certification.
+NEGATIVE CONTROL: a pair that is NOT close (quality δ²·C_n ≥ 1), or a ``qcap`` below
+the quality or at or above 1, is REFUSED at certification.  A spec key ``L`` is not
+read.
 
-SCOPE NOTE (honesty): the CNV constant behind ``Lexact`` is the analytic trust
-seam.  The driver computes the widely-used simplified CNV lower bound; the exact
-optimal CNV/Stopple constant is documented in ``CNV_FORMULA`` and carried, not
-re-derived in the kernel.  At accessible heights no strong Lehmer pair exists, so
-the emitted bounds are honestly weak (negative, far from 0) — the instrument, not
-a record.
+SCOPE NOTE (honesty): the CNV constant (documented in ``CNV_FORMULA``) concerns only
+the separate WIP skeleton function ``lehmer_lambda_bound_wip_lean()``, in which
+``Lexact`` is an abstract real carried by the hypothesis ``hCNV``; nothing in this
+module computes a CNV lower bound.  This module emits no Λ bound: per pair it emits
+only the inequality ``quality_short ≤ qcap`` between two rational literals.
 """
 from __future__ import annotations
 
@@ -80,9 +78,9 @@ def lehmer_pair_quality(n_index: int, prec: int = 128, n_neighbors: int = 40
     Returns ``(quality, gap, info)``: ``quality = δ²·C_n`` (exact rational — the
     Lehmer-pair signature, SMALL for a close pair), ``gap`` the pair gap (rational),
     and ``info`` with mean spacing, C_n, and exact rationals.  Uses
-    ``telperion.arb_platt.hardy_z_zeros`` for the certified ordinates.
+    ``telperion.arb_platt.hardy_z_zeros`` for the ordinate enclosures (their midpoints are used).
 
-    This QUALITY is the load-bearing, kernel-verifiable Face-5 fact.  A rational
+    This QUALITY is Python's computation; the emitted theorem compares two rationals from it.  A rational
     numeric CNV Λ lower bound derived from it is WIP (the CNV constant is
     unverified — see the module WIP note); it is NOT emitted as a kernel claim.
     """
@@ -113,8 +111,8 @@ def lehmer_pair_quality(n_index: int, prec: int = 128, n_neighbors: int = 40
     # Lehmer-pair QUALITY (Stopple 2015 / CNV): quality = δ²·C_n.  A Lehmer pair
     # has SMALL quality (the pair is anomalously close relative to the local zero
     # curvature); quality → 0 is the sequence that pushes Λ_lo → 0.  This quantity
-    # is EXACTLY checkable in rationals from the Arb-certified ordinates — it is the
-    # load-bearing, kernel-verifiable Lehmer-pair signature.  The numeric CNV Λ
+    # is computed EXACTLY in rationals from the MIDPOINTS of the hardy_z_zeros enclosures — it is the
+    # Lehmer-pair signature as Python computes it (the emitted theorem compares two rationals).  The numeric CNV Λ
     # LOWER BOUND derived from it is WIP (its constant is unverified; see WIP note).
     d2 = delta * delta
     quality = d2 * C
@@ -234,12 +232,11 @@ def certify_lehmer_pair_point(family, pt, name):
 
 @dataclass
 class LehmerPairEmitter(Emitter):
-    """Emit the certified-Lehmer-pair QUALITY inequality
-    ``δ² * C_n ≤ qcap`` (exact rationals, `norm_num`) — the kernel-checkable
-    Face-5 signature that the consecutive pair at n is anomalously close.  The de
-    Bruijn–Newman Λ LOWER BOUND derived from it is WIP (the CNV constant is
-    unverified); the WIP theorem shape ``lehmer_lambda_bound_wip`` is emitted as a
-    documented hypothesis-carrying skeleton, NOT a numeric kernel claim."""
+    """Emit, per pair, the inequality ``quality_short ≤ qcap`` between two rational
+    literals (`norm_num`); Python computed ``quality_short ≥ δ²·C_n`` for the pair at n.
+    The theorem names no zero and no Λ.  No Λ lower bound is emitted: the skeleton
+    ``lehmer_lambda_bound_wip`` is returned by ``lehmer_lambda_bound_wip_lean()`` and is
+    not part of this emitter's output."""
 
     def __post_init__(self):
         self.kind = "lehmer_pair"
@@ -253,13 +250,13 @@ class LehmerPairEmitter(Emitter):
             qs = rat_lean(cert.quality_short)
             qc = rat_lean(cert.qcap)
             lines.append(
-                f"-- {nm}: certified LEHMER PAIR at n={cert.n_index} — the consecutive-zero pair\n"
-                f"-- (γ_n, γ_{{n+1}}) has gap δ ≈ {float(cert.gap):.6f} and neighboring-zero curvature\n"
-                f"-- C_n = Σ 1/(γ_mid−γ_k)² ≈ {float(cert.curvature):.6f}, so quality δ²·C_n ≈ "
-                f"{float(cert.quality):.6f}\n"
-                f"-- ≤ {cert.quality_short} ≤ {cert.qcap} < 1 (anomalously close — a Lehmer pair).  The\n"
-                f"-- ordinates are Arb-certified (hardy_z_zeros); quality_short ≥ δ²·C_n rounded up.\n"
-                f"-- Face 5 (de Bruijn–Newman: RH ⟺ Λ ≤ 0).  A finite Lehmer-pair witness; NOT RH.\n"
+                f"-- {nm}: an inequality between two rational literals, quality_short ≤ qcap, for the zero\n"
+                f"-- pair at n={cert.n_index}.  Python computed it from the MIDPOINTS of hardy_z_zeros enclosures\n"
+                f"-- (their widths are not used) over a window of up to 40 zeros on each side: gap\n"
+                f"-- δ ≈ {float(cert.gap):.6f}, curvature C_n = Σ 1/(γ_mid−γ_k)² ≈ {float(cert.curvature):.6f},\n"
+                f"-- quality δ²·C_n ≈ {float(cert.quality):.6f} ≤ {cert.quality_short} ≤ {cert.qcap} < 1.  The\n"
+                f"-- theorem names no zero, no Λ and no ζ; that the pair is anomalously close is Python's\n"
+                f"-- computation, not part of the theorem.  Face 5 (de Bruijn–Newman: RH ⟺ Λ ≤ 0).  NOT RH.\n"
                 f"theorem {nm} : ({qs} : ℝ) ≤ ({qc} : ℝ) := by norm_num\n"
             )
             n_thm += 1

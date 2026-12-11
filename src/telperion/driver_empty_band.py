@@ -1,5 +1,5 @@
-"""Empty-band (zero-free) box driver: compute the boundary winding N, assert N == 0, and emit a
-Lean `no_zeros_in_box_<tag>` certificate.
+"""Empty-band box driver: compute the boundary winding N by ball arithmetic, assert N == 0, and emit a
+Lean `no_zeros_in_box_<tag>` file whose theorem is conditional on `hwind` and `hArb`.
 
 This is the driver half of the RH-in-box `55/16` no-low-zeros closure.  Where `run_box`
 (generate.py) exhibits and count-matches ON-LINE zeros (`N_line == N_total >= 1`), this driver
@@ -18,6 +18,7 @@ from pathlib import Path
 from .arb_enclosure import enclose_zeta_segments
 from .emit_box_localization import emit_empty_band_instantiation, empty_band_certificate
 from .emit_winding_count import segment_winding_certificate
+from .trust.claims import nonkernel_line
 
 
 def _box_tag(re_lo, re_hi, im_lo, im_hi) -> str:
@@ -35,7 +36,7 @@ def run_empty_band(re_lo, re_hi, im_lo, im_hi, *, winding_prec: int = 160, n_see
     REFUSALS (ValueError):
     * nonzero boundary winding (`N != 0`) — the box contains a zero; use the count-matching driver;
     * a boundary segment enclosure straddling 0 (edge non-vanishing failed);
-    * an invalid box (sigma-range excludes 1/2, or the box reaches the pole s = 1) — via
+    * an invalid box (degenerate, or reaching the pole s = 1; the sigma-range need NOT straddle 1/2 here) — via
       `empty_band_certificate` / `choose_ball`;
     * `write=True` without `out_dir` — there is no default output island (it used to be the RH lab's
       examples/zeta_zero_localization/lean; that lab's generate.py now passes it explicitly).
@@ -70,7 +71,8 @@ def run_empty_band(re_lo, re_hi, im_lo, im_hi, *, winding_prec: int = 160, n_see
     # Per-tag namespace (mirrors run_box's RHInBox_<tag>): two certs imported together must not
     # collide on cPB/RPB, and the axiom guard references NoZerosInBox_<tag>.no_zeros_in_box_<tag>.
     text = emit_empty_band_instantiation(cert, tag, namespace=f"NoZerosInBox_{tag}")
-    print(f"run_empty_band [{rl},{rh}]x[{il},{ih}]: winding N=0 (zero-free); emitted no_zeros_in_box_{tag}")
+    print(f"run_empty_band [{rl},{rh}]x[{il},{ih}]: " + nonkernel_line("ball_winding", n="0")
+          + f"; emitted no_zeros_in_box_{tag}: " + nonkernel_line("conditional", hyps="hwind, hArb"))
 
     if write:
         out_path = Path(out_dir) / f"NoZerosInBox_{tag}.lean"
@@ -78,7 +80,8 @@ def run_empty_band(re_lo, re_hi, im_lo, im_hi, *, winding_prec: int = 160, n_see
             if not out_path.exists() or out_path.read_text(encoding="utf-8") != text:
                 print(f"DRIFT: NoZerosInBox_{tag}.lean does not match regeneration")
             else:
-                print(f"check: OK (NoZerosInBox_{tag}.lean regenerates byte-for-byte; winding N == 0)")
+                print("regenerated: " + nonkernel_line("regenerated", file=f"NoZerosInBox_{tag}.lean") + "; "
+                      + nonkernel_line("ball_winding", n="0"))
         else:
             out_path.write_text(text, encoding="utf-8")
             print(f"wrote {out_path} ({len(text)} bytes)")

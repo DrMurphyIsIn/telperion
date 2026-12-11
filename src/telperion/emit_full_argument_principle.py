@@ -1,16 +1,17 @@
 """Full argument-principle emitter — residue-sum PLUS analytic-vanishing in one theorem.
 
-The completing half of the argument principle.  The `argument_principle` atom handles the residue
-sum `∮ Σ m/(z−ρ) = 2πi Σ m`; this atom folds in the analytic remainder via Cauchy's theorem so the
-FULL log-derivative integral collapses to the zero count in a single step:
+The second half of a residue-sum identity.  The `argument_principle` atom handles the residue
+sum `∮ Σ m/(z−ρ) = 2πi Σ m`; this atom adds an analytic remainder, for an ABSTRACT `f` whose
+decomposition is the hypothesis `hf`:
 
     f = (Σ_ρ (m ρ)/(z−ρ)) + E,   E holomorphic on the closed disk   ⟹
         ∮_{C(c,R)} f = 2πi · Σ_ρ (m ρ).
 
 The `E` term vanishes by `DiffContOnCl.circleIntegral_eq_zero` (Cauchy–Goursat); the pole terms give
-`2πi` each by `circleIntegral.integral_sub_inv_of_mem_ball`.  With `f = ζ'/ζ` and `E` its entire part,
-this is exactly `(2πi)⁻¹ ∮ ζ'/ζ = Σ divisor =` the winding number = the zero count — the dangling `∮ E`
-term of the winding-number derivation is removed.
+`2πi` each by `circleIntegral.integral_sub_inv_of_mem_ball`.  Applied to `f = ζ'/ζ` it would give
+`(2πi)⁻¹ ∮ ζ'/ζ = Σ m` only to someone who supplies `hf` for zeta (its zeros and multiplicities as `s`
+and `m`, and `E` holomorphic on the closed disk) and `hmem`; the theorem states no zero count and supplies
+none of these.
 
 Certificate: `R > 0` (contour radius).  NEGATIVE CONTROL: `R ≤ 0` is REFUSED at certification.
 conjecture1_proved = False (NOT a proof of RH).
@@ -82,10 +83,10 @@ class FullArgumentPrincipleEmitter(Emitter):
             base = inst.lean_name
             Rr = rat_lean(cert.R)
             lines.append(
-                f"/-- FULL argument principle on the circle of radius `{Rr}` about `c`.\n"
-                f"    For `f = Σ_ρ (m ρ)(z-ρ)⁻¹ + E` with `E` holomorphic on the closed disk,\n"
-                f"    `∮_(C(c,{Rr})) f = 2πi · Σ_ρ (m ρ)`.  The analytic part `E` vanishes (Cauchy);\n"
-                f"    the pole terms give `2πi` each — the winding number = the zero count. -/\n"
+                f"/-- Circle integral of an abstract `f` on the circle of radius `{Rr}` about `c`:\n"
+                f"    IF `f = Σ_ρ (m ρ)(z-ρ)⁻¹ + E` everywhere (`hf`), with `E` holomorphic on the closed disk (`hE`)\n"
+                f"    and every `ρ ∈ s` inside it (`hmem`), THEN `∮_(C(c,{Rr})) f = 2πi · Σ_ρ (m ρ)`.  `E` vanishes (Cauchy);\n"
+                f"    the pole terms give `2πi` each.  No zero and no count is in the statement. -/\n"
                 f"theorem {base} {{c : ℂ}} (m : ℂ → ℤ) (s : Finset ℂ) (E : ℂ → ℂ) (f : ℂ → ℂ)\n"
                 f"    (hmem : ∀ ρ ∈ s, ρ ∈ ball c ({Rr} : ℝ))\n"
                 f"    (hE : DiffContOnCl ℂ E (ball c ({Rr} : ℝ)))\n"

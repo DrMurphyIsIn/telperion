@@ -1,4 +1,4 @@
-"""Argument-principle emitter — the winding/residue bridge `∮ Σ m/(z−ρ) = 2πi · Σ m`.
+"""Residue-sum emitter (kind `argument_principle`) — `∮ Σ m/(z−ρ) = 2πi · Σ m` for an explicit finite pole sum.
 
 The shared atom between the analytic (log-derivative) and topological (winding-number) views of zero
 localization: on a circle `C(c, R)`, the contour integral of a Herglotz zero-sum equals `2πi` times
@@ -7,10 +7,10 @@ the total multiplicity of the zeros inside,
     ∮_{C(c,R)} Σ_ρ (m ρ)·(z − ρ)⁻¹ dz = 2πi · Σ_ρ (m ρ)   (all ρ in `ball c R`).
 
 Each pole `ρ` inside the disk contributes a residue `2πi` (`circleIntegral.integral_sub_inv_of_mem_ball`);
-linearity (`integral_fun_sum` + `integral_const_mul`) sums them.  This is the residue side of the
-argument principle: with `ζ'/ζ = Σ_ρ (divisor ρ)/(z−ρ) + E` (`DlvpBlaschkeSplitExpand`) and the analytic
-part `E` integrating to `0`, `(2πi)⁻¹ ∮ ζ'/ζ = Σ divisor = ` the winding number = the zero count.
-Bridges the dVP explicit-formula work to an argument-principle / winding-number localization.
+linearity (`integral_fun_sum` + `integral_const_mul`) sums them.  This is the residue side an
+argument-principle proof would use; the theorem itself is about an explicit finite pole sum over any
+points `ρ ∈ s` inside the disk, and has no `ζ'/ζ`, no zero and no count.  Bridges the dVP
+explicit-formula work to that use.
 
 Certificate: `R > 0` (the contour radius).  NEGATIVE CONTROL: `R ≤ 0` is REFUSED at certification.
 conjecture1_proved = False (NOT a proof of RH).
@@ -86,9 +86,9 @@ class ArgumentPrincipleEmitter(Emitter):
             base = inst.lean_name
             Rr = rat_lean(cert.R)
             lines.append(
-                f"/-- Argument principle (residue-sum) on the circle of radius `{Rr}` about `c`:\n"
-                f"    `∮_(C(c,{Rr})) Σ_ρ (m ρ)(z-ρ)⁻¹ = 2πi · Σ_ρ (m ρ)` for zeros `ρ` inside the disk.\n"
-                f"    The winding/residue bridge — `(2πi)⁻¹ ∮ ζ'/ζ = Σ divisor` = the zero count. -/\n"
+                f"/-- Residue-sum identity on the circle of radius `{Rr}` about `c`:\n"
+                f"    `∮_(C(c,{Rr})) Σ_ρ (m ρ)(z-ρ)⁻¹ = 2πi · Σ_ρ (m ρ)` for points `ρ ∈ s` inside the disk (any\n"
+                f"    points, not zeros of a function).  No logarithmic derivative, zero or count is in the statement. -/\n"
                 f"theorem {base} {{c : ℂ}} (m : ℂ → ℤ) (s : Finset ℂ)\n"
                 f"    (hmem : ∀ ρ ∈ s, ρ ∈ ball c ({Rr} : ℝ)) :\n"
                 f"    (∮ z in C(c, ({Rr} : ℝ)), ∑ ρ ∈ s, (m ρ : ℂ) * (z - ρ)⁻¹)\n"

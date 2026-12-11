@@ -1,4 +1,4 @@
-"""Rectangle argument-principle emitter — Cauchy vanishing on a box boundary `∮_{∂rect} E = 0`.
+"""Rectangle Cauchy emitter (kind `rect_argument_principle`) — Cauchy vanishing on a box boundary `∮_{∂rect} E = 0`.
 
 The box analogue of the analytic-vanishing half of the argument principle.  Zero localization in the
 critical strip is done on RECTANGLES (a box `[x0,x1] × [y0,y1]`), not disks — this atom gives the
@@ -8,7 +8,9 @@ four-segment boundary integral of a holomorphic `f`,
         + i (∫ y0..y1, f(x1 + y i)) − i (∫ y0..y1, f(x0 + y i)) = 0,
 
 directly from `Complex.integral_boundary_rect_eq_zero_of_differentiableOn` (rectangular Cauchy–Goursat).
-Combined with a box residue-sum it yields the argument principle on a strip.  Scope note: Mathlib's
+It is one ingredient an argument principle on a rectangle would use: with `box_residue_sum` it gives the
+boundary integral of a pole sum plus `E` under both atoms' hypotheses, which is not a zero count.  Scope
+note: Mathlib's
 residue lemmas are circle-based, so the residue-sum-on-a-rectangle half is NOT packaged here — this atom
 is the analytic-vanishing (Cauchy) half, the box counterpart of `full_argument_principle`'s `E` term.
 
@@ -89,9 +91,9 @@ class RectArgumentPrincipleEmitter(Emitter):
             x0, x1 = rat_lean(cert.x0), rat_lean(cert.x1)
             y0, y1 = rat_lean(cert.y0), rat_lean(cert.y1)
             lines.append(
-                f"/-- Argument principle (analytic/Cauchy part) on the rectangle\n"
-                f"    `[{x0}, {x1}] × [{y0}, {y1}]`: the four-segment boundary integral of a\n"
-                f"    holomorphic `f` vanishes.  Box counterpart of the analytic `E`-term. -/\n"
+                f"/-- Cauchy's theorem on the rectangle `[{x0}, {x1}] × [{y0}, {y1}]`: the four-segment boundary\n"
+                f"    integral of an `f` holomorphic on the closed rectangle vanishes.  No zero or count is in the\n"
+                f"    statement. -/\n"
                 f"theorem {base} (f : ℂ → ℂ)\n"
                 f"    (H : DifferentiableOn ℂ f (Set.Icc (({x0}) : ℝ) ({x1}) ×ℂ Set.Icc (({y0}) : ℝ) ({y1}))) :\n"
                 f"    (∫ x : ℝ in (({x0}) : ℝ)..({x1}), f (↑x + ((({y0}) : ℝ) : ℂ) * I))\n"
