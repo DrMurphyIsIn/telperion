@@ -61,7 +61,7 @@ from ..trust.claims import KERNEL_EXIT, Status
 from ..trust.policy import classify_axioms
 from .composite import plan_of, section_results, split_sections
 from .prove_plan import attributed as _attributed
-from .sections import TieResult
+from .identity import TieResult
 
 BUILD_STAGES = ("stmt", "cert", "tie")
 _REPLAY_INFRA = tuple(re.compile(p) for p in (r"cannot set up the replay", r"replay did not finish",
