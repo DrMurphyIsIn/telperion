@@ -149,7 +149,8 @@ get Lean text, kernel-check it. All in `src/telperion/`, all with unit tests. La
 | `emit_borel_caratheodory` | `emit_borel_caratheodory_cert(name, form=)` | wraps Mathlib's `Complex.borelCaratheodory`/`_zero` (value form is UPSTREAM as of v4.32) — packaging re-export; region gate gone. |
 | `emit_reexport` | `reexport_cert(name, lemma, binders=, hyps=, conclusion=, args=)` | the general wrapper-emitter shape: package ANY proven/upstream theorem as a named re-export; reproduces `emit_order_residue` + `emit_borel_caratheodory`. |
 
-**Applications (kernel-verified leaves on `main`):** the full Kelmans local merge table —
+**Applications (leaves on the development repository's `main`; their Lean files are not in this repository):**
+the full Kelmans local merge table —
 `R47R7Kelmans{TwoHub, AssistedMerge, GenEnv(100), Dichotomy(44)}Cert` (156 certs, all via
 `emit_nonneg_orthant`) — plus the RH cosine leaves `mt_cosine_deg4_nonneg` / `vp_cosine_deg4_nonneg`
 in `EmittedShapes.lean`. Exact-arithmetic BG probes use `python-flint` `fmpq` (~20× over `Fraction`);
@@ -246,7 +247,8 @@ anchored in `AxiomGuardLiPositivity`): `LiBoxRungs.lean` `re_Q1..re_Q5_nonneg` r
 three hand certificates with multipliers `1`, `14 s`, `s^2` verbatim, plus LP-found `Q_4`/`Q_5`),
 cross-checked against the originals and re-assembled into the island's termwise dispatch; `Q_6`
 REFUSED as OBSTRUCTED_AND_LOCATED at the exact disk point `(4/5, -2/5)` (`Re Q_6 = -27772/15625`),
-with the refutation `re_Q6_disk_claim_false` kernel-checked. All 15 theorems print
+with the refutation `re_Q6_disk_claim_false`, built by Lean in the development repository (these Lean files
+are not in this repository). All 15 theorems print
 `[propext, Classical.choice, Quot.sound]`. Negative control: `adapter_preordering_multiplier`
 (`p = d - B` on the disk, an exact identity with coefficient -1, false at `(1/2, 1/2)`; the kernel
 rejects it at the `positivity` fold; true twin `p = d + B` compiles).
@@ -320,7 +322,8 @@ cell and rational tangent point `t`, each concave log is replaced by its tangent
 `H >= log u` from `Real.abs_log_sub_add_sum_range_le` plus `Real.log_two_{lt,gt}_d9`); the Mobius
 term is kept when `sigma >= 0` (convex) or replaced by its tangent when `sigma < 0` (concave); the
 convex majorant is checked at the two cell endpoints by `norm_num`. The generator bisects until
-every cell passes; the union over the interval is a kernel-checked `le_or_gt` chain. The problem
+every cell passes; the union over the interval is a `le_or_gt` chain, which the kernel checks when the file is
+built. The problem
 can be given as two sides `lhs <= rhs` (exact `sp.apart` split; the original form is emitted as
 `<name>_sides`). Refusals: convex logs (`kappa < 0`), sign changes
 of a log argument or of `B + A x`, more than one simple pole, non-affine log arguments, floats,
