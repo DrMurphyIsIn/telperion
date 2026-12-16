@@ -43,6 +43,10 @@ from dataclasses import dataclass, field
 from fractions import Fraction as Fr
 
 import sympy as sp
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 # --------------------------------------------------------------------------- #
@@ -493,7 +497,7 @@ class SchurConvexityCertificate:
             body = f"theorem {self.name}_{tag} : (0 : ℝ) ≤ {_rat(val)} := by norm_num\n"
         else:
             body = f"theorem {self.name}_{tag} : {_rat(val)} ≤ (0 : ℝ) := by norm_num\n"
-        return head + body
+        return gated_text(head + body, path="majorization.SchurConvexityCertificate.lean_atom")
 
     def lean_module(self, namespace: str) -> str:
         """Complete frozen Lean module: Mathlib import + namespace + kernel-checked atom.
@@ -509,7 +513,7 @@ class SchurConvexityCertificate:
         extremum = ("majorization boundary (apex degree sequence)"
                     if self.convex else "balanced / symmetric point")
         return (
-            f"/- Schur-convexity certificate `{self.name}` ({monotone}).\n"
+            gated_text(f"/- Schur-convexity certificate `{self.name}` ({monotone}).\n"
             f"   Schur-Ostrowski: (x_i - x_j)(d_i f - d_j f) "
             f"{'>= 0' if self.convex else '<= 0'} on the domain, for every pair --\n"
             f"   so under fixed sum a T-transform (Robin-Hood transfer) is "
@@ -521,5 +525,5 @@ class SchurConvexityCertificate:
             f"import Mathlib\n\n"
             f"namespace {namespace}\n\n"
             + self.lean_atom("witness")
-            + f"\nend {namespace}\n"
+            + f"\nend {namespace}\n", path="majorization.SchurConvexityCertificate.lean_module")
         )

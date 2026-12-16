@@ -51,6 +51,7 @@ from .provenance import EmitResult
 # toolchains, ``Lean.ofReduceBool`` on older ones), a smuggled ``axiom`` -- must be
 # a Comparator failure, not a silent pass.
 from .trust.policy import CLEAN_AXIOMS_ORDERED as CLEAN_AXIOMS  # noqa: E402  (O1: one TrustPolicy; the tuple keeps its order)
+from .lean_lint import gated_text
 
 # ``theorem foo`` / ``lemma foo`` / ``theorem «foo»`` at line start (post-header,
 # the emitter never indents a top-level declaration).
@@ -276,9 +277,9 @@ def render_challenge_scaffold(
             "use render_sharded_challenge_scaffolds for a sharded emit"
         )
     src = next(iter(result.files.values()))
-    return _render_scaffold(
+    return gated_text(_render_scaffold(
         src, profile, module_name=module_name, independent_tactic=independent_tactic
-    )
+    ), path="comparator.render_challenge_scaffold")
 
 
 def _challenge_module_name(solution_module: str, suffix: str) -> str:
@@ -343,9 +344,9 @@ def render_sharded_challenge_scaffolds(
         sol = _shard_module_for(fname, module_base)
         chal = _challenge_module_name(sol, challenge_suffix)
         chal_file = chal.rsplit(".", 1)[-1] + ".lean"
-        out[chal_file] = _render_scaffold(
+        out[chal_file] = gated_text(_render_scaffold(
             src, profile, module_name=chal, independent_tactic=independent_tactic
-        )
+        ), path="comparator.render_sharded_challenge_scaffolds")
     if not out:
         raise ValueError("render_sharded_challenge_scaffolds: no theorems found")
     return out

@@ -32,8 +32,9 @@ from .certify import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-GRADED_CONVOLUTION_PRELUDE = r"""
+GRADED_CONVOLUTION_PRELUDE = gated_text(r"""
 -- Graded-convolution endpoint calculus, ported (truncation-genericized) from
 -- OpenAI's Euler blowup formalization (github.com/openai/NavierStokesAndEuler,
 -- FiniteGradeDiagonal/FiniteGradeTriangular; Apache-2.0).
@@ -99,7 +100,7 @@ theorem gconv_next_delta (B : V →ₗ[ℝ] V →ₗ[ℝ] W) (u u' : ℕ → V) 
       rw [sum_add_distrib, sum_add_distrib]
       simp only [sum_ite_eq', mem_range, show p < p + 2 by omega,
         show 1 < p + 2 by omega, ite_true]
-""".strip("\n")
+""".strip("\n"), path="emit_graded_convolution.GRADED_CONVOLUTION_PRELUDE")
 
 
 @dataclass(frozen=True)

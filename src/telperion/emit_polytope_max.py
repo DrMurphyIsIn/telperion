@@ -64,6 +64,10 @@ except ImportError:  # run directly as a script
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
     from telperion.workflow import Emitter
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 # --- Lean identifier scheme --------------------------------------------------
@@ -398,7 +402,7 @@ def multiaffine_lemma(d: int) -> str:
 
     lines.extend(body)
     lines.extend(assembly)
-    return "\n".join(lines) + "\n"
+    return gated_text("\n".join(lines) + "\n", path="emit_polytope_max.multiaffine_lemma")
 
 
 def _multiaffine_lemma_d1() -> str:

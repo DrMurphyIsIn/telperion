@@ -120,6 +120,7 @@ from .emit_enclosure_tree import (
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 # --- caps (each one a refusal boundary, never a silent clamp) ----------------------
 
@@ -940,8 +941,9 @@ class _EncBook:
                 nm = f"{self.prefix}_enc{self.k[self.prefix]}"
             _claim(self.used, nm)
             self.names[node.key] = nm
-            chunks.append(_enc_header(node, nm) + f"theorem {nm} :\n    "
-                          f"{_enc_statement(node)} := by\n" + _enc_proof_body(node, self.names))
+            chunks.append(gated_text(_enc_header(node, nm) + f"theorem {nm} :\n    "
+                          f"{_enc_statement(node)} := by\n" + _enc_proof_body(node, self.names),
+                          path="emit_gap_budget_multiplicity._EncBook.emit"))
             n += 1
         return self.names[cert.root.key], n
 

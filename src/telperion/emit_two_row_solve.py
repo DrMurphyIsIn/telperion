@@ -31,8 +31,9 @@ from .certify import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-TWO_ROW_ATOM = r"""
+TWO_ROW_ATOM = gated_text(r"""
 -- 2x2 solution-entry bound, ported (Rmax-generalized from the fixed e) from
 -- OpenAI's Navier-Stokes blowup formalization
 -- (github.com/openai/NavierStokesAndEuler, OutgoingPulseBounds.lean
@@ -82,7 +83,7 @@ theorem two_row_solve_bound {k lam Rmax A0 A1 r0 r1 x0 x1 d0 d1 : ℝ}
   constructor <;> rw [hid]
   · nlinarith
   · nlinarith
-""".strip("\n")
+""".strip("\n"), path="emit_two_row_solve.TWO_ROW_ATOM")
 
 
 @dataclass(frozen=True)

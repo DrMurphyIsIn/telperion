@@ -78,14 +78,14 @@ class ValuationFact:
         pk1 = self.p ** (self.k + 1)
         # `p^k | n and not p^(k+1) | n` pins v_p(n) = k exactly.
         return (
-            f"theorem {self.name} : "
-            f"({pk} ∣ {self.n}) ∧ ¬ ({pk1} ∣ {self.n}) := by {tactic}\n"
+            gated_text(f"theorem {self.name} : "
+            f"({pk} ∣ {self.n}) ∧ ¬ ({pk1} ∣ {self.n}) := by {tactic}\n", path="padic.ValuationFact.lean")
         )
 
 
 def valuation_facts_lean(facts, tactic: str = "decide") -> str:
     body = "".join(f.lean(tactic) for f in facts)
-    return body
+    return gated_text(body, path="padic.valuation_facts_lean")
 
 
 # The valuation-magnitude split, as a reusable Lean prelude lemma over ℕ.

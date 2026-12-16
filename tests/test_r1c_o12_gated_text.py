@@ -263,6 +263,417 @@ def test_G4_each_exclusion_still_exists():
         assert n in dict(_top(ast.parse((SRC / f).read_text(encoding="utf-8")))), (f, n)
 
 
+
+# ---------------------------------------------------------------- G-4w bb's ruling: every src writer, methods too
+
+#: bb's ruling (WORD R1C-B11): O12's scope is every src function OR METHOD that returns or writes Lean text outside
+#: emit()'s gate; R-24 (NOTE R1C-B13) adds the ASSEMBLED list and the NAME net below. Directories left out, with
+#: their reasons:
+EXCLUDED_DIRS_W = {
+    "kernel/": "checker-side: the Lean Telperion builds for --kernel, governed by kernel/validate (bb (f))",
+    "checks/": "checker-side: replay, probe and fingerprint text, governed by the replay checks (bb (f))",
+    "trust/": "L0: the policy, lexer, scanner and claims hold Lean words only as data and patterns",
+    "missions/": "missions' challenge, audit and statement text, checker-side by the ruling (bb (e))",
+    "negctrl_adapters/": "negative controls built to FAIL in Lean: out of gated_text, held by N-1 (bb Q-3)",
+}
+_MSG = "a message or help text: its line only begins with a Lean word"
+_PARSE = "a parser or pattern over Lean text, not a writer of it"
+_TERM = ("returns a Lean TERM, not a declaration or a module; a term reaches a file only spliced into a "
+         "writer's text, and that text is gated where it is returned or at emit()")
+#: Names left out, each with its reason: G-4's ten, bb's (f) twelve check-kind functions, and the non-writers the
+#: widened walker found (RED-W, C9_RED_W_console.txt).
+EXCLUDED_W = {**{(f, n): r for (f, n), r in EXCLUDED.items()}, **{
+    ("statement_match.py", "statement_match_check"): "check text compiled by the tie harness (bb (f))",
+    ("statement_match.py", "statement_match_example"): "check text compiled by the tie harness (bb (f))",
+    ("statement_match.py", "def_identity_check"): "check text compiled by the tie harness (bb (f))",
+    ("signature_gate.py", "build_sig_guards"): "signature guard text compiled by the gate's own check (bb (f))",
+    ("signature_gate.py", "check_signatures"): "signature guard text compiled by the gate's own check (bb (f))",
+    ("verify.py", "verify_lean"): "the dev-loop compile of given text plus #print axioms lines (bb (f))",
+    ("cert_meta.py", "measure_heartbeats"): "a measurement file compiled once (bb (f))",
+    ("kernel_vacuity.py", "row_text"): "vacuity probe text, holds sorry on purpose (bb (f))",
+    ("metacircular.py", "structural_accepts"): "a probe, holds sorry on purpose (bb (f))",
+    ("lean_server.py", "LeanServer.probe"): "a probe sent to a running Lean server (bb (f))",
+    ("closure_audit.py", "render_audit_script"): "the closure-audit script, a check (bb (f))",
+    ("repair.py", "repair_lean"): "a rewriter of given Lean text, whose result is re-verified (bb (f))",
+    ("certify.py", "profile_report"): _MSG + " ('instance(s) in ...')",
+    ("circularity.py", "circularity_check"): _MSG + " ('lemma vs goal')",
+    ("cli.py", "cmd_certify"): _MSG + " ('instance(s), ...')",
+    ("cli.py", "cmd_package"): _MSG + " ('instance(s), hash ...')",
+    ("cli.py", "cmd_p2m_triage"): _MSG + " ('theorem')",
+    ("cli.py", "cmd_mission_audit_crosscheck"): _MSG + " ('theorem(s) agree ...')",
+    ("cli.py", "cmd_mission_rejudge_record"): _MSG + " ('open')",
+    ("cli.py", "cmd_fingerprint"): _MSG + " ('theorem')",
+    ("cli.py", "main"): _MSG + " (the subcommand 'open-leaves')",
+    ("latex.py", "latex_appendix"): "LaTeX table text ('instance & grid point ...'), not Lean",
+    ("mcp_server.py", "mission_open_leaves"): _MSG + " (the tool name 'open-leaves')",
+    ("prove2me/triage.py", "triage"): _MSG + " (the label 'open')",
+    ("tie_regime.py", "envelope_tail_case"): "returns a case label ('open'), not Lean",
+    ("kernel_vacuity.py", "vacuity_outcome"): "a dict key 'theorem' in a result record, not Lean",
+    ("boundary.py", "lab_imports"): _PARSE + " (import lines)",
+    ("door_b_names.py", "qualified_names"): _PARSE + " (namespace lines)",
+    ("islands.py", "parse_overlay"): _PARSE,
+    ("islands.py", "overlay_problems"): _MSG + " (a problem report)",
+    ("islands.py", "upstream_problems"): _MSG + " (a problem report)",
+    ("islands.py", "evaluate_replay"): _MSG + " (a problem report)",
+    ("islands.py", "island_table_problem"): _MSG + " (a problem report)",
+    ("islands.py", "evaluate_check_replay"): _MSG + " (a problem report)",
+    ("islands.py", "read_inner"): _PARSE,
+    ("port_match.py", "decl_kind"): _PARSE,
+    ("port_match.py", "statement_text"): _PARSE,
+    ("lean_lint.py", "lint_lean_text"): _PARSE + " (its issue messages; it holds 'sorry' as a pattern)",
+    ("cilog.py", "CATALOG"): "data: notes of CI lessons, prose",
+    ("vacuity_probes.py", "ZOO"): "data: probe statements compiled by the vacuity harness (holds sorry on purpose)",
+    ("lean.py", "LeanProfile.file_shell"):
+        "emit()'s own assembly step: the prelude and bodies it joins are gated in emit()",
+    ("prove2me/workspace.py", "Workspace.scratch_project"):
+        "a project root file of imports only (as ROOT_LEAN_TEMPLATE)",
+    # bb's ruling on the name net's 18 (WORD R1C-B15)
+    **{k: _TERM for k in (
+        ("emit_enclosure_tree.py", "lean_expr"), ("emit_facts.py", "int_expr_lean"),
+        ("emit_gap_budget_multiplicity.py", "lean_poly"), ("emit_mobius_tangent_cell.py", "F_lean"),
+        ("emit_mobius_tangent_cell.py", "sympy_to_lean"),
+        ("emit_range_completeness.py", "SquarefreeSurrogate.real_lean"),
+        ("expr.py", "den_lean"), ("expr.py", "expr_lean"), ("expr.py", "poly_lean"), ("expr.py", "poly_positive_lean"),
+        ("expr.py", "rat_lean"))},
+    ("cli.py", "cmd_lint_lean"): "reads GIVEN Lean files and reports lint issues; writes no Lean",
+    ("mcp_server.py", "audit_lean"): "an MCP tool that audits GIVEN Lean text; returns a report, writes no Lean",
+    ("normalize.py", "normalize_lean"): ("rewrites GIVEN Lean cosmetically; its output goes to a comparison of two "
+                                         "texts, not to a file"),
+    ("metacircular.py", "Probe.lean"): "a probe's own text, checker-side (as structural_accepts)",
+    ("hub_objective.py", "hub_dom_cert"): "returns (ok, a certificate dict); no Lean text",
+    ("prove2me/workspace.py", "Workspace.scaffold_lift"): "writes a Python family.py stub, not Lean",
+    ("vacuity_battery.py", "derive_v9_prelude"): "derives a probe prelude for the vacuity harness, checker-side",
+}}
+#: Public Lean text reached only through emit(): each held by a caller read (the row below), not gated.
+REACHED_VIA_EMIT = {
+    ("lean.py", "DEFAULT_SKELETONS"): ("read by LeanProfile.skeleton(), whose callers are Emitter methods (emit.py) "
+                                       "and provenance.family_hash (a hash, not a write)"),
+}
+#: bb's ruling (WORD R1C-B15): each exclusion's kind. writer-excluded: it writes Lean, left out with its reason;
+#: term: it returns a Lean TERM (the row below holds that its own literals hold no declaration); reader: it reads or
+#: rewrites GIVEN Lean; none: it holds no Lean text (messages, data, Python).
+KINDS = ("writer-excluded", "term", "reader", "none")
+_WRITER_EXCLUDED = {
+    ("scaffold.py", "ROOT_LEAN_TEMPLATE"), ("statement_match.py", "statement_match_check"),
+    ("statement_match.py", "statement_match_example"), ("statement_match.py", "def_identity_check"),
+    ("signature_gate.py", "build_sig_guards"), ("signature_gate.py", "check_signatures"), ("verify.py", "verify_lean"),
+    ("cert_meta.py", "measure_heartbeats"), ("kernel_vacuity.py", "row_text"),
+    ("metacircular.py", "structural_accepts"),
+    ("lean_server.py", "LeanServer.probe"), ("closure_audit.py", "render_audit_script"), ("vacuity_probes.py", "ZOO"),
+    ("lean.py", "LeanProfile.file_shell"), ("prove2me/workspace.py", "Workspace.scratch_project"),
+    ("metacircular.py", "Probe.lean"), ("vacuity_battery.py", "derive_v9_prelude"),
+}
+_READER = {
+    ("emitter_sensitivity.py", "REFUTATION_REGISTRY"), ("repair.py", "repair_lean"), ("boundary.py", "lab_imports"),
+    ("door_b_names.py", "qualified_names"), ("islands.py", "parse_overlay"), ("islands.py", "read_inner"),
+    ("port_match.py", "decl_kind"), ("port_match.py", "statement_text"), ("lean_lint.py", "lint_lean_text"),
+    ("cli.py", "cmd_lint_lean"), ("mcp_server.py", "audit_lean"), ("normalize.py", "normalize_lean"),
+}
+KIND_W = {k: ("term" if r == _TERM else "writer-excluded" if k in _WRITER_EXCLUDED else "reader" if k in _READER
+              else "none") for k, r in EXCLUDED_W.items()}
+
+
+#: bb's R-24, the by-name net: writers that assemble Lean only from other returns, so they hold no Lean literal of
+#: their own and the literal walker cannot see them. Each must call gated_text (the row below).
+ASSEMBLED = {
+    ("padic.py", "valuation_facts_lean"), ("flag_discharge.py", "FlagDischargeCertificate.lean"),
+    ("comparator.py", "render_challenge_scaffold"), ("comparator.py", "render_sharded_challenge_scaffolds"),
+    ("emit_turing_band.py", "emit_turing_band_instantiation"),   # NOTE R1C-B17: no literal, a name no pattern held
+    ("emit_bohr_mollerup_gamma_ratio.py", "bohr_mollerup_prelude_lean"),
+    ("emit_interval_gram_inertia.py", "interval_gram_inertia_prelude_lean"),
+    ("emit_nat_root_bracket_table.py", "nat_root_bracket_prelude_lean"),
+    ("emit_quadratic_order_root_table.py", "quadratic_order_root_prelude_lean"),
+    ("emit_scaled_interval_eval.py", "scaled_interval_prelude_lean"),
+}
+#: bb's R-24, the NAME net: writer-like names (`*_lean`, `lean_*`, a method named `lean` or `lean_module`,
+#: `*_prelude*`, `*_module`, `*scaffold*`, `*_cert`).
+NAME_NET = re.compile(r"(_lean$|^lean_|^lean$|_prelude|_module$|scaffold|_cert$)")
+
+
+def _is_emitter(cls) -> bool:
+    return any((getattr(b, "id", None) or getattr(b, "attr", "")).endswith("Emitter") for b in cls.bases)
+
+
+def _public_defs():
+    """(path under src/telperion, qualified name, node, docstring ids): every public top-level function or constant,
+    and every public method of a class that is not an Emitter, in every module outside EXCLUDED_DIRS_W."""
+    for p in sorted(SRC.rglob("*.py")):
+        rel = p.relative_to(SRC).as_posix()
+        if rel.startswith(tuple(EXCLUDED_DIRS_W)):
+            continue
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+        docs = _docstring_ids(tree)
+        cands = list(_top(tree))
+        for cls in (n for n in tree.body if isinstance(n, ast.ClassDef) and not _is_emitter(n)):
+            cands += [(f"{cls.name}.{m.name}", m) for m in cls.body if isinstance(m, ast.FunctionDef)]
+        for name, node in cands:
+            if name.rsplit(".", 1)[-1].startswith("_") or getattr(node, "value", 0) is None:
+                continue
+            yield rel, name, node, docs
+
+
+def src_lean_writers():
+    """The literal walker: (path, qualified name, node) for each public def of _public_defs() whose string literals
+    (docstrings excepted) hold a line that starts a Lean command. An Emitter's methods are emit()'s path; a private
+    name is a helper of a public one.
+
+    THE LIMIT (bb's R-24): a writer that assembles Lean only from other returns holds no Lean literal, so this walker
+    does not see it. Two nets cover that: ASSEMBLED (by name) and NAME_NET (by a writer-like name); the private
+    walk (bb's R-31) sees a private holder of Lean literals and holds its public callers. What is still unseen is
+    a writer that assembles Lean only from other PUBLIC returns, under a name outside the patterns.
+    A Lean TERM (kind "term") is gated where it is spliced: in the writer's text that holds it, or at emit()."""
+    return [(rel, name, node) for rel, name, node, docs in _public_defs()
+            if any(LEAN.search(s) for s in _strings(node, docs))]
+
+
+def _gated(node) -> bool:
+    return _calls_gate(node if isinstance(node, ast.FunctionDef) else node.value)
+
+
+def test_G4w_every_src_lean_writer_or_method_is_gated_or_excluded():
+    # a kind-"term" exclusion is left out of the NAME net only: if it ever holds a declaration literal, this walker
+    # flags it as a writer (bb's ruling, WORD R1C-B15)
+    excluded = {k for k, kind in KIND_W.items() if kind != "term"}
+    ungated = [f"{rel}:{name}" for rel, name, node in src_lean_writers()
+               if (rel, name) not in excluded and (rel, name) not in REACHED_VIA_EMIT and not _gated(node)]
+    assert ungated == [], f"{len(ungated)} src Lean writer(s) neither gated nor excluded: {ungated}"
+
+
+def test_G4w_each_exclusion_names_something_that_exists():
+    """bb's R-24: by the name EXISTING (attribute lookup on the module), not by the walker seeing it."""
+    missing = []
+    for rel, name in [*EXCLUDED_W, *REACHED_VIA_EMIT, *ASSEMBLED]:
+        mod = importlib.import_module("telperion." + rel[:-3].replace("/", "."))
+        obj = mod
+        for part in name.split("."):
+            obj = getattr(obj, part, None)
+        if obj is None:
+            missing.append(f"{rel}:{name}")
+    assert missing == [], missing
+
+
+def test_G4w_each_assembled_writer_calls_gated_text():
+    defs = {(rel, name): node for rel, name, node, _ in _public_defs()}
+    ungated = sorted(f"{rel}:{name}" for rel, name in ASSEMBLED if not _gated(defs[(rel, name)]))
+    assert ungated == [], f"{len(ungated)} assembled writer(s) do not call gated_text: {ungated}"
+
+
+#: bb's R-31/R-32 (WORDs R1C-B18, B19): two more patterns. `emit_*`: every PUBLIC top-level function so named in an
+#: emit_* module (not an Emitter method); `*_instantiation`.
+INST_NET = re.compile(r"_instantiation$")
+
+
+def _name_net(rel: str, name: str) -> bool:
+    last = name.rsplit(".", 1)[-1]
+    emit_fn = "." not in name and rel.rsplit("/", 1)[-1].startswith("emit_") and name.startswith("emit_")
+    return bool(NAME_NET.search(last) or INST_NET.search(last) or emit_fn)
+
+
+def test_G4w_the_name_net_finds_no_unlisted_writer_like_name():
+    seen = {(rel, name) for rel, name, _ in src_lean_writers()}
+    caught = sorted(f"{rel}:{name}" for rel, name, node, _ in _public_defs()
+                    if _name_net(rel, name) and (rel, name) not in seen
+                    and (rel, name) not in ASSEMBLED and (rel, name) not in EXCLUDED_W
+                    and (rel, name) not in REACHED_VIA_EMIT and not _gated(node))
+    assert caught == [], f"{len(caught)} writer-like name(s) on no list: {caught}"
+
+
+def test_G4w_default_skeletons_reach_a_file_only_through_emit():
+    """REACHED_VIA_EMIT's caller read: every `.skeleton(` call and every DEFAULT_SKELETONS reference in src sits in an
+    Emitter's method, in LeanProfile (lean.py), or in provenance.family_hash."""
+    stray = []
+    for p in sorted(SRC.rglob("*.py")):
+        rel = p.relative_to(SRC).as_posix()
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+        allowed = set()
+        for cls in (n for n in tree.body if isinstance(n, ast.ClassDef)):
+            if _is_emitter(cls) or (rel == "lean.py" and cls.name == "LeanProfile"):
+                allowed |= {id(x) for x in ast.walk(cls)}
+        for fn in (n for n in tree.body if isinstance(n, ast.FunctionDef)):
+            if rel == "provenance.py" and fn.name == "family_hash":
+                allowed |= {id(x) for x in ast.walk(fn)}
+        for x in ast.walk(tree):
+            hit = ((isinstance(x, ast.Call) and getattr(x.func, "attr", None) == "skeleton")
+                   or (isinstance(x, ast.Name) and x.id == "DEFAULT_SKELETONS" and isinstance(x.ctx, ast.Load)))
+            if hit and id(x) not in allowed:
+                stray.append(f"{rel}:{x.lineno}")
+    assert stray == [], stray
+
+
+def test_G4w_each_exclusion_has_a_kind():
+    assert set(KIND_W) == set(EXCLUDED_W) and set(KIND_W.values()) <= set(KINDS)
+    assert {k for k, v in KIND_W.items() if v == "term"} == {k for k, r in EXCLUDED_W.items() if r == _TERM}
+
+
+def _declaration_literals(node, docs) -> list[str]:
+    return [m.group(0).strip() for s in _strings(node, docs) for m in [LEAN.search(s)] if m]
+
+
+def test_G4w_a_term_renderer_holds_no_declaration_literal():
+    """bb's ruling: a kind-"term" exclusion's own string literals hold no line that starts a Lean command (the
+    walker's test, which is why only the name net saw them). If one gains such a literal, the walker flags it too."""
+    defs = {(rel, name): (node, docs) for rel, name, node, docs in _public_defs()}
+    bad = {f"{rel}:{name}": _declaration_literals(*defs[(rel, name)])
+           for (rel, name), kind in KIND_W.items() if kind == "term"}
+    assert {k: v for k, v in bad.items() if v} == {}
+
+
+def test_G4w_control_a_declaration_literal_in_a_term_renderer_is_flagged():
+    tree = ast.parse('def rat_lean(q):\n    return "theorem planted : True := trivial"\n')
+    assert _declaration_literals(tree.body[0], _docstring_ids(tree)) == ["theorem"]
+
+
+# ---------------------------------------------------------------- G-4p the private walk (bb's R-31, WORD R1C-B18)
+
+#: Private holders of Lean literals excluded by name, each with its kind and reason (as EXCLUDED_W). Read one by one
+#: (C9_C2_GREEN2 console); the rest of the 59 are gated or held by the caller read.
+_PMSG = "a message or problem text: its line only begins with a Lean word"
+PRIVATE_EXCLUDED: dict = {
+    **{k: {"kind": "none", "reason": _PMSG} for k in (
+        ("certify.py", "CertifiedFamily.__post_init__"), ("cli.py", "_compositional_parts"),
+        ("cli.py", "_kernel_signals.__enter__"), ("cli.py", "_kernel_status_line"), ("cli.py", "_resolve_emit"),
+        ("emit_lfunction_product.py", "_self_test"), ("emit_zero_free_cosine.py", "_self_test"),
+        ("islands.py", "_evidence_problems"), ("islands.py", "_inner_problems"), ("islands.py", "_probe_problems"),
+        ("islands.py", "_recording_words"), ("islands.py", "_registered_extracts"), ("islands.py", "_replay_problems"),
+        ("islands.py", "_schema"))},
+    ("islands.py", "_full_name"): {"kind": "reader", "reason": _PARSE + " (an overlay's namespace scopes)"},
+    ("islands.py", "_scope_step"): {"kind": "reader", "reason": _PARSE + " (an overlay's namespace/section lines)"},
+    ("nonvacuity.py", "_iter_theorem_statements"): {"kind": "reader", "reason": _PARSE + " (GIVEN Lean's theorems)"},
+    ("gap_fill.py", "_extract_theorem"): {"kind": "reader", "reason": (
+        "cuts one theorem block out of the text emit() returned (gated there); writes no Lean of its own")},
+    ("emit_bohr_mollerup_gamma_ratio.py", "_render_instance"): {"kind": "writer-excluded", "reason": (
+        "its text reaches a file through BohrMollerupGammaRatioEmitter (emit()); its one other use is the module's "
+        "__main__ demo, which prints it")},
+    ("emit_mobius_tangent_cell.py", "_sides_theorem"): {"kind": "writer-excluded", "reason": (
+        "its text reaches a file through MobiusTangentCellEmitter (emit()); verify_certificate calls it only for its "
+        "refusal and discards the text")},
+    ("negative_control.py", "_splice_prelude"): {"kind": "writer-excluded", "reason": (
+        "splices a prelude into a control file built to FAIL (assert_kernel_rejects) or into signature_gate's check "
+        "file (check_signatures, excluded): checker-side")},
+}
+
+
+def _module_units(tree):
+    """(qualified name, node, in an Emitter class) for each top-level function and each method of a top-level class."""
+    for n in tree.body:
+        if isinstance(n, ast.FunctionDef):
+            yield n.name, n, False
+        elif isinstance(n, ast.ClassDef):
+            em = _is_emitter(n)
+            for m in n.body:
+                if isinstance(m, ast.FunctionDef):
+                    yield f"{n.name}.{m.name}", m, em
+
+
+def _private_index(src=None):
+    """Per module: its units, the private holders (a private top-level function or private method of a non-Emitter
+    class whose own string literals hold a Lean command line), and every reference to a private name: for each, the
+    chain of enclosing defs and classes. A private name imported by another module (`from .m import _x`) is read
+    there too."""
+    src = src or SRC
+    mods = {}
+    for p in sorted(src.rglob("*.py")):
+        rel = p.relative_to(src).as_posix()
+        if rel.startswith(tuple(EXCLUDED_DIRS_W)):
+            continue
+        mods[rel] = ast.parse(p.read_text(encoding="utf-8"))
+    holders, units, refs = {}, {}, {}
+    for rel, tree in mods.items():
+        docs = _docstring_ids(tree)
+        for q, node, em in _module_units(tree):
+            units[(rel, q)] = (node, em)
+            if q.rsplit(".", 1)[-1].startswith("_") and not em and not q.split(".")[0].endswith("Emitter"):
+                if any(LEAN.search(s) for s in _strings(node, docs)):
+                    holders[(rel, q)] = node
+    imported = {}  # (importer rel, local name) -> (target rel, name)
+    for rel, tree in mods.items():
+        pkg = rel.split("/")[:-1]
+        for n in ast.walk(tree):
+            if isinstance(n, ast.ImportFrom) and n.level:
+                base = pkg[: len(pkg) - (n.level - 1)] + (n.module.split(".") if n.module else [])
+                for a in n.names:
+                    if a.name.startswith("_"):
+                        imported[(rel, a.asname or a.name)] = ("/".join(base) + ".py", a.name)
+
+    def visit(rel, node, chain):
+        for c in ast.iter_child_nodes(node):
+            nm = (c.id if isinstance(c, ast.Name) else c.attr if isinstance(c, ast.Attribute) else None)
+            if nm and nm.startswith("_"):
+                tgt = imported.get((rel, nm), (rel, nm))
+                refs.setdefault(tgt, []).append((rel, chain))
+            visit(rel, c, chain + [c] if isinstance(c, (ast.FunctionDef, ast.ClassDef, ast.Lambda)) else chain)
+    for rel, tree in mods.items():
+        visit(rel, tree, [])
+    return mods, holders, units, refs
+
+
+def private_holder_status(src=None):
+    """For each private holder: "gated" (it calls gated_text), "held" (every reference to it sits in a def that calls
+    gated_text, in an Emitter class (emit()'s path), or in a private def that is itself held), "excluded"
+    (PRIVATE_EXCLUDED), or "unheld: <why>"."""
+    mods, holders, units, refs = _private_index(src)
+
+    def ref_name(rel, chain):
+        top = chain[0]
+        if isinstance(top, ast.ClassDef) and len(chain) > 1 and isinstance(chain[1], ast.FunctionDef):
+            return rel, f"{top.name}.{chain[1].name}"
+        return rel, getattr(top, "name", None)
+
+    def held(key, seen):
+        if key in seen:
+            return True, ""                       # a cycle adds no unheld caller
+        seen = seen | {key}
+        rs = refs.get((key[0], key[1].rsplit(".", 1)[-1]), [])
+        if not rs:
+            return False, "no reference"
+        for rel, chain in rs:
+            if not chain:
+                return False, f"a module-level reference in {rel}"
+            if any(isinstance(c, ast.ClassDef) and _is_emitter(c) for c in chain):
+                continue
+            if any(isinstance(c, ast.FunctionDef) and _calls_gate(c) for c in chain):
+                continue
+            caller = ref_name(rel, chain)
+            if caller[1] is None or caller not in units:
+                return False, f"an unread caller in {rel}"
+            if caller[1].rsplit(".", 1)[-1].startswith("_"):
+                ok, why = held(caller, seen)
+                if ok:
+                    continue
+                return False, f"via {caller[0]}:{caller[1]} ({why})"
+            return False, f"its public caller {caller[0]}:{caller[1]} is not gated"
+        return True, ""
+
+    out = {}
+    for key, node in sorted(holders.items()):
+        if _calls_gate(node):
+            out[key] = "gated"
+        elif key in PRIVATE_EXCLUDED:
+            out[key] = "excluded"
+        else:
+            ok, why = held(key, frozenset())
+            out[key] = "held" if ok else f"unheld: {why}"
+    return out
+
+
+def test_G4p_every_private_lean_holder_is_gated_held_or_excluded():
+    bad = {f"{rel}:{q}": s for (rel, q), s in private_holder_status().items() if s.startswith("unheld")}
+    assert bad == {}, f"{len(bad)} private Lean holder(s) neither gated, held by a caller read, nor excluded: {bad}"
+
+
+def test_G4p_each_private_exclusion_names_a_holder_that_exists():
+    st = private_holder_status()
+    assert [k for k in PRIVATE_EXCLUDED if k not in st] == []
+    assert all(set(v) == {"kind", "reason"} and v["kind"] in KINDS for v in PRIVATE_EXCLUDED.values())
+
+
+def test_G4p_control_a_private_holder_with_an_ungated_public_caller_is_unheld(tmp_path):
+    (tmp_path / "emit_planted.py").write_text(
+        'def emit_planted_text(n):\n    return _render(n)\n\n\n'
+        'def _render(n):\n    return f"theorem planted_{n} : True := trivial"\n', encoding="utf-8")
+    assert private_holder_status(tmp_path) == {
+        ("emit_planted.py", "_render"): "unheld: its public caller emit_planted.py:emit_planted_text is not gated"}
+
 # ---------------------------------------------------------------- G-5 the writers' outputs pass the gate
 
 def _out(mod, name, *args):
@@ -300,6 +711,43 @@ def test_G5_a_writers_output_passes_the_gate_unchanged(w):
     dependents)."""
     text = _out(*w)
     assert isinstance(text, str) and _gate()(text) == text
+
+
+# ---------------------------------------------------------------- G-8 the writers no test reaches (bb's R-57)
+
+def _flag_cert(m):
+    """A real FlagDischargeCertificate: the zero potential with b0 set to the exact infimum, as from_flag_lp sets it."""
+    from fractions import Fraction as Fr
+    c = m.FlagDischargeCertificate(name="fd_row", dmax=3, b0=Fr(0), b1=Fr(0), b2=Fr(0), w={})
+    b0 = min(c.residual(d, nbrs) for d, nbrs in c._types())
+    return m.FlagDischargeCertificate(name="fd_row", dmax=3, b0=b0, b1=Fr(0), b2=Fr(0), w={})
+
+
+_TIE = ("TieCherryWorst", "TieSlack", "MixedHubKKT", "HighDegreeTail", "MdStep", "MonotoneTail", "FreeClosure",
+        "MdGeometricTail", "NearBroomUnimodality", "ExtremalityPriceMap", "BroomVsCherryOnI", "LeafExchange",
+        "SCLInduction", "PerHubDecoupleResidual")
+def _tie_writer(c):
+    return lambda m: getattr(m, f"{c}Certificate")().lean_module()
+
+
+#: bb's R-57/R-59 (WORDs R1C-B24, B25): each gated FUNCTION or METHOD of the modules no test reaches (by a direct
+#: import, one hop through src, a package export, or certify's kind-string dispatch), run once on a real input; the
+#: input is the module's own __main__ case where it has one (emit_polytope_max: d = 3, its cases 1 and 2), else the
+#: class defaults. The two wrapped constants of such modules (emit_bilinear_corner.BILINEAR_CORNER_LEMMA,
+#: emit_jensen_polynomial_hyperbolicity.THEOREM_TEMPLATE) get no row: their gate runs on their value at import.
+UNREACHED = (
+    ("emit_polytope_max", "multiaffine_lemma", lambda m: m.multiaffine_lemma(3)),
+    ("flag_discharge", "FlagDischargeCertificate.lean_atom", lambda m: _flag_cert(m).lean_atom(1, (2,), "leaf")),
+    ("flag_discharge", "FlagDischargeCertificate.lean_module", lambda m: _flag_cert(m).lean_module("FdRow")),
+    ("flag_discharge", "FlagDischargeCertificate.lean", lambda m: _flag_cert(m).lean()),
+    *(("tie_regime", f"{c}Certificate.lean_module", _tie_writer(c)) for c in _TIE),
+)
+
+
+@pytest.mark.parametrize("mod,name,run", UNREACHED, ids=[f"{m}.{n}" for m, n, _ in UNREACHED])
+def test_G8_an_unreached_writers_output_passes_the_gate_unchanged(mod, name, run):
+    text = run(importlib.import_module(f"telperion.{mod}"))
+    assert isinstance(text, str) and text.strip() and _gate()(text) == text
 
 
 # ---------------------------------------------------------------- G-6 emit_zeta_trunc_statement (bb's Q-2 (b))
