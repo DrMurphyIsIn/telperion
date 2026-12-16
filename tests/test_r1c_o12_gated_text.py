@@ -439,17 +439,31 @@ def test_G4w_every_src_lean_writer_or_method_is_gated_or_excluded():
     assert ungated == [], f"{len(ungated)} src Lean writer(s) neither gated nor excluded: {ungated}"
 
 
+def _defines(body, name: str) -> bool:
+    """bb's x-1: `name` (dotted) is defined in `body`: each part a def, a class or an assignment at its level."""
+    head, _, rest = name.partition(".")
+    for n in body:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.name == head:
+            return not rest or (isinstance(n, ast.ClassDef) and _defines(n.body, rest))
+        targets = n.targets if isinstance(n, ast.Assign) else [n.target] if isinstance(n, ast.AnnAssign) else []
+        if not rest and any(isinstance(tg, ast.Name) and tg.id == head for tg in targets):
+            return True
+    return False
+
+
 def test_G4w_each_exclusion_names_something_that_exists():
-    """bb's R-24: by the name EXISTING (attribute lookup on the module), not by the walker seeing it."""
-    missing = []
-    for rel, name in [*EXCLUDED_W, *REACHED_VIA_EMIT, *ASSEMBLED]:
-        mod = importlib.import_module("telperion." + rel[:-3].replace("/", "."))
-        obj = mod
-        for part in name.split("."):
-            obj = getattr(obj, part, None)
-        if obj is None:
-            missing.append(f"{rel}:{name}")
+    """bb's R-24, in the form of bb's x-1 (C-9's third commit): by the name EXISTING, read from its module's SOURCE by
+    ast, not by the walker seeing it. It imports none of the named modules, so it gives the same answer in every CI
+    job: mcp_server.py, which exits at import without the optional mcp package, is read like any other file."""
+    missing = [f"{rel}:{name}" for rel, name in [*EXCLUDED_W, *REACHED_VIA_EMIT, *ASSEMBLED]
+               if not _defines(ast.parse((SRC / rel).read_text(encoding="utf-8")).body, name)]
     assert missing == [], missing
+
+
+def test_G4w_control_a_name_that_does_not_exist_is_missing():
+    body = ast.parse("class C:\n    def m(self):\n        pass\n\nX = 1\n\ndef f():\n    pass\n").body
+    assert [n for n in ("C", "C.m", "X", "f") if not _defines(body, n)] == []
+    assert [n for n in ("C.x", "Y", "f.m", "X.m") if _defines(body, n)] == []
 
 
 def test_G4w_each_assembled_writer_calls_gated_text():
