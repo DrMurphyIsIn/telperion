@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased -- O8: a lazy package init; `__version__` from package metadata (C-4, 2026-12-15)
+
+- `import telperion` no longer imports the package's modules (PEP 562): an exported name imports its module on first
+  use (`from telperion import X` or `telperion.X`), and so does a submodule that `import telperion` used to load; any
+  other submodule is reached by `from telperion import X` or `import telperion.X`, as before. Every name importable
+  before is importable now, as the same object (`tests/test_o8_lazy_init.py`, against a pin of main's exports). An
+  import error in a module now shows when one of its names is first used, not at `import telperion`. The package
+  reads that table from its own source file: an install without `telperion/__init__.py`'s source raises an
+  ImportError saying so. `dir(telperion)` and `from telperion import *` import every module the package exports
+  from, which is what `import telperion` did before.
+- The negative-control registry (`negative_control_harness.ADAPTERS`) is filled when the harness is imported (it
+  imports `negctrl_adapters` at its end), no longer by `import telperion`. `emitter_sensitivity.discover_emitters`
+  imports every module the package exports from before it walks the Emitter subclasses, so its completeness and stray
+  gates see the same emitters as before.
+- `telperion.__version__` is the package's version from its metadata (`0.2.0.dev0`; in a source checkout with no
+  installed distribution, the version in `pyproject.toml`). The stamp of every emitted file (the provenance hash, the
+  header, `tool_version`, the cert cache key) is the new `telperion.STAMP_VERSION`, still `0.1.6`: no emitted byte or
+  hash changes.
+
 ## Unreleased -- K-0a: Door A says what it did (user decision D-1, 2026-12-03)
 
 - `telperion prove` now prints one status line on stderr after the Lean text on success:

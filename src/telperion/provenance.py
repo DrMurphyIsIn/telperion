@@ -18,7 +18,7 @@ from pathlib import Path
 
 import sympy as sp
 
-from . import __version__
+from . import STAMP_VERSION
 from .expr import canonical_srepr
 from .family import InequalityFamily
 from .lean import DEFAULT_SKELETONS, LeanProfile
@@ -63,7 +63,7 @@ def family_hash(family: InequalityFamily, profile: LeanProfile) -> str:
         h.update(s.encode())
         h.update(b"\x01")
 
-    feed("tool", __version__)
+    feed("tool", STAMP_VERSION)
     feed("name", family.name)
     feed("kind", family.kind)
     feed("auto", f"{family.auto_lift},{family.auto_subdivide}")
@@ -160,7 +160,7 @@ def header(family: InequalityFamily, ihash: str, n_theorems: int, n_checks: int)
     else:
         counts = f"{n_theorems} theorems, {n_checks} generation-time self-checks passed"
     return (
-        f"/- telperion {__version__} | family {family.name} | "
+        f"/- telperion {STAMP_VERSION} | family {family.name} | "
         f"input-hash {ihash[:16]}\n"
         f"   {counts}.\n"
         f"   Regenerate & verify:  forge diff --family <module:attr> --manifest "
@@ -188,7 +188,7 @@ def freeze(result: EmitResult, out_dir: Path) -> Path:
     manifest = {
         "family": result.family_name,
         "input_hash": result.input_hash,
-        "tool_version": __version__,
+        "tool_version": STAMP_VERSION,
         "files": sorted(result.files),
         "n_theorems": result.n_theorems,
     }

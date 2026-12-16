@@ -409,3 +409,8 @@ def _log_combination_adapter() -> NegativeControlAdapter:
 
 
 register(_log_combination_adapter())
+
+# O8 (the package init is lazy): the harness imports the first-party adapters package at its own end. Each
+# adapter module calls register(...) when imported, so the registry is full whatever imported the harness.
+# At the end, because the adapters import register (and the rest) from this module.
+from . import negctrl_adapters  # noqa: E402,F401
