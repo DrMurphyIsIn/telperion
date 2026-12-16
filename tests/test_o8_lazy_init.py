@@ -24,24 +24,65 @@ HEAVY = ("sympy", "mpmath", "flint")
 IMPORTABLE = [m for m in PIN["modules"] if m not in PIN["not_importable"]]
 
 
+def _child_env() -> dict:
+    """src/ first, then the inherited PYTHONPATH: a suite-level blocker of an optional package (the way CI's jobs
+    without mcp are reproduced) reaches the children too (bb's f-1)."""
+    path = os.pathsep.join(p for p in (str(SRC), os.environ.get("PYTHONPATH", "")) if p)
+    return {**os.environ, "PYTHONPATH": path, "PYTHONDONTWRITEBYTECODE": "1"}
+
+
+def _mcp_installed() -> bool:
+    """Whether the optional `mcp` package is importable HERE (a blocker that raises counts as absent)."""
+    import importlib.util
+    try:
+        return importlib.util.find_spec("mcp") is not None
+    except (ImportError, ValueError):
+        return False
+
+
+#: bb's f-1: ci.yml installs the mcp extra in ONE of its three test jobs, and telperion.mcp_server exits (SystemExit,
+#: with this text) at import without it. Each row whose child can import mcp_server runs in two forms, in every
+#: environment: "blocked" (the child sets sys.modules['mcp'] = None first) and "as-installed" (the expectation is
+#: chosen here, by find_spec: present, mcp_server resolves; absent, the blocked form's expectation). mcp_server is the
+#: ONE named exception; everything else is as without the forms.
+MCP_INSTALLED = _mcp_installed()
+MCP_FORMS = ["blocked", "as-installed"]
+MCP_EXIT_TEXT = "the MCP server needs the optional extra"
+
+
+def _mcp_present(form: str) -> bool:
+    return form == "as-installed" and MCP_INSTALLED
+
+
+def _block(form: str) -> str:
+    return "import sys\nsys.modules['mcp'] = None\n" if form == "blocked" else ""
+
+
 def _child(code: str) -> dict:
     """Run `code` in a fresh interpreter on src/; it prints one JSON value as its last line."""
     r = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True, timeout=300,
-                       env={**os.environ, "PYTHONPATH": str(SRC), "PYTHONDONTWRITEBYTECODE": "1"})
+                       env=_child_env())
     assert r.returncode == 0, r.stderr[-3000:]
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
-def _same_object_code(first: list[str]) -> str:
+def _same_object_code(first: list[str], form: str) -> str:
     """Child code: import `first` (in order), then check every pinned name by `from telperion import X` and by
-    attribute access, each against its source object."""
+    attribute access, each against its source object. Without mcp (f-1), mcp_server's import and from-import must
+    EXIT with its own message; with it, they resolve as every other name."""
     return (
+        _block(form) +
         "import importlib, json, sys\n"
         f"PIN = json.loads({json.dumps(json.dumps({k: PIN[k] for k in ('exports', 'module_attrs', 'submodules')}))})\n"
-        f"for m in {first!r}:\n"
-        "    importlib.import_module(m)\n"
-        "import telperion\n"
+        f"PRESENT, TEXT = {_mcp_present(form)!r}, {MCP_EXIT_TEXT!r}\n"
         "bad = []\n"
+        f"for m in {first!r}:\n"
+        "    try:\n"
+        "        importlib.import_module(m)\n"
+        "    except SystemExit as e:\n"
+        "        if not (m == 'telperion.mcp_server' and not PRESENT and TEXT in str(e)):\n"
+        "            bad.append(m + ': SystemExit')\n"
+        "import telperion\n"
         "for name, (m, a) in PIN['exports'].items():\n"
         "    ns = {}\n"
         "    exec(f'from telperion import {name} as v', ns)\n"
@@ -53,7 +94,14 @@ def _same_object_code(first: list[str]) -> str:
         "    if name in PIN['exports']:\n"
         "        continue\n"
         "    ns = {}\n"
-        "    exec(f'from telperion import {name} as v', ns)\n"
+        "    try:\n"
+        "        exec(f'from telperion import {name} as v', ns)\n"
+        "    except SystemExit as e:\n"
+        "        if not (name == 'mcp_server' and not PRESENT and TEXT in str(e)):\n"
+        "            bad.append(name + ': SystemExit')\n"
+        "        continue\n"
+        "    if name == 'mcp_server' and not PRESENT:\n"
+        "        bad.append('mcp_server: resolved without mcp')\n"
         "    if ns['v'] is not sys.modules['telperion.' + name]:\n"
         "        bad.append(name)\n"
         "for name in PIN['module_attrs']:\n"
@@ -63,18 +111,20 @@ def _same_object_code(first: list[str]) -> str:
     )
 
 
-def test_R1a_every_pinned_name_is_the_same_object_after_import_telperion_alone():
+@pytest.mark.parametrize("form", MCP_FORMS)
+def test_R1a_every_pinned_name_is_the_same_object_after_import_telperion_alone(form):
     """Every export (925), every submodule bound at main (227) and every first-level submodule (305): importable by
     `from telperion import X` and (for the names main bound) by attribute access, and the same object as main's."""
     assert len(PIN["exports"]) == 925 and len(PIN["module_attrs"]) == 227 and len(PIN["submodules"]) == 305
-    assert _child(_same_object_code([])) == []
+    assert _child(_same_object_code([], form)) == []
 
 
-def test_R1b_every_pinned_name_is_the_same_object_after_every_module_is_imported_first():
+@pytest.mark.parametrize("form", MCP_FORMS)
+def test_R1b_every_pinned_name_is_the_same_object_after_every_module_is_imported_first(form):
     """The order that loads each submodule BEFORE its export is read: the four names that are both an export and a
     submodule (certify, emit, formalize, limit_probe) must still give the export, as main does."""
     assert sorted(set(PIN["exports"]) & set(PIN["submodules"])) == ["certify", "emit", "formalize", "limit_probe"]
-    assert _child(_same_object_code(IMPORTABLE)) == []
+    assert _child(_same_object_code(IMPORTABLE, form)) == []
 
 
 def test_R2_import_telperion_loads_no_submodule_and_no_heavy_module():
@@ -149,29 +199,33 @@ def test_R4c_the_registry_order_when_an_adapter_module_is_imported_first():
     assert out == PIN["registry"]
 
 
-def test_R5_dir_lists_every_pinned_name_and_no_submodule_main_left_unloaded():
-    """dir(telperion) holds every export, every submodule main had bound, and the versions; and (v3, from bb's n-1)
-    NO submodule main had left unloaded (mcp_server, the labs, ...): inspect.getmembers and pydoc walk dir() and get
-    each name, which would import such a module (mcp_server exits when mcp is missing)."""
+def test_R5_dir_lists_every_pinned_name_and_the_versions():
+    """dir(telperion) holds every export, every submodule main had bound, and the versions. (Which of the submodules
+    main left unloaded may appear is R17's measured list; what dir lists in all is R19.)"""
     out = set(_child("import json, telperion; print(json.dumps(dir(telperion)))"))
     want = set(PIN["exports"]) | set(PIN["module_attrs"]) | {"__version__", "STAMP_VERSION"}
-    unloaded_at_main = set(PIN["submodules"]) - set(PIN["module_attrs"]) - set(PIN["exports"])
-    assert sorted(want - out) == [] and sorted(out & unloaded_at_main) == []
+    assert sorted(want - out) == []
 
 
-def _alone(mod: str) -> str | None:
-    r = subprocess.run([sys.executable, "-B", "-c", f"import importlib; importlib.import_module({mod!r})"],
-                       capture_output=True, text=True, timeout=300,
-                       env={**os.environ, "PYTHONPATH": str(SRC), "PYTHONDONTWRITEBYTECODE": "1"})
+def _alone(mod: str, form: str = "as-installed") -> str | None:
+    """None when `mod` imports alone as expected. Without mcp (f-1), telperion.mcp_server must exit non-zero with its
+    own message; every other module must import."""
+    code = _block(form) + f"import importlib; importlib.import_module({mod!r})"
+    r = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True, timeout=300,
+                       env=_child_env())
+    if mod == "telperion.mcp_server" and not _mcp_present(form):
+        return None if r.returncode != 0 and MCP_EXIT_TEXT in r.stderr else f"{mod}: did not exit with its message"
     return None if r.returncode == 0 else f"{mod}: {(r.stderr.strip().splitlines() or ['?'])[-1]}"
 
 
-def test_R6_every_module_imports_alone_in_a_fresh_interpreter():
+@pytest.mark.parametrize("form", MCP_FORMS)
+def test_R6_every_module_imports_alone_in_a_fresh_interpreter(form):
     """A lazy init changes import order (a module no longer runs after the whole package): no cycle may break.
-    424 modules (the tree but __main__), each first in its own interpreter."""
+    424 modules (the tree but __main__), each first in its own interpreter, and the modules added since the pin
+    (MODULES_ADDED_SINCE_PIN)."""
     assert len(IMPORTABLE) == 424
     with ThreadPoolExecutor(8) as ex:
-        bad = [b for b in ex.map(_alone, IMPORTABLE) if b]
+        bad = [b for b in ex.map(lambda m: _alone(m, form), IMPORTABLE + list(MODULES_ADDED_SINCE_PIN)) if b]
     assert bad == []
 
 
@@ -252,14 +306,24 @@ def test_R11a_the_package_is_a_module():
     assert _child("import json, types, telperion; print(json.dumps(isinstance(telperion, types.ModuleType)))") is True
 
 
-def test_R11b_the_guard_blocks_only_the_four_names():
+@pytest.mark.parametrize("form", MCP_FORMS)
+def test_R11b_the_guard_blocks_only_the_four_names(form):
     """bb's c4-2: binding each first-level submodule onto the package by setattr succeeds for every name but the
-    four (certify, emit, formalize, limit_probe), and a planted fifth module name binds normally."""
-    out = _child("import importlib, json, types, telperion\n"
+    four (certify, emit, formalize, limit_probe), and a planted fifth module name binds normally. Without mcp (f-1),
+    mcp_server's import exits with its own message and it is left out; with mcp it binds as every other name."""
+    out = _child(_block(form) + "import importlib, json, types, telperion\n"
                  f"subs = {PIN['submodules']!r}\n"
+                 f"PRESENT, TEXT = {_mcp_present(form)!r}, {MCP_EXIT_TEXT!r}\n"
                  "refused = []\n"
                  "for n in subs:\n"
-                 "    m = importlib.import_module('telperion.' + n)\n"
+                 "    try:\n"
+                 "        m = importlib.import_module('telperion.' + n)\n"
+                 "    except SystemExit as e:\n"
+                 "        if not (n == 'mcp_server' and not PRESENT and TEXT in str(e)):\n"
+                 "            refused.append(n + ': SystemExit')\n"
+                 "        continue\n"
+                 "    if n == 'mcp_server' and not PRESENT:\n"
+                 "        refused.append('mcp_server: imported without mcp')\n"
                  "    setattr(telperion, n, m)\n"
                  "    if getattr(telperion, n) is not m:\n"
                  "        refused.append(n)\n"
@@ -435,64 +499,163 @@ def test_R14_a_star_import_binds_every_pinned_export_as_the_same_object():
     assert out == []
 
 
-@pytest.mark.parametrize("blocked", [True, False], ids=["mcp-blocked", "mcp-as-installed"])
-def test_R15a_hasattr_is_false_for_a_submodule_not_imported(blocked):
-    """bb's r-5 (v4): attribute access imports only the submodules main's eager import had BOUND. So, as on main,
-    hasattr(telperion, "mcp_server") is False when it was not imported, whether mcp is blocked or installed, and
-    mcp_server is not imported. (v3 imported it: with mcp blocked its own guard raised SystemExit, which hasattr does
-    not catch.)"""
-    out = _child("import json, sys\n"
-                 + ("sys.modules['mcp'] = None\n" if blocked else "")
-                 + "import telperion\n"
-                 "try:\n"
-                 "    r = ['returned', hasattr(telperion, 'mcp_server')]\n"
-                 "except BaseException as e:\n"
-                 "    r = [type(e).__name__, str(e)[:200]]\n"
-                 "print(json.dumps(r + ['telperion.mcp_server' in sys.modules]))")
-    assert out == ["returned", False, False], out
+# v5: bb's ruling after C-1 (RULING_R1C_C4_BOUND_SET_AFTER_C1). The set of submodules `import telperion` binds is a side
+# effect of the exported modules' own imports, so the init keeps no list: a first-level submodule resolves by
+# attribute access exactly as after main's eager import (load what main loaded, then return it if it is loaded).
+# SUPERSEDED by v6 (bb's r-6): `telperion.X` for a first-level submodule on disk imports that one module. The rows
+# below stay; BOUND_SINCE_PIN now pins what dir() and getmembers() load (R17), not what attribute access may reach.
+
+#: The pin's left-unloaded submodules that main binds NOW. C-1 (merged at e52632a5) made statement_match import
+#: kernel.identity, which imports checks.lean_replay and paths. This list moves only when a later item makes main bind
+#: one more of the pin's 74; mcp_server appearing here is the alarm.
+BOUND_SINCE_PIN = ("checks", "kernel", "paths")
+
+#: Modules on disk since the pin (2fabd91a): C-1's kernel/identity.py and C-8's trust/trust_doc.py. R6 imports each
+#: alone; R21 requires every module on disk to be pinned, named here, or pinned as not importable.
+MODULES_ADDED_SINCE_PIN = ("telperion.kernel.identity", "telperion.trust.trust_doc")
+
+UNLOADED_AT_PIN = sorted(set(PIN["submodules"]) - set(PIN["module_attrs"]) - set(PIN["exports"]))
 
 
-def test_R15b_getmembers_does_not_touch_a_submodule_main_left_unloaded():
-    """With mcp blocked, inspect.getmembers(telperion) (it walks dir() and gets each name) completes and imports
-    neither telperion.mcp_server nor any other submodule main left unloaded."""
+def test_R17_safety_introspection_loads_nothing_main_did_not():
+    """PASSIVE (bb's r-6): after `import telperion`, dir() and inspect.getmembers() (mcp blocked), the names among the
+    pin's 74 left-unloaded submodules that are now in sys.modules are EXACTLY BOUND_SINCE_PIN, and nothing raised."""
     out = _child("import inspect, json, sys\n"
                  "sys.modules['mcp'] = None\n"
                  "import telperion\n"
-                 "n = len(inspect.getmembers(telperion))\n"
-                 f"unloaded = {sorted(set(PIN['submodules']) - set(PIN['module_attrs']) - set(PIN['exports']))!r}\n"
-                 "print(json.dumps([n > 0, [u for u in unloaded if 'telperion.' + u in sys.modules]]))")
-    assert out == [True, []]
+                 "dir(telperion)\n"
+                 "inspect.getmembers(telperion)\n"
+                 f"names = {UNLOADED_AT_PIN!r}\n"
+                 "print(json.dumps(sorted(n for n in names if 'telperion.' + n in sys.modules)))")
+    assert len(UNLOADED_AT_PIN) == 74 and out == sorted(BOUND_SINCE_PIN), out
 
 
-# v4: bb's r-5 (the review of v3).
-
-def test_R16_the_block_names_exactly_the_submodules_main_bound():
-    """r-5: the init's block names, by its `from .m import` and `from . import m` lines, every first-level submodule
-    main's eager import bound as an attribute (the pin's 227 module_attrs), plus the four guarded names (bound to
-    their exports), and no other."""
-    out = _child("import json, telperion\n"
-                 "telperion._load_all_exports()\n"
-                 "mods = sorted(m for m in telperion._MODULES if '.' not in m)\n"
-                 "print(json.dumps([mods, sorted(telperion._GUARDED)]))")
-    modules, guarded = out
-    assert sorted(set(modules) - set(guarded)) == sorted(PIN["module_attrs"])
-    assert set(guarded) <= set(modules)
-
-
-def test_R16b_attribute_access_imports_no_submodule_main_left_unloaded():
-    """r-5: for each of the submodules main left unloaded (on disk, neither bound nor an export), hasattr is False and
-    nothing is imported, with mcp blocked (mcp_server would end the process if it were imported)."""
-    unloaded = sorted(set(PIN["submodules"]) - set(PIN["module_attrs"]) - set(PIN["exports"]))
-    out = _child("import json, sys\n"
-                 "sys.modules['mcp'] = None\n"
-                 "import telperion\n"
-                 f"names = {unloaded!r}\n"
+def test_R18a_compat_every_pinned_bound_submodule_resolves_by_attribute_access():
+    """In a fresh interpreter, attribute access alone (nothing else imported first) resolves each of the pin's 227
+    bound submodules to its module."""
+    out = _child("import json, sys, telperion\n"
+                 f"names = {sorted(PIN['module_attrs'])!r}\n"
                  "bad = []\n"
                  "for n in names:\n"
                  "    try:\n"
-                 "        if hasattr(telperion, n) or 'telperion.' + n in sys.modules:\n"
+                 "        if getattr(telperion, n) is not sys.modules['telperion.' + n]:\n"
                  "            bad.append(n)\n"
-                 "    except BaseException as e:\n"
+                 "    except Exception as e:\n"
                  "        bad.append(n + ': ' + type(e).__name__)\n"
                  "print(json.dumps(bad))")
-    assert len(unloaded) == 74 and out == [], out
+    assert len(PIN["module_attrs"]) == 227 and out == [], out
+
+
+@pytest.mark.parametrize("name", BOUND_SINCE_PIN)
+def test_R18b_compat_a_submodule_main_binds_since_the_pin_resolves_first_thing(name):
+    """As on main today, `telperion.<name>` for a submodule main's eager import binds resolves in a fresh interpreter
+    as the first thing done after `import telperion`."""
+    out = _child("import json, sys, telperion\n"
+                 "try:\n"
+                 f"    r = getattr(telperion, {name!r}) is sys.modules['telperion.{name}']\n"
+                 "except Exception as e:\n"
+                 "    r = type(e).__name__\n"
+                 "print(json.dumps(r))")
+    assert out is True, out
+
+
+def test_R19_truth_dir_is_the_exports_the_loaded_submodules_and_the_versions():
+    """dir(telperion)'s public names are exactly the exports, the first-level submodules loaded at that moment, and
+    STAMP_VERSION; __version__ is listed too."""
+    out = _child("import json, sys, telperion\n"
+                 "d = dir(telperion)\n"
+                 "loaded = sorted({m.split('.')[1] for m in sys.modules if m.startswith('telperion.')})\n"
+                 "print(json.dumps([sorted(n for n in d if not n.startswith('_')), loaded, '__version__' in d]))")
+    public, loaded, has_version = out
+    want = set(PIN["exports"]) | {m for m in loaded if not m.startswith("_")} | {"STAMP_VERSION"}
+    assert sorted(set(public) ^ want) == [] and has_version is True
+
+
+def test_R20_a_name_that_is_no_submodule_is_an_attribute_error_at_once():
+    """hasattr(telperion, <a name that is neither an export nor a submodule on disk>) is False and loads nothing; so
+    is a dotted name ("kernel.identity"), which import_module would resolve if the on-disk check were gone."""
+    out = _child("import json, sys, telperion\n"
+                 "r = [hasattr(telperion, 'zz_no_such_name'), hasattr(telperion, 'kernel.identity')]\n"
+                 "print(json.dumps([r, sorted(m for m in sys.modules if m.startswith('telperion.'))]))")
+    assert out == [[False, False], []], out
+
+
+def test_R21_every_module_on_disk_is_pinned_or_named():
+    """Every .py module under src/telperion is in the pin's module list, in MODULES_ADDED_SINCE_PIN, or in the pin's
+    not-importable list; a module with no entry fails. Named exclusions: the package itself and the __main__ modules
+    (importing __main__ runs the CLI)."""
+    pkg = SRC / "telperion"
+    on_disk = set()
+    for f in pkg.rglob("*.py"):
+        parts = list(f.relative_to(SRC).with_suffix("").parts)
+        if parts[-1] == "__init__":
+            parts = parts[:-1]
+        name = ".".join(parts)
+        if name != "telperion" and parts[-1] != "__main__":
+            on_disk.add(name)
+    known = set(PIN["modules"]) | set(MODULES_ADDED_SINCE_PIN) | set(PIN["not_importable"])
+    assert sorted(on_disk - known) == []
+    assert set(MODULES_ADDED_SINCE_PIN) <= on_disk
+
+
+# v6: bb's r-6 (REVIEW_R1C_C4_FOLLOWUP_STAGED_ef4bcdf0): `telperion.X` for a first-level submodule on disk imports
+# THAT ONE module; an ImportError or SystemExit becomes an AttributeError with the cause chained.
+
+@pytest.mark.parametrize("form", MCP_FORMS)
+def test_R22a_hasattr_on_every_submodule_on_disk_raises_nothing(form):
+    """hasattr(telperion, n) for EVERY first-level submodule on disk raises nothing. Without mcp (blocked, or absent
+    as installed) it is False for mcp_server, and the AttributeError's cause is the module's own exit or import
+    error; with mcp, mcp_server resolves."""
+    out = _child(_block(form) + "import json, pkgutil, sys\n"
+                 "import telperion\n"
+                 "raised = []\n"
+                 "for m in pkgutil.iter_modules(telperion.__path__):\n"
+                 "    try:\n"
+                 "        hasattr(telperion, m.name)\n"
+                 "    except BaseException as e:\n"
+                 "        raised.append(m.name + ': ' + type(e).__name__)\n"
+                 "try:\n"
+                 "    telperion.mcp_server\n"
+                 "    mcp = ['resolved', None]\n"
+                 "except AttributeError as e:\n"
+                 "    mcp = ['AttributeError', type(e.__cause__).__name__ if e.__cause__ else None]\n"
+                 "print(json.dumps([raised, mcp]))")
+    raised, mcp = out
+    assert raised == [], raised
+    if _mcp_present(form):
+        assert mcp == ["resolved", None], mcp
+    else:
+        assert mcp[0] == "AttributeError" and mcp[1] in ("SystemExit", "ImportError", "ModuleNotFoundError"), mcp
+
+
+@pytest.mark.parametrize("form", MCP_FORMS)
+def test_R22b_every_submodule_on_disk_resolves_by_attribute_access(form):
+    """r-6, the change against main, said as a row: `telperion.X` resolves for EVERY first-level submodule on disk,
+    each to its module (main resolved only those its eager import bound: wider, never narrower). The dunder names
+    (__main__) are refused before any import. Without mcp (f-1), mcp_server is the one exception: AttributeError
+    with its own exit as the cause."""
+    out = _child(_block(form) + "import json, pkgutil, sys, telperion\n"
+                 "bad, mcp = [], None\n"
+                 "for m in pkgutil.iter_modules(telperion.__path__):\n"
+                 "    if m.name.startswith('__'):\n"
+                 "        continue\n"
+                 "    try:\n"
+                 "        v = getattr(telperion, m.name)\n"
+                 "    except AttributeError as e:\n"
+                 "        if m.name == 'mcp_server':\n"
+                 "            mcp = ['AttributeError', type(e.__cause__).__name__ if e.__cause__ else None]\n"
+                 "        else:\n"
+                 "            bad.append(m.name + ': AttributeError')\n"
+                 "        continue\n"
+                 "    if m.name == 'mcp_server':\n"
+                 "        mcp = ['resolved', None]\n"
+                 "    guarded = m.name in ('certify', 'emit', 'formalize', 'limit_probe')\n"
+                 "    if not guarded and v is not sys.modules['telperion.' + m.name]:\n"
+                 "        bad.append(m.name)\n"
+                 "print(json.dumps([bad, mcp]))")
+    bad, mcp = out
+    assert bad == [], bad
+    if _mcp_present(form):
+        assert mcp == ["resolved", None], mcp
+    else:
+        assert mcp == ["AttributeError", "SystemExit"], mcp

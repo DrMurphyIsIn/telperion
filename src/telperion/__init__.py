@@ -797,10 +797,6 @@ if TYPE_CHECKING:
         register, registered_adapters, ADAPTERS,
     )
     from . import negctrl_adapters  # noqa: F401  (the harness imports it at its end)
-    # bb's r-5: the first-level submodules main's eager import bound as attributes without naming them above (each
-    # was loaded by another module's import). Named here so that the block lists every submodule main bound, which is
-    # what attribute access may import (tests/test_o8_lazy_init.py R16).
-    from . import bragg_coeff, diagnose, emit_zero_free_cosine, expr, matching_free_energy, sos, trust  # noqa: F401
 
 del TYPE_CHECKING
 
@@ -872,9 +868,13 @@ def _version() -> str:
 
 
 def __getattr__(name: str):
-    """PEP 562: an export imports its module on first use, and so does a submodule main's eager import had bound
-    (the block's modules). Any other name is an AttributeError, as on main: a submodule main left unloaded is reached
-    by `from telperion import X` or `import telperion.X`, through the import system, never by attribute access."""
+    """PEP 562: an export imports its module on first use, and a first-level submodule on disk imports that one
+    module (bb's r-6). A from-import, inside a module or outside, ends in the import system importing the submodule
+    anyway, so importing it one step earlier needs no cycle guard. If the submodule cannot be imported (an
+    ImportError, or a module that exits because an optional extra is missing), attribute access raises AttributeError
+    with that error as its cause, so hasattr() cannot end the process; `from telperion import X` then shows the real
+    error, through the import system. Any other name is an AttributeError at once. Against main this is wider, never
+    narrower: main resolved only the submodules its eager import had bound."""
     if name == "__version__":
         value = _version()
     elif name == "__all__":
@@ -887,19 +887,27 @@ def __getattr__(name: str):
     elif name in _export_table():
         module, attr = _export_table()[name]
         value = getattr(_importlib.import_module(f"{__name__}.{module}"), attr)
-    elif name in _bound_modules():
-        value = _importlib.import_module(f"{__name__}.{name}")
+    elif name in _submodules_on_disk():
+        try:
+            value = _importlib.import_module(f"{__name__}.{name}")
+        except (ImportError, SystemExit) as exc:
+            raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from exc
     else:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     globals()[name] = value
     return value
 
 
-def _bound_modules() -> frozenset:
-    """The first-level submodules the block names: those main's eager import bound (bb's r-5)."""
-    if _MODULES is None:
-        _read_block()
-    return frozenset(m for m in _MODULES if "." not in m)
+_ON_DISK = None
+
+
+def _submodules_on_disk() -> frozenset:
+    """The package's first-level submodules on disk (pkgutil), read once."""
+    global _ON_DISK
+    if _ON_DISK is None:
+        import pkgutil
+        _ON_DISK = frozenset(m.name for m in pkgutil.iter_modules(__path__))
+    return _ON_DISK
 
 
 def _public_names() -> set:
@@ -917,13 +925,26 @@ def __dir__() -> list:
     return sorted(set(globals()) | _public_names() | {"__version__"})
 
 
+_LOADING = False
+
+
 def _load_all_exports() -> None:
     """Import every module the block names, in its order: what main's eager `import telperion` loaded. For code
-    that must see every shipped class (emitter_sensitivity's discovery walks Emitter.__subclasses__())."""
+    that must see every shipped class (emitter_sensitivity's discovery walks Emitter.__subclasses__()), and for dir()
+    and `from telperion import *`. It does not re-enter (_LOADING): a dir() or a star import made while a load runs
+    returns without starting a second load. (Attribute access does not load everything: `telperion.X` imports the
+    one submodule X, bb's r-6.)"""
+    global _LOADING
+    if _LOADING:
+        return
     if _MODULES is None:
         _read_block()
-    for module in _MODULES:
-        _importlib.import_module(f"{__name__}.{module}")
+    _LOADING = True
+    try:
+        for module in _MODULES:
+            _importlib.import_module(f"{__name__}.{module}")
+    finally:
+        _LOADING = False
 
 
 class _Package(_types.ModuleType):

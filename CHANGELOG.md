@@ -3,8 +3,10 @@
 ## Unreleased -- O8: a lazy package init; `__version__` from package metadata (C-4, 2026-12-15)
 
 - `import telperion` no longer imports the package's modules (PEP 562): an exported name imports its module on first
-  use (`from telperion import X` or `telperion.X`), and so does a submodule that `import telperion` used to load; any
-  other submodule is reached by `from telperion import X` or `import telperion.X`, as before. Every name importable
+  use (`from telperion import X` or `telperion.X`), and `telperion.X` for a submodule X imports X. For a submodule
+  `import telperion` did not load before, that is new: it used to raise AttributeError (wider than before, never
+  narrower). If X cannot be imported (say mcp_server without the mcp extra), `telperion.X` raises AttributeError with
+  the import error as its cause, and `from telperion import X` shows the error itself. Every name importable
   before is importable now, as the same object (`tests/test_o8_lazy_init.py`, against a pin of main's exports). An
   import error in a module now shows when one of its names is first used, not at `import telperion`. The package
   reads that table from its own source file: an install without `telperion/__init__.py`'s source raises an
