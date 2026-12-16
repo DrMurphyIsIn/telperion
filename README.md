@@ -38,6 +38,8 @@ that wrote them. That inversion (check the witness, don't trust the author) is
 the whole point: it is exactly what makes an unreliable, heuristic, or
 LLM-driven generator safe to build on.
 
+What each `telperion` status line means, and the trust policy behind it: [docs/TRUST.md](docs/TRUST.md) (generated).
+
 ## Why it now lives in its own repository
 
 Telperion grew up inside [Arda](https://github.com/DrMurphyIsIn/Arda). It was

@@ -1795,7 +1795,9 @@ def statement_fingerprint_problem(root: Path, node, fingerprint: str,
                     f"names {str(trusted_env_sha256)[:16]}..., the freeze recorded "
                     f"{str(frozen_env)[:16]}... (`fingerprints_env`); fingerprint the theorem "
                     "under the pinned env the campaign was frozen with, or unfreeze")
-    if str(fingerprint).lower() != frozen:
+    # R1C C-1 (bb's I-6): plain equality of checks/fingerprint's output (64 lowercase hex), no normalization of its
+    # own, as kernel/identity.py's docstring says of the frozen tie.
+    if fingerprint != frozen:
         return (f"statement fingerprint mismatch: the checked theorem's fingerprint "
                 f"{str(fingerprint)[:16]}... is not the frozen statement fingerprint "
                 f"{frozen[:16]}... of node {slug!r}; the checked declaration does not state the "
