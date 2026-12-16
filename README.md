@@ -522,6 +522,19 @@ tactic frontend) and the frontier-prover gap analysis stayed in Arda. A
 companion `audit` verb (the proof-auditor) re-screens any Lean
 text for the "green build ≠ proved" classes.
 
+### CI: the `emitter-kernel` workflow
+
+The `emitter-kernel` workflow checks, on every change to the files it depends on and once a week, that the
+three routes of `telperion prove --kernel` (DirectPolya, SOS, rational SOS) produce certificates that the
+Lean kernel accepts and ties to the asked statement. It runs 17 fixed goals
+(`tests/fixtures/k0b_c9_ma_corpus.json`) in one pinned environment: Lean v4.35.0 and Mathlib v4.35.0 at
+revision 56a005855ea17e0b0958f73ec801ae140b0a1679. Each run also plants two wrong certificates and expects
+both refused: a wrong numerator does not build, and a weakened certificate builds and is refused as not
+tied. It does not compile the frozen examples (they pin Lean v4.32.0), and it does not check the output of
+the other emitters, which have no statement tie. A goal outside the 17 is checked only when you run
+`telperion prove --kernel` on it.
+A green run means these 17 goals were kernel-checked at that commit in that environment, and nothing more.
+
 ## Using it from LLM agents
 
 Three surfaces, all on the same enforced workflow:

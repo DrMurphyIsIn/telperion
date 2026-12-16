@@ -1,0 +1,273 @@
+"""Round One C-7: the shape of .github/workflows/emitter-kernel.yml and of its Lean test file, checked without Lean.
+
+bb's review of the C-7 note: a SEPARATE workflow with its own path filter and weekly cron (Q-1), whose env steps equal
+lean-checks.yml's line for line so the two recipes cannot drift; `permissions: contents: read`; a job timeout; the
+sdp extra and `scs<3.3` in its install line (Q-4); a path filter that covers the judge as well as the emitters
+(c7-1); the 17 corpus goals with the expected route per goal (Q-2); the README's words entering through the docs-claim
+allowlists (c7-3); and the route table read from prove._DEFAULT_RUNGS today (c7-4: after C-2 it reads
+routing.ROUTES, and whichever of C-2 and C-7 lands second updates W-3 by name, never by deleting it).
+"""
+from __future__ import annotations
+
+import difflib
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW = ROOT / ".github" / "workflows" / "emitter-kernel.yml"
+LEAN_CHECKS = ROOT / ".github" / "workflows" / "lean-checks.yml"
+LEAN_TEST = "tests/test_c7_emitter_kernel_lean.py"
+CORPUS = "tests/fixtures/k0b_c9_ma_corpus.json"
+
+#: c7-1 (W-5): the judge (kernel, trust, checks), the modules the routes emit or shape the text with (the note's
+#: section 5), the vacuity stage the door runs (kernel_vacuity and the vacuity modules it reads), the test file and
+#: its corpus, the Lean env helper, the suite's conftest, and the workflow file. After C-2, src/telperion/routing.py
+#: joins, by name.
+PATHS = sorted([
+    "src/telperion/kernel/**",
+    "src/telperion/trust/**",
+    "src/telperion/checks/**",
+    "src/telperion/prove.py",
+    "src/telperion/emit.py",
+    "src/telperion/emit_sos.py",
+    "src/telperion/emit_rational_sos.py",
+    "src/telperion/sos_sdp.py",
+    "src/telperion/certify.py",
+    "src/telperion/lean.py",
+    "src/telperion/workflow.py",
+    "src/telperion/family.py",
+    "src/telperion/expr.py",
+    "src/telperion/provenance.py",
+    "src/telperion/diagnose.py",
+    "src/telperion/kernel_vacuity.py",
+    "src/telperion/vacuity_*.py",
+    LEAN_TEST,
+    CORPUS,
+    "tests/lean_env.py",
+    "tests/conftest.py",
+    ".github/workflows/emitter-kernel.yml",
+])
+
+#: c7-3: the README's paragraph (section 6 of the note, with the Mathlib revision). Its one claim line enters through
+#: both allowlists (test_k0a_honesty.ALLOWED and test_r1c_o11_trust_doc.ALLOWED_DOCS).
+README_LINES = [
+    '### CI: the `emitter-kernel` workflow',
+    '',
+    'The `emitter-kernel` workflow checks, on every change to the files it depends on and once a week, that the',
+    'three routes of `telperion prove --kernel` (DirectPolya, SOS, rational SOS) produce certificates that the',
+    'Lean kernel accepts and ties to the asked statement. It runs 17 fixed goals',
+    '(`tests/fixtures/k0b_c9_ma_corpus.json`) in one pinned environment: Lean v4.35.0 and Mathlib v4.35.0 at',
+    'revision 56a005855ea17e0b0958f73ec801ae140b0a1679. Each run also plants two wrong certificates and expects',
+    'both refused: a wrong numerator does not build, and a weakened certificate builds and is refused as not',
+    'tied. It does not compile the frozen examples (they pin Lean v4.32.0), and it does not check the output of',
+    'the other emitters, which have no statement tie. A goal outside the 17 is checked only when you run',
+    '`telperion prove --kernel` on it.',
+    'A green run means these 17 goals were kernel-checked at that commit in that environment, and nothing more.',
+]
+README_CLAIM = "A green run means these 17 goals were kernel-checked at that commit"
+
+
+def _wf() -> dict:
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+
+def _on(wf: dict) -> dict:
+    return wf.get("on", wf.get(True))                   # YAML 1.1 reads the key `on` as True
+
+
+def _job(wf: dict) -> dict:
+    jobs = wf["jobs"]
+    assert len(jobs) == 1, list(jobs)
+    return next(iter(jobs.values()))
+
+
+def _env_steps(job: dict) -> list[dict]:
+    """The env recipe: from the disk-space check through the trusted-manifest build, both ends included."""
+    steps = job["steps"]
+    names = [s.get("name", "") for s in steps]
+    a = next(i for i, n in enumerate(names) if n.startswith("Check free disk space"))
+    b = next(i for i, n in enumerate(names) if n.startswith("Build the trusted manifest"))
+    return steps[a:b + 1]
+
+
+def test_W0_the_workflow_file_exists():
+    assert WORKFLOW.is_file()
+
+
+#: bb's p-1: the ONE named exception to W1. lean-checks.yml's step names the home tools folder; the new workflow's
+#: step does not (the tracked tree's allowed home-path hits stay where they are). Only this step's `name` may differ.
+#: lean-checks.yml's step is found by its name's prefix, so this file does not repeat the folder either.
+RENAMED_STEP = {"theirs_prefix": "Write the probe env (the same lakefile as ",
+                "ours": "Write the probe env (the same lakefile as the local pinned env)"}
+
+
+def test_W1_the_env_steps_equal_lean_checks_line_for_line():
+    """Q-1: the same recipe, so the two cannot drift: the runner, the pins (LEAN_TOOLCHAIN, MATHLIB_TAG, MATHLIB_REV),
+    the checkout and Python steps, and every step from the disk check to the manifest build, byte for byte, with ONE
+    named exception (p-1): the name of the step that writes the probe env (RENAMED_STEP)."""
+    ours, theirs = _job(_wf()), _job(yaml.safe_load(LEAN_CHECKS.read_text(encoding="utf-8")))
+    assert ours["runs-on"] == theirs["runs-on"]
+    assert ours["env"] == theirs["env"]
+    assert ours["steps"][:2] == theirs["steps"][:2]
+    a, b = _env_steps(ours), _env_steps(theirs)
+    assert len(a) == len(b) == 8
+    renamed = 0
+    for x, y in zip(a, b):
+        if y.get("name", "").startswith(RENAMED_STEP["theirs_prefix"]):
+            assert y["name"] != RENAMED_STEP["ours"]
+            assert x.get("name") == RENAMED_STEP["ours"], x.get("name")
+            x, y, renamed = {k: v for k, v in x.items() if k != "name"}, {k: v for k, v in y.items() if k != "name"}, 1
+        assert x == y, x.get("name")
+    assert renamed == 1
+
+
+def test_W1b_contents_read_and_a_job_timeout():
+    wf = _wf()
+    assert wf["permissions"] == {"contents": "read"}
+    t = _job(wf)["timeout-minutes"]
+    assert isinstance(t, int) and 0 < t <= 120, t
+
+
+def test_W5_the_path_filter_covers_the_judge_and_the_routes():
+    """c7-1: push and pull_request carry the same list, equal to PATHS; and a weekly cron and workflow_dispatch."""
+    on = _on(_wf())
+    assert sorted(on["push"]["paths"]) == sorted(on["pull_request"]["paths"]) == PATHS
+    assert len(on["push"]["paths"]) == len(set(on["push"]["paths"]))
+    assert "workflow_dispatch" in on
+    crons = [c["cron"] for c in on["schedule"]]
+    assert len(crons) == 1 and crons[0].split()[4] != "*", crons
+
+
+def test_W5b_every_named_path_exists():
+    """Every PATHS entry that is a file exists; every pattern matches at least one tracked file."""
+    tracked = subprocess.run(["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True,
+                             check=True).stdout.split()
+    missing = []
+    for p in PATHS:
+        if "*" in p:
+            rx = re.compile(re.escape(p).replace(r"\*\*", ".*").replace(r"\*", "[^/]*"))
+            if not any(rx.fullmatch(t) for t in tracked):
+                missing.append(p)
+        elif not (ROOT / p).is_file():
+            missing.append(p)
+    assert missing == []
+
+
+def test_W6_the_install_line_has_the_sdp_extra_and_scs_below_3_3():
+    """Q-4: the SOS and rational-SOS routes need cvxpy (sos_sdp); scs 3.3.0's Linux wheel aborts the interpreter."""
+    runs = [s["run"] for s in _job(_wf())["steps"] if "pip install" in s.get("run", "")]
+    assert len(runs) == 1, runs
+    assert '-e ".[sdp]"' in runs[0] and '"scs<3.3"' in runs[0] and "pytest" in runs[0], runs[0]
+
+
+def test_W6b_the_test_step_runs_the_lean_file_with_the_skip_check():
+    """The file runs with --lean-block, and any skip fails the job (a skipped must-fail control did not run), as in
+    lean-checks.yml."""
+    runs = [s["run"] for s in _job(_wf())["steps"] if "-m pytest" in s.get("run", "")]
+    assert any(LEAN_TEST in r and "--lean-block" in r and "--collect-only" not in r for r in runs), runs
+    assert any("if grep -Eq '[0-9]+ skipped' \"$out\"; then" in r for r in runs), runs
+
+
+def test_W2_the_lean_file_is_marked_and_collects_without_lean():
+    """On a machine without Lean the file collects, and every test in it carries the `lean` marker but the corpus
+    row: 17 E-1 goals, E-2, E-3."""
+    def collect(m=None):
+        p = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
+                            LEAN_TEST, *(["-m", m] if m else [])], cwd=ROOT, capture_output=True, text=True,
+                           timeout=300, env=dict(os.environ, PYTHONPATH=str(ROOT / "src")))
+        assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
+        return [ln for ln in p.stdout.splitlines() if "::" in ln]
+    every, lean = collect(), collect("lean")
+    assert len(every) == 20 and len(lean) == 19, (len(every), len(lean))
+    assert sorted(set(every) - set(lean)) == [f"{LEAN_TEST}::test_the_corpus_fixture_is_the_k2_corpus"]
+
+
+def test_W3_every_route_has_a_sample_goal():
+    """c7-4: every rung of prove._DEFAULT_RUNGS (by its label) and every emitter with a tie tactic is the expected
+    route of at least one sample goal, and no sample names any other emitter. After C-2 this reads routing.ROUTES."""
+    from telperion.kernel.tie_tactics import TIE_TACTICS
+    from telperion.prove import _DEFAULT_RUNGS
+    from test_c7_emitter_kernel_lean import EXPECTED
+    routes = [r.label for r in _DEFAULT_RUNGS]
+    assert set(routes) == set(TIE_TACTICS) == set(EXPECTED), (routes, sorted(TIE_TACTICS), sorted(set(EXPECTED)))
+
+
+def test_W4_the_sample_is_the_corpus_proved_goals_with_their_routes():
+    """Q-2: EXPECTED equals what the corpus's own refusals give, read in prove's rung order (the first rung that did
+    not refuse wins); 17 goals: DirectPolya 12, SOS 4, rational SOS 1."""
+    from telperion.prove import _DEFAULT_RUNGS
+    from test_c7_emitter_kernel_lean import EXPECTED, proved_rows
+    order = [r.label for r in _DEFAULT_RUNGS]
+    derived = tuple(next(e for e in order if e not in {x[0] for x in r["refusals"]}) for r in proved_rows())
+    assert derived == EXPECTED
+    assert [EXPECTED.count(e) for e in order] == [12, 4, 1]
+
+
+def _first_direct_polya_text() -> str:
+    from telperion.prove import kernel_rungs
+    from test_c7_emitter_kernel_lean import first_direct_polya, goal
+    expr, syms = goal(first_direct_polya())
+    for e in kernel_rungs(expr, syms, name="Goal")(("TelperionK.Goal",)):
+        if e.lean is not None:
+            assert e.emitter == "DirectPolyaEmitter"
+            return e.lean
+    raise AssertionError("no rung emitted")
+
+
+def _changed_lines(a: str, b: str) -> list[tuple[str, str]]:
+    sm = difflib.SequenceMatcher(None, a.splitlines(), b.splitlines())
+    out = []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag != "equal":
+            out.append(("\n".join(a.splitlines()[i1:i2]), "\n".join(b.splitlines()[j1:j2])))
+    return out
+
+
+def test_W7a_plant_a_changes_one_numerator_and_nothing_else():
+    from test_c7_emitter_kernel_lean import plant_wrong_numerator
+    text = _first_direct_polya_text()
+    ch = _changed_lines(text, plant_wrong_numerator(text))
+    assert len(ch) == 1, ch
+    old, new = ch[0]
+    na, nb = re.findall(r"\d+", old), re.findall(r"\d+", new)
+    diffs = [(x, y) for x, y in zip(na, nb) if x != y]
+    assert len(na) == len(nb) and len(diffs) == 1 and int(diffs[0][1]) == int(diffs[0][0]) + 1, ch
+    assert re.sub(r"\d+", "N", old) == re.sub(r"\d+", "N", new)
+
+
+def test_W7b_plant_b_adds_one_hypothesis_to_the_certificate_theorem():
+    from test_c7_emitter_kernel_lean import plant_weakened
+    text = _first_direct_polya_text()
+    ch = _changed_lines(text, plant_weakened(text))
+    assert len(ch) == 1, ch
+    old, new = ch[0]
+    want = re.sub(r"(\(h(\w+) : 0 ≤ \2\))", r"\1 (hextra : \2 ≤ 0)", old, count=1)
+    assert old.startswith("theorem ") and new == want
+
+
+def test_W8_lean_checks_not_in_ci_block_is_corrected():
+    """Q-6: the NOT IN CI block no longer says K-2's lean-marked controls are not on main; it says where the K-2
+    pipeline's real-Lean rows run now (emitter-kernel.yml)."""
+    text = LEAN_CHECKS.read_text(encoding="utf-8")
+    block = text[text.index("# NOT IN CI"):text.index("# END NOT IN CI")]
+    assert "not on main yet (6d749d9)" not in block
+    assert "emitter-kernel.yml" in block
+
+
+def test_W9_the_readme_paragraph_enters_through_both_allowlists():
+    """c7-3: README.md holds the paragraph, with the Mathlib revision; its one claim line is in test_k0a_honesty's
+    ALLOWED and in test_r1c_o11_trust_doc's ALLOWED_DOCS, each entry with a reason."""
+    lines = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+    i = lines.index(README_LINES[0])
+    assert lines[i:i + len(README_LINES)] == README_LINES
+    from test_k0a_honesty import ALLOWED, CLAIM
+    from test_r1c_o11_trust_doc import ALLOWED_DOCS
+    claims = [ln for ln in README_LINES if CLAIM.search(ln)]
+    assert claims == [README_LINES[-1]] and README_CLAIM in claims[0]
+    for table in (ALLOWED, ALLOWED_DOCS):
+        assert [r for f, s, r in table if f == "README.md" and s == README_CLAIM and r], table

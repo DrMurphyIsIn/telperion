@@ -1,0 +1,191 @@
+name: telperion-emitter-kernel
+# Round One C-7 (ROUND2_PLAN R2-0; the user's D-3: "Yes, add the job"): CI kernel-checks emitter output. The 17 PROVED
+# goals of tests/fixtures/k0b_c9_ma_corpus.json go through the kernel pipeline exactly as `telperion prove --kernel`
+# does (the three rungs DirectPolya, SOS and rational SOS; the three builds; one composite replay; the verdict), in the
+# pinned env lean-checks.yml builds: tests/test_c7_emitter_kernel_lean.py. Two planted wrong certificates must be
+# refused: a wrong numerator does not build (KERNEL_REJECTED), and a weakened certificate builds and is refused as not
+# tied (NOT_TIED). A separate workflow with its own path filter (bb's Q-1), so an emitter edit does not start the
+# seven lean-checks shards. tests/test_c7_emitter_kernel_workflow.py checks this file without Lean: its env steps
+# equal lean-checks.yml's line for line, the path filter, the install line and the skip check.
+# What it does NOT cover: the frozen examples (they pin Lean v4.32.0), and every emitter with no statement tie; a goal
+# outside the 17 is checked only when someone runs `telperion prove --kernel` on it.
+on:
+  workflow_dispatch:
+  schedule:
+    # Monday 07:41 UTC, weekly: the backstop for the path filter (Lean, Mathlib or a runner image can change the result
+    # with no change here).
+    - cron: "41 7 * * 1"
+  push:
+    # c7-1: the judge (kernel, trust, checks), every module the test's path through the pipeline runs (the routes'
+    # emitters and the vacuity stage), the test file and its corpus, the Lean env helper, the suite's conftest, and
+    # this file. After C-2, src/telperion/routing.py joins, by name.
+    paths:
+      - ".github/workflows/emitter-kernel.yml"
+      - "src/telperion/certify.py"
+      - "src/telperion/checks/**"
+      - "src/telperion/diagnose.py"
+      - "src/telperion/emit.py"
+      - "src/telperion/emit_rational_sos.py"
+      - "src/telperion/emit_sos.py"
+      - "src/telperion/expr.py"
+      - "src/telperion/family.py"
+      - "src/telperion/kernel/**"
+      - "src/telperion/kernel_vacuity.py"
+      - "src/telperion/lean.py"
+      - "src/telperion/prove.py"
+      - "src/telperion/provenance.py"
+      - "src/telperion/sos_sdp.py"
+      - "src/telperion/trust/**"
+      - "src/telperion/vacuity_*.py"
+      - "src/telperion/workflow.py"
+      - "tests/conftest.py"
+      - "tests/fixtures/k0b_c9_ma_corpus.json"
+      - "tests/lean_env.py"
+      - "tests/test_c7_emitter_kernel_lean.py"
+  pull_request:
+    # The same list as push.
+    paths:
+      - ".github/workflows/emitter-kernel.yml"
+      - "src/telperion/certify.py"
+      - "src/telperion/checks/**"
+      - "src/telperion/diagnose.py"
+      - "src/telperion/emit.py"
+      - "src/telperion/emit_rational_sos.py"
+      - "src/telperion/emit_sos.py"
+      - "src/telperion/expr.py"
+      - "src/telperion/family.py"
+      - "src/telperion/kernel/**"
+      - "src/telperion/kernel_vacuity.py"
+      - "src/telperion/lean.py"
+      - "src/telperion/prove.py"
+      - "src/telperion/provenance.py"
+      - "src/telperion/sos_sdp.py"
+      - "src/telperion/trust/**"
+      - "src/telperion/vacuity_*.py"
+      - "src/telperion/workflow.py"
+      - "tests/conftest.py"
+      - "tests/fixtures/k0b_c9_ma_corpus.json"
+      - "tests/lean_env.py"
+      - "tests/test_c7_emitter_kernel_lean.py"
+permissions:
+  contents: read
+jobs:
+  emitter-kernel:
+    runs-on: ubuntu-latest
+    # The same outer net as lean-checks.yml (F-B): a safety net against a hang, not a time budget. The K-2 block
+    # measured 22.3-24.4 s per goal locally; hosted runners differ by about a factor of two.
+    timeout-minutes: 120
+    name: emitter-kernel
+    env:
+      LEAN_TOOLCHAIN: "leanprover/lean4:v4.35.0"
+      MATHLIB_TAG: "v4.35.0"
+      # The commit the v4.35.0 tag resolved to when the local env was built (its lake-manifest.json). The job fails if
+      # the tag ever resolves to anything else, rather than testing against a Mathlib nobody pinned.
+      MATHLIB_REV: "56a005855ea17e0b0958f73ec801ae140b0a1679"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # bb's Q-4: the SOS and rational-SOS routes need cvxpy (the sdp extra); scs 3.3.0's Linux wheel links Intel
+      # MKL without bundling it and aborts the interpreter (ci.yml's reason).
+      - run: pip install -e ".[sdp]" "scs<3.3" pytest
+
+      - name: Check free disk space (at least 10 GB)
+        # The env's .lake is about 7.2 GB once Mathlib's oleans are unpacked, on top of the elan toolchain, the Mathlib
+        # git clone and the downloaded cache archives. Failing here, with the numbers, beats a "No space left on
+        # device" an hour into the run.
+        shell: bash
+        run: |
+          for d in "$RUNNER_TEMP" "$HOME"; do
+            avail_kb=$(df -Pk "$d" | awk 'NR == 2 {print $4}')
+            echo "free on the filesystem of $d: $((avail_kb / 1024 / 1024)) GB"
+            if [ "$avail_kb" -lt $((10 * 1024 * 1024)) ]; then
+              echo "::error::less than 10 GB free on the filesystem of $d; the probe env needs about 10 GB"
+              exit 1
+            fi
+          done
+
+      - name: Place the probe env and its trusted manifest outside the checkout
+        # The manifest lives OUTSIDE the env, as it must in production (lean_replay.default_manifest_path): nothing
+        # built in the env, or in a submission, should be able to write the file that says what the env should hold.
+        run: |
+          echo "TELPERION_LEAN_ENV=$RUNNER_TEMP/lean-env" >> "$GITHUB_ENV"
+          echo "PROBE_MANIFEST=$RUNNER_TEMP/trusted-manifests/lean-env.json" >> "$GITHUB_ENV"
+
+      - name: Write the probe env (the same lakefile as the local pinned env)
+        shell: bash
+        run: |
+          mkdir -p "$TELPERION_LEAN_ENV"
+          cd "$TELPERION_LEAN_ENV"
+          echo "$LEAN_TOOLCHAIN" > lean-toolchain
+          printf '%s\n' 'name = "probeenv"' '[[require]]' 'name = "mathlib"' 'scope = "leanprover-community"' \
+            "rev = \"$MATHLIB_TAG\"" > lakefile.toml
+
+      # The cache step and the install step are copied from Arda's telperion-lean-e2e.yml. Arda keys the elan cache on
+      # hashFiles(<the island's lean-toolchain>); this env's lean-toolchain is written above from LEAN_TOOLCHAIN and is
+      # not in the checkout (hashFiles only sees the workspace), so the key is that pin itself.
+      - name: Cache elan toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ env.LEAN_TOOLCHAIN }}
+
+      - name: Install elan
+        run: |
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch Mathlib olean cache
+        shell: bash
+        run: |
+          cd "$TELPERION_LEAN_ENV"
+          lake exe cache get
+
+      - name: Check the env is the pinned one, and built
+        # tests/lean_env.py's readiness marker is Mathlib.olean; without it `lake env lean` would start a full
+        # Mathlib build instead of failing.
+        shell: bash
+        run: |
+          cd "$TELPERION_LEAN_ENV"
+          python - <<'PY'
+          import json, os, sys
+          pkgs = {p["name"]: p for p in json.load(open("lake-manifest.json"))["packages"]}
+          rev = pkgs.get("mathlib", {}).get("rev")
+          if rev != os.environ["MATHLIB_REV"]:
+              sys.exit(f"mathlib resolved to {rev!r}, but the pin is {os.environ['MATHLIB_REV']}")
+          PY
+          test -f .lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean
+          test "$(cat lean-toolchain)" = "$LEAN_TOOLCHAIN"
+
+      - name: Build the trusted manifest (and check that it verifies and is not overwritten without --force)
+        id: manifest
+        shell: bash
+        run: |
+          telperion trusted-manifest build --env "$TELPERION_LEAN_ENV" --out "$PROBE_MANIFEST"
+          telperion trusted-manifest verify --env "$TELPERION_LEAN_ENV" --out "$PROBE_MANIFEST"
+          # A second build without --force must refuse (exit 2) and leave the manifest alone.
+          rc=0
+          telperion trusted-manifest build --env "$TELPERION_LEAN_ENV" --out "$PROBE_MANIFEST" || rc=$?
+          if [ "$rc" != 2 ]; then
+            echo "expected trusted-manifest build to refuse an existing manifest with exit 2, got $rc"
+            exit 1
+          fi
+      - name: The collection order (tests/test_c7_emitter_kernel_lean.py)
+        run: python -m pytest tests/test_c7_emitter_kernel_lean.py --collect-only -q --lean-block
+
+      - name: Emitter output through the kernel pipeline (tests/test_c7_emitter_kernel_lean.py)
+        # As in lean-checks.yml: with the env set, nothing has a reason to skip, so any skip fails the job (a skipped
+        # must-fail control is a control that did not run).
+        shell: bash
+        env:
+          PYTHONFAULTHANDLER: "1"
+          PYTHONUNBUFFERED: "1"
+        run: |
+          out="$RUNNER_TEMP/emitter-kernel.out"
+          python -X faulthandler -m pytest tests/test_c7_emitter_kernel_lean.py -v -rs --durations=0 --lean-block \
+            2>&1 | tee "$out"
+          if grep -Eq '[0-9]+ skipped' "$out"; then
+            echo "A Lean test was skipped with TELPERION_LEAN_ENV set; every control must run here."
+            exit 1
+          fi
