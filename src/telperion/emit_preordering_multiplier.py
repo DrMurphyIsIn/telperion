@@ -109,6 +109,7 @@ from .lean import LeanProfile
 from .nonvacuity import assert_certificate_sensitive
 from .verdict import ProbeVerdict, obstructed
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 #: Multiplier powers above this are refused (`g_j^e`, audit D 3.1 "an outer loop over
 #: multipliers `g_j^k` (`k <= 3`)").
@@ -1501,12 +1502,12 @@ def obstruction_refutation_lean(obs: PreorderingObstruction, name: str) -> str:
         f"The claim `0 <= p` on the declared set is FALSE at the exact rational point "
         f"`({where})`, where every generator is nonnegative and `p = {obs.value}`.  No "
         "certificate was emitted for it.  conjecture1_proved = False."])
-    return (doc + "\n"
+    return (gated_text(doc + "\n"
             + f"theorem {name} :\n"
             + _wrap(f"    {stmt}", "      ", ":= by") + "\n"
             + "  intro h\n"
             + f"  have hw := h {args}\n"
-            + "  norm_num at hw\n")
+            + "  norm_num at hw\n", path="emit_preordering_multiplier.obstruction_refutation_lean"))
 
 
 # ---------------------------------------------------------------------------

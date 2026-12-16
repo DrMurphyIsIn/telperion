@@ -26,6 +26,10 @@ A gap-filler FEEDING the growth-bound layer; NOT a proof of RH. conjecture1_prov
 from __future__ import annotations
 
 import sympy as sp
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 def verify_corrections() -> tuple[bool, sp.Expr, sp.Expr]:
@@ -40,23 +44,24 @@ def verify_corrections() -> tuple[bool, sp.Expr, sp.Expr]:
 
 
 def emit_zeta_trunc_statement(thm_name: str = "zeta_trunc") -> str:
-    """Emit the truncated Euler-Maclaurin representation STATEMENT (the shape). REFUSES if the closed
-    forms do not re-verify. The proof body is the Abel-summation lemma (see StripReprR1)."""
+    """Emit the truncated Euler-Maclaurin representation STATEMENT (the shape) as a `def ... : Prop`, with no
+    proof (Round One C-9, bb's Q-2 (b): a theorem whose proof is `sorry` is what the gate refuses). REFUSES if the
+    closed forms do not re-verify. Its proof is the Abel-summation lemma (see StripReprR1), not part of this text."""
     ok, _, _ = verify_corrections()
     if not ok:
         raise ValueError("representation REFUSED: the correction-term closed forms failed the "
                          "symbolic-differentiation check")
-    return f"""\
-/-- Truncated Euler-Maclaurin representation of ζ on `Re s > 1` at integer cutoff `N ≥ 1`.
-    Correction terms re-verified by symbolic differentiation before emission; proof via Abel summation
-    (`sum_mul_eq_sub_integral_mul₀`, see `zeta_partial_sum_repr`). -/
-theorem {thm_name} {{s : ℂ}} (hs : 1 < s.re) {{N : ℕ}} (hN : 1 ≤ N) :
+    return gated_text(f"""\
+/-- Truncated Euler-Maclaurin representation of ζ on `Re s > 1` at integer cutoff `N ≥ 1`, as a statement (a
+    `Prop`; no proof here). Correction terms re-verified by symbolic differentiation before emission; its proof is
+    by Abel summation (`sum_mul_eq_sub_integral_mul₀`, see `zeta_partial_sum_repr`), not part of this text. -/
+def {thm_name} : Prop :=
+  ∀ {{s : ℂ}}, 1 < s.re → ∀ {{N : ℕ}}, 1 ≤ N →
     riemannZeta s
       = (∑ n ∈ Finset.Icc 1 N, (n : ℂ) ^ (-s))
         + (N : ℂ) ^ (1 - s) / (s - 1)
-        - s * ∫ x in Set.Ioi (N : ℝ), ((Int.fract x : ℝ) : ℂ) / (x : ℂ) ^ (s + 1) := by
-  sorry  -- Abel summation; discharged in StripReprR1.zeta_partial_sum_repr + integral split
-"""
+        - s * ∫ x in Set.Ioi (N : ℝ), ((Int.fract x : ℝ) : ℂ) / (x : ℂ) ^ (s + 1)
+""", path="emit_dirichlet_repr.emit_zeta_trunc_statement")
 
 
 def _self_test() -> None:

@@ -19,6 +19,10 @@ The value is uniformity: any "package theorem `L` at instantiation `I`" becomes 
 two existing wrappers are recovered exactly (see the tests). conjecture1_proved = False.
 """
 from __future__ import annotations
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 __all__ = ["reexport_cert"]
 
@@ -55,4 +59,4 @@ def reexport_cert(
         head += f" {hyps}"
     rhs = f"{target_lemma} {args}".rstrip()
     docblock = f"/-- {doc} -/\n" if doc else f"/-- Re-export of `{target_lemma}`. -/\n"
-    return f"{docblock}{head} :\n    {conclusion} :=\n  {rhs}"
+    return gated_text(f"{docblock}{head} :\n    {conclusion} :=\n  {rhs}", path="emit_reexport.reexport_cert")

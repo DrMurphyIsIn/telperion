@@ -44,6 +44,10 @@ except ImportError:  # run directly
     from telperion.lean import LeanProfile
     from telperion.workflow import Emitter
     from telperion.trust.claims import nonkernel_line
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 @dataclass(frozen=True)
@@ -626,11 +630,11 @@ def emit_per_box_instantiation(
         f"        = 2 * π * I * ({n} : ℂ))"
     )
 
-    return _build_full_instantiation(
+    return gated_text(_build_full_instantiation(
         name=name, namespace=namespace, header=header, n=n,
         s0=s0, s1=s1, t0=t0, t1=t1, cx_s=cx_s, cy_s=cy_s, rsq_s=rsq_s,
         xs=xs, hline_type=hline_type, conj=conj, winding=winding,
-    )
+    ), path="emit_box_localization.emit_per_box_instantiation")
 
 
 def emit_empty_band_instantiation(
@@ -759,7 +763,7 @@ def emit_empty_band_instantiation(
     A(f"  have h1 := hd1 ρ hin\n")
     A(f"  omega\n")
     A(f"\nend {namespace}\n")
-    return "".join(lines)
+    return gated_text("".join(lines), path="emit_box_localization.emit_empty_band_instantiation")
 
 
 def box_localization_family(

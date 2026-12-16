@@ -46,6 +46,7 @@ from itertools import product
 import sympy as sp
 
 from .expr import rat_lean
+from .lean_lint import gated_text
 
 
 # --------------------------------------------------------------------------- #
@@ -157,7 +158,7 @@ def emit_preconnected_lean(cover: PuncturedHalfPlaneCover, thm_name: str,
     mac = (rat_lean(mac_x), rat_lean(mac_y))
     mbd = (rat_lean(mbd_x), rat_lean(mbd_y))
 
-    return f"""\
+    return gated_text(f"""\
 /-- Preconnectedness of `{{s : ℂ | {b} < s.re}} \\ {{{c}}}` (open half-plane
     punctured at the interior real point {c}) via a 4-convex-piece cover.
     Cover-completeness re-verified by exact sign-cell enumeration before emission. -/
@@ -207,7 +208,7 @@ theorem {thm_name} : IsPreconnected {domain} := by
       · exact ⟨h1, by rintro ⟨_, he⟩; linarith⟩
       · exact ⟨by linarith, by rintro ⟨he, _⟩; linarith⟩
   rw [heq]; exact preABCD
-"""
+""", path="emit_preconnected_cover.emit_preconnected_lean")
 
 
 def _self_test() -> None:

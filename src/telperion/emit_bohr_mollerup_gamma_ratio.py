@@ -86,6 +86,7 @@ from .certify import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 #: Default scale of the four root brackets: 12 decimal digits (the hand-built proof's).
 DEFAULT_SCALE = 10 ** 12
@@ -608,13 +609,14 @@ def bohr_mollerup_gamma_ratio_family(
 
 def bohr_mollerup_prelude_lean() -> str:
     """The ``BohrMollerupPrelude`` module as a complete Lean file (``import Mathlib`` first)."""
-    return _PRELUDE
+    return gated_text(_PRELUDE, path="emit_bohr_mollerup_gamma_ratio.bohr_mollerup_prelude_lean")
 
 
 def bohr_mollerup_prelude_body() -> str:
     """The prelude without its ``import`` line, for splicing after the imports of a
     self-contained file (the negative-control harness's ``prelude``)."""
-    return _PRELUDE.replace("import Mathlib\n", "", 1)
+    return gated_text(_PRELUDE.replace("import Mathlib\n", "", 1),
+                      path="emit_bohr_mollerup_gamma_ratio.bohr_mollerup_prelude_body")
 
 
 _PRELUDE = r'''import Mathlib

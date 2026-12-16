@@ -42,10 +42,11 @@ from .expr import expr_lean_from_parts
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 # The reusable rose-tree telescoping lemma, proved once (structural recursion),
 # reusable for any (local, P).  No `sorry`, no added axioms.
-TELESCOPE_PRELUDE = r"""namespace Telperion
+TELESCOPE_PRELUDE = gated_text(r"""namespace Telperion
 
 /-- Finitely-branching (rose) trees, for telescoping tree inductions. -/
 inductive RTree where
@@ -71,7 +72,7 @@ theorem RTree.telescope {loc P : RTree → ℝ}
     linarith
 
 end Telperion
-"""
+""", path="emit_telescope.TELESCOPE_PRELUDE")
 
 
 # ---------------------------------------------------------------------------

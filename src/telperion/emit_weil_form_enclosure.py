@@ -76,6 +76,7 @@ from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 POSITIVITY = "positivity"
 GRAM_MINOR = "gram_minor"
@@ -253,7 +254,7 @@ def weil_form_prelude_lean() -> str:
     undischarged hypothesis `hpos` (the classical Weil direction RH => positivity); the emitted
     proof is `fun h => absurd (hpos h) (not_le.mpr hneg)`.  conjecture1_proved = False."""
     return (
-        "/-- Enclosure box consequence: a box with a positive lower end forces positivity.  Pure\n"
+        gated_text("/-- Enclosure box consequence: a box with a positive lower end forces positivity.  Pure\n"
         "real arithmetic -- the zeta content is entirely in what the caller instantiates. -/\n"
         "theorem box_pos {x lo hi : ℝ} (h : lo ≤ x ∧ x ≤ hi) (hlo : 0 < lo) : 0 < x :=\n"
         "  lt_of_lt_of_le hlo h.1\n"
@@ -290,7 +291,7 @@ def weil_form_prelude_lean() -> str:
         "theorem weil_negative_refutes_rh (g : ℝ → ℂ) (_hg : WeilExplicit.IsWeilTest g)\n"
         "    (hpos : RiemannHypothesis → 0 ≤ " + _wf("g") + ")\n"
         "    (hneg : " + _wf("g") + " < 0) : ¬ RiemannHypothesis :=\n"
-        "  fun h => absurd (hpos h) (not_le.mpr hneg)\n"
+        "  fun h => absurd (hpos h) (not_le.mpr hneg)\n", path="emit_weil_form_enclosure.weil_form_prelude_lean")
     )
 
 

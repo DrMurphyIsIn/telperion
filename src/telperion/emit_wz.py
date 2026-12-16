@@ -48,11 +48,12 @@ from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .nonvacuity import assert_certificate_sensitive
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 # Reusable telescoping-closure lemma, proved once by finite-sum telescoping.
 # No `sorry`, no added axioms — the WZ equation plus a vanishing-boundary mate
 # force the row-sum to be n-invariant, for ANY (F, G).
-WZ_PRELUDE = r"""namespace Telperion
+WZ_PRELUDE = gated_text(r"""namespace Telperion
 
 /-- WZ row-sum invariant.  If the WZ equation
     `Fn1 k − Fn k = G (k+1) − G k` holds for every `k` (with `Fn1`, `Fn` the
@@ -72,7 +73,7 @@ theorem wz_row_invariant {Fn1 Fn G : ℕ → ℝ} {N : ℕ}
   linarith
 
 end Telperion
-"""
+""", path="emit_wz.WZ_PRELUDE")
 
 
 # ---------------------------------------------------------------------------
