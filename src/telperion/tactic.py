@@ -84,12 +84,14 @@ from typing import Sequence
 
 import sympy as sp
 
+from . import routing as _routing
 from .parsing import check_names, check_symbols, parse_expression, parse_goal
 from .prove import prove_goal
 from .trust.claims import Status
 
-# Emitters whose emitted theorem quantifies over ALL reals (no `0 ≤ x` binder).
-_OVER_ALL_REALS_EMITTERS = {"SOSEmitter", "RationalSOSEmitter"}
+# Emitters whose emitted theorem quantifies over ALL reals (no `0 ≤ x` binder): R1C C-2 (O6) derives the set
+# from the routes' domains (routing.py); the name stays, the same set.
+_OVER_ALL_REALS_EMITTERS = {r.emitter_cls[1] for r in _routing.ROUTES if r.domain == "reals"}
 
 
 def discharge(
@@ -124,7 +126,7 @@ def discharge(
 
     check_names(aux_name)                               # B-2 (PE-1n): the name rule, as under --kernel
     res = prove_goal(expr, syms, name=aux_name, namespace=None)
-    over_all_reals = res.emitter in _OVER_ALL_REALS_EMITTERS
+    over_all_reals = _routing.over_all_reals(res.emitter)            # R1C C-2: the route's domain
 
     # counterexample values are exact sympy rationals — stringify them so the
     # whole response is JSON-serializable across a process/tool boundary.
