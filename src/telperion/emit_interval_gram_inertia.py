@@ -370,7 +370,7 @@ def _neg_rows(rows) -> tuple:
 def interval_gram_inertia_prelude_lean() -> str:
     """The RHInertia prelude: the interval-to-inertia bridge over the ported RHLinalg block.
 
-    Five general lemmas, all proof-complete and axiom-clean, none of them instance-specific:
+    Five general lemmas, all proof-complete and axiom-clean when it was written (no record of that check is kept in this repository), none of them instance-specific:
 
       * ``hermForm_neg`` / ``defect`` -- the negative-index vocabulary (``defect`` is definitionally
         the ``DefectDictionary.defect`` of the zeta_zero_localization island);

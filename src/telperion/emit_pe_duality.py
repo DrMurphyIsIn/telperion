@@ -19,7 +19,7 @@ of the system exists (a moment-relaxation lower bound, in duality form).
 
 This FIRST-CLASSES the ad-hoc ``examples/knapsack_sos/gen_xor3_duality.py``
 regex-substitution generator into a proper Telperion emitter, and models the
-emitted Lean FAITHFULLY on the kernel-green proofs already in the repo —
+emitted Lean FAITHFULLY on proofs built in another project (not in this repository; no record here) —
 ``examples/g1_floors/lean/Duality.lean`` (``no_refutation``, ``pe``,
 ``pe_bool_kill``) and ``examples/g1_floors/lean/Xor3Duality.lean``
 (``oddSet_add``, ``pe3_bool_kill``).  The abstract duality ``no_refutation`` and
@@ -272,7 +272,7 @@ def certify_pe_duality_point(family, pt, name):
 
 
 # --------------------------------------------------------------- Lean text
-# The abstract duality PREAMBLE — copied VERBATIM from the kernel-green
+# The abstract duality PREAMBLE — copied VERBATIM (built in another project; no record here) from
 # examples/g1_floors/lean/Duality.lean (`SOSRefutation` + `no_refutation`),
 # emitted once per file (all instances share it).
 _PREAMBLE = """open MvPolynomial
@@ -508,7 +508,7 @@ class PseudoExpectationDualityEmitter(Emitter):
     kill (``Xᵢ² − Xᵢ`` for 0/1, ``Xᵢ² − 1`` for ±1), and the conditional master
     ``*_no_refutation`` (PSD leaf ``hsq`` supplied as a hypothesis).
 
-    Models the kernel-green ``examples/g1_floors/lean/Duality.lean`` /
+    Models ``examples/g1_floors/lean/Duality.lean`` (in another project, not in this repository; no record here) /
     ``Xor3Duality.lean`` — same lemma names, same tactics."""
 
     def __post_init__(self):

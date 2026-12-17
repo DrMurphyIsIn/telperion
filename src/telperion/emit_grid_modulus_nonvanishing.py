@@ -8,7 +8,7 @@ THE SHAPE.  For `f` holomorphic on a convex rectangle `R`, if
 
 then `f` has no zero on `R`: moving at most ``delta`` from a net point changes `|f|` by at
 most ``M * delta``, which is not enough to reach `0`.  The Lean side of this is
-``SpeiserBoxProbe.nonvanishing_of_grid`` (unconditional, axiom-clean).
+``SpeiserBoxProbe.nonvanishing_of_grid`` (unconditional, axiom-clean in the project where it was built; no record here).
 
 WHY A NEW KIND RATHER THAN ``winding_box_zero``.  ``winding_box_zero`` certifies a zero
 COUNT by the argument principle along a contour (segment enclosures since 2026-10-14), and ships ``nthm = 0``

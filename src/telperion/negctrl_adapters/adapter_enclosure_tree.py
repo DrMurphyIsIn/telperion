@@ -21,7 +21,7 @@ arbiter: the root `linarith` cannot get `18850 < 3 * Real.pi * 4000 / 2` out of
 `6283 / 2000 < Real.pi`, and the proof does not elaborate.
 
 TRUE twin: the honest certificate (root lower bound 18849, cap 18848, rung d4) -- compiles clean
-and axiom-clean over Mathlib alone (imports_line `import Mathlib`, empty prelude).  It is
+and axiom-clean when it was written (no record of that check is kept in this repository) over Mathlib alone (imports_line `import Mathlib`, empty prelude).  It is
 byte-for-byte the dogfood instance's emitted block.
 
 Both twins share every tactic line; only the literals 18849 -> 18850, 18848 -> 18849 (and the

@@ -9,8 +9,8 @@ exactly the intended statement, uses only whitelisted axioms, and survives a
 kernel written by someone else.
 
 This is the canonical reference. For runnable examples see
-[`examples/bernoulli/lean/`](../examples/bernoulli/lean/) (single-file, end-to-end
-CI) and `examples/r7_starofhubs/comparator/` (sharded), which stayed in the development repository:
+[`examples/bernoulli/lean/`](../examples/bernoulli/lean/) (single-file, end-to-end;
+no workflow of this repository builds it) and `examples/r7_starofhubs/comparator/` (sharded), which stayed in the development repository:
 [`examples/r7_starofhubs/`](https://github.com/DrMurphyIsIn/Arda/tree/main/telperion/examples/r7_starofhubs/).
 
 ## What the Comparator checks
@@ -241,8 +241,8 @@ the fix is made there, not here.
 Not just the examples: the three anchor theorems of the BG formalization — the
 `Φ ≤ 1` crux (`R3Cert.phi_le_one`), the g-step / master-inequality crux
 (`R3Cert.CappedJointConfig.gstep_le_one_achievable`), and the conditional R7′
-capstone (`R3Cert.Step3.conjecture1_of_layers`) — are independently re-verified in
-CI (`.github/workflows/proof-comparator.yml`, config generator
+capstone (`R3Cert.Step3.conjecture1_of_layers`) — were independently re-checked in
+that project's CI, not in this repository (no record here; `.github/workflows/proof-comparator.yml`, config generator
 `proof/formalization/comparator/gen_configs.py`). Both the Lean kernel and nanoda
 accept each, axiom-clean. This re-verifies what is *proved* (the two cruxes and
 the conditional reduction); it does not close the still-open layers Hnorm/Hdom.

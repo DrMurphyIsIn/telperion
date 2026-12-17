@@ -19,7 +19,7 @@ the adapter mints the frozen dataclasses BY HAND, bypassing that guard exactly a
 
 TRUE twin: the same instance with `a = 1` -- `3 / (2 * 1) <= lam -> 3 <= exp (2 * lam * 1)`,
 which the linear route proves (`3 <= 2 lam <= 2 lam + 1 <= exp (2 lam)`); compiles clean and
-axiom-clean over Mathlib alone (imports_line `import Mathlib`, empty prelude).
+axiom-clean when it was written (no record of that check is kept in this repository) over Mathlib alone (imports_line `import Mathlib`, empty prelude).
 
 Both twins share every tactic line; only the literal `((-1) : R)` / `(1 : R)` moves.
 

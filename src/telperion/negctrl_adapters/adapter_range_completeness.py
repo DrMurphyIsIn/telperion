@@ -13,7 +13,7 @@ excluded) DROPPED.  m = 59 then satisfies every guard and is not in the list, so
 edits the frozen dataclass BY HAND, bypassing that, exactly as `adapter_scaled_interval_eval`
 does, so the kernel is the arbiter.
 
-TRUE twin: the same certificate unmodified -- compiles clean and axiom-clean.  The two emitted
+TRUE twin: the same certificate unmodified -- compiles clean and axiom-clean when it was written (no record of that check is kept in this repository).  The two emitted
 texts differ in exactly one line (the list literal).
 
 No length / nodup / soundness companion is emitted for the control, so the rejection is

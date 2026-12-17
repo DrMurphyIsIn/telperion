@@ -13,7 +13,7 @@ hypothesis either).  Layer 1 would never mint it (``nat_root_bracket_table_certi
 the tightest brackets and re-checks them); the adapter edits the frozen dataclass BY HAND,
 bypassing that, exactly as ``adapter_scaled_interval_eval`` does, so the kernel is the arbiter.
 
-TRUE twin: the same table unmodified -- compiles clean and axiom-clean.  The two emitted texts
+TRUE twin: the same table unmodified -- compiles clean and axiom-clean when it was written (no record of that check is kept in this repository).  The two emitted texts
 differ in exactly three lines (the forged list, its block sum, and the total in the final
 statements).
 

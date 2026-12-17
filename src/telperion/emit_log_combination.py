@@ -27,7 +27,7 @@ cancellation, so the certificate is TIGHT AT THE TIE — precisely the tightness
 the BG ``transcendental_enclosure`` log face is missing.
 
 DOGFOOD (cross-front port validation).  This emitter regenerates, byte-for-proof-
-structure, the two kernel-green theorems of the BG proof at
+structure, the two theorems of the BG proof (kernel-green in that project; no record here) at
 ``proof/formalization/R3Cert/BGSCLSubaction.lean`` (``origin/bg/scl-on-main``):
 
 * ``log74_le_4fstar``   : ``Real.log (7/4) ≤ 4 * FSTAR``            (monotone route)

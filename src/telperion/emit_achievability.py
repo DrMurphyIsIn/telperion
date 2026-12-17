@@ -14,7 +14,7 @@ This is exactly the ``R3Cert.CappedJointConfig`` pattern (see
 unconstrained ``Case2Property`` is false in ``(1/2, 1)`` (the g-step factor peaks
 ``≈ 1.076`` at ``μ = 13/16``), but ``Case2PropertyAchievable`` — with the
 achievability hypothesis ``μ ≤ 1/2 ∨ μ = 1`` — is true, discharged by the
-kernel-green single-child bound on ``0 < μ ≤ 1/2``.
+single-child bound (kernel-green in the project where it was built; no record here) on ``0 < μ ≤ 1/2``.
 
 The certificate has two exact, sympy-checked parts:
 
