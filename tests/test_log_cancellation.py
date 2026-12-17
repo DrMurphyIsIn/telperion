@@ -180,6 +180,7 @@ def _mixed_adapter():
     )
 
 
+@pytest.mark.lean
 @pytest.mark.skipif(not lean_env_ready(_ENV), reason="log_combination Lean env not built")
 @pytest.mark.parametrize("make", [_exact_adapter, _mixed_adapter], ids=["exact", "mixed"])
 def test_kernel_negative_control(make):

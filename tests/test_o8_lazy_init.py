@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from child_env import child_env  # noqa: E402  (tests/child_env.py, Round One C-5b)
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -27,8 +28,7 @@ IMPORTABLE = [m for m in PIN["modules"] if m not in PIN["not_importable"]]
 def _child_env() -> dict:
     """src/ first, then the inherited PYTHONPATH: a suite-level blocker of an optional package (the way CI's jobs
     without mcp are reproduced) reaches the children too (bb's f-1)."""
-    path = os.pathsep.join(p for p in (str(SRC), os.environ.get("PYTHONPATH", "")) if p)
-    return {**os.environ, "PYTHONPATH": path, "PYTHONDONTWRITEBYTECODE": "1"}
+    return child_env(PYTHONDONTWRITEBYTECODE="1")                 # Round One C-5b: the shared helper (bb Q-3)
 
 
 def _mcp_installed() -> bool:
@@ -218,15 +218,45 @@ def _alone(mod: str, form: str = "as-installed") -> str | None:
     return None if r.returncode == 0 else f"{mod}: {(r.stderr.strip().splitlines() or ['?'])[-1]}"
 
 
+def _disk_modules(pkg: Path) -> list[str]:
+    """Every module under the package folder `pkg`, by its dotted name from pkg's parent: each .py file, and each
+    subpackage by its __init__.py. Left out: the package itself and every __main__ module (importing __main__ runs the
+    CLI). R6 imports what this finds and R21 reads it (bb's R-98); R6b is its control."""
+    names = set()
+    for f in pkg.rglob("*.py"):
+        parts = list(f.relative_to(pkg.parent).with_suffix("").parts)
+        if parts[-1] == "__init__":
+            parts = parts[:-1]
+        if len(parts) > 1 and parts[-1] != "__main__":
+            names.add(".".join(parts))
+    return sorted(names)
+
+
 @pytest.mark.parametrize("form", MCP_FORMS)
 def test_R6_every_module_imports_alone_in_a_fresh_interpreter(form):
     """A lazy init changes import order (a module no longer runs after the whole package): no cycle may break.
-    424 modules (the tree but __main__), each first in its own interpreter, and the modules added since the pin
-    (MODULES_ADDED_SINCE_PIN)."""
-    assert len(IMPORTABLE) == 424
+    Every module the disk walk finds (_disk_modules: the tree but the package itself and __main__; bb's R-98) but the
+    pin's not-importable ones, each first in its own interpreter. A module added on disk is imported here with no
+    list edit. The pin's 424 importable modules not named in REMOVED_SINCE_PIN are all among them."""
+    modules = [m for m in _disk_modules(SRC / "telperion") if m not in PIN["not_importable"]]
+    assert len(IMPORTABLE) == 424 and sorted(set(IMPORTABLE) - set(REMOVED_SINCE_PIN) - set(modules)) == []
     with ThreadPoolExecutor(8) as ex:
-        bad = [b for b in ex.map(lambda m: _alone(m, form), IMPORTABLE + list(MODULES_ADDED_SINCE_PIN)) if b]
+        bad = [b for b in ex.map(lambda m: _alone(m, form), modules) if b]
     assert bad == []
+
+
+def test_R6b_control_the_disk_walk_finds_a_new_module_and_leaves_out_main(tmp_path):
+    """The control for the walk R6 imports from and R21 reads (bb's R-98), on a temporary package: it finds each
+    module and subpackage, leaves out the package itself and every __main__, and finds a module added after a first
+    walk, at the top and one level down."""
+    pkg = tmp_path / "pkg"
+    for rel in ("__init__.py", "__main__.py", "a.py", "sub/__init__.py", "sub/__main__.py", "sub/b.py"):
+        (pkg / rel).parent.mkdir(parents=True, exist_ok=True)
+        (pkg / rel).write_text("", encoding="utf-8")
+    assert _disk_modules(pkg) == ["pkg.a", "pkg.sub", "pkg.sub.b"]
+    (pkg / "new.py").write_text("", encoding="utf-8")
+    (pkg / "sub" / "new2.py").write_text("", encoding="utf-8")
+    assert _disk_modules(pkg) == ["pkg.a", "pkg.new", "pkg.sub", "pkg.sub.b", "pkg.sub.new2"]
 
 
 def test_R7_the_guarded_names_are_the_exports_named_like_a_submodule():
@@ -510,10 +540,6 @@ def test_R14_a_star_import_binds_every_pinned_export_as_the_same_object():
 #: one more of the pin's 74; mcp_server appearing here is the alarm.
 BOUND_SINCE_PIN = ("checks", "kernel", "paths")
 
-#: Modules on disk since the pin (2fabd91a): C-1's kernel/identity.py and C-8's trust/trust_doc.py. R6 imports each
-#: alone; R21 requires every module on disk to be pinned, named here, or pinned as not importable.
-MODULES_ADDED_SINCE_PIN = ("telperion.kernel.identity", "telperion.trust.trust_doc")
-
 UNLOADED_AT_PIN = sorted(set(PIN["submodules"]) - set(PIN["module_attrs"]) - set(PIN["exports"]))
 
 
@@ -580,22 +606,19 @@ def test_R20_a_name_that_is_no_submodule_is_an_attribute_error_at_once():
     assert out == [[False, False], []], out
 
 
-def test_R21_every_module_on_disk_is_pinned_or_named():
-    """Every .py module under src/telperion is in the pin's module list, in MODULES_ADDED_SINCE_PIN, or in the pin's
-    not-importable list; a module with no entry fails. Named exclusions: the package itself and the __main__ modules
-    (importing __main__ runs the CLI)."""
-    pkg = SRC / "telperion"
-    on_disk = set()
-    for f in pkg.rglob("*.py"):
-        parts = list(f.relative_to(SRC).with_suffix("").parts)
-        if parts[-1] == "__init__":
-            parts = parts[:-1]
-        name = ".".join(parts)
-        if name != "telperion" and parts[-1] != "__main__":
-            on_disk.add(name)
-    known = set(PIN["modules"]) | set(MODULES_ADDED_SINCE_PIN) | set(PIN["not_importable"])
-    assert sorted(on_disk - known) == []
-    assert set(MODULES_ADDED_SINCE_PIN) <= on_disk
+#: The modules the pin (2fabd91a) lists that are no longer on disk, each with its reason: empty today. An item that
+#: removes a pinned module names it here in its own commit; R21 fails until it does (bb's R-98).
+REMOVED_SINCE_PIN: dict[str, str] = {}
+
+
+def test_R21_every_pinned_module_is_on_disk_or_named_as_removed():
+    """The reverse of R6's walk (bb's R-98): every module the pin lists is still on disk (the same walk,
+    _disk_modules), or is named in REMOVED_SINCE_PIN with a reason. A name there must be gone from disk, and its
+    reason must not be empty. So a pinned module cannot leave R6's walk unseen."""
+    on_disk = set(_disk_modules(SRC / "telperion"))
+    assert sorted(set(PIN["modules"]) - on_disk - set(REMOVED_SINCE_PIN)) == []
+    assert sorted(set(REMOVED_SINCE_PIN) & on_disk) == []
+    assert [m for m, why in REMOVED_SINCE_PIN.items() if not why.strip()] == []
 
 
 # v6: bb's r-6 (REVIEW_R1C_C4_FOLLOWUP_STAGED_ef4bcdf0): `telperion.X` for a first-level submodule on disk imports

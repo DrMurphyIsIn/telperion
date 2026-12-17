@@ -310,6 +310,7 @@ lean = pytest.mark.skipif(not _env_ready(),
                           reason="scaled_interval_eval Lean env not built -- skipped")
 
 
+@pytest.mark.lean
 @lean
 def test_lean_end_to_end_three_instances_axiom_clean():
     from telperion.verify import verify_lean
@@ -326,6 +327,7 @@ def test_lean_end_to_end_three_instances_axiom_clean():
             "propext", "Classical.choice", "Quot.sound"}
 
 
+@pytest.mark.lean
 @lean
 def test_lean_negative_control_one_ulp():
     from telperion.negative_control_harness import (
@@ -335,6 +337,7 @@ def test_lean_negative_control_one_ulp():
     assert res.kernel_rejects and res.true_compiles and res.okay, res.detail
 
 
+@pytest.mark.lean
 @lean
 def test_lean_rejects_a_genuinely_false_enclosure():
     """A hand-forged claim whose upper end sits BELOW the true value (Layer 1 bypassed):

@@ -355,6 +355,7 @@ def _ready() -> bool:
     return lean_env_ready(_EX / "lean")
 
 
+@pytest.mark.lean
 @pytest.mark.skipif(not _ready(), reason="anchored_monotone_extension Lean env not built")
 def test_split_cells_compile():
     """The le_or_gt cell-split tactic (not exercised by the dogfood) closes a bisected cover."""

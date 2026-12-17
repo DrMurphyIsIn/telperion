@@ -294,6 +294,7 @@ lean = pytest.mark.skipif(not _env_ready(),
                           reason="range_completeness_decide Lean env not built -- skipped")
 
 
+@pytest.mark.lean
 @lean
 def test_lean_example_compiles_axiom_clean():
     from telperion.verify import verify_lean
@@ -307,6 +308,7 @@ def test_lean_example_compiles_axiom_clean():
         assert set(r.axioms[d]) <= {"propext", "Classical.choice", "Quot.sound"}, (d, r.axioms[d])
 
 
+@pytest.mark.lean
 @lean
 def test_lean_negative_control_dropped_element():
     from telperion.negative_control_harness import (

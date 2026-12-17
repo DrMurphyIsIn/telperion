@@ -3,6 +3,7 @@ import subprocess
 from pathlib import Path
 import pytest
 from telperion.checks import kernel_policy as kp
+from child_env import child_env  # noqa: E402  (tests/child_env.py, Round One C-5b)
 
 
 @pytest.mark.parametrize("a,b", [
@@ -69,7 +70,7 @@ def test_cli_exit_codes(tmp_path):
     import sys
     root = _repo(tmp_path, {"old": "leanprover/lean4:v4.32.0"})
     cmd = [sys.executable, "-m", "telperion.cli", "kernel-policy", "check", "--root", str(root)]
-    env = {**__import__("os").environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
+    env = child_env()
     assert subprocess.run(cmd, env=env, capture_output=True).returncode == 1
     (root / "kernel_policy_exceptions.toml").write_text(
         '[[exception]]\nproject = "old"\ntoolchain = "leanprover/lean4:v4.32.0"\nreason = "nanoda required"\n')
@@ -92,7 +93,7 @@ def test_cli_exit_1_on_missing_toolchain_file(tmp_path):
     root = _repo(tmp_path, {"old": "leanprover/lean4:v4.32.0"})
     (root / "old" / "lean-toolchain").unlink()
     cmd = [sys.executable, "-m", "telperion.cli", "kernel-policy", "check", "--root", str(root)]
-    env = {**__import__("os").environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
+    env = child_env()
     result = subprocess.run(cmd, env=env, capture_output=True, text=True)
     assert result.returncode == 1
     assert "missing on disk" in result.stdout
@@ -128,7 +129,7 @@ def test_cli_exit_1_on_malformed_exceptions_file(tmp_path):
     (root / "kernel_policy_exceptions.toml").write_text(
         '[[exception]]\ntoolchain = "leanprover/lean4:v4.32.0"\nreason = "x"\n')
     cmd = [sys.executable, "-m", "telperion.cli", "kernel-policy", "check", "--root", str(root)]
-    env = {**__import__("os").environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
+    env = child_env()
     result = subprocess.run(cmd, env=env, capture_output=True, text=True)
     assert result.returncode == 1
     assert "missing 'project'" in result.stdout
@@ -215,7 +216,7 @@ def test_cli_base_head_catches_added_exception(tmp_path):
 
     cmd = [sys.executable, "-m", "telperion.cli", "kernel-policy", "check",
            "--root", str(root), "--base", "HEAD"]
-    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
+    env = child_env()
     result = subprocess.run(cmd, env=env, capture_output=True, text=True)
     assert result.returncode == 1
     assert "exception added: new" in result.stdout

@@ -21,6 +21,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+@pytest.mark.lean
 def test_lifted_toy_is_kernel_green():
     fam = InequalityFamily(
         name="ToyLift", symbols=(u,), grid=GridSpec([("a", [1])]),

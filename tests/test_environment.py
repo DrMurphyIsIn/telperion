@@ -237,6 +237,7 @@ _EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 _LOG_COMBO = _EXAMPLES / "log_combination" / "lean"
 
 
+@pytest.mark.lean
 @pytest.mark.skipif(
     not lean_env_ready(_LOG_COMBO),
     reason="log_combination env not built (would risk a from-scratch mathlib rebuild)",
@@ -253,6 +254,7 @@ def test_live_discovery_finds_log_combination_ready():
     assert resolve("log_combination") == _LOG_COMBO
 
 
+@pytest.mark.lean
 @pytest.mark.skipif(
     not lean_env_ready(_LOG_COMBO),
     reason="log_combination env not built",
