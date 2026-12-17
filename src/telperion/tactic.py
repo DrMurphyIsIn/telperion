@@ -85,7 +85,8 @@ from typing import Sequence
 import sympy as sp
 
 from . import routing as _routing
-from .parsing import check_names, check_symbols, parse_expression, parse_goal
+from .parsing import (NotAnExpressionError, check_names, check_symbols, nonnegative_symbol, parse_expression,
+                      parse_goal, strict_expression)
 from .prove import prove_goal
 from .trust.claims import Status
 
@@ -115,9 +116,15 @@ def discharge(
     otherwise ExpressionRefused (a ValueError) is raised before anything runs.
     B-2: without kernel, ``aux_name`` passes parsing.check_names (the rule kernel=True's validate_input applies);
     otherwise ExpressionRefused, before anything runs.
+    R1C C-5 (bb's t-2): ``target`` is a str or a sympy expression, and ``symbols`` a str or a tuple or list of names
+    (str) or sympy Symbols; anything else is refused with parsing.NotAnExpressionError (a TypeError) before anything
+    runs. A name given in a sequence becomes the Symbol the str form makes (parsing.nonnegative_symbol), so a names
+    sequence proves what the str form proves.
     """
     if kernel:
         return _discharge_v2(target, symbols, aux_name)
+    if not isinstance(target, str):
+        target = strict_expression(target)                          # R1C C-5 t-2: a str, or a sympy expression
     if isinstance(target, str) and isinstance(symbols, str):       # O-14: the wire form, parse_goal (names checked)
         expr, syms = parse_goal(target, symbols)
     else:
@@ -158,19 +165,43 @@ def discharge(
 
 def discharge_json(request: str) -> str:
     """Pure string->string wire wrapper over `discharge` for a process boundary. ``"kernel"``, when present, must be
-    JSON true or false (anything else is ValueError); true is contract version 2, where a target or symbols that is
-    not a JSON string raises TypeError."""
+    JSON true or false (anything else is ValueError); true is contract version 2.
+
+    R1C C-5 (bb's t-1): the request is the wire form, in both versions: a JSON object whose ``target`` is present and
+    a JSON string, and whose ``symbols`` (default "u") and ``aux_name``, when present, are JSON strings. Anything else
+    is refused with parsing.NotAnExpressionError (a TypeError) before discharge is called, so nothing runs."""
     req = json.loads(request)
+    if not isinstance(req, dict):
+        raise NotAnExpressionError(f"{_WIRE_FORM}; the request is a JSON {_json_kind(req)}")
     kernel = req.get("kernel", False)
     if kernel is not True and kernel is not False:
         raise ValueError(f'"kernel" must be JSON true or false, not {kernel!r}')
+    if "target" not in req:
+        raise NotAnExpressionError(f"{_WIRE_FORM}; target is missing")
+    fields = {"target": req["target"], "symbols": req.get("symbols", "u"),
+              "aux_name": req.get("aux_name", "telperion_aux")}
+    for key, value in fields.items():
+        if not isinstance(value, str):
+            raise NotAnExpressionError(f"{_WIRE_FORM}; {key} is a JSON {_json_kind(value)}")
     resp = discharge(
-        req["target"],
-        req.get("symbols", "u"),
-        aux_name=req.get("aux_name", "telperion_aux"),
+        fields["target"],
+        fields["symbols"],
+        aux_name=fields["aux_name"],
         kernel=kernel,
     )
     return json.dumps(resp)
+
+
+_WIRE_FORM = "discharge_json takes the wire form: a JSON object whose target, symbols and aux_name are JSON strings"
+
+
+def _json_kind(value) -> str:
+    """The JSON kind of a decoded value, for a refusal's text (the value itself is never echoed)."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true or false"
+    return {dict: "object", list: "array", str: "string", int: "number", float: "number"}.get(type(value), "value")
 
 
 #: today's keys, in today's order (version 1, and the first keys of version 2)
@@ -207,10 +238,16 @@ def v2_from_prove3(k: dict) -> dict:
     return resp
 
 
-def _resolve_symbols(symbols: str | Sequence[sp.Symbol]) -> tuple[sp.Symbol, ...]:
-    """The symbols, each name through parsing.check_symbols (K4-5c), for a str and for Symbol objects alike."""
+def _resolve_symbols(symbols: str | Sequence[str | sp.Symbol]) -> tuple[sp.Symbol, ...]:
+    """The symbols, each name through parsing.check_symbols (K4-5c), for a str and for a sequence alike. R1C C-5 (bb's
+    t-2 and Q-3): a sequence is a tuple or a list (anything else: NotAnExpressionError); a Symbol in it is kept as it
+    is, and a name given as a str becomes, by the ONE constructor parsing.nonnegative_symbol, the Symbol the str form
+    makes, so prove_goal receives Symbols only."""
     if isinstance(symbols, str):
-        return tuple(sp.Symbol(n, nonnegative=True) for n in check_symbols(symbols.split(",")))
-    symbols = tuple(symbols)
-    check_symbols(symbols)
-    return symbols
+        return tuple(nonnegative_symbol(n) for n in check_symbols(symbols.split(",")))
+    if not isinstance(symbols, (tuple, list)):
+        raise NotAnExpressionError(
+            f"the symbols must be a str or a tuple or list of names or sympy Symbols, not {type(symbols).__name__}")
+    names = check_symbols(symbols)
+    return tuple(item if isinstance(item, sp.Symbol) else nonnegative_symbol(name)
+                 for item, name in zip(symbols, names))

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import ast
 import math
+import numbers
 import re
 import tokenize
 
@@ -182,6 +183,50 @@ def check_size(text: str, const_bits: int = CONST_BITS_MAX, exp_bits: int = EXP_
 
 class ExpressionRefused(ValueError):
     """`prove`'s input refused at the parse step (K4-0b): the caller makes it INPUT_REFUSED (exit 10)."""
+
+
+class NotAnExpressionError(TypeError):
+    """R1C C-5 (F-1): an input refused BY TYPE, before any library call: a target that is not a sympy expression, or
+    symbols that are not sympy Symbols. A TypeError and not a ValueError: the callers that catch a ValueError read it
+    as a refusal of the CLAIM ("no such form"); this is a refusal of the INPUT. Its text names the type and never
+    echoes the value."""
+
+
+def strict_expression(value) -> sp.Expr:
+    """R1C C-5 (bb's t-3 and Q-1): the ONE strict converter for a target. A sympy Expr (an expression or a sympy
+    number) is returned unchanged. Everything else is refused by TYPE with NotAnExpressionError, and nothing is
+    converted: no str or bytes is parsed, no container's elements are converted, a library object that is not an
+    expression (a Tuple, a relation) is refused, and a plain Python number is refused with the advice to wrap it.
+
+    sympy's own strict conversion is NOT used: its tuple and dict converters build a library container whose elements
+    are converted loosely, so a string inside one is parsed. An arithmetic operator between a library expression and
+    a container does the same, so this check comes before the first operator of each leaf as well as before its
+    first library call."""
+    if isinstance(value, sp.Expr):
+        return value
+    hint = ""
+    if isinstance(value, numbers.Number) and not isinstance(value, bool):
+        hint = "; wrap a number first (sympy.Integer, sympy.Rational)"
+    raise NotAnExpressionError(f"the target must be a sympy expression, not {type(value).__name__}{hint}")
+
+
+def strict_symbols(values) -> tuple:
+    """R1C C-5: the strict converter for a leaf's symbols: a tuple or list whose items are each a sympy Symbol,
+    returned as a tuple (an empty one is no symbols). Anything else is refused by TYPE with NotAnExpressionError: a
+    str, a name given as a str, a number, any other container. A name becomes a Symbol only at a door, by
+    nonnegative_symbol."""
+    if not isinstance(values, (tuple, list)):
+        raise NotAnExpressionError(f"the symbols must be a tuple or list of sympy Symbols, not {type(values).__name__}")
+    for i, item in enumerate(values):
+        if not isinstance(item, sp.Symbol):
+            raise NotAnExpressionError(f"the symbols must be sympy Symbols; item {i} is {type(item).__name__}")
+    return tuple(values)
+
+
+def nonnegative_symbol(name: str) -> sp.Symbol:
+    """R1C C-5 (bb's Q-3): the ONE constructor of a door's symbol from a checked name: the nonnegative Symbol, the same
+    object whichever path the name came by (parse_goal's string, or discharge's sequence of names)."""
+    return sp.Symbol(name, nonnegative=True)
 
 
 #: O-14: the MCP tools' input limits, equal to mcp_kernel.MCP_LIMITS (a test pins the two equal; mcp_kernel keeps its
@@ -363,7 +408,7 @@ def parse_goal(expression: str, symbols: str, *, max_chars: int = 20_000, max_sy
     names = check_symbols(symbols.split(","))           # K4-5c: first, before the count and the Symbols
     if max_symbols is not None and len(names) > max_symbols:
         raise ExpressionRefused(f"the expression: more than {max_symbols} symbols")
-    syms = tuple(sp.Symbol(n, real=True) if real else sp.Symbol(n, nonnegative=True) for n in names)
+    syms = tuple(sp.Symbol(n, real=True) if real else nonnegative_symbol(n) for n in names)
     expr = _parse_checked(expression, syms, const_bits, exp_bits)
     check_value(expr, powers)
     return expr, syms

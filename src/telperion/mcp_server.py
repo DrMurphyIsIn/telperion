@@ -37,10 +37,19 @@ mcp = FastMCP(
         "project's CI -> diff_family to detect drift. Use polya_probe first to "
         "test whether a single inequality is certifiable at all. A refusal "
         "names the failing (grid point, corner) — fix the family, never the "
-        "emitted Lean. prove_kernel alone runs Lean (the kernel check of one "
-        "goal); no other tool builds: the Lean they return is emitted, not yet "
-        "checked. Do not report it as verified or proved until it has been "
-        "built with Lean."
+        "emitted Lean. prove_kernel alone gives a kernel check (of one goal). "
+        "p2m_attempt also runs a Lean build, after fetching a build cache, of text "
+        "that includes the platform's statement and preamble, as a gate before it "
+        "submits: that build is not a kernel check by this tool. certify_family, "
+        "emit_family, diff_family, margins, relax and p2m_attempt EXECUTE the "
+        "caller's Python module, and verify_project runs the scripts its manifest "
+        "names, each with this user's rights: what that code starts is not this "
+        "tool's doing and is not checked by it. No other tool starts Lean or runs "
+        "the caller's code: the Lean they return is emitted, not yet checked. Do "
+        "not report it as verified or proved until it has been built with Lean. "
+        "p2m_attempt's module is attempts/<name>/family.py of the prove2.me "
+        "workspace, which p2m_lift writes (the platform's statement goes beside it "
+        "as data)."
     ),
 )
 
@@ -202,7 +211,9 @@ def discharge_goal(target: str, symbols: str = "u", aux_name: str = "telperion_a
 def certify_family(family: str) -> str:
     """Run every symbolic self-check for a family. family: 'path/to/family.py:factory'
     where factory() returns an InequalityFamily. Returns the green summary or
-    the refusal listing every failing (grid point, reason)."""
+    the refusal listing every failing (grid point, reason). It EXECUTES the
+    caller's Python module, with this user's rights:
+    what that code starts is not this tool's doing and is not checked by it."""
     code, out = _cli(["certify", family])
     return out.strip() or f"exit {code}"
 
@@ -219,7 +230,9 @@ def emit_family(
     out_dir. Requires validation: either the family module defines
     validation() -> ValidationReport, or pass validation='path.py:fn'.
     profile: optional 'path.py:factory' for the LeanProfile (namespace,
-    imports, prelude, tactic-skeleton overrides)."""
+    imports, prelude, tactic-skeleton overrides). It EXECUTES the caller's
+    Python module, with this user's rights:
+    what that code starts is not this tool's doing and is not checked by it."""
     args = ["emit", family, "-o", out_dir]
     if profile:
         args += ["--profile", profile]
@@ -236,7 +249,9 @@ def diff_family(
     family: str, frozen_dir: str, profile: str = "", validation: str = ""
 ) -> str:
     """Regenerate a family in memory and byte-compare against its frozen
-    output (the reviewer's drift check). Returns OK or the drift details."""
+    output (the reviewer's drift check). Returns OK or the drift details. It
+    EXECUTES the caller's Python module, with this user's rights:
+    what that code starts is not this tool's doing and is not checked by it."""
     args = ["diff", family, "--frozen", frozen_dir]
     if profile:
         args += ["--profile", profile]
@@ -260,7 +275,8 @@ def init_project(directory: str, namespace: str = "MyProof") -> str:
 def verify_project(manifest: str = "telperion.toml", group: str = "all") -> str:
     """Run every check in the project manifest (regeneration diffs for all
     frozen families; fails on unlisted generate scripts). group: quick |
-    heavy | all."""
+    heavy | all. It runs the scripts its manifest names, with this user's rights:
+    what that code starts is not this tool's doing and is not checked by it."""
     code, out = _cli(["verify", "--manifest", manifest, "--group", group])
     return out.strip() or f"exit {code}"
 
@@ -271,7 +287,9 @@ def margins(family: str, samples: int = 60) -> str:
     exact tie variety (coordinate faces where the inequality degenerates),
     the numerator's constant-term floor, and an exact-rational sample minimum
     with its argmin. Tight/marginal instances listed first — this is where
-    the extremal structure of the mathematics lives."""
+    the extremal structure of the mathematics lives. It EXECUTES the
+    caller's Python module, with this user's rights:
+    what that code starts is not this tool's doing and is not checked by it."""
     code, out = _cli(["margins", family, "--samples", str(samples), "--all"])
     return out.strip() or f"exit {code}"
 
@@ -309,7 +327,9 @@ def relax(family: str, axis: str, iters: int = 200) -> str:
     continuously and hunt for exact violations. ARITHMETIC (with witness)
     means the family is true only through integrality -- no Polya lift or SOS
     can close it; use symbolic tails/unimodality/decide. SMOOTH-SO-FAR means
-    analytic certificates remain viable."""
+    analytic certificates remain viable. It EXECUTES the caller's Python
+    module, with this user's rights:
+    what that code starts is not this tool's doing and is not checked by it."""
     code, out = _cli(["relax", family, "--axis", axis, "--iters", str(iters)])
     return out.strip() or f"exit {code}"
 
@@ -325,11 +345,15 @@ def p2m_triage() -> str:
 
 @mcp.tool()
 def p2m_lift(milestone_id: str, name: str = "") -> str:
-    """Scaffold a lift family (Lean formal_statement embedded verbatim) for one
-    prove2.me milestone. Edit family()/validation() before attempting."""
-    args = ["p2m", "lift", milestone_id]
+    """Scaffold a lift family for one prove2.me milestone: attempts/<name>/family.py, with the Lean
+    formal_statement kept verbatim as DATA in formal_statement.txt beside it. Edit family()/validation()
+    before attempting: p2m_attempt then EXECUTES attempts/<name>/family.py as Python, with this user's
+    rights. The milestone id and the name must be ASCII letters, digits, underscore and hyphen (at most 64,
+    no leading hyphen); otherwise the INPUT_REFUSED status line, and nothing is fetched or written."""
+    args = ["p2m", "lift"]
     if name:
         args += ["--name", name]
+    args += ["--", milestone_id]
     code, out = _cli(args)
     return out.strip() or f"exit {code}"
 
@@ -339,15 +363,35 @@ def p2m_attempt(milestone_id: str, name: str = "", no_submit: bool = False,
                 explanation: str = "") -> str:
     """Certify+emit the lift, enforce invariants I1-I5 (local lake build gate),
     submit to prove2.me unless no_submit, poll the verdict, ledger the result.
-    A live submission (no_submit=False) is refused unless explanation is
-    non-empty (I4)."""
-    args = ["p2m", "attempt", milestone_id]
+    It EXECUTES attempts/<name>/family.py as Python, the caller's Python
+    module, with this user's rights: what that code starts is not this tool's
+    doing and is not checked by it. It does so after checking the name and
+    that the folder and the file are real (no symbolic link) and directly
+    inside attempts/; otherwise the INPUT_REFUSED
+    status line, and nothing is loaded. If the I2/I3 source checks then pass,
+    it BUILDS, on this machine and with no_submit too, a Lean file that
+    includes the platform's text: the milestone's formal_statement, as
+    `theorem solution` with family.py's PROOF_BODY as its proof (when it sets
+    one, as the stub does), and, for a milestone in p2m_triage's queue, its
+    preamble (its imports merged first, its other lines next). The build runs
+    in a scratch Lake project under attempts/: first `lake exe cache get`
+    (it fetches Mathlib's build cache; a failure there is ignored), then
+    `lake build`. A lift scaffolded by an earlier version (family.py with no
+    formal_statement.txt beside it; that version wrote the platform's text
+    into the Python file) is refused before it is loaded, with no override:
+    read the file, then lift again under a new name and carry your own edits
+    over. This recognises the old layout only; it is not a judgement that a
+    file is safe: a lift in the new layout is still Python that you edit and
+    that the attempt runs. A live submission (no_submit=False) is refused
+    unless explanation is non-empty (I4)."""
+    args = ["p2m", "attempt"]
     if name:
         args += ["--name", name]
     if no_submit:
         args += ["--no-submit"]
     if explanation:
         args += ["--explanation", explanation]
+    args += ["--", milestone_id]
     code, out = _cli(args)
     return out.strip() or f"exit {code}"
 

@@ -24,6 +24,7 @@ from . import routing as _routing
 from .certify import CertificationError, certify
 from .diagnose import diagnose_expr
 from .lean import LeanProfile
+from .parsing import strict_expression, strict_symbols
 from .workflow import ValidationReport, emit
 
 
@@ -105,8 +106,12 @@ def prove_goal(
     Without ``emitters`` the kind-router ladder is used (Pólya, then SOS).
     Passing ``emitters`` overrides it with those emitters over the base family
     (back-compat / explicit control).
+
+    R1C C-5: the first statement is the strict converter (parsing.strict_expression, strict_symbols): a target that is
+    not a sympy expression, or symbols that are not a tuple or list of sympy Symbols, raise
+    parsing.NotAnExpressionError (a TypeError) before any library call or operator touches them.
     """
-    syms = tuple(symbols)
+    target, syms = strict_expression(target), strict_symbols(symbols)
     profile = LeanProfile(namespace=namespace or (name,))
     refusals: list[tuple[str, str]] = []
     gate_errors: list[tuple[str, str, str, str]] = []
@@ -189,8 +194,9 @@ def kernel_rungs(target: sp.Expr, symbols: Sequence[sp.Symbol], *, name: str = "
     """The rung source `prove --kernel` hands kernel/pipeline (K-2 K2-9): called with the namespace the pipeline
     forces (("TelperionK.<name>",)), it yields one kernel.pipeline.RungEvent per rung, lazily, so a rung is
     certified and emitted only when the pipeline asks for it. The emitter's theorem is `name.lower()`, as every rung's
-    family names it."""
-    syms = tuple(symbols)
+    family names it. R1C C-5: the first statement is the strict converter, as in prove_goal; a refused input raises
+    when kernel_rungs is called, before any rung exists."""
+    target, syms = strict_expression(target), strict_symbols(symbols)
 
     def source(namespace: tuple[str, ...]):
         from .kernel.pipeline import RungEvent
