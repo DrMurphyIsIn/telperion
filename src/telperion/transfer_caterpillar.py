@@ -37,6 +37,10 @@ from dataclasses import dataclass, field
 from fractions import Fraction as Fr
 
 from telperion.matching_free_energy import rho
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 # Each length-2 arm rooted at its armmid (deg 2): unm=1, mat=1/2 -> total 3/2, matched-weight unm=1.
 _ARM_TOTAL = Fr(3, 2)
@@ -308,7 +312,8 @@ class SpiderBeatsCaterpillarCertificate:
             f"theorem {nm} : (({lhs.numerator} : ℚ)/{lhs.denominator}) {op} "
             f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num"
             for nm, lhs, rhs, op in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n",
+                          path="transfer_caterpillar.SpiderBeatsCaterpillarCertificate.lean_module")
 
 
 conjecture1_proved = False

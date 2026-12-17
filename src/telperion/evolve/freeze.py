@@ -23,6 +23,7 @@ from .config import EvolveConfig
 from .genome import NEAR_STAR_Q, UnimodalGenome, to_certificate
 from .loop import evolve
 from .mutate import StructuredMutator
+from ..lean_lint import gated_text
 
 # The near-star payload from EVOLVE_RESULTS: a failing seed genome and the ratio
 # pool the structured mutator samples from (it cannot invent a ratio itself).
@@ -80,6 +81,6 @@ def build_frozen_lean(
         f"apply `Telperion.unimodal_peak` against f's own definition.\n"
     )
     return (
-        f"import Mathlib\n\n{UNIMODAL_PRELUDE}\n\n"
-        f"namespace {ns}\n\n{body}{note}\nend {ns}\n"
+        gated_text(f"import Mathlib\n\n{UNIMODAL_PRELUDE}\n\n"
+        f"namespace {ns}\n\n{body}{note}\nend {ns}\n", path="evolve.freeze.build_frozen_lean")
     )

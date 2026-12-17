@@ -28,8 +28,9 @@ from .expr import expr_lean_factored
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile, render
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-TAIL_SKELETON = """theorem «name» «binders» :
+TAIL_SKELETON = gated_text("""theorem «name» «binders» :
     0 ≤ «nat_body» := by
   have e : ((K : ℝ) - «k0») = ((K - «k0» : ℕ) : ℝ) := by
     push_cast [Nat.cast_sub hK]
@@ -37,7 +38,7 @@ TAIL_SKELETON = """theorem «name» «binders» :
   rw [e]
   have himg : (0 : ℝ) ≤ ((K - «k0» : ℕ) : ℝ) := by positivity
   exact «base_name» «call»
-"""
+""", path="tails.TAIL_SKELETON")
 
 
 

@@ -55,6 +55,7 @@ from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .trust.claims import nonkernel_line
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 
 # ---------------------------------------------------------------------------
@@ -206,7 +207,7 @@ def certify_xi_line_zeros_point(family, pt, name):
 # real part of Lambda on the line; `hg_cont` is its continuity; `hLam` rewrites
 # `completedRiemannZeta (1/2 + t*I)` back to `(g t : ℂ)` using the Task-2 real-on-line
 # prelude.  All three are referenced by every emitted theorem.
-XI_LINE_ZEROS_PRELUDE = r"""/-!
+XI_LINE_ZEROS_PRELUDE = gated_text(r"""/-!
 # On-line zero localization of the completed Riemann zeta function (Stage 1 core)
 
 Each theorem below states: IF `gLine` (the real part of `Lambda(1/2 + i*t)`) satisfies the
@@ -260,7 +261,7 @@ theorem lambda_eq_gLine (t : ℝ) :
   apply Complex.ext
   · rfl
   · rw [him]; simp [gLine]
-"""
+""", path="emit_xi_line_zeros.XI_LINE_ZEROS_PRELUDE")
 
 
 @dataclass

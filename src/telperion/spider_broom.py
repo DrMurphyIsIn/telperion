@@ -32,6 +32,10 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from fractions import Fraction as Fr
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 def spider_edges(k, c):
@@ -146,15 +150,17 @@ class BroomOptimumCertificate:
         return all(rate_dominates(self.c_star, c)[2] for c in self.competitors)
 
     def lean_atom(self, name, lhs, rhs) -> str:
-        return (f"theorem {name} : (({lhs.numerator} : ℚ)/{lhs.denominator}) > "
-                f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num")
+        return (gated_text(f"theorem {name} : (({lhs.numerator} : ℚ)/{lhs.denominator}) > "
+                f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num",
+                path="spider_broom.BroomOptimumCertificate.lean_atom"))
 
     def lean_module(self, namespace="BGBroomOptimum") -> str:
         assert self.check(), "certificate does not hold -- refusing to emit"
         head = ("import Mathlib\n\n"
                 f"namespace {namespace}\n\n")
         body = "\n".join(self.lean_atom(nm, lhs, rhs) for nm, lhs, rhs in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n",
+                          path="spider_broom.BroomOptimumCertificate.lean_module")
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -217,7 +223,7 @@ class SmoothNoGoCertificate:
             f"theorem {nm} : (({lhs.numerator} : ℚ)/{lhs.denominator}) {op} "
             f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num"
             for nm, lhs, rhs, op in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n", path="spider_broom.SmoothNoGoCertificate.lean_module")
 
 
 conjecture1_proved = False

@@ -26,11 +26,12 @@ from .emit import _hyp_lines, _den_factor_hyps
 from .expr import expr_lean_factored, poly_lean, den_lean
 from .lean import LeanProfile, render
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 # Default skeleton for a ℕ-reparameterized adapter of a direct certificate.
 # The origin shape: cast equation by push_cast [Nat.cast_sub h...]; ring,
 # nonnegativity of the image by positivity, then exact the base theorem.
-REPARAM_SKELETON = """theorem «name» «nat_binders» :
+REPARAM_SKELETON = gated_text("""theorem «name» «nat_binders» :
     0 ≤ «nat_body» := by
   have e : «cast_eq_lhs» = «cast_eq_rhs» := by
     push_cast [«cast_lemmas»]
@@ -38,12 +39,12 @@ REPARAM_SKELETON = """theorem «name» «nat_binders» :
   rw [e]
   have himg : (0 : ℝ) ≤ «image» := by positivity
   exact «base_name» «image» himg
-"""
+""", path="emit_adapters.REPARAM_SKELETON")
 
-ASSEMBLY_SKELETON = """theorem «name» «binders» :
+ASSEMBLY_SKELETON = gated_text("""theorem «name» «binders» :
     0 ≤ «body» := by
   interval_cases «axis»
-«branches»"""
+«branches»""", path="emit_adapters.ASSEMBLY_SKELETON")
 
 ASSEMBLY_BRANCH_SKELETON = """  · push_cast
 «hyp_lines»    have hkey : «branch_body»
@@ -213,14 +214,14 @@ class CustomAssemblyEmitter(Emitter):
         return render(self.statement_template, top), self.theorems
 
 
-GLUE_SKELETON = """theorem «name»_cell «binders»
+GLUE_SKELETON = gated_text("""theorem «name»_cell «binders»
     (hQ0 : «hyp_q0») (hQ1 : «q» ≤ «q_hi»)
     (hS0 : «hyp_r0») (hS1 : «r» ≤ «r_hi») :
     «before» ≤ «after» := by
   rcases le_total «split_var» («mid») with h | h
   · exact «left»_cell «call_args» «left_hyps»
   · exact «right»_cell «call_args» «right_hyps»
-"""
+""", path="emit_adapters.GLUE_SKELETON")
 
 
 @dataclass

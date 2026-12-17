@@ -41,9 +41,10 @@ from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .unimodal import UnimodalityCertificate, unimodal_certificate
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 # The reusable integer-unimodal-peak lemma, proven once (no `sorry`, no axioms).
-UNIMODAL_PRELUDE = r"""namespace Telperion
+UNIMODAL_PRELUDE = gated_text(r"""namespace Telperion
 
 /-- If `f : ℕ → ℝ` rises up to `sstar` and falls beyond it, then its maximum
 over `n ≥ s0` is at `sstar`. -/
@@ -92,7 +93,7 @@ theorem climb_descend_of_ratio
     linarith
 
 end Telperion
-"""
+""", path="emit_unimodal.UNIMODAL_PRELUDE")
 
 
 # ---------------------------------------------------------------------------

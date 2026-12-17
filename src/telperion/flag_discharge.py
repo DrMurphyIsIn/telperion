@@ -27,6 +27,10 @@ from __future__ import annotations
 import itertools
 from dataclasses import dataclass
 from fractions import Fraction as Fr
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 def _rat(f: Fr) -> str:
@@ -99,8 +103,9 @@ class FlagDischargeCertificate:
         rhs = self.b0 + self.b1 * d + self.b2 * x + disc
         deg_seq = ",".join(str(e) for e in nbrs)
         return (
-            f"-- profile deg={d} nbrs=[{deg_seq}]  (slack {self.residual(d, nbrs)})\n"
-            f"theorem {self.name}_{tag} : {_rat(rhs)} ≤ {_rat(lhs)} := by norm_num\n"
+            gated_text(f"-- profile deg={d} nbrs=[{deg_seq}]  (slack {self.residual(d, nbrs)})\n"
+            f"theorem {self.name}_{tag} : {_rat(rhs)} ≤ {_rat(lhs)} := by norm_num\n",
+            path="flag_discharge.FlagDischargeCertificate.lean_atom")
         )
 
     def lean(self, atoms=None) -> str:
@@ -119,12 +124,12 @@ class FlagDischargeCertificate:
             f"    conjecture1_proved = False (one finite level of the W9 convergent hierarchy). -/\n"
         )
         body = "\n".join(self.lean_atom(d, nbrs, tag) for tag, (d, nbrs) in atoms.items())
-        return head + "\n" + body
+        return gated_text(head + "\n" + body, path="flag_discharge.FlagDischargeCertificate.lean")
 
     def lean_module(self, namespace: str, atoms=None) -> str:
         """Complete frozen Lean module: Mathlib import + namespace + the kernel-checked atoms."""
         return (
-            f"/- Flag-discharge certificate for the Brualdi-Goldwasser walk-count m_2 cut (route b).\n"
+            gated_text(f"/- Flag-discharge certificate for the Brualdi-Goldwasser walk-count m_2 cut (route b).\n"
             f"   Antisymmetric edge potential w(d,e)=-w(e,d) + scalars (b0,b1,b2), degrees <= {self.dmax}.\n"
             f"   Per-vertex 2x^2-q >= b0+b1 d+b2 x+sum w(d,d_a); tree sum telescopes (sum w=0) +\n"
             f"   handshake (sum d=2n-2) => m_2(T) >= {self.b0} + {self.b1}*(2-2/n) + {self.b2}*m_1(T).\n"
@@ -135,7 +140,7 @@ class FlagDischargeCertificate:
             f"namespace {namespace}\n\n"
             + "\n".join(self.lean_atom(d, nbrs, tag)
                         for tag, (d, nbrs) in (atoms or self._default_atoms()).items())
-            + f"\nend {namespace}\n"
+            + f"\nend {namespace}\n", path="flag_discharge.FlagDischargeCertificate.lean_module")
         )
 
     def _default_atoms(self) -> dict:

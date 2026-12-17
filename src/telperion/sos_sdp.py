@@ -62,6 +62,7 @@ from fractions import Fraction as Fr
 import sympy as sp
 
 from .sos import SOSCertificate
+from .lean_lint import gated_text
 
 
 def _monomials_upto(syms, deg: int):
@@ -164,12 +165,12 @@ def lean_certificate(name: str, p: sp.Expr, syms, half_deg: int = 1) -> str | No
     binder = " ".join(str(s) for s in syms)
     tightdoc = " ∧ ".join(f"{_l(t)} = 0" for t in tight) or "(none)"
     return (
-        f"-- {name}: SDP-SOS certificate (PSD Gram, off-diagonal coupling).\n"
+        gated_text(f"-- {name}: SDP-SOS certificate (PSD Gram, off-diagonal coupling).\n"
         f"-- Complementary slackness / tight variety (p = 0 iff): {tightdoc}\n"
         f"theorem {name} : ∀ {binder} : ℝ, (0:ℝ) ≤ {_l(sp.expand(p))} := by\n"
         f"  intro {binder}\n"
         f"  have hsos : ({_l(sp.expand(p))} : ℝ) = {sos} := by ring\n"
-        f"  rw [hsos]; positivity\n"
+        f"  rw [hsos]; positivity\n", path="sos_sdp.lean_certificate")
     )
 
 

@@ -35,8 +35,9 @@ from .certify import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-PARTITION_COMPOSITION_PRELUDE = r"""
+PARTITION_COMPOSITION_PRELUDE = gated_text(r"""
 -- Faà di Bruno factorial-square partition bound, ported verbatim from OpenAI's
 -- Euler blowup formalization (github.com/openai/NavierStokesAndEuler,
 -- Euler/GevreyCompositionPartitions.lean; Apache-2.0).
@@ -170,7 +171,7 @@ theorem partitionSum_le (n : ℕ) (x : ℝ) (hx : 0 ≤ x) :
         ring
 
 end PartitionComposition
-""".strip("\n")
+""".strip("\n"), path="emit_partition_composition.PARTITION_COMPOSITION_PRELUDE")
 
 
 @dataclass(frozen=True)

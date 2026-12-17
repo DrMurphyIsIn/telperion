@@ -43,6 +43,10 @@ except ImportError:  # run directly
     from telperion.lean import LeanProfile
     from telperion.certify import certify
     from telperion.workflow import emit, ValidationReport
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 _FSTAR_PRELUDE = "noncomputable def FSTAR : ℝ := Real.log (621 / 64) / 11"
@@ -256,11 +260,12 @@ def fill_gap(gap: Gap, *, env_dir=None, prelude=None, repair=True,
         if spec is None:
             continue
         proof, route = filler(gap, spec)
+        proof = gated_text(proof, path="gap_fill.fill_gap proof")
         res = FillResult(name=gap.name, proof=proof, matcher=name, route=route,
                          repaired=[])
         if env_dir is not None:
             pre = _FSTAR_PRELUDE if prelude is None else prelude
-            content = f"import Mathlib\n{pre}\n{proof}\n"
+            content = gated_text(f"import Mathlib\n{pre}\n{proof}\n", path="gap_fill.fill_gap content")
             if repair:
                 from .repair import verify_with_repair
                 r, final, applied = verify_with_repair(

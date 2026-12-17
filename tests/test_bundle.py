@@ -25,29 +25,31 @@ from lean_env import lean_env_ready  # noqa: E402
 import pytest
 
 # --- Small hardcoded theorem strings (BG-flavoured enclosure atoms) -----------
+# Round One C-9 (commit 2): merge_bundle's output now goes through lean_lint.gated_text, which refuses `sorry`,
+# so the merge fixtures carry a stand-in proof (norm_num). Merging and dedup are tested here; no Lean runs.
 
 _SHARED = (
     "-- shared enclosure atom reused by several cells\n"
     "theorem log54_sub_fstar_le : Real.log (5/4 : ℝ) - FSTAR ≤ (1/20 : ℝ) := by\n"
-    "  sorry\n"
+    "  norm_num\n"
 )
 
 _CELL_A = (
     _SHARED
     + "theorem cellA_bound : Real.log (7/4 : ℝ) ≤ (4 * FSTAR : ℝ) := by\n"
-    + "  sorry\n"
+    + "  norm_num\n"
 )
 
 _CELL_B = (
     _SHARED  # same shared atom, byte-identical
     + "theorem cellB_bound : Real.log (11/9 : ℝ) - FSTAR ≤ (-1/200 : ℝ) := by\n"
-    + "  sorry\n"
+    + "  norm_num\n"
 )
 
 # Same NAME as the shared atom but a DIFFERENT statement -> conflict.
 _CELL_CONFLICT = (
     "theorem log54_sub_fstar_le : Real.log (5/4 : ℝ) - FSTAR ≤ (1/40 : ℝ) := by\n"
-    "  sorry\n"
+    "  norm_num\n"
 )
 
 
@@ -205,10 +207,10 @@ def test_merge_topo_false_keeps_first_seen_order():
 
 # Two DIFFERENT names, SAME statement -> structural (type_hash) dedup collapses them.
 _STRUCT_ONE = (
-    "theorem alpha_bound : Real.log (5/4 : ℝ) - FSTAR ≤ (1/20 : ℝ) := by sorry\n"
+    "theorem alpha_bound : Real.log (5/4 : ℝ) - FSTAR ≤ (1/20 : ℝ) := by norm_num\n"
 )
 _STRUCT_TWO = (
-    "theorem beta_bound : Real.log (5/4 : ℝ) - FSTAR ≤ (1/20 : ℝ) := by sorry\n"
+    "theorem beta_bound : Real.log (5/4 : ℝ) - FSTAR ≤ (1/20 : ℝ) := by norm_num\n"
 )
 
 

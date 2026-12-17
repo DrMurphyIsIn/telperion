@@ -19,13 +19,14 @@ from dataclasses import dataclass
 from .certify import CertifiedFamily
 from .lean import LeanProfile, render
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-DICHOTOMY_SKELETON = """theorem «name» «binders» :
+DICHOTOMY_SKELETON = gated_text("""theorem «name» «binders» :
     «claim» := by
   rcases le_total «lhs» «rhs» with h | h
   · exact «left_call»
   · exact «right_call»
-"""
+""", path="dichotomy.DICHOTOMY_SKELETON")
 
 
 @dataclass

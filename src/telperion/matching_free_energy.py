@@ -25,6 +25,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from fractions import Fraction as Fr
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 def rho(n, edges):
@@ -137,4 +141,4 @@ class CompetitorExtremalityCertificate:
             f"theorem compext_n{n}_beats_runnerup : "
             f"({runner.numerator}*{ns.denominator}:ℤ) < {ns.numerator}*{runner.denominator} := by norm_num"
         ]
-        return "\n".join(lines) + "\n"
+        return gated_text("\n".join(lines) + "\n", path="matching_free_energy.CompetitorExtremalityCertificate.lean")

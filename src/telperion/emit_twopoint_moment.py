@@ -35,8 +35,9 @@ from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-TWOPOINT_PRELUDE = r"""
+TWOPOINT_PRELUDE = gated_text(r"""
 -- Two-point moment-feasibility calculus, ported from OpenAI's Navier-Stokes
 -- blowup formalization (github.com/openai/NavierStokesAndEuler,
 -- NavierStokes/LoopMoments.lean; Apache-2.0).
@@ -142,7 +143,7 @@ theorem exists_projected_twoPoint (p₁ p₂ m V : ℝ)
       have hinc : 0 ≤ V * p₂ ^ 2 / d :=
         div_nonneg (mul_nonneg hV (sq_nonneg p₂)) (le_of_lt hd)
       linarith [hright, hinc]
-""".strip("\n")
+""".strip("\n"), path="emit_twopoint_moment.TWOPOINT_PRELUDE")
 
 
 @dataclass(frozen=True)

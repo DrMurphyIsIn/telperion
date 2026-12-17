@@ -33,8 +33,9 @@ from .certify import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-POWER_TOWER_PRELUDE = r"""
+POWER_TOWER_PRELUDE = gated_text(r"""
 -- Power-tower recurrence closure, ported (capstone genericized to an abstract
 -- sequence) from OpenAI's Euler blowup formalization
 -- (github.com/openai/NavierStokesAndEuler, H6PressureConstants.lean; Apache-2.0).
@@ -101,7 +102,7 @@ theorem power_tower_closure (C : ℕ → ℝ) (L : ℝ) (hL : 1 ≤ L)
         linarith [hmono]
       _ ≤ ((9 * L) ^ (3 ^ q)) ^ 3 := hfin
       _ = _ := hpow
-""".strip("\n")
+""".strip("\n"), path="emit_power_tower.POWER_TOWER_PRELUDE")
 
 
 @dataclass(frozen=True)

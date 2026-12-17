@@ -29,8 +29,9 @@ from .certify import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-REGULAR_WORD_PRELUDE = r"""
+REGULAR_WORD_PRELUDE = gated_text(r"""
 -- Forbidden-factor word-grammar counting invariant, ported from OpenAI's
 -- Navier-Stokes blowup formalization (github.com/openai/NavierStokesAndEuler,
 -- VolterraAnalyticBounds.lean; Apache-2.0).  Telperion's first discrete axis.
@@ -70,7 +71,7 @@ theorem losses_le_half (w : List Bool) (hw : GoodWord w) :
     wordLosses w ≤ (w.length + 1) / 2 := by
   have := goodWord_losses w hw
   omega
-""".strip("\n")
+""".strip("\n"), path="emit_regular_word.REGULAR_WORD_PRELUDE")
 
 
 @dataclass(frozen=True)

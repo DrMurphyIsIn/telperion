@@ -33,8 +33,9 @@ from .certify import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-RATIO_TELESCOPE_PRELUDE = r"""
+RATIO_TELESCOPE_PRELUDE = gated_text(r"""
 -- Ratio-recurrence telescoping atoms, ported (genericized from their concrete
 -- sequences) from OpenAI's Euler blowup formalization
 -- (github.com/openai/NavierStokesAndEuler; Apache-2.0).
@@ -87,7 +88,7 @@ theorem ratio_index_domination (x : ℕ → ℝ) (hone : ∀ n, 1 ≤ x n)
     have hp := hone n
     push_cast
     nlinarith only [ih, h, hp, sq_nonneg (x n - 1)]
-""".strip("\n")
+""".strip("\n"), path="emit_ratio_telescope.RATIO_TELESCOPE_PRELUDE")
 
 
 @dataclass(frozen=True)

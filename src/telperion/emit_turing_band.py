@@ -23,6 +23,7 @@ import sympy as sp
 
 from telperion.emit_box_localization import _rat_lean, choose_ball, _heartbeats_for
 from telperion.trust.claims import nonkernel_line
+from telperion.lean_lint import gated_text
 
 __all__ = [
     "emit_turing_band_instantiation", "choose_ball_tight",
@@ -145,8 +146,8 @@ def emit_turing_band_instantiation(
         n=n, re_lo=re_lo, re_hi=re_hi, im_lo=im_lo, im_hi=im_hi, edges=edges)
     if cert_sink is not None:
         cert_sink.update(cert.to_json_dict())
-    return _render_turing_band(cert, tag=tag, namespace=namespace,
-                               theorem_name=theorem_name)
+    return gated_text(_render_turing_band(cert, tag=tag, namespace=namespace, theorem_name=theorem_name),
+                      path="emit_turing_band.emit_turing_band_instantiation")
 
 
 def _render_turing_band(cert: TuringBandCertificate, *, tag: str,

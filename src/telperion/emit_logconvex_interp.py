@@ -34,8 +34,9 @@ from .certify import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-LOGCONVEX_PRELUDE = r"""
+LOGCONVEX_PRELUDE = gated_text(r"""
 -- Zero-tolerant log-convexity interpolation, ported from OpenAI's Euler blowup
 -- formalization (github.com/openai/NavierStokesAndEuler,
 -- Euler/NonnegativeLogConvex.lean; Apache-2.0).  Division- and log-free.
@@ -80,7 +81,7 @@ theorem logconvex_between (x : ℕ → ℝ) (hx : ∀ n, 0 ≤ x n)
     x a * x b ≤ x s * x (a+b-s) := by
   have h := logconvex_pair x hx hc s (a-s) (b-a)
   convert h using 1 <;> congr 2 <;> omega
-""".strip("\n")
+""".strip("\n"), path="emit_logconvex_interp.LOGCONVEX_PRELUDE")
 
 
 @dataclass(frozen=True)

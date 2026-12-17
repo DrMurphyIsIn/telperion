@@ -29,8 +29,9 @@ from .certify import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-LOW_ORDER_TAIL_PRELUDE = r"""
+LOW_ORDER_TAIL_PRELUDE = gated_text(r"""
 -- Low-order + geometric-tail hybrid certificate, ported from OpenAI's Euler
 -- blowup formalization (github.com/openai/NavierStokesAndEuler,
 -- PacketFiniteSumBounds/PacketTailBound; Apache-2.0).
@@ -84,7 +85,7 @@ theorem weighted_low_high_sum_le (N : ℕ) (hN : 1 ≤ N) (κ B C₁ C₂ : ℝ)
       _ = _ := by ring
   rw [← sum_range_add_sum_Ico _ (show 3 ≤ N + 2 by omega)]
   exact add_le_add hlow hhigh
-""".strip("\n")
+""".strip("\n"), path="emit_low_order_tail.LOW_ORDER_TAIL_PRELUDE")
 
 
 @dataclass(frozen=True)

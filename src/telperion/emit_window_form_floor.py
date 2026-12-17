@@ -131,6 +131,7 @@ from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 #: Default agreement tolerance between a DECLARED constant and its exact re-derivation.  The
 #: declared values are rational truncations of transcendental quantities, so exact equality is not
@@ -384,7 +385,7 @@ def window_form_floor_prelude_lean() -> str:
     node `RH_limit_explicit_formula`).  conjecture1_proved = False.
     """
     return (
-        "/-! ## Zhu's window-floor vocabulary (arXiv:2608.24827) and the rounding lemma.\n\n"
+        gated_text("/-! ## Zhu's window-floor vocabulary (arXiv:2608.24827) and the rounding lemma.\n\n"
         "`WindowFloor L lam` says the Weil pairing of every smooth compactly supported test function\n"
         "supported in `[-L, L]` is at least `lam * ||f||_2^2`.  At a FIXED `L` with `lam > 0` this is\n"
         "a finite fragment of RH (Weil 1952; Yoshida and Connes-Consani for `2L <= log 2`); the\n"
@@ -410,7 +411,7 @@ def window_form_floor_prelude_lean() -> str:
         "  refine le_trans ?_ (h f hf hsupp)\n"
         "  have hnn : (0 : \u211d) \u2264 \u222b x : \u211d, \u2016f x\u2016 ^ 2 :=\n"
         "    integral_nonneg fun x => by positivity\n"
-        "  exact mul_le_mul_of_nonneg_right hmu hnn\n"
+        "  exact mul_le_mul_of_nonneg_right hmu hnn\n", path="emit_window_form_floor.window_form_floor_prelude_lean")
     )
 
 

@@ -42,6 +42,7 @@ from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 
 @dataclass(frozen=True)
@@ -152,7 +153,7 @@ def li_refutation_atom_lean() -> str:
     the ladder falsifiable rather than confirmation-only.  Its hypotheses carry
     the same Arb trust seam as the rungs.  conjecture1_proved = False."""
     return (
-        "-- li_neg_refutes_rh: the falsifiability face of the ladder.  A certified\n"
+        gated_text("-- li_neg_refutes_rh: the falsifiability face of the ladder.  A certified\n"
         "-- NEGATIVE upper bound on any rung would refute RH via the upstream\n"
         "-- equivalence.  Not expected to fire; emitted so the ladder is falsifiable,\n"
         "-- not confirmation-only.  hhi carries the same Arb trust seam as hlo.\n"
@@ -160,7 +161,7 @@ def li_refutation_atom_lean() -> str:
         "    (hhi : (taylorCoeff riemannXi n).re ≤ hi) (hneg : hi < 0) :\n"
         "    ¬RiemannHypothesis :=\n"
         "  fun hRH => absurd (li_criterion_rh_iff.mp hRH n)\n"
-        "    (not_le.mpr (lt_of_le_of_lt hhi hneg))\n"
+        "    (not_le.mpr (lt_of_le_of_lt hhi hneg))\n", path="emit_li_positivity.li_refutation_atom_lean")
     )
 
 

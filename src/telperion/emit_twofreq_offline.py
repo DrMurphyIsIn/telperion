@@ -78,6 +78,10 @@ except ImportError:  # run directly
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
     from telperion.workflow import Emitter
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 # ---------------------------------------------------------------------------
@@ -373,7 +377,7 @@ _BRIDGE_HYP = (
 
 #: The island definition, copied VERBATIM from TwoFreqRigidity.lean:40-42 -- the prelude a
 #: plain-Mathlib (negative-control) elaboration needs.
-TWOFREQ_PRELUDE = """noncomputable section
+TWOFREQ_PRELUDE = gated_text("""noncomputable section
 namespace Quasicrystal
 
 -- ===== TwoFreqRigidity.lean:40-42 (v4.32 quasicrystal island), VERBATIM =====
@@ -385,7 +389,7 @@ end Quasicrystal
 end
 
 open Quasicrystal
-"""
+""", path="emit_twofreq_offline.TWOFREQ_PRELUDE")
 
 
 @dataclass

@@ -91,6 +91,10 @@ except ImportError:  # run directly
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
     from telperion.workflow import Emitter
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 # default head cut-off: δ = 1/Y with Y ≥ this (rounded UP to a multiple of L)
 DEFAULT_Y = 200_000
@@ -241,7 +245,7 @@ def baez_duarte_refutation_atom_lean() -> str:
     the face would fire spuriously.  Term-mode; not expected to fire.
     conjecture1_proved = False."""
     return (
-        "-- bd_neg_refutes: the falsifiability face.  Generic in P, dN2, L, eps: a\n"
+        gated_text("-- bd_neg_refutes: the falsifiability face.  Generic in P, dN2, L, eps: a\n"
         "-- certified LOWER bound L ≤ dN2 with eps ≤ L contradicts hRH : P → dN2 < eps.\n"
         "-- Intended instance: P = RH and dN2 = the Báez-Duarte / Bagchi d²_N of THIS\n"
         "-- file (g_k = {1/(kx)} − {1/x}/k, k ≥ 2, in L²(0,1)), where RH ⟹ d²_N → 0 is\n"
@@ -252,7 +256,8 @@ def baez_duarte_refutation_atom_lean() -> str:
         "-- Not expected to fire; makes the sequence falsifiable.\n"
         "theorem bd_neg_refutes {P : Prop} (dN2 L eps : ℝ)\n"
         "    (hRH : P → dN2 < eps) (hLo : L ≤ dN2) (hbad : eps ≤ L) : ¬P :=\n"
-        "  fun hP => absurd (hRH hP) (not_lt.mpr (le_trans hbad hLo))\n"
+        "  fun hP => absurd (hRH hP) (not_lt.mpr (le_trans hbad hLo))\n",
+        path="emit_baez_duarte.baez_duarte_refutation_atom_lean")
     )
 
 
