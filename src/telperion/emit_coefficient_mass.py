@@ -33,13 +33,14 @@ from typing import Callable, Sequence
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-COEFF_MASS_PRELUDE = r"""
+COEFF_MASS_PRELUDE = gated_text(r"""
 -- l1-coefficient sup-envelope, ported from OpenAI's Navier-Stokes blowup
 -- formalization (github.com/openai/NavierStokesAndEuler,
 -- NavierStokes/EdgeWeightJets.lean polynomial_eval_bound; Apache-2.0).
@@ -64,7 +65,7 @@ theorem polynomial_eval_bound (p : Polynomial ℝ) {x T : ℝ} (hT : 1 ≤ T)
       exact (pow_le_pow_left₀ (abs_nonneg x) hx i).trans
         (pow_le_pow_right₀ hT (Nat.le_of_lt_succ (Finset.mem_range.mp hi)))
     _ = _ := by rw [← Finset.sum_mul]; rfl
-""".strip("\n")
+""".strip("\n"), path="emit_coefficient_mass.COEFF_MASS_PRELUDE")
 
 
 @dataclass(frozen=True)

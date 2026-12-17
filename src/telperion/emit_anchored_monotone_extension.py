@@ -79,7 +79,7 @@ from math import comb
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .emit_concave_pooled_induction import _q
 from .family import InequalityFamily
 from .lean import LeanProfile

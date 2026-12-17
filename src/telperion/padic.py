@@ -24,6 +24,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from fractions import Fraction
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 def padic_val(n: int, p: int) -> int:
@@ -74,14 +78,14 @@ class ValuationFact:
         pk1 = self.p ** (self.k + 1)
         # `p^k | n and not p^(k+1) | n` pins v_p(n) = k exactly.
         return (
-            f"theorem {self.name} : "
-            f"({pk} ∣ {self.n}) ∧ ¬ ({pk1} ∣ {self.n}) := by {tactic}\n"
+            gated_text(f"theorem {self.name} : "
+            f"({pk} ∣ {self.n}) ∧ ¬ ({pk1} ∣ {self.n}) := by {tactic}\n", path="padic.ValuationFact.lean")
         )
 
 
 def valuation_facts_lean(facts, tactic: str = "decide") -> str:
     body = "".join(f.lean(tactic) for f in facts)
-    return body
+    return gated_text(body, path="padic.valuation_facts_lean")
 
 
 # The valuation-magnitude split, as a reusable Lean prelude lemma over ℕ.
@@ -90,7 +94,7 @@ def valuation_facts_lean(facts, tactic: str = "decide") -> str:
 # it is the load-bearing bridge between the analytic magnitude bound and the
 # arithmetic cancellation count -- the thing the rational machinery could never
 # state.
-SPLIT_LEMMA = """/-- Valuation-magnitude split: a p-free magnitude bound `N ≤ C * D0`
+SPLIT_LEMMA = gated_text("""/-- Valuation-magnitude split: a p-free magnitude bound `N ≤ C * D0`
     combined with `C ≤ p^K` gives `N ≤ p^K * D0` — the bridge from an
     analytic bound to the p-adic cancellation count (`p^K` dominates once the
     cancellation count `K` is large; the tie is the residual `K` small case). -/
@@ -98,7 +102,7 @@ theorem le_pow_mul_of_le_mul {N C D0 pK : ℕ}
     (hmag : N ≤ C * D0) (hpow : C ≤ pK) : N ≤ pK * D0 := by
   calc N ≤ C * D0 := hmag
     _ ≤ pK * D0 := Nat.mul_le_mul_right _ hpow
-"""
+""", path="padic.SPLIT_LEMMA")
 
 # The telescoping primitive, backed by Mathlib's multiplicativity of the p-adic
 # valuation (`padicValRat.mul`): the valuation of a product is the sum of the
@@ -106,7 +110,7 @@ theorem le_pow_mul_of_le_mul {N C D0 pK : ℕ}
 # tree product `Phi^11 = prod_v factor_v` — the arithmetic telescoping that the
 # rational-Polya machinery cannot express.  Emitted as a prelude the tree
 # certificate cites; the leaves are the per-node `ValuationFact`s.
-TELESCOPE_LEMMA = """/-- Telescoping of the p-adic valuation over a product (Mathlib
+TELESCOPE_LEMMA = gated_text("""/-- Telescoping of the p-adic valuation over a product (Mathlib
     `padicValRat.mul`): the valuation of a product is the sum of the
     valuations — the node-by-node accounting of the cancellation count `K`.
     Stated concretely for three factors (the general n-fold form is this by
@@ -117,7 +121,7 @@ theorem padicValRat_mul3 {p : ℕ} [Fact p.Prime] {a b c : ℚ}
     padicValRat p (a * b * c)
       = padicValRat p a + padicValRat p b + padicValRat p c := by
   rw [padicValRat.mul (mul_ne_zero ha hb) hc, padicValRat.mul ha hb]
-"""
+""", path="padic.TELESCOPE_LEMMA")
 
 # The adelic reframing (the product-formula view the Padic API makes precise):
 # for a positive rational q = N/D, the archimedean bound |q| <= 1 is EQUIVALENT

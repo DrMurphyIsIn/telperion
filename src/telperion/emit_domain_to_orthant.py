@@ -30,6 +30,7 @@ from __future__ import annotations
 import sympy as sp
 
 from .emit_nonneg_orthant import monomial_nonneg_hint
+from .lean_lint import gated_text
 
 __all__ = ["domain_to_orthant_cert", "build_slack_substitution"]
 
@@ -113,10 +114,10 @@ def domain_to_orthant_cert(
     hint_str = ", ".join(hints)
     docblock = f"/-- {doc} -/\n" if doc else ""
     return (
-        f"{docblock}"
+        gated_text(f"{docblock}"
         f"theorem {name} {binders} {hyps} :\n"
         f"    (0:ℝ) < {body} := by\n"
-        f"  nlinarith [{hint_str}]"
+        f"  nlinarith [{hint_str}]", path="emit_domain_to_orthant.domain_to_orthant_cert")
     )
 
 

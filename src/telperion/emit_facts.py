@@ -23,11 +23,12 @@ from dataclasses import dataclass
 
 import sympy as sp
 
-from .certify import CertifiedFamily
+from .certificates import CertifiedFamily
 from .emit import _binders, _hyp_lines
 from .expr import _poly_any_lean, expr_lean_raw, rat_lean
 from .lean import LeanProfile, render
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 
 def fact_pow(base: int, exp: int) -> sp.Expr:
@@ -37,14 +38,14 @@ def fact_pow(base: int, exp: int) -> sp.Expr:
     return sp.Pow(sp.Integer(base), sp.Integer(exp), evaluate=False)
 
 
-IDENTITY_SKELETON = """theorem «name» «binders» :
+IDENTITY_SKELETON = gated_text("""theorem «name» «binders» :
     «lhs» = «rhs» := by
 «hyp_lines»  «simp_clause»field_simp
   try ring
-"""
+""", path="emit_facts.IDENTITY_SKELETON")
 
-FACT_SKELETON = """theorem «name» : «statement» := by «tactic»
-"""
+FACT_SKELETON = gated_text("""theorem «name» : «statement» := by «tactic»
+""", path="emit_facts.FACT_SKELETON")
 
 
 def _identity_hyps(inst, syms) -> list[str]:

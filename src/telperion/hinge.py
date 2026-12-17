@@ -23,6 +23,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import sympy as sp
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 @dataclass(frozen=True)
@@ -117,7 +121,7 @@ def hinge_floor_theorem(cert: HingeFloorCertificate, name: str = "hinge_floor") 
     sum_y = " + ".join(ys)
     zsum = " + ".join(f"(y{i} - t0)" for i in range(k))
     return (
-        f"set_option maxHeartbeats 400000 in\n"
+        gated_text(f"set_option maxHeartbeats 400000 in\n"
         f"theorem {name} (c t0 {binders} : ℝ) (hc : 0 ≤ c) :\n"
         f"    c * (({sum_y}) - {k} * t0)⁺ ≤ c * ({posparts}) := by\n"
         f"  have hsum : ({sum_y}) - {k} * t0 = {zsum} := by ring\n"
@@ -125,7 +129,7 @@ def hinge_floor_theorem(cert: HingeFloorCertificate, name: str = "hinge_floor") 
         f"    rw [hsum, posPart_def]\n"
         f"    refine sup_le ?_ (by positivity)\n"
         f"    gcongr <;> exact le_posPart _\n"
-        f"  exact mul_le_mul_of_nonneg_left hsub hc\n"
+        f"  exact mul_le_mul_of_nonneg_left hsub hc\n", path="hinge.hinge_floor_theorem")
     )
 
 
@@ -144,4 +148,4 @@ def hinge_floor_module(arities, namespace: str = "HingeFloor") -> str:
                             f"hinge_floor_k{int(k)}")
         for k in arities
     )
-    return header + body + f"\nend {namespace}\n"
+    return gated_text(header + body + f"\nend {namespace}\n", path="hinge.hinge_floor_module")

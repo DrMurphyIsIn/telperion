@@ -51,7 +51,7 @@ from typing import Callable
 import sympy as sp
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .expr import rat_lean
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
@@ -61,7 +61,7 @@ except ImportError:  # run directly: `python src/telperion/emit_logderiv_region.
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.expr import rat_lean
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile

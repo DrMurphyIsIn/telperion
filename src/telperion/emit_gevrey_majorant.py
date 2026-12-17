@@ -44,17 +44,18 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 # --------------------------------------------------------------------------- #
 # The fixed self-contained calculus (ported verbatim, Apache-2.0 attribution)  #
 # --------------------------------------------------------------------------- #
 
-GEVREY_PRELUDE = r"""
+GEVREY_PRELUDE = gated_text(r"""
 -- Gevrey-2 factorial-majorant calculus, ported from OpenAI's Euler blowup
 -- formalization (github.com/openai/NavierStokesAndEuler, Euler/EulerProof.lean,
 -- Apache-2.0).  Self-contained over Nat.choose / Nat.factorial / ℝ.
@@ -328,7 +329,7 @@ theorem triangular_inverse_polynomial_radius (P : ℝ) (hP : 2 ≤ P) (c d : ℕ
       _ = _ := heq.symm
   exact triangular_inverse_majorant (P ^ c) (P ^ c) (P ^ (2 * c + 2))
     hPc hPc0 hlarge d F Z hF hZ
-""".strip("\n")
+""".strip("\n"), path="emit_gevrey_majorant.GEVREY_PRELUDE")
 
 
 # --------------------------------------------------------------------------- #

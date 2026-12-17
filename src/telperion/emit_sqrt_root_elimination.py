@@ -37,17 +37,18 @@ from typing import Callable, Sequence
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .expr import expr_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 # --------------------------------------------------------------------------- #
 # Fixed generic atoms (emitted once per file, self-contained)                  #
 # --------------------------------------------------------------------------- #
 
-SQRT_ELIM_PRELUDE = r"""
+SQRT_ELIM_PRELUDE = gated_text(r"""
 -- Radical-elimination atoms, distilled from OpenAI's Navier-Stokes blowup
 -- formalization (github.com/openai/NavierStokesAndEuler, ConeAlgebra.lean
 -- true_cone_iff; Apache-2.0).  Self-contained over ℝ.
@@ -87,7 +88,7 @@ theorem sqrt_amplitude_transfer (k g t s : ℝ)
     rw [← sq_abs]
     ring
   nlinarith [hsq, hkt]
-""".strip("\n")
+""".strip("\n"), path="emit_sqrt_root_elimination.SQRT_ELIM_PRELUDE")
 
 
 # --------------------------------------------------------------------------- #

@@ -50,10 +50,11 @@ from typing import Callable, Sequence
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 #: Primality is exact trial division (no probabilistic test); above this the generator refuses.
 MAX_PRIME = 10 ** 6
@@ -370,13 +371,14 @@ def quadratic_order_root_table_family(
 
 def quadratic_order_root_prelude_lean() -> str:
     """The full ``QuadraticOrderRoot.lean`` module text (header, ``import Mathlib``, body)."""
-    return _PRELUDE
+    return gated_text(_PRELUDE, path="emit_quadratic_order_root_table.quadratic_order_root_prelude_lean")
 
 
 def quadratic_order_root_prelude_body() -> str:
     """The prelude without its ``import`` line, for splicing after the imports of a
     self-contained file (the negative-control harness's ``prelude``)."""
-    return _PRELUDE.replace("import Mathlib\n", "", 1)
+    return gated_text(_PRELUDE.replace("import Mathlib\n", "", 1),
+                      path="emit_quadratic_order_root_table.quadratic_order_root_prelude_body")
 
 
 # The QuadraticOrderRoot prelude (single source; examples/quadratic_order_root_table/generate.py

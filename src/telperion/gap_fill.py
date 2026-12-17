@@ -45,6 +45,10 @@ except ImportError:  # run directly
     from telperion.certify import certify
     from telperion.parsing import ExpressionRefused, parse_expression
     from telperion.workflow import emit, ValidationReport
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 #: Round One, the gap_fill item (F-1; bb p-2): the most digits a number written in a statement may have (a log term's
 #: numerator or denominator, and the constant the spec writes). It is the bound of the number converter planned for
@@ -490,11 +494,12 @@ def fill_gap(gap: Gap, *, env_dir=None, prelude=None, repair=True,
             refused += [(name, w) for w in why]
             continue
         proof, route = filler(gap, spec)
+        proof = gated_text(proof, path="gap_fill.fill_gap proof")
         res = FillResult(name=gap.name, proof=proof, matcher=name, route=route,
                          repaired=[])
         if env_dir is not None:
             pre = _FSTAR_PRELUDE if prelude is None else prelude
-            content = f"import Mathlib\n{pre}\n{proof}\n"
+            content = gated_text(f"import Mathlib\n{pre}\n{proof}\n", path="gap_fill.fill_gap content")
             if repair:
                 from .repair import verify_with_repair
                 r, final, applied = verify_with_repair(

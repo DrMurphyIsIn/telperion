@@ -20,6 +20,7 @@ from .api import Prove2MeClient, Prove2MeError
 from .ledger import AttemptLedger, AttemptRecord
 from .triage import QueueItem
 from .workspace import Workspace
+from ..lean_lint import gated_text
 
 
 class InvariantViolation(Prove2MeError):
@@ -47,7 +48,7 @@ def render_solution(formal_statement: str, proof_body: str,
     stmt = re.sub(r":=\s*(by\s+)?sorry\s*$", "", stmt).rstrip()
     lines = [f"import {i}" for i in imports]
     lines += ["", f"{stmt} := {proof_body}", ""]
-    return "\n".join(lines)
+    return gated_text("\n".join(lines), path="prove2me.attempt.render_solution")
 
 
 def compose_submission(preamble: str, emitted: str, formal_statement: str,

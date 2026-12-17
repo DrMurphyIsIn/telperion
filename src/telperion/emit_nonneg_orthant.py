@@ -22,6 +22,10 @@ emit time rather than shipping broken Lean.  conjecture1_proved = False.
 from __future__ import annotations
 
 import sympy as sp
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 __all__ = ["nonneg_orthant_cert", "monomial_nonneg_hint", "poly_lean_terms"]
 
@@ -112,8 +116,8 @@ def nonneg_orthant_cert(
     hint_str = ", ".join(hints)
     docblock = f"/-- {doc} -/\n" if doc else ""
     return (
-        f"{docblock}"
+        gated_text(f"{docblock}"
         f"theorem {name} {binders} {hyps} :\n"
         f"    (0:ℝ) < {body} := by\n"
-        f"  nlinarith [{hint_str}]"
+        f"  nlinarith [{hint_str}]", path="emit_nonneg_orthant.nonneg_orthant_cert")
     )

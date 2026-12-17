@@ -63,7 +63,7 @@ from typing import Callable
 import sympy as sp
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .expr import rat_lean
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
@@ -73,11 +73,15 @@ except ImportError:  # run directly
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.expr import rat_lean
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
     from telperion.workflow import Emitter
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 # ---------------------------------------------------------------------------
@@ -373,7 +377,7 @@ _BRIDGE_HYP = (
 
 #: The island definition, copied VERBATIM from TwoFreqRigidity.lean:40-42 -- the prelude a
 #: plain-Mathlib (negative-control) elaboration needs.
-TWOFREQ_PRELUDE = """noncomputable section
+TWOFREQ_PRELUDE = gated_text("""noncomputable section
 namespace Quasicrystal
 
 -- ===== TwoFreqRigidity.lean:40-42 (v4.32 quasicrystal island), VERBATIM =====
@@ -385,7 +389,7 @@ end Quasicrystal
 end
 
 open Quasicrystal
-"""
+""", path="emit_twofreq_offline.TWOFREQ_PRELUDE")
 
 
 @dataclass

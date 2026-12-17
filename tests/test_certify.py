@@ -145,7 +145,8 @@ def test_emit_refuses_missing_prelude_dependency():
     with pytest.raises(WorkflowError, match="bilinear_corner_nonneg"):
         emit(cf, LeanProfile(), [BilinearBoxEmitter()], good)
     # and PASSES once the profile provides it
-    ok = emit(cf, LeanProfile(prelude="theorem bilinear_corner_nonneg := trivial"),
+    # Round One C-9: the prelude now goes through the gate, so the stand-in carries a type ascription
+    ok = emit(cf, LeanProfile(prelude="theorem bilinear_corner_nonneg : True := trivial"),
               [BilinearBoxEmitter()], good)
     assert ok.n_theorems >= 1
 

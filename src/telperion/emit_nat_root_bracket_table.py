@@ -52,10 +52,11 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 #: Default scale (10 decimal digits), the CN-1 ZetaTables choice.
 DEFAULT_SCALE = 10 ** 10
@@ -503,13 +504,14 @@ def nat_root_bracket_table_family(
 
 def nat_root_bracket_prelude_lean() -> str:
     """The full ``NatRootBracket.lean`` module text (header, ``import Mathlib``, body)."""
-    return _PRELUDE
+    return gated_text(_PRELUDE, path="emit_nat_root_bracket_table.nat_root_bracket_prelude_lean")
 
 
 def nat_root_bracket_prelude_body() -> str:
     """The prelude without its ``import`` line, for splicing after the imports of a
     self-contained file (the negative-control harness's ``prelude``)."""
-    return _PRELUDE.replace("import Mathlib\n", "", 1)
+    return gated_text(_PRELUDE.replace("import Mathlib\n", "", 1),
+                      path="emit_nat_root_bracket_table.nat_root_bracket_prelude_body")
 
 
 # The NatRootBracket prelude (single source; examples/nat_root_bracket_table/generate.py writes it).

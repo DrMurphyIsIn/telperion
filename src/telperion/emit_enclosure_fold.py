@@ -29,7 +29,7 @@ from typing import Callable, Sequence
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .expr import rat_lean  # noqa: F401  (kept for parity with sibling emitters)
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile

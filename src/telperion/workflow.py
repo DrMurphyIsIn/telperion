@@ -204,7 +204,7 @@ def emit(
 
     from dataclasses import replace as _dc_replace
 
-    from .lean_lint import check_lean_text
+    from .lean_lint import gated_text
     from .lint import lint_files
 
     def _phase(msg: str) -> None:
@@ -228,6 +228,12 @@ def emit(
                 f"profile neither defines them in its prelude nor imports a "
                 f"module that could (add to LeanProfile.prelude or .imports)")
 
+    # The prelude gate (Round One C-9, O12): the profile prelude is Lean text in the emitted file like the bodies, so
+    # it goes through the same gate (lean_lint.gated_text) before anything is rendered. It is no longer trusted
+    # profile content: a native_decide, a refused axiom's name or an `axiom` in it is refused here.
+    if profile.prelude:
+        gated_text(profile.prelude, path=f"{fam.family.name}: LeanProfile.prelude")
+
     _phase(f"input hash over {fam.family.grid.size()} cells...")
     t_hash = time.time()
     ihash = family_hash(fam.family, profile)
@@ -242,8 +248,7 @@ def emit(
     ihash = h.hexdigest()
 
     # Generated-body text per file, for the soundness gate (kept separate from
-    # the assembled file so the gate lints the tool's OWN output, not the
-    # trusted profile prelude/header).
+    # the assembled file; the profile prelude was gated above, before rendering).
     _gen_bodies: list[tuple[str, str]] = []
     if shard is None:
         bodies: list[str] = []
@@ -295,14 +300,13 @@ def emit(
     lint_files(files)
     # Soundness gate (complements the structural lint above): refuse to freeze
     # Lean that would pass CI while proving nothing — a `sorry`/`admit`, a
-    # smuggled `axiom`, an empty `:= by`, or a theorem with no type ascription.
-    # Scoped to the tool's GENERATED bodies, not the user-supplied profile
-    # prelude/header (trusted profile content — a full-file check is available
-    # via `telperion lint-lean`).  Error-severity only (a legitimate `:= rfl` is
-    # a WARN and does not block); validated to fire on none of the frozen
-    # production families.
+    # smuggled `axiom`, an empty `:= by`, or a theorem with no type ascription —
+    # or that the kernel policy refuses: `native_decide` or a refused axiom's name
+    # (lean_lint.gated_text: check_lean_text's errors plus trust.scan's refused tokens;
+    # Round One C-9, O12). The GENERATED bodies here; the profile prelude above.
+    # Error-severity only (a legitimate `:= rfl` is a WARN and does not block).
     for fname, gen in _gen_bodies:
-        check_lean_text(gen, path=fname)
+        gated_text(gen, path=fname)
     # Non-vacuity gate (Telperion pointed at its own output): refuse a reflexive
     # tautology (`X = X`, `0 ≤ 0`) that compiles green while verifying nothing —
     # the one soundness-adjacent defect the kernel cannot catch (it lives in the

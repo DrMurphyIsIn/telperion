@@ -28,6 +28,7 @@ import numpy as np
 import sympy as sp
 
 from .emit_mt_cosine import fejer_riesz_sos
+from .lean_lint import gated_text
 
 __all__ = ["spectral_factor", "rationalize_factor", "emit_spectral_sos_cert"]
 
@@ -109,4 +110,4 @@ def emit_spectral_sos_cert(
         f"  have hsq : (0:ℝ) ≤ 1 - {x_name}^2 := by nlinarith [h1, h2]\n"
         f"  nlinarith [sq_nonneg ({_lean(A)}), mul_nonneg hsq (sq_nonneg ({_lean(B)}))]"
     )
-    return lean, list(a_exact)
+    return gated_text(lean, path="emit_spectral_factorization.emit_spectral_sos_cert"), list(a_exact)

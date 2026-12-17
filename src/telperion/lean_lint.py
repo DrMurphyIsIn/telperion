@@ -31,7 +31,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from .trust.scan import declarations
+from .trust.scan import declarations, refusals
 
 
 @dataclass(frozen=True)
@@ -190,8 +190,9 @@ def lint_lean_text(text: str, *, path: str | None = None) -> list[LeanLintIssue]
     for name, start, _end, body in _declaration_spans(stripped):
         line = _line_of(stripped, start)
 
-        # locate top-level `:=` (the value separator) if any
-        assign_pos = body.find(":=")
+        # locate the top-level `:=` (the value separator) if any: one at bracket-depth 0, so a `let x := ...`
+        # inside a binder is not taken for it (Round One C-9: the empty-band theorem's hArb binder)
+        assign_pos = _toplevel_assign(body)
 
         # 4. missing type ascription: no top-level `:` before `:=`
         head = body if assign_pos == -1 else body[:assign_pos]
@@ -269,6 +270,22 @@ def _has_toplevel_colon(head: str) -> bool:
     return False
 
 
+def _toplevel_assign(body: str) -> int:
+    """The offset of the first ``:=`` at bracket-depth 0 in ``body``, or -1."""
+    depth = 0
+    opens = {"(": ")", "[": "]", "{": "}", "⟨": "⟩"}
+    closers = {")", "]", "}", "⟩"}
+    for i, ch in enumerate(body):
+        if ch in opens:
+            depth += 1
+        elif ch in closers:
+            if depth > 0:
+                depth -= 1
+        elif ch == ":" and depth == 0 and body.startswith(":=", i):
+            return i
+    return -1
+
+
 def lint_lean_file(path) -> list[LeanLintIssue]:
     p = Path(path)
     return lint_lean_text(p.read_text(encoding="utf-8"), path=str(p))
@@ -288,3 +305,22 @@ def check_lean_text(text: str, *, path=None, strict: bool = False) -> None:
             f"L{i.line} [{i.code}/{i.severity}] {i.message}" for i in fatal
         )
         raise LeanLintError(f"Lean soundness lint failed{where}:\n  " + lines)
+
+
+def gated_text(text: str, *, path: str | None = None) -> str:
+    """The one gate for Lean text Telperion writes (Round One C-9, O12; KERNEL_BRIDGE_ARCH v0.3 line 133).
+
+    It refuses on check_lean_text's error-severity issues (sorry/admit, an `axiom` declaration, a theorem with no
+    type ascription, an empty `:= by`) and on every token `trust.scan.refusals` finds in the code (sorry, admit,
+    native_decide, a refused axiom's name, an `axiom` declaration), raising ``LeanLintError`` that names each; text
+    in comments and strings is not code. Otherwise it returns `text` unchanged. workflow.emit() puts its generated
+    bodies and its profile prelude through it, and every side-layer writer of Lean text outside an Emitter's
+    emit_body returns through it (tests/test_r1c_o12_gated_text.py holds the list).
+    """
+    issues = [f"L{i.line} [{i.code}/{i.severity}] {i.message}"
+              for i in lint_lean_text(text, path=path) if i.severity == "error"]
+    issues += [f"L{r.line} [REFUSED] `{r.what}`: {r.reason}" for r in refusals(text)]
+    if issues:
+        where = f" ({path})" if path else ""
+        raise LeanLintError(f"Lean text refused by the gate{where}:\n  " + "\n  ".join(issues))
+    return text

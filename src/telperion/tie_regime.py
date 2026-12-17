@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from fractions import Fraction as Fr
 
 from .spider_broom import broom_total
+from .lean_lint import gated_text
 
 F_STAR = math.log(621 / 64) / 11
 
@@ -130,7 +131,8 @@ class TieCherryWorstCertificate:
         body = "\n".join(
             f"theorem {nm} : (({r.denominator} : ℤ)) < (({r.numerator} : ℤ)) := by norm_num"
             for nm, r in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n",
+                          path="tie_regime.TieCherryWorstCertificate.lean_module")
 
 
 # Frozen rigorous rational log-enclosures `log(p/q) in [lo/_D, hi/_D]` (floor/ceil at 80-digit precision) -- the
@@ -214,7 +216,7 @@ class TieSlackCertificate:
             f"theorem {nm} : (({lhs.numerator} : ℚ)/{lhs.denominator}) {op} "
             f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num"
             for nm, lhs, rhs, op in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n", path="tie_regime.TieSlackCertificate.lean_module")
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -311,7 +313,7 @@ class MixedHubKKTCertificate:
             f"theorem {nm} : (({lhs.numerator} : ℚ)/{lhs.denominator}) {op} "
             f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num"
             for nm, lhs, rhs, op in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n", path="tie_regime.MixedHubKKTCertificate.lean_module")
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -359,7 +361,8 @@ class HighDegreeTailCertificate:
             f"theorem {nm} : (({lhs.numerator} : ℚ)/{lhs.denominator}) {op} "
             f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num"
             for nm, lhs, rhs, op in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n",
+                          path="tie_regime.HighDegreeTailCertificate.lean_module")
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -483,7 +486,7 @@ class MdStepCertificate:
             f"theorem {nm} : (({lhs.numerator} : ℚ)/{lhs.denominator}) {op} "
             f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num"
             for nm, lhs, rhs, op in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n", path="tie_regime.MdStepCertificate.lean_module")
 
 
 @dataclass(frozen=True)
@@ -526,7 +529,7 @@ class MonotoneTailCertificate:
             f"theorem {nm} : (({lhs.numerator} : ℚ)/{lhs.denominator}) {op} "
             f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num"
             for nm, lhs, rhs, op in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n", path="tie_regime.MonotoneTailCertificate.lean_module")
 
 
 @dataclass(frozen=True)
@@ -571,7 +574,7 @@ class FreeClosureCertificate:
             f"theorem {nm} : (({lhs.numerator} : ℚ)/{lhs.denominator}) {op} "
             f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num"
             for nm, lhs, rhs, op in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n", path="tie_regime.FreeClosureCertificate.lean_module")
 
 
 # M_d geometric-tail worst-structure data (per-degree per-size max non-broom-non-cherry, exhaustive enum to size 17).
@@ -650,7 +653,8 @@ class MdGeometricTailCertificate:
             f"theorem {nm} : (({lhs.numerator} : ℚ)/{lhs.denominator}) {op} "
             f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num"
             for nm, lhs, rhs, op in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n",
+                          path="tie_regime.MdGeometricTailCertificate.lean_module")
 
 
 # Near-broom family unimodality (2026-09-01): the family "(d-2) cherries + B(m)" (root-degree d), peaks at
@@ -742,7 +746,8 @@ class NearBroomUnimodalityCertificate:
             f"theorem {nm} : (({lhs.numerator} : ℚ)/{lhs.denominator}) {op} "
             f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num"
             for nm, lhs, rhs, op in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n",
+                          path="tie_regime.NearBroomUnimodalityCertificate.lean_module")
 
 
 # Extremality reduction (2026-09-02): the single-child lemma `V_mu(c) = ell(c) + mu*y_c <= V_mu(cherry)` closes by
@@ -802,7 +807,8 @@ class ExtremalityPriceMapCertificate:
             f"theorem {nm} : (({lhs.numerator} : ℚ)/{lhs.denominator}) {op} "
             f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num"
             for nm, lhs, rhs, op in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n",
+                          path="tie_regime.ExtremalityPriceMapCertificate.lean_module")
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -859,7 +865,8 @@ class BroomVsCherryOnICertificate:
             f"theorem {nm} : (({lhs.numerator} : ℚ)/{lhs.denominator}) {op} "
             f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num"
             for nm, lhs, rhs, op in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n",
+                          path="tie_regime.BroomVsCherryOnICertificate.lean_module")
 
 
 @dataclass(frozen=True)
@@ -892,7 +899,7 @@ class LeafExchangeCertificate:
             f"theorem {nm} : (({lhs.numerator} : ℚ)/{lhs.denominator}) {op} "
             f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num"
             for nm, lhs, rhs, op in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n", path="tie_regime.LeafExchangeCertificate.lean_module")
 
 
 @dataclass(frozen=True)
@@ -962,7 +969,8 @@ class SCLInductionCertificate:
         manifest = "\n".join(
             f"-- leg {nm}: {len(cert.atoms())} atoms discharged"
             for nm, cert in self.components() if hasattr(cert, "atoms"))
-        return head + manifest + f"\n\nend {namespace}\n"
+        return gated_text(head + manifest + f"\n\nend {namespace}\n",
+                          path="tie_regime.SCLInductionCertificate.lean_module")
 
 
 def _decouple_muPP(d, mu):
@@ -1029,7 +1037,8 @@ class PerHubDecoupleResidualCertificate:
             f"theorem {nm} : (({lhs.numerator} : ℚ)/{lhs.denominator}) {op} "
             f"(({rhs.numerator} : ℚ)/{rhs.denominator}) := by norm_num"
             for nm, lhs, rhs, op in self.atoms())
-        return head + body + f"\n\nend {namespace}\n"
+        return gated_text(head + body + f"\n\nend {namespace}\n",
+                          path="tie_regime.PerHubDecoupleResidualCertificate.lean_module")
 
 
 conjecture1_proved = False

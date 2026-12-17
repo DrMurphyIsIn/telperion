@@ -28,6 +28,10 @@ import itertools
 from dataclasses import dataclass
 
 import sympy as sp
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 def is_multilinear(P, gens) -> bool:
@@ -132,4 +136,5 @@ class MultilinearCornerCertificate:
         lines.append(f"  have hd : (0:ℝ) < {D_fac} := {dnested}")
         lines.append(f"  have hid : ({_lean(self.poly)}) * ({D_fac}) = {_lean(rhs)} := by ring")
         lines.append(f"  nlinarith [hid, hd, {', '.join(prods)}]")
-        return sig + "\n" + "\n".join(lines) + "\n"
+        return gated_text(sig + "\n" + "\n".join(lines) + "\n",
+                          path="multilinear_corner.MultilinearCornerCertificate.lean_bridge")

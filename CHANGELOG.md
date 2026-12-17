@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased -- the certificate types move to their own module; emit modules no longer import certify (R1C C-2c)
+
+- New module `telperion.certificates`: the certificate types (`CertificationError`, `CertifierInconsistencyError`,
+  `PolyaCertificate`, `BilinearDecomposition`, `CertifiedInstance`, `CertifiedFamily`), the construction guard,
+  `polya_certify` with its acceptance check (`polya_pair_certifies`), its cache reading and its source digest, the
+  fault count, and `_dual_engine_check`, moved VERBATIM from `telperion.certify`. The 160 emit modules import them
+  from there; no emit module imports `telperion.certify` any more (one `__main__` self-test excepted).
+- Every moved name is still importable from `telperion.certify`, as the SAME object; the package's exports are
+  unchanged.
+- [BC, behaviour change] The moved classes' and functions' `__module__` is now `telperion.certificates` (a traceback,
+  a repr and a pickle show it; pickles made before still load, since `telperion.certify` holds the same objects).
+- [BC, behaviour change] The private module globals `_ACTIVE_CACHE` (the certification cache of a running
+  `certify()` call), `_FAULT_COUNT` and `_SOURCE_DIGEST` live in `telperion.certificates` only: reading or setting
+  `telperion.certify._ACTIVE_CACHE` or `telperion.certify._FAULT_COUNT` now raises `AttributeError`. No module of the
+  package reads them through certify.
+- The certification cache's source digest is unchanged by the move (it hashes the functions' source text), so a
+  cache folder written before stays valid.
+
 ## Unreleased -- gap_fill reads a statement with the doors' guarded parser (2026-12-17)
 
 - [BC] `telperion.gap_fill` (match_log_enclosure, fill_gap and `python -m telperion.gap_fill`): the statement taken

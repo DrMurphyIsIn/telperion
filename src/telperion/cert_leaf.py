@@ -24,6 +24,7 @@ import sympy as sp
 
 from .emit_nonneg_orthant import nonneg_orthant_cert
 from .emit_domain_to_orthant import domain_to_orthant_cert
+from .lean_lint import gated_text
 
 __all__ = ["scan_hazards", "render_leaf", "positivity_leaf", "rational_pos_cert"]
 
@@ -72,7 +73,7 @@ def rational_pos_cert(name: str, value, *, doc: str | None = None) -> str:
         raise ValueError(f"{name}: value {v} is not strictly positive")
     lit = f"({v.p}/{v.q} : ℝ)" if v.q != 1 else f"({v.p} : ℝ)"
     docblock = f"/-- {doc} -/\n" if doc else ""
-    return f"{docblock}theorem {name} : (0:ℝ) < {lit} := by norm_num"
+    return gated_text(f"{docblock}theorem {name} : (0:ℝ) < {lit} := by norm_num", path="cert_leaf.rational_pos_cert")
 
 
 def _emit_spec(prefix: str, spec: dict) -> str:
@@ -122,7 +123,7 @@ def render_leaf(
     hz = scan_hazards(text)
     if hz:
         raise ValueError("cert_leaf hazards: " + "; ".join(hz))
-    return text
+    return gated_text(text, path="cert_leaf.render_leaf")
 
 
 def positivity_leaf(

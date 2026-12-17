@@ -26,12 +26,13 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-COMPARABILITY_PRELUDE = r"""
+COMPARABILITY_PRELUDE = gated_text(r"""
 -- Comparability/Lipschitz envelope atoms, ported (genericized) from OpenAI's
 -- Navier-Stokes blowup formalization
 -- (github.com/openai/NavierStokesAndEuler; Apache-2.0).
@@ -96,7 +97,7 @@ theorem reciprocal_quadratic_difference (r s : ℝ) :
     _ ≤ |r - s| * (|r| + |s|) := by
       rw [abs_mul, abs_sub_comm s r]
       exact mul_le_mul_of_nonneg_left (by linarith [abs_add_le s r]) (abs_nonneg _)
-""".strip("\n")
+""".strip("\n"), path="emit_comparability_envelope.COMPARABILITY_PRELUDE")
 
 
 @dataclass(frozen=True)

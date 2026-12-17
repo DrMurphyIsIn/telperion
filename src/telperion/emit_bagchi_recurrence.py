@@ -38,7 +38,7 @@ from typing import Callable, Sequence
 import sympy as sp
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .expr import rat_lean
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
@@ -48,11 +48,15 @@ except ImportError:  # run directly
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.expr import rat_lean
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
     from telperion.workflow import Emitter
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 def _zeta_self_dev_upper(sigma: Fraction, t: Fraction, tau: Fraction,
@@ -204,14 +208,15 @@ def bagchi_refutation_atom_lean() -> str:
     contrapositive keeps the observation falsifiable.  Term-mode; not expected to
     fire.  conjecture1_proved = False."""
     return (
-        "-- bagchi_recurrence_refutes: the falsifiability face.  RH ⟺ ζ strongly\n"
+        gated_text("-- bagchi_recurrence_refutes: the falsifiability face.  RH ⟺ ζ strongly\n"
         "-- recurrent; a certified recurrence-FAILURE (every large shift keeps the\n"
         "-- deviation dev ≥ L with the recurrence tolerance ε ≤ L) contradicts\n"
         "-- recurrence-below-ε, hence ¬RH (carried as hRH : RH → dev < ε).  Not\n"
         "-- expected to fire; makes the recurrence observation falsifiable.\n"
         "theorem bagchi_recurrence_refutes {P : Prop} (dev L eps : ℝ)\n"
         "    (hRH : P → dev < eps) (hLo : L ≤ dev) (hbad : eps ≤ L) : ¬P :=\n"
-        "  fun hP => absurd (hRH hP) (not_lt.mpr (le_trans hbad hLo))\n"
+        "  fun hP => absurd (hRH hP) (not_lt.mpr (le_trans hbad hLo))\n",
+        path="emit_bagchi_recurrence.bagchi_refutation_atom_lean")
     )
 
 

@@ -19,6 +19,10 @@ typically know the order (the pole of `ζ` is `n=-1`; a simple zero is `n=1`).
 UNTRUSTED like every emitter: the kernel re-checks the emitted term.  conjecture1_proved = False.
 """
 from __future__ import annotations
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 __all__ = ["emit_order_residue_cert", "ORDER_NAMES"]
 
@@ -54,10 +58,10 @@ def emit_order_residue_cert(
         f"specialization of `{residue_lemma}`. -/\n"
     )
     return (
-        f"{docblock}"
+        gated_text(f"{docblock}"
         f"theorem {name} {{f : ℂ → ℂ}} {{z₀ : ℂ}}\n"
         f"    (hf : MeromorphicAt f z₀) (hord : meromorphicOrderAt f z₀ = (({nlit} : ℤ) : WithTop ℤ)) :\n"
         f"    Filter.Tendsto (fun z => (z - z₀) * logDeriv f z) (nhdsWithin z₀ {{z₀}}ᶜ)\n"
         f"      (nhds ((({nlit} : ℤ)) : ℂ)) :=\n"
-        f"  {residue_lemma} hf hord"
+        f"  {residue_lemma} hf hord", path="emit_order_residue.emit_order_residue_cert")
     )

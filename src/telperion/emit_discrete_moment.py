@@ -27,12 +27,13 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-DISCRETE_MOMENT_PRELUDE = r"""
+DISCRETE_MOMENT_PRELUDE = gated_text(r"""
 -- Discrete-sum moment atoms, ported (genericized) from OpenAI's blowup
 -- formalization (github.com/openai/NavierStokesAndEuler; Apache-2.0).
 open Finset Finset.Nat
@@ -159,7 +160,7 @@ theorem squareDecay_convolution_le (n : ℕ) :
   rw [← Finset.mul_sum, Finset.sum_add_distrib] at hsum
   have hd := (squareDecay_pos n).le
   nlinarith
-""".strip("\n")
+""".strip("\n"), path="emit_discrete_moment.DISCRETE_MOMENT_PRELUDE")
 
 
 @dataclass(frozen=True)

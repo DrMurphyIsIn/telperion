@@ -40,6 +40,10 @@ from fractions import Fraction as Fr
 
 from telperion.matching_free_energy import rho
 from telperion.weighted_matching import matching_generating_poly
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 # --------------------------------------------------------------------------- #
@@ -331,14 +335,15 @@ class LeafExchangeCertificate:
 
         move_s = ",".join(str(x) for x in self.move) if self.move else "?"
         return (
-            f"-- arm-balancing base case n={self.n} move=({move_s})  ΔZ = {self.delta()}\n"
-            f"theorem {self.name}_{tag} : {_rat(zb)} {rel} {_rat(za)} := by norm_num\n"
+            gated_text(f"-- arm-balancing base case n={self.n} move=({move_s})  ΔZ = {self.delta()}\n"
+            f"theorem {self.name}_{tag} : {_rat(zb)} {rel} {_rat(za)} := by norm_num\n",
+            path="vdb_exchange.LeafExchangeCertificate.lean_atom")
         )
 
     def lean_module(self, namespace: str) -> str:
         """Complete frozen Lean module: Mathlib import + namespace + the kernel-checked atom."""
         return (
-            f"/- VDB arm-balancing leaf-exchange base case for Brualdi-Goldwasser route (b).\n"
+            gated_text(f"/- VDB arm-balancing leaf-exchange base case for Brualdi-Goldwasser route (b).\n"
             f"   Z = per(L)/prod(deg) = sum_matchings prod 1/d_v (VDB weight 1/(d_u d_v), c=-1 case).\n"
             f"   The arm-balancing move (detach a length-2 arm from one hub, attach to the other)\n"
             f"   strictly increases Z toward equal hub arm-counts (P0.2).  This atom pins ONE finite\n"
@@ -348,5 +353,5 @@ class LeafExchangeCertificate:
             f"import Mathlib\n\n"
             f"namespace {namespace}\n\n"
             + self.lean_atom("base")
-            + f"\nend {namespace}\n"
+            + f"\nend {namespace}\n", path="vdb_exchange.LeafExchangeCertificate.lean_module")
         )

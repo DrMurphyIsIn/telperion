@@ -84,11 +84,12 @@ from fractions import Fraction
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 # --------------------------------------------------------------------------------------
 # The certificate
@@ -388,7 +389,7 @@ def interval_gram_inertia_prelude_lean() -> str:
 
     conjecture1_proved = False.
     """
-    return _PRELUDE
+    return gated_text(_PRELUDE, path="emit_interval_gram_inertia.interval_gram_inertia_prelude_lean")
 
 
 _PRELUDE = r'''/-

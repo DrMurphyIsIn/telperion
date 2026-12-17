@@ -8,7 +8,8 @@ its own kinds.
 
 `unmatched_keywords(text)` is the occurrence check as code: every declaration keyword in the code that
 `declarations` did not account for. `refusals(text)` lists the refused tokens in the code. Neither is wired into
-any gate in K-0b; K-2's validate refuses on a non-empty `unmatched_keywords`.
+any gate in K-0b; K-2's validate refuses on a non-empty `unmatched_keywords`, and Round One C-9 (O12) wires
+`refusals` into lean_lint.gated_text, the gate every writer of Lean text goes through.
 """
 from __future__ import annotations
 
