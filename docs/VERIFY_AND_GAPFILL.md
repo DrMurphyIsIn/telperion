@@ -52,6 +52,14 @@ for gap in extract_gaps(cell_file_content):        # every `:= by sorry` lemma
     # route ∈ {monotone, tangent, tight} chosen automatically
 ```
 
+A statement is read by the same guarded parser as the command line's and the MCP tools' expression doors, with two
+declared names (`LOGi` for each `Real.log` of a rational, `F` for `FSTAR`) and integer powers only; a statement with
+any other name or form is not parsed, and `fill_gap` names the reason in its refusal. That Python reading is exact for
+this family (a closed set of tokens that Lean and the reading read alike, each divisor a non-zero numeral;
+integer coefficients, rational constants, no decimal: the spec, rendered back, must equal the statement), but the
+emitted lemma is not tied to the gap's text by Lean: "verified" is said of the emitted lemma. "Read alike" is by
+reading Lean's grammar; it is not measured by a Lean run.
+
 Route auto-selection recovers **exactly** the routes chosen by hand for the six real
 BG subaction enclosures (`test_gap_fill.py`):
 
