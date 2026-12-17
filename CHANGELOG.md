@@ -1,5 +1,66 @@
 # Changelog
 
+## Unreleased -- the platform lift: no foreign text as Python source; names and ids checked (2026-12-17)
+
+- [BC] `telperion p2m lift` and `telperion p2m attempt` (and the MCP tools p2m_lift and p2m_attempt, which run them):
+  the milestone id and the name (`--name`, else `M<id>`) must now be ASCII letters, digits, underscore and hyphen, at
+  most 64 characters, with no leading hyphen. Otherwise the command prints one INPUT_REFUSED status line on stderr
+  (the value shown by its repr, cut at 200 characters with its full length), nothing on stdout, and exits 10, before
+  anything is fetched or written and before any file is loaded. Before, a name or an id was written unescaped into
+  family.py's Python source, and a name was a path part with no check: a quote in either became code that the
+  attempt ran, and an absolute or climbing name made the lift write, and the attempt run, a family.py outside the
+  workspace. Kind: a classed defect corrected (F-1; `tests/test_r1c_p2mlift.py`).
+- [BC] The lift's folder, at the lift and again at the attempt before family.py is loaded, must not be a symbolic
+  link, and the attempt loads family.py only as a regular file (not a link). A workspace whose attempts/ folder is
+  itself a symbolic link is refused at both. The workspace root's own path is not checked: where it lies is the
+  person's choice. Before, each of these was followed. Kind: a classed defect corrected.
+- [BC] The platform's statement is no longer written into family.py. The lift writes it, byte for byte (UTF-8, no
+  newline translation), to `formal_statement.txt` beside family.py, and family.py's `FORMAL_STATEMENT` reads that
+  file. Before, it was written into the stub's docstring, where a line of the statement could end the docstring and
+  run as code, and a backslash in it made family.py fail to compile. Kind: a classed defect corrected.
+- [BC] The lift CREATES each of its two files (formal_statement.txt, then family.py) exclusively and without
+  following a symbolic link (one open with O_CREAT | O_EXCL | O_NOFOLLOW). A folder that already holds a data file,
+  as a file or as a link, is refused (exit 10), and its file is left unchanged. Before, the lift wrote through such a
+  link to a file of the link's choosing, or overwrote the file. If family.py's create fails after the data file was
+  written, the data file alone remains, and the attempt refuses that folder as an incomplete lift, by name. Before
+  family.py is loaded, the attempt also checks that the data file is a regular file and not a link, as it does for
+  family.py. Kind: a classed defect corrected.
+- [BC] Lifts already scaffolded are left as they are on disk, but the attempt refuses, before it loads anything,
+  every lift in the OLD layout: a family.py with no formal_statement.txt beside it. That version wrote the
+  platform's text into the Python file, so the refusal says to read the file, then lift again under a new name and
+  carry your own edits over. There is no override. This check recognises the old layout only; it is not a judgement
+  that a file is safe: a lift in the new layout is still Python that you edit and that the attempt runs, as
+  intended. A lift under a name outside the form is refused by name first; that refusal says the folder is left as
+  it is and that renaming it to a name of the form makes it usable. Kind: a classed defect corrected.
+- The MCP tools p2m_lift and p2m_attempt put `--` before the milestone id, and their docstrings and the server's
+  instructions say that p2m_attempt EXECUTES attempts/<name>/family.py as Python with the user's rights. The
+  p2m_attempt docstring also says that it BUILDS, on this machine, a Lean file that includes the platform's
+  formal_statement and preamble, after fetching a build cache (`lake exe cache get`, then `lake build`).
+- [BC] The MCP server's instructions: "prove_kernel alone runs Lean (the kernel check of one goal); no other tool
+  builds" was false, since p2m_attempt runs a Lean build on this machine. They now say that prove_kernel alone gives a
+  kernel check (of one goal); that p2m_attempt also runs a Lean build, after fetching a build cache, of text that
+  includes the platform's statement and preamble, as a gate before it submits, and that this build is not a kernel
+  check by this tool. They then say that certify_family, emit_family, diff_family, margins, relax and p2m_attempt
+  execute the caller's Python module, and verify_project runs the scripts its manifest names, each with the user's
+  rights, and that what that code starts is not the tool's doing and is not checked by it. Finally they say that no
+  other tool starts Lean or runs the caller's code. Each of those seven tools' docstrings says the same of itself.
+  These sentences rest on a list of all 23 tools, read from the source and kept in `tests/test_r1c_p2mlift.py`; its
+  completeness row fails if a tool is added without it, or if a tool the list marks is not named. Kind: a classed
+  defect corrected (a false sentence on a claim surface; the tools that run the caller's code did not say so). The
+  command line's help for the same commands is not changed here.
+- The row tests/test_prove2me_workspace.py::test_scaffold_lift_embeds_verbatim_statement, which asserted the
+  statement inside family.py (the defect's own shape), is now
+  tests/test_prove2me_workspace.py::test_scaffold_lift_keeps_statement_verbatim_in_data_file: the statement is
+  byte-exact in the data file, and family.py's FORMAL_STATEMENT, read from it, equals it. Kind: a row following a
+  classed defect's correction.
+- Rows following these corrections, with no assertion removed or loosened:
+  - tests/test_k4_4_mcp_tool.py::test_instructions_text pins "prove_kernel alone gives a kernel check" in place of
+    "prove_kernel alone runs Lean".
+  - tests/test_prove2me_cli.py::test_p2m_attempt_dry_run_certify_refused and
+    tests/test_prove2me_cli.py::test_p2m_attempt_proof_body_composition_reaches_dry_run build their lift in the new
+    layout. They write formal_statement.txt, and their family.py reads it with the stub's own line. Only the set-up
+    changed.
+
 ## Unreleased -- O8: a lazy package init; `__version__` from package metadata (C-4, 2026-12-15)
 
 - `import telperion` no longer imports the package's modules (PEP 562): an exported name imports its module on first

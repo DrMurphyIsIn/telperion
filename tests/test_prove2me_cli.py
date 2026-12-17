@@ -35,12 +35,14 @@ def test_p2m_lift_scaffolds_from_args(tmp_path, capsys):
 # Lean, so run_attempt hits the I3 "theorem solution" check and returns
 # CertifyRefused — no lake, no network.
 _MINIMAL_FAMILY_PY = '''\
+from pathlib import Path
+
 import sympy as sp
 from telperion import GridSpec, InequalityFamily
 from telperion.workflow import ValidationReport
 
 MILESTONE_ID = "mile9"
-FORMAL_STATEMENT = "theorem solution : (1 : \\u211a) = 1"
+FORMAL_STATEMENT = Path(__file__).with_name("formal_statement.txt").read_bytes().decode("utf-8")
 
 
 def family() -> InequalityFamily:
@@ -67,6 +69,7 @@ def test_p2m_attempt_dry_run_certify_refused(tmp_path, capsys):
     attempt_dir = tmp_path / "attempts" / "M9"
     attempt_dir.mkdir(parents=True)
     (attempt_dir / "family.py").write_text(_MINIMAL_FAMILY_PY)
+    (attempt_dir / "formal_statement.txt").write_bytes("theorem solution : (1 : \u211a) = 1".encode("utf-8"))
 
     rc = main(["p2m", "attempt", "mile9", "--name", "M9",
                "--no-submit", "--workspace", str(tmp_path)])
@@ -168,12 +171,14 @@ def test_p2m_sync_calls_git_clone(tmp_path, monkeypatch):
 # further than CertifyRefused (DryRun, since --no-submit is set and lake is
 # mocked green).
 _FAMILY_WITH_PROOF_BODY = '''\
+from pathlib import Path
+
 import sympy as sp
 from telperion import GridSpec, InequalityFamily
 from telperion.workflow import ValidationReport
 
 MILESTONE_ID = "mile9"
-FORMAL_STATEMENT = "theorem solution : (1 : \\u211a) + 1 = 2"
+FORMAL_STATEMENT = Path(__file__).with_name("formal_statement.txt").read_bytes().decode("utf-8")
 PROOF_BODY = "by norm_num"
 
 
@@ -199,6 +204,7 @@ def test_p2m_attempt_proof_body_composition_reaches_dry_run(tmp_path, monkeypatc
     attempt_dir = tmp_path / "attempts" / "M9pb"
     attempt_dir.mkdir(parents=True)
     (attempt_dir / "family.py").write_text(_FAMILY_WITH_PROOF_BODY)
+    (attempt_dir / "formal_statement.txt").write_bytes("theorem solution : (1 : \u211a) + 1 = 2".encode("utf-8"))
 
     monkeypatch.setattr("telperion.prove2me.attempt.lake_build",
                         lambda project_dir, runner=None: None)
