@@ -124,6 +124,8 @@ PINNED = [
      "| exact integer/rational identities and powers (for an instance whose sides hold no symbol, IdentityEmitter's "
      "numerals are not typed today and ExactFactEmitter's default type is ℤ, so the Lean text does not state a rational "
      "identity) |"),
+    # The fingerprint follow-up (ADDENDUM R1C-B67a; bb's ruling cdbba501): README's stale-hash sentence
+    ('R9', 'README.md:428-429', 'C', 'README.md', 'detects any drift byte-for-byte, and a change to emission logic can never ship\nunder a stale hash.', "detects any drift byte-for-byte. Of an emitter's own code the hash covers the\nclass source: a change inside an emitter's class moves it. A module-level helper\nfunction or constant that the class uses is not covered, unless it reaches the\nfile through the profile or the templates; a change there can leave the hash as\nit was, and the byte-for-byte check still reports it as drift."),
 ]
 AX_NEW = 'axiom-clean when it was written (no record of that check is kept in this repository)'
 #: (id, file, the Block 1 row that supports 'compiles clean'): the 13 re-classed docstrings.

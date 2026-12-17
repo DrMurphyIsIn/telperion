@@ -12,10 +12,11 @@ Rows:
   own discovery, emitter_sensitivity.discover_emitters, plus a walk of every module whose syntax tree defines a class
   with a base named ...Emitter), the value of the product's own code_fingerprint() equals the record made at main
   ed8aee9b (tests/fixtures/r1c_emitter_fingerprints.json, by tests/fixtures/make_r1c_emitter_fingerprints.py), and
-  the classes it cannot read are the record's, named with their reasons. The only exceptions are the entries of
-  DECLARED_MOVES.
-- DECLARED_MOVES: empty in this commit. Each later entry names the class, the item that moves its fingerprint, and
-  that item's [BC] line.
+  the classes it cannot read are the record's, named with their reasons. A class named in DECLARED_MOVES is held
+  to the NEW fingerprint its entry declares, not left out: a later change to a declared class fails as any other.
+- DECLARED_MOVES: empty in this commit. Each later entry names the class, the item that moves its fingerprint, that
+  item's [BC] line, and the class's NEW fingerprint. An entry whose new value equals the record's is refused (a
+  needless declaration), as is one with an empty item or a [BC] line that does not start "[BC]". (bb's f-1.)
 - LIVENESS. The row found at least as many classes as the registry's discovery, at least 150; the record holds every
   class of the registry; and every fingerprint has the base class Emitter among its MRO parts. A walk that found
   nothing fails here.
@@ -42,8 +43,28 @@ ROOT = Path(__file__).resolve().parents[1]
 RECORD = ROOT / "tests" / "fixtures" / "r1c_emitter_fingerprints.json"
 MAKER = ROOT / "tests" / "fixtures" / "make_r1c_emitter_fingerprints.py"
 MAIN = "ed8aee9be6d887a56ed15ca261bf542bb6b85ff1"
-#: "module:qualname" -> (the item that moves this class's fingerprint, that item's [BC] line). Empty in this commit.
-DECLARED_MOVES: dict[str, tuple[str, str]] = {}
+#: "module:qualname" -> (the item that moves this class's fingerprint, that item's [BC] line, the NEW fingerprint the
+#: class is held to). Empty in this commit.
+DECLARED_MOVES: dict[str, tuple[str, str, str]] = {}
+
+
+def moved(recorded: dict, now: dict, declared: dict) -> list:
+    """The classes whose fingerprint now differs from what they are held to: the declared NEW value for a declared
+    class, the record for every other (a class in one table only counts as differing)."""
+    want = {**recorded, **{k: v[2] for k, v in declared.items()}}
+    return [k for k in sorted(set(want) | set(now)) if want.get(k) != now.get(k)]
+
+
+def bad_declarations(recorded: dict, declared: dict) -> list:
+    """Declared entries that are malformed or needless: an empty item, a [BC] line not starting "[BC]", a new value
+    with no "Emitter=" part, or a new value equal to the record's."""
+    out = []
+    for k, (item, bc, new) in declared.items():
+        if not item.strip() or not bc.startswith("[BC]") or not any(p.startswith("Emitter=") for p in new.split("|")):
+            out.append((k, "malformed"))
+        elif recorded.get(k) == new:
+            out.append((k, "needless: the new value equals the record's"))
+    return out
 
 
 def _maker():
@@ -65,21 +86,36 @@ def _record() -> dict:
 
 def test_every_emitter_fingerprint_equals_the_record_but_for_declared_moves():
     rec, now = _record(), _now()
-    keys = sorted(set(rec["fingerprints"]) | set(now["fingerprints"]))
-    moved = [k for k in keys if rec["fingerprints"].get(k) != now["fingerprints"].get(k) and k not in DECLARED_MOVES]
-    assert moved == [], (f"{len(moved)} emitter class(es) whose code fingerprint differs from main's record (a change "
-                         f"inside the class body moves the header's input-hash): " + "; ".join(
-                             f"{k}: {rec['fingerprints'].get(k, '(absent)')} -> {now['fingerprints'].get(k, '(absent)')}"
-                             for k in moved))
+    held = {**rec["fingerprints"], **{k: v[2] for k, v in DECLARED_MOVES.items()}}
+    diff = moved(rec["fingerprints"], now["fingerprints"], DECLARED_MOVES)
+    assert diff == [], (f"{len(diff)} emitter class(es) whose code fingerprint differs from main's record (a change "
+                        f"inside the class body moves the header's input-hash): " + "; ".join(
+                            f"{k}: {held.get(k, '(absent)')} -> {now['fingerprints'].get(k, '(absent)')}"
+                            for k in diff))
     assert now["not_read"] == rec["not_read"], ("the classes or modules not read differ from the record",
                                                  now["not_read"], rec["not_read"])
 
 
-def test_declared_moves_name_a_recorded_class_an_item_and_its_bc_line():
-    rec = _record()
-    for key, (item, bc) in DECLARED_MOVES.items():
-        assert key in rec["fingerprints"], key
-        assert item.strip() and bc.startswith("[BC]"), (key, item, bc)
+def test_declared_moves_name_an_item_its_bc_line_and_a_new_fingerprint():
+    assert bad_declarations(_record()["fingerprints"], DECLARED_MOVES) == []
+
+
+def test_control_a_declared_class_is_held_to_its_new_value_not_left_out():
+    """bb's f-1, on made-up tables: a declared class at its new value passes; changed once more, it fails."""
+    rec = {"m:A": "A=1|Emitter=0", "m:B": "B=1|Emitter=0"}
+    declared = {"m:A": ("item X", "[BC] A's text changes", "A=2|Emitter=0")}
+    assert moved(rec, {"m:A": "A=2|Emitter=0", "m:B": "B=1|Emitter=0"}, declared) == []
+    assert moved(rec, {"m:A": "A=3|Emitter=0", "m:B": "B=1|Emitter=0"}, declared) == ["m:A"]
+    assert moved(rec, {"m:A": "A=2|Emitter=0", "m:B": "B=2|Emitter=0"}, declared) == ["m:B"]
+
+
+def test_control_a_needless_or_malformed_declaration_is_refused():
+    rec = {"m:A": "A=1|Emitter=0"}
+    assert bad_declarations(rec, {"m:A": ("item X", "[BC] text", "A=1|Emitter=0")}) == [
+        ("m:A", "needless: the new value equals the record's")]
+    assert bad_declarations(rec, {"m:A": ("", "[BC] text", "A=2|Emitter=0")}) == [("m:A", "malformed")]
+    assert bad_declarations(rec, {"m:A": ("item X", "no tag", "A=2|Emitter=0")}) == [("m:A", "malformed")]
+    assert bad_declarations(rec, {"m:A": ("item X", "[BC] text", "A=2")}) == [("m:A", "malformed")]
 
 
 def test_fingerprint_row_is_live():

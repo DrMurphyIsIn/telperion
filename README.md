@@ -425,8 +425,11 @@ certification, and `emit()` refuses a red validation report. Emitted files are
 stamped with the tool version and a SHA-256 input hash (canonical serialization
 of every instance's expressions, the Lean profile, the templates, and the
 emitters' own code — timestamps excluded), so `--check` / `diff_frozen()`
-detects any drift byte-for-byte, and a change to emission logic can never ship
-under a stale hash.
+detects any drift byte-for-byte. Of an emitter's own code the hash covers the
+class source: a change inside an emitter's class moves it. A module-level helper
+function or constant that the class uses is not covered, unless it reaches the
+file through the profile or the templates; a change there can leave the hash as
+it was, and the byte-for-byte check still reports it as drift.
 
 Before you burn a CI round-trip, `emit()` also runs two local gates: a
 structural lint (unfilled holes, unbalanced delimiters, duplicate names) and a
