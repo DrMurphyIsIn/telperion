@@ -52,17 +52,19 @@ output on purpose (r2-1a's merge-in of main, C-11) re-bases the pre-move copies 
 commit, by name. C2-3 pinned src/telperion/__init__.py's md5 at ee7b0873 until C-4; it was retired at the train's
 merge-in of C-4, as subsumed (bb's ruling). Its claim, that C-2 moves no package export, is now held by
 tests/test_o8_lazy_init.py: R8 (the export table holds every pinned name with the same module and attribute, and its
-other names are exactly ADDED_SINCE_PIN) and R1a and R1b (each pinned name is the same object)."""
+other names are exactly ADDED_SINCE_PIN) and R1a and R1b (each pinned name is the same object).
+
+RETIRED, in C-2's retirement commit (by LIFETIME above and C-2's merge message on main: "Once both have shown their
+identity on main, the two-leg rows, the before-leg runner, the pre-move copies and the golden are retired in one named
+commit; the structural rows stay."): O6-4 with O6-4m, O6-5, O6-5b, O6-6's identity row, C2-5, the QA rows, x-4, x-6,
+O6-8, C2-1 and n-2; the before-leg runner tests/r1c_o6_before_leg.py; the pre-move copies and the golden
+(tests/fixtures/r1c_o6_premove/). The bullets above that name them describe them as they were. Kept, as structural:
+O6-1, O6-2, O6-3, O6-6's tie row, O6-7, O6-9 over the AFTER leg, and x-1, x-2 (the clock mask's own rows)."""
 from __future__ import annotations
 
 import ast
 import dataclasses
-import hashlib
-import json
-import os
 import re
-import subprocess
-import sys
 import time
 from pathlib import Path
 
@@ -72,7 +74,6 @@ import r1c_o6_corpus as C
 
 ROOT = C.ROOT
 SRC = ROOT / "src" / "telperion"
-RUNNER = ROOT / "tests" / "r1c_o6_before_leg.py"
 
 FIELDS = ("kind", "applies", "build_family", "emitter_cls", "domain", "tie_tactics")
 KINDS = ("direct_polya", "sos", "rational_sos")
@@ -82,10 +83,6 @@ EMITTER_CLS = (("telperion.emit", "DirectPolyaEmitter"), ("telperion.emit_sos", 
 DOMAINS = ("nonneg", "reals", "reals")
 OLD_RUNG_NAMES = ("_direct_polya_rung", "_sos_rung", "_rational_sos_rung")
 DEFAULT_LADDER_VERDICTS = ("PROVED", "FALSE", "NOT_POLYA_IN_THIS_FORM", "GATE_ERROR")    # Q-C
-MA_IDS = [r[0] for r in C.ma_rows()]
-MA_GOLDEN_MD5 = "ee6740e138bd076516b9ab94a4e33e4b"              # bb's Q-A: recorded by make_ma_golden.py at ee7b0873
-MA_GOLDEN_KEYS = {"python3.14-sympy1.14.0"}                     # the suite's own environment (the console says so)
-PLANT_MA = "ma:05"
 try:
     import cvxpy  # noqa: F401
     HAS_CVXPY = True
@@ -101,10 +98,6 @@ ROUTING_LAZY_ALLOWED = {"telperion.family", "telperion.emit", "telperion.emit_so
 ROUTING_BANNED = ("telperion.checks", "telperion.kernel", "telperion.prove", "telperion.tactic", "telperion.cli",
                   "telperion.mcp_server", "telperion.missions", "telperion.islands", "telperion.closure_audit",
                   "telperion.vacuity_probes", "telperion.vacuity_battery", "telperion.certify")
-
-PLANT_IDS = ("k0a:polya_rational", "k0a:sos_square")
-PLANT_FROM = 'detail=f"certified and emitted via {rname}",'
-PLANT_TO = 'detail=f"certified and emitted via {rname}.",'         # one character added
 
 
 # ---------------------------------------------------------------- x-1 the clock mask (bb's ruling after CI)
@@ -130,45 +123,13 @@ def mask_clock(text: str) -> str:
     return text
 
 
-#: x-6 (bb): a time token on a tool line: digits, an optional decimal part, then "s" before ")" or ",".
-TOOL_PREFIX = "[telperion] "
-TIME_TOKEN = re.compile(r"\d+(?:\.\d+)?s(?=[),])")
-
-
-def unmasked_time_lines(legs: dict) -> list:
-    """x-6: (leg, row id, line) for each stderr line of each CLI row that begins with the tool's prefix and still
-    holds a time token AFTER the mask: a timed progress line of no named form (a new one in the source) is named
-    here, on the first run after it appears, whatever the clock says."""
-    return [(leg, rid, line) for leg, rows in legs.items() for rid, rec in rows.items()
-            for line in mask_clock(rec["stderr"]).splitlines()
-            if line.startswith(TOOL_PREFIX) and TIME_TOKEN.search(line)]
-
-
 def cli_row(rec: dict) -> dict:
     """A CLI row as the identity rows compare it: stdout and the exit code exactly; stderr with the elapsed-time
     tokens of the tool's own progress lines masked (x-1)."""
     return {"stdout": rec["stdout"], "stderr": mask_clock(rec["stderr"]), "exit": rec["exit"]}
 
 
-# ---------------------------------------------------------------- the two legs (module fixtures)
-def _subprocess_leg(tmp: Path, prove_copy: Path, tactic_copy: Path, only=()) -> dict:
-    out = tmp / "leg.json"
-    env = {k: v for k, v in os.environ.items() if k != C.NO_ENV}
-    env.update(TELPERION_HOME=str(tmp / "home"), TELPERION_KERNEL_LEDGER="off")
-    t0 = time.perf_counter()
-    r = subprocess.run([sys.executable, "-I", "-B", str(RUNNER), str(out), str(prove_copy), str(tactic_copy), *only],
-                       cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=1800)
-    wall = round(time.perf_counter() - t0, 2)
-    assert r.returncode == 0, (r.returncode, r.stderr[-3000:])
-    res = json.loads(out.read_text(encoding="utf-8"))
-    res["wall"] = wall
-    return res
-
-
-@pytest.fixture(scope="module")
-def before(tmp_path_factory):
-    return _subprocess_leg(tmp_path_factory.mktemp("r1c_o6_before"), C.PREMOVE["telperion.prove"],
-                           C.PREMOVE["telperion.tactic"])
+# ---------------------------------------------------------------- the AFTER leg (module fixture)
 
 
 @pytest.fixture(scope="module")
@@ -180,21 +141,6 @@ def after():
         res = C.run_all()
     res["wall"] = round(time.perf_counter() - t0, 2)
     return res
-
-
-@pytest.fixture(scope="module")
-def after_gate():
-    return C.run_all(parts=("gate",), leg="after")
-
-
-@pytest.fixture(scope="module")
-def planted(tmp_path_factory):
-    tmp = tmp_path_factory.mktemp("r1c_o6_plant")
-    text = C.PREMOVE["telperion.prove"].read_text(encoding="utf-8")
-    assert text.count(PLANT_FROM) == 1
-    copy = tmp / "prove_planted.py"
-    copy.write_text(text.replace(PLANT_FROM, PLANT_TO), encoding="utf-8")
-    return _subprocess_leg(tmp, copy, C.PREMOVE["telperion.tactic"], PLANT_IDS)
 
 
 def _routing():
@@ -282,60 +228,7 @@ def test_O6_3_route_tie_keys_equal_the_kernels_table_keys():
     assert set(keys) == set(TIE_TACTICS) and len(keys) == len(set(keys))
 
 
-# ---------------------------------------------------------------- O6-4 / O6-5 / O6-6 the byte-identity
-@pytest.mark.parametrize("rid", [r for r in C.api_ids() if not r.startswith("ma:")])
-def test_O6_4_api_row_is_byte_identical(before, after, rid):
-    b, a = before["api"][rid], after["api"][rid]
-    assert b["result"] == a["result"]
-    assert b["events"] == a["events"]
-
-
-def _ma_doc() -> dict:
-    return json.loads(C.MA_GOLDEN.read_text(encoding="utf-8"))
-
-
-def check_ma_row(doc: dict, after: dict, rid: str, key: str) -> None:
-    """One M-A row: the golden's BEFORE output for `key` against the live AFTER leg, byte for byte."""
-    want, got = doc["keys"][key]["rows"][rid], after["api"][rid]
-    assert want["result"] == got["result"]
-    assert want["events"] == got["events"]
-
-
-def _ma_key_or_skip(doc: dict) -> str:
-    key = C.env_key()
-    if key not in doc["keys"]:
-        pytest.skip(f"bb's Q-A: no M-A golden has this run's key {key} (the golden holds {sorted(doc['keys'])}); the "
-                    "65 M-A rows compare only where a golden was recorded for the same Python minor and sympy version")
-    return key
-
-
-@pytest.mark.parametrize("rid", MA_IDS)
-def test_O6_4m_ma_row_equals_the_recorded_golden(after, rid):
-    doc = _ma_doc()
-    check_ma_row(doc, after, rid, _ma_key_or_skip(doc))
-
-
-def test_QA_the_ma_golden_is_pinned_and_names_its_keys():
-    assert hashlib.md5(C.MA_GOLDEN.read_bytes()).hexdigest() == MA_GOLDEN_MD5
-    doc = _ma_doc()
-    assert doc["made_at"] == "ee7b087379f4b947e3ffb350ad7dc32652c7becf" and set(doc["keys"]) == MA_GOLDEN_KEYS
-    assert all(set(v["rows"]) == set(MA_IDS) for v in doc["keys"].values())
-
-
-def test_QA_control_a_planted_change_in_the_golden_fails_a_row(after):
-    doc = _ma_doc()
-    key = _ma_key_or_skip(doc)
-    check_ma_row(doc, after, PLANT_MA, key)                         # the recorded golden passes
-    planted = json.loads(json.dumps(doc))
-    r = planted["keys"][key]["rows"][PLANT_MA]["result"]
-    planted["keys"][key]["rows"][PLANT_MA]["result"] = r[:-1] + ("X" if r[-1] != "X" else "Y")   # one character
-    with pytest.raises(AssertionError):
-        check_ma_row(planted, after, PLANT_MA, key)
-
-
-@pytest.mark.parametrize("rid", C.cli_ids())
-def test_O6_5_cli_prove_json_row_is_byte_identical(before, after, rid):
-    assert cli_row(before["cli"][rid]) == cli_row(after["cli"][rid])
+# ---------------------------------------------------------------- x-1, x-2 the mask's own rows; O6-6 the tie row
 
 
 # x-1, x-2, x-4: the mask's own rows. RED: the CI job's two stderr texts (telperion-ci 49960025024,
@@ -396,48 +289,6 @@ def test_x2_control_a_different_count_on_a_masked_line_still_fails(old, new):
 def test_x2_control_stdout_and_exit_are_compared_exactly():
     assert cli_row(_CI_ROW) != cli_row(_with(stdout='{"proved": true} \n'))
     assert cli_row(_CI_ROW) != cli_row(_with(exit=1))
-
-
-def test_x6_no_tool_line_holds_a_time_after_the_mask(before, after):
-    assert unmasked_time_lines({"before": before["cli"], "after": after["cli"]}) == []
-
-
-def test_x6_control_a_fourth_timed_form_is_reported():
-    planted = "[telperion] emit Goal: proof search done (0.3s); writing..."      # a timed line of no named form
-    legs = {"before": {"a4:g12": _CI_ROW},
-            "after": {"a4:g12": _with(stderr=_CI_STDERR.format("0.1") + planted + "\n"), "a4:g01": _CI_ROW}}
-    assert unmasked_time_lines({"before": {"a4:g12": _CI_ROW}, "after": {"a4:g12": _CI_ROW}}) == []
-    assert unmasked_time_lines(legs) == [("after", "a4:g12", planted)]
-
-
-def test_x4_the_golden_holds_nothing_the_mask_changes():
-    """x-4: the M-A golden records API rows only (result and events, which check_ma_row compares, and the coverage
-    facts): no stderr; none of its texts holds a masked form."""
-    doc = _ma_doc()
-    for key in doc["keys"]:
-        for rid, row in doc["keys"][key]["rows"].items():
-            assert set(row) == {"result", "events", "facts"}, (key, rid)
-            for text in (row["result"], row["events"], json.dumps(row["facts"])):
-                assert cli_row(_with(stderr=text))["stderr"] == text, (key, rid)
-
-
-@pytest.mark.parametrize("rid", C.DISCHARGE_IDS)
-def test_O6_5b_discharge_v1_with_sympy_objects_is_byte_identical(before, after, rid):
-    assert before["discharge"][rid] == after["discharge"][rid]
-
-
-@pytest.mark.parametrize("gid", C.GATE_IDS)
-def test_C2_5_a_raising_route_gives_the_same_gate_error(before, after_gate, gid):
-    """c2-5: the ProofResult, its gate_errors and the triage verdict, equal between the legs; GATE_ERROR in both."""
-    b, a = before["gate"][gid], after_gate["gate"][gid]
-    assert b["verdict"] == "GATE_ERROR" == a["verdict"]
-    assert b["gate_errors"] == a["gate_errors"]
-    assert b["result"] == a["result"] and b["events"] == a["events"]
-
-
-@pytest.mark.parametrize("rid", C.kernel_ids())
-def test_O6_6_kernel_row_is_identical_on_the_fake_world(before, after, rid):
-    assert before["kernel"][rid] == after["kernel"][rid]
 
 
 @pytest.mark.parametrize("rid,kind", [(r[0], k) for r, k in zip(C.KERNEL_ROWS, KINDS)])
@@ -531,12 +382,6 @@ def test_O6_7_control_a_planted_import_is_caught(tmp_path, line, want):
     assert any(want in p for p in probs), probs
 
 
-# ---------------------------------------------------------------- O6-8 the pre-move copies
-@pytest.mark.parametrize("mod", sorted(C.PREMOVE))
-def test_O6_8_the_premove_copy_is_pinned(mod):
-    assert hashlib.md5(C.PREMOVE[mod].read_bytes()).hexdigest() == C.PREMOVE_MD5[mod]
-
-
 # ---------------------------------------------------------------- O6-9 coverage (c2-2), over the AFTER leg
 def _facts(after):
     return {rid: v["facts"] for rid, v in after["api"].items()}
@@ -618,33 +463,3 @@ def test_O6_9_routing_applies_agrees_with_the_events(after):
             if has and not applies:
                 bad.append((rid, route.kind))
     assert bad == []
-
-
-# ---------------------------------------------------------------- C2-1 the BEFORE leg's controls
-def test_C2_1_the_before_leg_ran_the_pinned_copies(before):
-    for mod, p in C.PREMOVE.items():
-        assert before["modules"][mod] == {"file": str(p), "md5": C.PREMOVE_MD5[mod]}
-    assert Path(before["telperion_file"]) == SRC / "__init__.py"
-
-
-def test_C2_1_control_a_planted_character_fails_the_identity_rows(planted, after):
-    assert planted["modules"]["telperion.prove"]["md5"] != C.PREMOVE_MD5["telperion.prove"]
-    for rid in PLANT_IDS:
-        assert planted["api"][rid]["result"] != after["api"][rid]["result"], rid
-        assert cli_row(planted["cli"][rid]) != cli_row(after["cli"][rid]), rid
-
-
-def test_C2_1_this_process_runs_the_real_modules_afterwards(before, after):
-    import telperion
-    from telperion import prove, tactic
-    assert Path(sys.modules["telperion.prove"].__file__) == SRC / "prove.py" and telperion.prove is prove
-    assert Path(sys.modules["telperion.tactic"].__file__) == SRC / "tactic.py" and telperion.tactic is tactic
-    assert tactic.prove_goal is prove.prove_goal
-
-
-# ---------------------------------------------------------------- n-2 the cost
-def test_n2_the_two_legs_cost_is_measured(before, after):
-    print(f"COST before leg (subprocess wall) {before['wall']} s, parts {before['timings']}; "
-          f"after leg {after['wall']} s, parts {after['timings']}; "
-          f"sum {round(before['wall'] + after['wall'], 2)} s (bb's line: about 240 s in a CI job)")
-    assert before["wall"] > 0 and after["wall"] > 0
