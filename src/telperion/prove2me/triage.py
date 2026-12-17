@@ -125,6 +125,7 @@ def _load_all_emitters() -> None:
         m.name for m in pkgutil.iter_modules(telperion.__path__)
         if m.name.startswith("emit")
     ] + list(EXTRA_EMITTER_MODULES)
+    telperion._load_all_exports()  # O8: what main's eager `import telperion` loaded, before the subclass walk
     for name in candidates:
         try:
             importlib.import_module(f"telperion.{name}")

@@ -1658,6 +1658,10 @@ def discover_emitters() -> list[type]:
     is ``builtins``) pollutes ``Emitter.__subclasses__()`` process-globally but is
     NOT a shippable emitter, so it is excluded from the completeness gate."""
     seen: dict[str, type] = {}
+    # O8 (the package init is lazy): import every module the package exports from, as main's eager
+    # `import telperion` did, so the subclass walk sees the same emitters whatever was imported before.
+    import telperion
+    telperion._load_all_exports()
     # Lazily-constructed emitters (deferred to dodge an import cycle) are only
     # reachable from Emitter.__subclasses__() once their factory has run;
     # materialize them here so discovery is order-independent.
