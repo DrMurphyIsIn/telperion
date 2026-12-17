@@ -508,7 +508,7 @@ class PseudoExpectationDualityEmitter(Emitter):
     kill (``Xᵢ² − Xᵢ`` for 0/1, ``Xᵢ² − 1`` for ±1), and the conditional master
     ``*_no_refutation`` (PSD leaf ``hsq`` supplied as a hypothesis).
 
-    Models ``examples/g1_floors/lean/Duality.lean`` (in another project, not in this repository; no record here) /
+    Models the kernel-green ``examples/g1_floors/lean/Duality.lean`` /
     ``Xor3Duality.lean`` — same lemma names, same tactics."""
 
     def __post_init__(self):

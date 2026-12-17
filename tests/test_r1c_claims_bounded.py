@@ -115,7 +115,6 @@ PINNED = [
     ('P17', 'src/telperion/emit_log_combination.py:30', 'O', 'src/telperion/emit_log_combination.py', 'the two kernel-green theorems of the BG proof', 'the two theorems of the BG proof (kernel-green in that project; no record here)'),
     ('P18', 'src/telperion/emit_pe_duality.py:22', 'O', 'src/telperion/emit_pe_duality.py', 'on the kernel-green proofs already in the repo', 'on proofs built in another project (not in this repository; no record here)'),
     ('P19', 'src/telperion/emit_pe_duality.py:275', 'O', 'src/telperion/emit_pe_duality.py', 'copied VERBATIM from the kernel-green', 'copied VERBATIM (built in another project; no record here) from'),
-    ('P22', 'src/telperion/emit_pe_duality.py:511', 'O', 'src/telperion/emit_pe_duality.py', 'Models the kernel-green ``examples/g1_floors/lean/Duality.lean``', 'Models ``examples/g1_floors/lean/Duality.lean`` (in another project, not in this repository; no record here)'),
     # WORD R1C-B62 (bb's class a6137a0c; the read 2f14c6c0 section 4(b)): two README "Proves" rows whose emitted
     # statement's numerals are not typed today (U3, PadicValuationEmitter's row, is not a claim needing a bound)
     ('U1', 'README.md:162', 'C', 'README.md', 'positive-factored-denominator form |',
@@ -144,7 +143,7 @@ RECLASS = [
     ('P14', 'src/telperion/emit_interval_gram_inertia.py', 'S1.28'),
 ]
 #: (id, file, words it still holds, reason): test docstrings of the list of record, fixed in the train's second commit;
-#: and two comments inside emitted Lean text, fixed by their own item.
+#: two comments inside emitted Lean text and one line inside an emitter's class body, fixed by their own item.
 EXCEPTIONS = [
     ('T1', 'tests/test_emit_affine_hull_dominance.py', '(CI)', 'a test docstring: the second, tier-3 commit of this train (bb)'),
     ('T2', 'tests/test_emit_anchored_monotone_extension.py', '(CI)', 'a test docstring: the second, tier-3 commit of this train (bb)'),
@@ -163,6 +162,9 @@ EXCEPTIONS = [
      'a comment inside emitted Lean text: correcting it changes emitted bytes; its own item'),
     ('P21', 'src/telperion/emit_pe_duality.py', '(Copied verbatim from the kernel-green KnapsackSOS.Duality.no_refutation:',
      'a comment inside emitted Lean text: correcting it changes emitted bytes; its own item'),
+    ('P22', 'src/telperion/emit_pe_duality.py', 'Models the kernel-green ``examples/g1_floors/lean/Duality.lean``',
+     "inside an emitter's class body: correcting it moves that emitter's header hash; with the item for claims inside "
+     "emitted Lean"),
 ]
 #: The job-name row's exceptions: the test docstrings that name a job, and the entries below with their reasons.
 JOB_EXCEPTIONS = [e for e in EXCEPTIONS if e[0] in ('T7', 'T8', 'T9', 'T10', 'T11', 'T13')] + [
