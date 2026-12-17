@@ -23,6 +23,7 @@ from telperion import tactic
 from telperion.kernel.pipeline import KernelPipeline, RungEvent
 
 from k4_world import BatchWorld, gev
+from child_env import child_env  # noqa: E402  (tests/child_env.py, Round One C-5b)
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = json.loads((ROOT / "tests" / "fixtures" / "k0a_prove_golden.json").read_text(encoding="utf-8"))
@@ -201,7 +202,7 @@ def _holder(tmp_path):
     p = tmp_path / "holder.py"
     p.write_text(textwrap.dedent(HOLDER), encoding="utf-8")
     h = subprocess.Popen([sys.executable, str(p)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-                         env={**__import__("os").environ, "PYTHONPATH": str(ROOT / "src")})
+                         env=child_env())
     assert h.stdout.readline().strip() == "held"
     return h
 

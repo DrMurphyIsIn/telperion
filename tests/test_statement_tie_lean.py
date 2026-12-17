@@ -222,6 +222,7 @@ def _load_freeze(root: Path) -> dict:
 # freeze --fingerprints, real
 # ---------------------------------------------------------------------------------------------------------------
 
+@pytest.mark.lean
 def test_freeze_fingerprints_agree_with_the_artifact_theorem(tmp_path, capsys, frozen_statement_fp):
     """A theorem-form statement (type mode) and a def-form one (value mode) of the same proposition get the same
     frozen fingerprint, which is the honest artifact theorem's type-mode fingerprint."""
@@ -248,6 +249,7 @@ def test_freeze_fingerprints_agree_with_the_artifact_theorem(tmp_path, capsys, f
     assert doc["fingerprints_env"] == art_fp["trusted_env_sha256"] and len(doc["fingerprints_env"]) == 64
 
 
+@pytest.mark.lean
 def test_freeze_fingerprints_refuses_a_statement_it_cannot_fingerprint(tmp_path, capsys):
     """A statement Lean refuses to fingerprint (a `sorry` in the statement itself) fails the whole freeze, which
     writes nothing."""
@@ -269,6 +271,7 @@ CHAIN_ARTIFACT = ("namespace A\ntheorem main : 1 = 1 := rfl\nend A\n#exit\nnames
                   "theorem main : 1 = 2 := by rfl\nend A\n")
 
 
+@pytest.mark.lean
 def test_attack_chain_refused_at_the_freeze(tmp_path, capsys):
     from telperion.missions import judge
     mroot = tmp_path / "missions"
@@ -294,6 +297,7 @@ GENERATOR_BYPASSES = {
 }
 
 
+@pytest.mark.lean
 @pytest.mark.parametrize("case", sorted(GENERATOR_BYPASSES))
 def test_generator_bypass_refused_at_the_freeze(tmp_path, capsys, case):
     from telperion.missions import judge
@@ -318,6 +322,7 @@ def test_generator_bypass_refused_at_the_freeze(tmp_path, capsys, case):
         statement_target_of_text(judge._guard_anchors(), text, "Demo_ck")
 
 
+@pytest.mark.lean
 def test_statement_lean_reads_differently_is_refused_at_the_freeze(tmp_path, capsys):
     """The step-4 `s!` desync on a statement file: the only `theorem` the text shows is inside an interpolation, so
     Lean declares no theorem. Fix round 1 refused it semantically ("target not found"); since fix round 2 the grammar
@@ -331,6 +336,7 @@ def test_statement_lean_reads_differently_is_refused_at_the_freeze(tmp_path, cap
     assert not (root / "FREEZE.toml").exists()
 
 
+@pytest.mark.lean
 def test_honest_statement_with_supporting_definitions_freezes(tmp_path, capsys):
     """The grammar's supporting declarations, in real Lean: a structure (whose `mk.injEq`/`mk.inj`/... are its own),
     an inductive, a class and a definition with a term proof inside are all accounted for, a doc comment on a
@@ -353,6 +359,7 @@ def test_honest_statement_with_supporting_definitions_freezes(tmp_path, capsys):
     assert fps.ranges["main_thm"] == (line, 0) and fps.ranges["Box"][0] < line
 
 
+@pytest.mark.lean
 def test_doc_comment_on_the_statement_refused_at_the_freeze(tmp_path, capsys):
     """Fix round 3 (R4), in real Lean: Lean records the statement's range from its doc comment (the modifiers), not
     from the `theorem` line, so a doc comment on the statement is refused at the freeze with a clear message."""
@@ -369,6 +376,7 @@ def test_doc_comment_on_the_statement_refused_at_the_freeze(tmp_path, capsys):
     assert not (root / "FREEZE.toml").exists()
 
 
+@pytest.mark.lean
 def test_project_import_is_hashed_and_unfolded(tmp_path, capsys, frozen_statement_fp):
     """Fix round 3 (Ruling 20): a statement importing a campaign definitions module. The freeze records the module's
     source sha256 in [imports], and the fingerprint unfolds its definition (non-library), so it equals the
@@ -387,6 +395,7 @@ def test_project_import_is_hashed_and_unfolded(tmp_path, capsys, frozen_statemen
     assert doc["fingerprints"]["Demo_ck"] == frozen_statement_fp     # `two = 2` unfolds to `1 + 1 = 2`
 
 
+@pytest.mark.lean
 def test_decoy_stating_the_frozen_proposition_is_accepted(tmp_path, capsys, frozen_statement, frozen_statement_fp):
     """Fix round 1 (M4): the boundary of the tie, pinned. A declaration that STATES the frozen proposition is as good
     as any other, by design, even when the resolver found it through an evasion: it proves the statement."""
@@ -412,6 +421,7 @@ def test_decoy_stating_the_frozen_proposition_is_accepted(tmp_path, capsys, froz
 # The five evasions, each REFUSED at checks-record by fingerprint inequality
 # ---------------------------------------------------------------------------------------------------------------
 
+@pytest.mark.lean
 @pytest.mark.parametrize("case", sorted(EVASIONS))
 def test_evasion_refused_by_fingerprint_inequality(tmp_path, capsys, case, frozen_statement, frozen_statement_fp):
     from telperion.missions import judge
@@ -439,6 +449,7 @@ def test_evasion_refused_by_fingerprint_inequality(tmp_path, capsys, case, froze
     assert load_node(root / "nodes" / "Demo_ck.toml").checks is None
 
 
+@pytest.mark.lean
 def test_honest_artifact_passes_the_fingerprint_tie(tmp_path, capsys, frozen_statement, frozen_statement_fp):
     """The control for the evasions: the same campaign with an honest artifact records (synthetic probe/closure)."""
     mroot = tmp_path / "missions"
@@ -464,6 +475,7 @@ def _git(root: Path, *args: str) -> None:
                    check=True, capture_output=True)
 
 
+@pytest.mark.lean
 def test_lean_e2e_freeze_checks_and_grant(tmp_path, capsys):
     mroot = tmp_path / "missions"
     croot = mroot / "demo"
