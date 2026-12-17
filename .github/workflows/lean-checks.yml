@@ -243,7 +243,7 @@ jobs:
           printf '%s\n' 'name = "probeenv"' '[[require]]' 'name = "mathlib"' 'scope = "leanprover-community"' \
             "rev = \"$MATHLIB_TAG\"" > lakefile.toml
 
-      # The cache step and the install step are copied from Arda's telperion-lean-e2e.yml. Arda keys the elan cache on
+      # The cache step and the install step are copied from the development repository's telperion-lean-e2e.yml. It keys the elan cache on
       # hashFiles(<the island's lean-toolchain>); this env's lean-toolchain is written above from LEAN_TOOLCHAIN and is
       # not in the checkout (hashFiles only sees the workspace), so the key is that pin itself.
       - name: Cache elan toolchain

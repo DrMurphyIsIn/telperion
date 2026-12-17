@@ -153,7 +153,7 @@ emit → freeze` workflow. Thirty worked examples live under
 and dogfooded against Lean projects in the research that needed them, and their
 rows say so: when a row says "Dogfooded on the rvm_bridge island", or names a
 `docs/EMITTER_*_DESIGN_*.md` note or an `examples/` path that is not in this
-repository, that file stayed in Arda, under `telperion/`. A row that mentions
+repository, that file stayed in the development repository, under `telperion/`. A row that mentions
 BG, RH, MIRRORMERE or ANDÚRIL is telling you where a shape came from; the
 emitter itself is general, and it lives here in the engine.
 
@@ -223,7 +223,7 @@ emitter itself is general, and it lives here in the engine.
 | `RecursiveDominationRatioEmitter` | a rational domination ratio `r(params) = P/Q ≥ 1` (all-nonneg-coefficient `P,Q`, `Q > 0`) over a multivariate parameter box — the multivariate-envelope generalization of the finite-argmax margin; cross-multiplies to `P − Q ≥ 0` and certifies it for a multi-affine `D = P−Q` via the `k`-variable corner principle; refuses a sub-1 ratio or degenerate box | `mul_nonneg` corner products + the `ring` convex-combination identity + `mul_pos` denominator positivity, closed by `nlinarith` |
 | `AchievabilityClosureEmitter` | replace a relaxed inequality (false on domain `D`) with its restriction to the **achievable** subset `A ⊆ D` where it holds (the cavity-message `μ = 1/(j+1+S) ≤ 1/2` pattern); certifies the restricted inequality *and* a load-bearing witness that it fails on `D∖A`; refuses a phantom or a non-load-bearing cap | the restricted inequality by `nlinarith [mul_nonneg (x−l) (b−x)]`; the achievability bound by `one_div_le_one_div_of_le` |
 | `SeparableConvexExtremumEmitter` | separable-convex extremum on the fixed-sum box `{Σxᵢ=S, lᵢ≤xᵢ≤uᵢ}`, **both faces**: **min** = homogeneous point `n·φ(S/n) ≤ Σφ(xᵢ)` (Jensen) for convex `φ`, via the tangent line at `S/n`; **max** (`mode="max"`) = vertex `Σφ(xᵢ) ≤ (n−1)·φ(u)+φ(S−(n−1)u)` over the uniform box (convex even-degree-≤6 `φ`), parameterizing the proven `VertexLemmaFull` push-chain (`glemma_push_to_bound`/`vertex_bound`); refuses a non-convex `φ` | min: per-term `have … = Σcⱼ·bⱼ² := by ring; positivity` + `linarith`; max: `n−1` chained `nlinarith` push exchanges + `rw`/`norm_num`/`linarith` |
-| `ScaleInvarianceEmitter` | a rational objective `f` is invariant under scaling a parameter — degree-0 homogeneity `f(λ•args) = f(args)` (`λ>0`), or a parameter cancels entirely `f(p)=f(p')` (`∂f/∂p ≡ 0`); models the Arda trading system's leverage↔position_size degeneracy in the Sharpe objective (the algebraic reason `leverage` is a non-evolvable gene); refuses an objective that genuinely depends on the parameter | `field_simp` (nonzero denominators) + `ring` |
+| `ScaleInvarianceEmitter` | a rational objective `f` is invariant under scaling a parameter — degree-0 homogeneity `f(λ•args) = f(args)` (`λ>0`), or a parameter cancels entirely `f(p)=f(p')` (`∂f/∂p ≡ 0`); models the leverage↔position_size degeneracy in a backtester's Sharpe objective (the algebraic reason `leverage` is a non-evolvable gene); refuses an objective that genuinely depends on the parameter | `field_simp` (nonzero denominators) + `ring` |
 | `ConcaveStationaryMaxEmitter` | a stationary point of a strictly-concave objective is its unique maximizer — Kelly-fraction optimality for `g(f)=wr·ln(1+f·b)+(1−wr)·ln(1−f)` on `(0,1)`: ships the two load-bearing facts, the FOC `g'(f*)=0` and strict concavity `−g''(f)>0` on `(0,1)`, from which the unique max follows classically; refuses a non-stationary `f*`, `wr∉(0,1)`, or `b≤0` | FOC `(… : ℝ) = 0 := by norm_num` + `∀ f ∈ Ioo 0 1, 0 < −g''(f)` via denominator-positivity (`nlinarith`) then `positivity` |
 | `TightCapEnclosureEmitter` | the Brualdi–Goldwasser g-step **fixed-named-config** closure `(baseOf l)¹¹·prodBcap l /(W(5/3)¹¹) ≤ 1` (`W=64/621`, `Bcap μ=min(master_ub μ, min(glemma μ,1))`), two faces: **concrete** (all `μ` rational) decided by `norm_num` over the unfolded rational defs; **`symbolic1`** (one child `0<μ≤1/2`) by the reduce→monotone-fraction-cap→constant-power-cap chain `baseOf[μ]¹¹·glemma μ = W²(5/3)¹¹·((7+3μ)/(2(3+μ)))¹¹`, `(7+3μ)/(2(3+μ))≤17/14`, `W(17/14)¹¹≤1`, modeling the proven `single_child_le_one`; refuses a config whose exact LHS `> 1` (e.g. `μ=13/16`, peak ≈1.076). Scope: fixed-config `cert_jk` faces, NOT the general-arity g-lemma (`gV_le`) open core | concrete: `norm_num [baseOf, prodBcap, Bcap, master_ub, glemma, W, min_def, …]`; symbolic1: `field_simp; ring` (reduce) + `gcongr`/`nlinarith` (frac-cap) + `norm_num` (const-cap) + `div_le_one` assemble |
 | `AffineParamEndpointEmitter` | an inequality whose gap `G(μ)=A+μ·B` is **affine in a parameter** μ holds on `[lo,hi]` **iff** it holds at the two endpoints (identity `(hi−lo)G(μ)=(hi−μ)G(lo)+(μ−lo)G(hi)`); ships the bV-shaped form `f x + μ·g x ≤ f c + μ·g c` (`f,g` opaque) that **collapses the BG SCLStep price-continuum `I=[456/3703,3/7]` to two rational checks**; refuses a gap with a μ² term (not affine) or a negative endpoint. Reusable for RH zero-free-region slabs affine along a line | `nlinarith [mul_nonneg (sub_nonneg.mpr hhi) hL, mul_nonneg (sub_nonneg.mpr hlo) hH]`; degenerate `lo=hi` via `le_antisymm` |
@@ -263,7 +263,7 @@ emitter itself is general, and it lives here in the engine.
 | `ExpLaurentIdentityEmitter` | **RH Face 4 <-> Face 1 dictionary bookkeeping.** An identity in `Real.exp d` and `Real.exp (-d)` -- amplitude sums `e^d + e^(-d)` (a `2 cosh` channel), one-sided clearances `e^d - 1` / `1 - e^(-d)`, their products and squares -- certified as an EXACT reduction of `lhs - rhs` modulo the single relation `e^d * e^(-d) = 1` in `Q[y, z]`; the quotient (cofactor) is the load-bearing certificate. Refuses a nonzero remainder (the motivating case: the clearances' SUM is `2d + O(d^3)`, NOT the amplification excess -- QC_RECURRENCE section 6's own corrected mistake) and refuses a cofactor-0 plain ring identity (that shape is `IdentityEmitter`'s). Unconditional, zeta-free; dictionary bookkeeping, NOT an analytic theorem and NOT a step toward RH | `have hrel : Real.exp d * Real.exp (-d) = 1 := by rw [<- Real.exp_add]; norm_num` then `linear_combination (cofactor) * hrel` |
 
 *Candidate (not-yet-built) shapes were tracked in emitter roadmaps that stayed
-in Arda with the research that motivated them (`telperion/docs/EMITTER_ROADMAP_*.md`
+in the development repository with the research that motivated them (`telperion/docs/EMITTER_ROADMAP_*.md`
 there: the 2026-08-21 BG / P=NP backlog and two 2026-09-02 sweeps). The two
 sweeps found the corpus close to saturated; what remains is the 08-21 backlog and
 a few fold-in sub-modes (`HodgeRiemann`→`psd_form`, `DiscreteConcavity`→`logconcave`).*
@@ -367,7 +367,7 @@ write_challenge_config(out / "MyFam.comparator.json", cfg)
 Sharded (multi-file) emits get one config per shard via
 `sharded_challenge_configs(...)`. A worked example, with challenge, solution and
 Comparator config, lives in [`examples/bernoulli/lean`](examples/bernoulli/lean/).
-In Arda, the `telperion-comparator.yml` workflow builds it against pinned Mathlib
+In the development repository, the `telperion-comparator.yml` workflow builds it against pinned Mathlib
 and runs both kernels on it. This repository's own CI
 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the Python test
 suite only; it does not build Lean yet.
@@ -459,7 +459,7 @@ pinned Lean+Mathlib shell, a drift manifest, and a CI workflow — so you can go
 from an idea to a CI-checked theorem without wiring any of it by hand. In this
 repository, [`examples/bernoulli/`](examples/bernoulli/) is the end-to-end
 reference: Bernoulli's inequality, through the core engine, from family to
-frozen Lean. (The older `toy_box` reference example stayed in Arda.)
+frozen Lean. (The older `toy_box` reference example stayed in the development repository.)
 
 ## Extending it
 
@@ -471,7 +471,7 @@ are the working examples: the newest were added by modelling each emitted proof
 on a lemma already proven in the corpus, then verifying with a single
 `lake build`. `docs/TACTIC_CONTRACT.md` documents the exact Mathlib tactics the
 default templates assume; `docs/METHODOLOGY.md`, the discipline. Candidate
-shapes still on the roadmap are listed in Arda's `telperion/docs/EMITTER_ROADMAP_*.md`.
+shapes still on the roadmap are listed in the development repository's `telperion/docs/EMITTER_ROADMAP_*.md`.
 
 ## Honest scope — what it is and isn't
 
@@ -518,7 +518,7 @@ goal, and only `kernel_checked: true` in its answer is a kernel result. The
 lift harness (`telperion.lift`) and certifiable benchmark (`telperion.benchmark`)
 measure what the backend adds. The worked integration example
 (`examples/backend_integration/`, with a sketched Lean `telperion_discharge`
-tactic frontend) and the frontier-prover gap analysis stayed in Arda. A
+tactic frontend) and the frontier-prover gap analysis stayed in the development repository. A
 companion `audit` verb (the proof-auditor) re-screens any Lean
 text for the "green build ≠ proved" classes.
 
@@ -540,7 +540,7 @@ Three surfaces, all on the same enforced workflow:
   `claude mcp add telperion -- telperion-mcp`. Tools mirror the workflow
   (`polya_probe`, `certify_family`, `emit_family`, `diff_family`,
   `read_manifest`); there is no path to Lean that skips certification.
-- **Claude Code plugin / skill** — Arda's `telperion/claude-plugin/` bundles
+- **Claude Code plugin / skill** — the development repository's `telperion/claude-plugin/` bundles
   the MCP registration with a skill that teaches an agent the discipline (probe
   first, never hand-edit emitted files, never skip validation, compile in CI,
   diff on every change). It has not moved to this repository yet.
@@ -558,7 +558,7 @@ certify→emit pipeline need nothing else. Optional extras: `mcp` (agent server)
 (networkx and numpy, for the graph modules). The `telperion.evolve` search layer
 needs no extra — it is pure-stdlib, and its optional LLM arm simply talks to a
 local [Ollama](https://ollama.com) server if one is running. The `bg` and
-`rh_jensen` extras serve the research labs, which now live in Arda; the engine
+`rh_jensen` extras serve the research labs, which now live in the development repository; the engine
 does not need them.
 
 ## Origin

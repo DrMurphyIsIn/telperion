@@ -1,4 +1,4 @@
-"""Helpers shared by test_emit_zero_sum_majorant.py (engine) and test_emit_zero_sum_majorant_lab.py (Arda lab), moved verbatim (Task 2c).
+"""Helpers shared by test_emit_zero_sum_majorant.py (engine) and test_emit_zero_sum_majorant_lab.py (the development repository's lab), moved verbatim (Task 2c).
 
 pytest puts tests/ on sys.path when it collects a test file there (prepend import mode, no __init__.py),
 so `from _helpers.emit_zero_sum_majorant import ...` resolves, as `from missions_fixtures import ...` does.

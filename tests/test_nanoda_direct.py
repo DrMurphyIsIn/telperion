@@ -12,7 +12,7 @@ read committed fixture files (tests/fixtures/missions/demo_root: a toy campaign 
 nodes live on an example island) to prove the theorem-name derivation and the registry checks
 are the real grant-gate mechanism, not a guess -- but still never run a tool: `run` is the same
 kind of stub as everywhere else in this file. Their real-registry twins are in
-test_nanoda_direct_lab.py, which stays in Arda.
+test_nanoda_direct_lab.py, which stays in the development repository.
 """
 from __future__ import annotations
 
@@ -187,7 +187,7 @@ def test_export_target_is_node_theorem():
     """Committed fixture files (demo_root's Demo_direct artifact + statement): the export command's
     LAST argument is the node's own registered theorem, resolved the grant gate's way
     (`guard_anchors.resolve_theorem`) -- never a hand-typed `MissionJudge.<slug>` guess. No
-    tool is invoked: `run` is a stub that never shells out. (Arda's lab half runs the same check
+    tool is invoked: `run` is a stub that never shells out. (The lab half in the development repository runs the same check
     on a real registry node.)"""
     from telperion.missions.schema import load_node
     camp = DEMO_ROOT / "missions" / "demo_proved"

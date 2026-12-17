@@ -5,13 +5,13 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # Arda's telperion-test.yml needed 40 minutes for the full suite with python-flint installed.
+    # The development repository's telperion-test.yml needed 40 minutes for the full suite with python-flint installed.
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         python: ["3.11", "3.14"]
-        # The same sympy matrix as Arda's telperion-test.yml: the declared floor (pyproject: sympy>=1.12) and the latest.
+        # The same sympy matrix as the development repository's telperion-test.yml: the declared floor (pyproject: sympy>=1.12) and the latest.
         sympy: ["sympy==1.12", "sympy"]
         exclude:
           # sympy 1.12 predates Python 3.14; the floor is exercised on the floor interpreter.
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      # Mirrors Arda's telperion-test.yml install line, plus `-e .` and mpmath. scs is pinned <3.3 because the
+      # Mirrors the development repository's telperion-test.yml install line, plus `-e .` and mpmath. scs is pinned <3.3 because the
       # scs 3.3.0 Linux wheel links Intel MKL without bundling it, which aborts the interpreter mid-suite.
       - run: pip install -e "${{ matrix.package || '.' }}" "${{ matrix.sympy }}" pytest networkx numpy cvxpy "scs<3.3" pyyaml "python-flint==0.9.0" mpmath
       - name: Unit tests

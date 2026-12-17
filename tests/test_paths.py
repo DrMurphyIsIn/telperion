@@ -1,6 +1,6 @@
 """telperion.paths: one place that knows the two layouts the engine runs in.
 
-Arda:        <arda>/telperion/{src,examples,NANODA_REV,...}  and  <arda>/.github
+nested:      <host>/telperion/{src,examples,NANODA_REV,...}  and  <host>/.github
 standalone:  <repo>/{src,examples,NANODA_REV,...}            and  <repo>/.github
 """
 import re
@@ -70,7 +70,7 @@ def test_real_checkout_project_root_holds_the_pyproject():
 
 def test_nanoda_rev_resolves():
     # rejudge-record reads the pinned nanoda rev; it used to look for <parents[3]>/telperion/NANODA_REV,
-    # which exists only in the Arda layout
+    # which exists only in the nested layout
     from telperion.cli import _nanoda_rev_path
     p = _nanoda_rev_path()
     assert p.is_file(), p
@@ -85,7 +85,7 @@ def test_nanoda_rev_resolves_in_standalone_layout(tmp_path, monkeypatch):
 
 
 def test_fakes_provenance_resolves_in_both_layouts(tmp_path, monkeypatch):
-    # fakes-library refs are written Arda-relative ("telperion/..."); they must land in the project either way
+    # fakes-library refs are written relative to the host repository ("telperion/..."); they must land in the project either way
     from telperion.fakes_library import resolve_provenance
     for arda in (True, False):
         repo, project = _layout(tmp_path / str(arda), arda=arda)
