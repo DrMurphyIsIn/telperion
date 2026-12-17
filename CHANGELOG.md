@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased -- the certification cache re-checks what it stores (R1C, an F-1 item, 2026-12-17)
+
+The certification cache (`certify(..., cache_dir=...)`) was off on every door (the command line, the MCP tools and
+the tactic interface never turn it on), and it was NOT SAFE TO TURN ON before this change. With it on, the same
+expression under a different set of nonnegative symbols got the first call's certificate, a stored file's text was
+evaluated as Python when it was read, and once turned on it stayed on for every later call in the process.
+
+- [BC, correction of a defect] A stored certificate is used only after it passes the same acceptance check as a fresh
+  one (`certify.polya_pair_certifies`), against the calling expression and symbols: the pair and its lift exponent
+  must equal the fresh answer's, the least exponent included. A stored refusal is replayed only for the identical
+  call: every recorded input equal, a digest of the certifier's own source included.
+- [BC, correction of a defect] The cache key and each entry hold every input that decides the answer: the
+  expression, the symbols in order with their assumptions, `lift_max`, the stamp, sympy's version, a digest of the
+  source of the certifier and the lifting function, and the cache format (now 2). A mismatch of any of them is a miss.
+- [BC, correction of a defect] Nothing stored is evaluated: certificates are stored as exact data, never as text for
+  a parser. Entries are written to a temporary file and moved into place (removed if that fails). An entry that is
+  truncated, malformed, larger than 1 MiB, not a regular file or not owned by the current user is a miss, never a
+  refusal, and is counted (`DiskCache.rejected`).
+- [BC, behaviour change] `DiskCache.get`, which `memoize` uses too, no longer reads an entry that is not a regular
+  file owned by the current user.
+- [BC, behaviour change] Every fresh answer of `polya_certify` now passes the acceptance check before it is returned.
+  If the certifier's own answer ever failed it, that is a fault of the tool: it raises
+  `certify.CertifierInconsistencyError` (not a `ValueError`, so it is never read as a refusal) and nothing is stored.
+- [BC, behaviour change] The cache is on for the one `certify()` call that is given `cache_dir`, and is put back
+  when that call returns or raises. `polya_certify`, `diagnose_expr` and the `probe` command, called outside such a
+  call, never read it.
+- [BC, behaviour change] A cache folder written before this change is not read (its keys are not the new format's);
+  its files are left in place. The first run with it recomputes every entry.
+- `memoize`'s docstring now states what it does not key on (keyword arguments; the assumptions of a sympy Symbol).
+
 ## Unreleased -- O8: a lazy package init; `__version__` from package metadata (C-4, 2026-12-15)
 
 - `import telperion` no longer imports the package's modules (PEP 562): an exported name imports its module on first
