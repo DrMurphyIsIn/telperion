@@ -126,6 +126,7 @@ def _fp(tmp_text: str, target: str, **kw) -> str:
     return run_fingerprint_on_text(Path(LEAN_ENV), tmp_text, target, **kw)
 
 
+@pytest.mark.lean
 @lean
 def test_shadowed_definition_changes_hash():                 # MUST-FAIL control
     a = "import Mathlib\ndef bound : ℕ := 5\ntheorem t : ∀ n : ℕ, n < bound → n < 10 := by intro n h; unfold bound at h; omega\n"
@@ -133,6 +134,7 @@ def test_shadowed_definition_changes_hash():                 # MUST-FAIL control
     assert _fp(a, "t") != _fp(b, "t")
 
 
+@pytest.mark.lean
 @lean
 def test_binder_rename_same_hash():                          # MUST-PASS control
     a = "import Mathlib\ntheorem t : ∀ n : ℕ, n < 3 → n < 10 := by omega\n"
@@ -140,6 +142,7 @@ def test_binder_rename_same_hash():                          # MUST-PASS control
     assert _fp(a, "t") == _fp(b, "t")
 
 
+@pytest.mark.lean
 @lean
 def test_argument_swap_changes_hash():                       # MUST-FAIL control
     a = "import Mathlib\ntheorem t : ∀ a b : ℕ, a ≤ a + b := by omega\n"
@@ -456,26 +459,31 @@ def _differs(base: str, variant: str, target: str = "t") -> None:
     assert got is None or got != _fp(base, target)
 
 
+@pytest.mark.lean
 @lean
 def test_closure_a_field_type_changed_differs():            # MUST-FAIL control (a)
     _differs(BOX, BOX.replace("val : ℕ", "val : ℤ"))
 
 
+@pytest.mark.lean
 @lean
 def test_closure_b_extra_field_differs():                   # MUST-FAIL control (b)
     _differs(BOX, BOX.replace("val : ℕ\n", "val : ℕ\n  w : ℕ\n"))
 
 
+@pytest.mark.lean
 @lean
 def test_closure_c_renamed_constructor_differs():           # MUST-FAIL control (c)
     _differs(BOX, BOX.replace("Box where\n", "Box where\n  mk' ::\n"))
 
 
+@pytest.mark.lean
 @lean
 def test_closure_d_constructor_order_swapped_differs():     # MUST-FAIL control (d)
     _differs(GOOD, GOOD.replace("  | mk : Good 5\n  | other : Good 6\n", "  | other : Good 6\n  | mk : Good 5\n"))
 
 
+@pytest.mark.lean
 @lean
 def test_closure_e_user_theorem_through_definition_hashes_by_type():    # policy (lead ruling 2026-11-05), was control (e)
     # every non-library theorem is accepted by its TYPE: `⟨3, lem⟩` and `⟨3, by omega⟩` (lifted to `f._proof_1` by
@@ -486,6 +494,7 @@ def test_closure_e_user_theorem_through_definition_hashes_by_type():    # policy
     _differs(a, a.replace("3 < 5 := by omega", "3 < 6 := by omega").replace("Fin 5", "Fin 6"))
 
 
+@pytest.mark.lean
 @lean
 def test_closure_f_axiom_inside_a_structure_field_refused():     # MUST-FAIL control (f), recursion into the block
     _refused("import Mathlib\naxiom ax : ℕ\nstructure B where\n  v : Fin ax\ntheorem t : ∀ b : B, b = b := fun _ => rfl\n",
@@ -506,6 +515,7 @@ def test_closure_f_axiom_inside_a_structure_field_refused():     # MUST-FAIL con
 FIN_T = "theorem t : (⟨3, {p}⟩ : Fin 5) = ⟨3, {p}⟩ := rfl\n"
 
 
+@pytest.mark.lean
 @lean
 def test_closure_g_user_named_theorem_hashes_by_type():
     from telperion.checks.fingerprint import _fingerprint
@@ -523,6 +533,7 @@ def test_closure_g_user_named_theorem_hashes_by_type():
     assert _fp_or_refused(d) != ha
 
 
+@pytest.mark.lean
 @lean
 def test_closure_sorry_inside_lifted_proof_reported_in_axioms():    # MUST-FAIL control (bb pre-flag 2)
     from telperion.checks.fingerprint import _fingerprint
@@ -542,6 +553,7 @@ def test_closure_sorry_inside_lifted_proof_reported_in_axioms():    # MUST-FAIL 
     assert "sorryAx" not in fh.axioms and "sorryAx" in fs.axioms  # the replay's axiom collection catches the sorry
 
 
+@pytest.mark.lean
 @lean
 def test_closure_projection_only_field_emits_the_whole_block():     # bb pre-flag 3: `.proj S i` emits S's block
     # `p.b` unfolds to `Expr.proj Pair 1 p`: Pair is reached ONLY through a projection, and the statement never
@@ -553,6 +565,7 @@ def test_closure_projection_only_field_emits_the_whole_block():     # bb pre-fla
 
 
 # Positive controls.
+@pytest.mark.lean
 @lean
 def test_closure_local_structure_fingerprints():            # MUST-PASS control
     assert len(_fp(BOX, "t")) == 64
@@ -561,12 +574,14 @@ def test_closure_local_structure_fingerprints():            # MUST-PASS control
     assert len(_fp(GOOD, "t")) == 64                          # a constructor of a local inductive
 
 
+@pytest.mark.lean
 @lean
 def test_closure_same_structure_same_name_other_module_hash_equal():     # MUST-PASS control, determinism
     other = BOX.replace("theorem t", "def unrelated : ℕ := 7\ntheorem t")      # another (random-named) module
     assert _fp(BOX, "t") == _fp(other, "t")
 
 
+@pytest.mark.lean
 @lean
 def test_closure_aux_proof_in_definition_value_fingerprints():           # MUST-PASS control
     a = "import Mathlib\ndef f (n : ℕ) : Fin 5 := ⟨n % 5, by omega⟩\ntheorem t : f 3 = f 3 := rfl\n"
@@ -574,6 +589,7 @@ def test_closure_aux_proof_in_definition_value_fingerprints():           # MUST-
     assert len(_fp(a, "t")) == 64 and _fp(a, "t") == _fp(b, "t")
 
 
+@pytest.mark.lean
 @lean
 def test_closure_nested_local_structures_fingerprint():                  # MUST-PASS + MUST-FAIL (recursion)
     a = ("import Mathlib\nstructure Leaf0 where\n  x : ℕ\nstructure Tree0 where\n  i : Leaf0\n"
@@ -582,6 +598,7 @@ def test_closure_nested_local_structures_fingerprint():                  # MUST-
     _differs(a, a.replace("x : ℕ", "x : ℤ"))                   # Leaf0's field only reachable through Tree0's block
 
 
+@pytest.mark.lean
 @lean
 def test_closure_mutual_inductive_pair_fingerprints():                   # MUST-PASS + MUST-FAIL
     a = ("import Mathlib\nmutual\ninductive Ev : ℕ → Prop\n  | zero : Ev 0\n  | succ {n} : Od n → Ev (n + 1)\n"
@@ -591,6 +608,7 @@ def test_closure_mutual_inductive_pair_fingerprints():                   # MUST-
 
 
 # bb's review of 3c49ed0 (REVIEW_TASK2B_3c49ed0 6f8ef0b4), recommended tests.
+@pytest.mark.lean
 @lean
 def test_closure_nested_inductive_refused_by_the_replay():              # fail closed (known replay limitation)
     # A NESTED local inductive never reaches the serializer: the kernel replay (lean_replay, the same logic as
@@ -602,6 +620,7 @@ def test_closure_nested_inductive_refused_by_the_replay():              # fail c
         _fp(a, "t")
 
 
+@pytest.mark.lean
 @lean
 def test_closure_universe_polymorphic_structure():                      # MUST-PASS + MUST-FAIL (level numbering)
     # the block numbers Wrap's levels by ITS OWN levelParams (positionally), the use site carries the instantiation
@@ -616,6 +635,7 @@ def test_closure_universe_polymorphic_structure():                      # MUST-P
     _differs(a, a.replace("x : α", "x : List α"))
 
 
+@pytest.mark.lean
 @lean
 def test_closure_theorem_type_mentions_local_inductive():               # MUST-PASS + MUST-FAIL (across kinds)
     # `Box` is reached ONLY through `lem`'s TYPE (`(fun _ : Box → ℕ => 3 < 5) Box.val`, defeq to `3 < 5`): the proof
@@ -643,6 +663,7 @@ PINS = {
 }
 
 
+@pytest.mark.lean
 @lean
 def test_regression_pins_f90d983():
     from telperion.checks.fingerprint import _fingerprint
@@ -663,18 +684,21 @@ def test_render_has_declaration_closure_tags():
     assert "tpIsPropType" in s and "non-prop-theorem" in s
 
 
+@pytest.mark.lean
 @lean
 def test_irreducible_def_refused():                          # MUST-FAIL control
     _refused("import Mathlib\nirreducible_def ibound : ℕ := 5\ntheorem t : ∀ n : ℕ, n < ibound → n < ibound := fun _ h => h\n",
              "ibound")
 
 
+@pytest.mark.lean
 @lean
 def test_nat_vs_int_differ_under_pp_explicit_false():        # MUST-FAIL control
     a = "import Mathlib\nset_option pp.explicit false\nset_option pp.all false\ntheorem t : (2 : ℕ) = 2 := rfl\n"
     assert _fp(a, "t") != _fp(a.replace("ℕ", "ℤ"), "t")
 
 
+@pytest.mark.lean
 @lean
 def test_universe_param_rename_same_hash():                  # MUST-PASS control
     a = "import Mathlib\ntheorem t.{u} {α : Sort u} (a : α) : a = a := rfl\n"
@@ -682,6 +706,7 @@ def test_universe_param_rename_same_hash():                  # MUST-PASS control
     assert _fp(a, "t") == _fp(b, "t")
 
 
+@pytest.mark.lean
 @lean
 def test_quoted_target_name():                               # MUST-PASS control
     assert len(_fp("import Mathlib\ntheorem «my thm» : True := trivial\n", "my thm")) == 64
@@ -691,6 +716,7 @@ def test_quoted_target_name():                               # MUST-PASS control
 FAKE_TRUE = '(c _.\\"True\\" [])'
 
 
+@pytest.mark.lean
 @lean
 @pytest.mark.parametrize("trick", [
     # the reviewer's spoof: a fake block for `True`, then #exit before anything else is checked
@@ -710,6 +736,7 @@ def test_body_cannot_spoof_markers(trick):                   # MUST-FAIL control
     assert got == false_hash != true_hash
 
 
+@pytest.mark.lean
 @lean
 def test_doubling_definitions_too_large_fast():              # MUST-FAIL control (I1)
     defs = "def a0 : ℕ := 1\n" + "".join(f"def a{k + 1} : ℕ := a{k} + a{k}\n" for k in range(20))
@@ -720,21 +747,25 @@ def test_doubling_definitions_too_large_fast():              # MUST-FAIL control
     assert time.monotonic() - start < 300
 
 
+@pytest.mark.lean
 @lean
 def test_local_axiom_refused():                              # MUST-FAIL control
     _refused("import Mathlib\naxiom ax : ℕ\ntheorem t : ax = ax := rfl\n", "ax axiom")
 
 
+@pytest.mark.lean
 @lean
 def test_local_opaque_refused():                             # MUST-FAIL control
     _refused("import Mathlib\nopaque op : ℕ\ntheorem t : op = op := rfl\n", "op opaque")
 
 
+@pytest.mark.lean
 @lean
 def test_sorry_in_statement_refused():                       # MUST-FAIL control (M3)
     _refused("import Mathlib\ntheorem t : (sorry : ℕ) = 0 := sorry\n", "sorry")
 
 
+@pytest.mark.lean
 @lean
 def test_local_universe_polymorphic_def_unfolds():           # MUST-PASS control
     a = ("import Mathlib\ndef idf.{w} (α : Sort w) (x : α) : α := x\n"
@@ -744,6 +775,7 @@ def test_local_universe_polymorphic_def_unfolds():           # MUST-PASS control
     assert _fp(a, "t") == _fp(b, "t") == _fp(direct, "t")
 
 
+@pytest.mark.lean
 @lean
 def test_untrusted_library_module_refused():                 # MUST-FAIL control (I3)
     # with no trusted prefixes, every Mathlib/Init module's olean is untrusted: the Lean-side check must fire
@@ -753,6 +785,7 @@ def test_untrusted_library_module_refused():                 # MUST-FAIL control
                      body="import Mathlib\ntheorem t : True := trivial\n", trusted=[])
 
 
+@pytest.mark.lean
 @lean
 def test_body_olean_identity_checked():                      # MUST-FAIL control (I-C)
     # the Lean side must refuse when the body module resolves anywhere but this run's build path
@@ -762,6 +795,7 @@ def test_body_olean_identity_checked():                      # MUST-FAIL control
                      expect_body_olean="/nonexistent/elsewhere.olean")
 
 
+@pytest.mark.lean
 @lean
 def test_serializer_injectivity_cases():                     # serializer unit cases (Lean only, no Mathlib)
     from telperion.checks.fingerprint import HELPERS, ROOTS_DEF
@@ -923,6 +957,7 @@ theorem TpEvil.t : ∀ n : ℕ, n < 3 → n < 10 := fun n h => Nat.lt_trans h (b
 '''
 
 
+@pytest.mark.lean
 @lean
 def test_evil_module_gives_the_true_hash(tmp_path):                  # MUST-FAIL control (phase 2)
     from telperion.checks.fingerprint import run_fingerprint
@@ -970,6 +1005,7 @@ def _fps(text: str, targets: list, mode: str) -> dict:
     return dict(_fingerprint(Path(LEAN_ENV), [], targets, None, 900, body=text, mode=mode))
 
 
+@pytest.mark.lean
 @lean
 def test_value_mode_equals_type_mode_of_a_theorem_of_it():           # MUST-PASS control (Task 6)
     value = _fps(VALUE_BODY, ["S", "SU"], "value")
@@ -982,6 +1018,7 @@ def test_value_mode_equals_type_mode_of_a_theorem_of_it():           # MUST-PASS
     assert value["SU"] == typ["tu"] == typ["tu'"] != typ["tu0"]
 
 
+@pytest.mark.lean
 @lean
 def test_value_mode_refuses_what_is_not_a_def_of_prop():             # MUST-FAIL control (Task 6)
     body = ("import Mathlib\ntheorem t : True := trivial\nopaque op : ℕ\ndef N : ℕ := 3\n"

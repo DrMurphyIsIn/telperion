@@ -273,6 +273,7 @@ def test_lean_server_start_failure_is_recorded(monkeypatch, tmp_path):
 # Lean-backed slow test (guarded).                                            #
 # --------------------------------------------------------------------------- #
 
+@pytest.mark.lean
 def test_verify_against_built_env_trivial_true():
     env_dir = (Path(__file__).resolve().parents[1]
                / "examples" / "log_combination" / "lean")
@@ -285,6 +286,7 @@ def test_verify_against_built_env_trivial_true():
     assert r.axioms_clean, r.summary()
 
 
+@pytest.mark.lean
 def test_verify_against_built_env_catches_error():
     env_dir = (Path(__file__).resolve().parents[1]
                / "examples" / "log_combination" / "lean")

@@ -139,6 +139,7 @@ def test_false_cert_is_false_and_refused_by_layer_one():
     assert quadratic_sign_race_certificate(t.a, t.b, t.c, t.m0, "switch", t.r) == t
 
 
+@pytest.mark.lean
 @pytest.mark.skipif(not lean_env_ready(_ENV), reason="Lean env not built")
 def test_kernel_negative_control():
     res = generic_negative_control(_adapter(), env_dir=str(_ENV))

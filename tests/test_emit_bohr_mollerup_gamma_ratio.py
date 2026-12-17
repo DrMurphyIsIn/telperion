@@ -352,6 +352,7 @@ lean = pytest.mark.skipif(not _env_ready(),
                           reason="bohr_mollerup_gamma_ratio Lean env not built -- skipped")
 
 
+@pytest.mark.lean
 @lean
 def test_lean_end_to_end_small_instance_axiom_clean():
     from telperion.verify import verify_lean
@@ -362,6 +363,7 @@ def test_lean_end_to_end_small_instance_axiom_clean():
         "propext", "Classical.choice", "Quot.sound"}
 
 
+@pytest.mark.lean
 @lean
 def test_lean_negative_control_witness_forgery():
     """The registered control through the generic harness: l1 + 1 is kernel-rejected (at _hA),
@@ -373,6 +375,7 @@ def test_lean_negative_control_witness_forgery():
     assert res.kernel_rejects and res.true_compiles and res.okay, res.detail
 
 
+@pytest.mark.lean
 @lean
 def test_lean_negative_control_claim_forgery():
     """The second control: LO := HI (a false theorem; Layer 1 bypassed) is kernel-rejected at

@@ -53,6 +53,7 @@ def test_log_forgery_is_false_and_only_the_log_constants_move():
             assert float(bt.H) >= math.log(float(bt.u))
 
 
+@pytest.mark.lean
 @pytest.mark.skipif(not lean_env_ready(_ENV), reason="no built concave_pooled_induction Lean env")
 @pytest.mark.parametrize("which", ["EXEMPT_ADAPTER", "LOG_ADAPTER"])
 def test_extension_kernel_controls_hold(which):

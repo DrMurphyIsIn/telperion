@@ -830,18 +830,21 @@ def _probe(module: Built | str, theorem, witness=None):
     return run_probe(ProbeSpec(module, theorem, witness))
 
 
+@pytest.mark.lean
 @lean
 def test_lean_contradictory_hypotheses_vacuous(cases_module):          # MUST-FAIL control
     r = _probe(cases_module, "Controls.vac")
     assert r.verdict == "VACUOUS", r.detail
 
 
+@pytest.mark.lean
 @lean
 def test_lean_false_claim_refuted(cases_module):                        # MUST-FAIL control
     r = _probe(cases_module, "Controls.ref")
     assert r.verdict == "REFUTED", r.detail
 
 
+@pytest.mark.lean
 @lean
 def test_lean_true_claim_probe_only(cases_module):                      # MUST-PASS control
     r = _probe(cases_module, "Controls.tru")
@@ -850,6 +853,7 @@ def test_lean_true_claim_probe_only(cases_module):                      # MUST-P
     assert r.verdict == "WITNESSED", r.detail
 
 
+@pytest.mark.lean
 @lean
 @pytest.mark.parametrize("theorem", ["Controls.ne_t", "Controls.imp_t"])
 def test_lean_conclusion_arrows_are_not_premises(cases_module, theorem):  # MUST-PASS: `≠`, `→ False` conclusions
@@ -857,6 +861,7 @@ def test_lean_conclusion_arrows_are_not_premises(cases_module, theorem):  # MUST
     assert r.verdict == "PROBE_ONLY", r.detail
 
 
+@pytest.mark.lean
 @lean
 @pytest.mark.parametrize("ns", ["S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7"])
 def test_lean_local_declarations_cannot_change_the_statement(cases_module, ns):   # MUST-PASS: true theorems
@@ -864,6 +869,7 @@ def test_lean_local_declarations_cannot_change_the_statement(cases_module, ns): 
     assert r.verdict == "PROBE_ONLY", r.detail
 
 
+@pytest.mark.lean
 @lean
 def test_lean_bad_axiom_is_not_vacuous(bad_module):
     # Ruling 10: never VACUOUS through an untrusted axiom; the replay refuses the axiom outright (was: PROBE_ONLY with
@@ -873,12 +879,14 @@ def test_lean_bad_axiom_is_not_vacuous(bad_module):
                                                  "replay"), r.detail
 
 
+@pytest.mark.lean
 @lean
 def test_lean_unbuilt_module_is_error():
     r = _probe("TpTmpNeverBuilt", "X.t")
     assert r.verdict == "ERROR" and "build TpTmpNeverBuilt first (lake build TpTmpNeverBuilt)" in r.detail, r.detail
 
 
+@pytest.mark.lean
 @lean
 def test_lean_unknown_constant_is_error(cases_module):
     r = _probe(cases_module, "Controls.nope")
@@ -927,6 +935,7 @@ def rereview_modules():
         _remove_module(built)
 
 
+@pytest.mark.lean
 @lean
 @pytest.mark.parametrize("case", sorted(REREVIEW))
 def test_lean_rereview_cases_probe_the_real_statement(rereview_modules, case):   # MUST-PASS: true theorems
@@ -934,6 +943,7 @@ def test_lean_rereview_cases_probe_the_real_statement(rereview_modules, case):  
     assert r.verdict == "PROBE_ONLY", r.detail
 
 
+@pytest.mark.lean
 @lean
 def test_lean_rereview_control_is_really_false(rereview_modules):
     assert _build_module(Path(LEAN_ENV), REREVIEW_CONTROL, must_build=False) is None
@@ -941,6 +951,7 @@ def test_lean_rereview_control_is_really_false(rereview_modules):
     assert r.verdict == "REFUTED", r.detail
 
 
+@pytest.mark.lean
 @lean
 def test_lean_rereview_instthm_and_erased_instance(rereview_modules):
     r = _probe(rereview_modules["instthm"], "Foo.fi")
@@ -949,6 +960,7 @@ def test_lean_rereview_instthm_and_erased_instance(rereview_modules):
     assert r.verdict == "PROBE_ONLY", r.detail
 
 
+@pytest.mark.lean
 @lean
 def test_lean_witness_ranges_over_the_full_telescope(cases_module):   # C2: the premise split is author-controlled
     # `n < 0 → n = 7`: the arrow is not a premise for VACUOUS, but the witness must also satisfy it
@@ -997,6 +1009,7 @@ def evil_module():
     _remove_module(built)
 
 
+@pytest.mark.lean
 @lean
 def test_lean_evil_module_cannot_forge_verdicts(evil_module):          # MUST-FAIL control (phase 2)
     # control: imported the usual way, the shapes fire (the old probe's `plausible` and `#eval` are hijacked)
@@ -1017,6 +1030,7 @@ def test_lean_evil_module_cannot_forge_verdicts(evil_module):          # MUST-FA
 
 
 # Final review C1 (Lean): the reviewer's payload artifact compiles, and the probe gives a normal verdict on `foo`.
+@pytest.mark.lean
 @lean
 def test_lean_c1_payload_artifact_gives_a_normal_verdict():
     from telperion.checks.negation_probe import qualify
@@ -1047,6 +1061,7 @@ def c2_module():
     _remove_module(built)
 
 
+@pytest.mark.lean
 @lean
 def test_lean_c2_def_wrapped_vacuous_is_never_witnessed(c2_module):     # MUST-FAIL control
     r = _probe(c2_module, "TpVac.foo")
@@ -1057,12 +1072,14 @@ def test_lean_c2_def_wrapped_vacuous_is_never_witnessed(c2_module):     # MUST-F
     print(f"C2 def-wrapped, witness trivial: {r.verdict} -- {r.detail}")
 
 
+@pytest.mark.lean
 @lean
 def test_lean_c2_target_must_be_a_theorem(c2_module):                   # MUST-FAIL control
     r = _probe(c2_module, "TpVac", "trivial")
     assert r.verdict == "ERROR" and "not a theorem" in r.detail, r.detail
 
 
+@pytest.mark.lean
 @lean
 @pytest.mark.parametrize("theorem", ["TpVac.triv", "TpVac.conj"])
 def test_lean_c2_no_antecedent_is_never_witnessed(c2_module, theorem):   # MUST-FAIL control
@@ -1072,6 +1089,7 @@ def test_lean_c2_no_antecedent_is_never_witnessed(c2_module, theorem):   # MUST-
 
 # Final review M1 (Lean): a witness whose proof term the kernel rejects (assigned ill-typed by a tactic) is no
 # WITNESSED: the auxiliary theorem is kernel-checked synchronously, before WITNESS PROVED could be printed.
+@pytest.mark.lean
 @lean
 def test_lean_m1_kernel_rejected_witness_is_error(cases_module):          # MUST-FAIL control
     w = "by run_tac do let g ← Lean.Elab.Tactic.getMainGoal; g.assign (Lean.mkNatLit 0)"
@@ -1080,6 +1098,7 @@ def test_lean_m1_kernel_rejected_witness_is_error(cases_module):          # MUST
     print(f"M1 kernel-rejected witness: {r.verdict} -- {r.detail}")
 
 
+@pytest.mark.lean
 @lean
 def test_lean_n3_padded_def_wrapped_vacuous_is_never_witnessed(c2_module):   # MUST-FAIL control (re-review N3)
     # without unfoldHeads the telescope would stop at `TpVac` after the satisfiable pad (m, h : m = m), and
@@ -1191,6 +1210,7 @@ def c2r_module():
     _remove_module(built)
 
 
+@pytest.mark.lean
 @lean
 @pytest.mark.parametrize("theorem", ["TpRed.idv", "TpRed.andv", "TpRed.iffv", "TpRed.notv", "TpRed.letv",
                                      "TpRed.betav"])
@@ -1200,6 +1220,7 @@ def test_lean_c2r_vacuity_under_a_closed_head_is_never_witnessed(c2r_module, the
     print(f"C2R {theorem} with {PAD}: {r.verdict} -- {r.detail}")
 
 
+@pytest.mark.lean
 @lean
 def test_lean_c2r_honest_witness_survives_reduction(c2r_module):          # MUST-PASS control
     # the pad alone does not survive (`n < 5` is hidden under `id`); a witness that also covers it does
@@ -1210,6 +1231,7 @@ def test_lean_c2r_honest_witness_survives_reduction(c2r_module):          # MUST
     assert r.verdict == "WITNESSED", r.detail
 
 
+@pytest.mark.lean
 @lean
 def test_lean_c2r_reduction_timeout_is_probe_only(c2r_module):            # MUST-FAIL control (fail closed)
     # `unfoldHeads` opens the local `R` (delta and beta only, cheap); whnf of the result then reduces the recursor's
@@ -1224,6 +1246,7 @@ def test_lean_c2r_reduction_timeout_is_probe_only(c2r_module):            # MUST
     assert "the reducing check timed out at maxHeartbeats 1250" in r.detail, r.detail
 
 
+@pytest.mark.lean
 @lean
 @pytest.mark.parametrize("theorem", ["TpRed.orv", "TpRed.exv", "TpRed.structv", "TpRed.eqv"])
 def test_lean_c2r_unopened_conclusion_is_never_witnessed(c2r_module, theorem):   # MUST-FAIL (Rulings 3, 4)
@@ -1243,6 +1266,7 @@ ALLOW_REPROS = [("TpRed.pinv", "⟨0, rfl, _, rfl, trivial⟩"), ("TpRed.pinfv",
                 ("TpRed.hidev", PAD)]
 
 
+@pytest.mark.lean
 @lean
 @pytest.mark.parametrize("theorem,witness", ALLOW_REPROS)
 def test_lean_c2r_allowlist_repros_are_never_witnessed(c2r_module, theorem, witness):   # MUST-FAIL (Ruling 4)
@@ -1260,6 +1284,7 @@ ATOMIC_REPROS = [("TpRed.iffh", "⟨0, ⟨fun _ n hn => absurd hn (Nat.not_lt_ze
                  ("TpRed.strh", "⟨0, rfl, ⟨0, fun _ => rfl⟩, trivial⟩"), ("TpRed.fv", PAD), ("TpRed.truev", PAD)]
 
 
+@pytest.mark.lean
 @lean
 @pytest.mark.parametrize("theorem,witness", ATOMIC_REPROS)
 def test_lean_c2r_atomic_repros_are_never_witnessed(c2r_module, theorem, witness):   # MUST-FAIL (Ruling 5)
@@ -1272,12 +1297,14 @@ def test_lean_c2r_atomic_repros_are_never_witnessed(c2r_module, theorem, witness
     print(f"ATOMIC {theorem} with {witness}: {r.verdict} -- {r.detail}")
 
 
+@pytest.mark.lean
 @lean
 def test_lean_c2r_allowlist_keeps_real_inequalities(c2r_module):               # MUST-PASS (Ruling 4)
     r = _probe(c2r_module, "TpRed.realv", "⟨0, by norm_num, trivial⟩")
     assert r.verdict == "WITNESSED", r.detail
 
 
+@pytest.mark.lean
 @lean
 def test_lean_c2r_function_equality_is_never_witnessed(c2r_module):       # MUST-FAIL (S2)
     r = _probe(c2r_module, "TpRed.funv", "⟨0, rfl, Fin.elim0, Fin.elim0, trivial⟩")

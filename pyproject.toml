@@ -44,3 +44,6 @@ packages = ["src/telperion"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Round One C-5 (O9): the one Lean-test marker, registered here only; strict, so a misspelt marker is an error.
+markers = ["lean: reaches lake, lean or elan; skipped unless --lean-block (tests/conftest.py)"]
+addopts = "--strict-markers"

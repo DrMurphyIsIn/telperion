@@ -438,6 +438,7 @@ def test_example_controls_never_share_a_name_with_a_clean_target_except_redeclar
     assert "Redeclare" not in umbrella
 
 
+@pytest.mark.lean
 @pytest.mark.skipif(os.environ.get("TELPERION_CLOSURE_AUDIT_LIVE") != "1",
                     reason="needs the built example project; set TELPERION_CLOSURE_AUDIT_LIVE=1 "
                            "(and TELPERION_LEAN_WRAPPER for a build lock)")
