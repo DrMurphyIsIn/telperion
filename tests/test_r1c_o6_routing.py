@@ -33,7 +33,6 @@ The rows:
 - C2-1 the BEFORE leg's controls: the subprocess ran the pinned copies (file and md5); a planted one-character change
   in a scratch copy makes the identity rows' comparison fail; this process's telperion.prove and .tactic are the real
   modules afterwards.
-- C2-3 src/telperion/__init__.py is byte-equal to main's (no package export moves; C-4's 925-name table untouched).
 - n-2 the two legs' cost, printed for the RED console.
 - Q-A (bb, WORD R1C-A9): the M-A 65 rows' BEFORE leg is a golden recorded at ee7b0873 (tests/fixtures/r1c_o6_premove/
   make_ma_golden.py), keyed by Python minor and sympy version, md5-pinned. O6-4m compares the live AFTER leg with it
@@ -45,7 +44,10 @@ The rows:
 
 LIFETIME (bb's c2-1): the identity rows hold the MOVE at C-2's commit. A later item that changes prove's or tactic's
 output on purpose (r2-1a's merge-in of main, C-11) re-bases the pre-move copies or retires these rows in its own
-commit, by name. C2-3 likewise pins __init__.py until C-4, which re-bases it by name."""
+commit, by name. C2-3 pinned src/telperion/__init__.py's md5 at ee7b0873 until C-4; it was retired at the train's
+merge-in of C-4, as subsumed (bb's ruling). Its claim, that C-2 moves no package export, is now held by
+tests/test_o8_lazy_init.py: R8 (the export table holds every pinned name with the same module and attribute, and its
+other names are exactly ADDED_SINCE_PIN) and R1a and R1b (each pinned name is the same object)."""
 from __future__ import annotations
 
 import ast
@@ -65,7 +67,6 @@ import r1c_o6_corpus as C
 ROOT = C.ROOT
 SRC = ROOT / "src" / "telperion"
 RUNNER = ROOT / "tests" / "r1c_o6_before_leg.py"
-INIT_MD5_AT_MAIN = "92b0a77491c6c37d440e4ca248908a4f"          # git show ee7b0873:src/telperion/__init__.py | md5
 
 FIELDS = ("kind", "applies", "build_family", "emitter_cls", "domain", "tie_tactics")
 KINDS = ("direct_polya", "sos", "rational_sos")
@@ -507,11 +508,6 @@ def test_C2_1_this_process_runs_the_real_modules_afterwards(before, after):
     assert Path(sys.modules["telperion.prove"].__file__) == SRC / "prove.py" and telperion.prove is prove
     assert Path(sys.modules["telperion.tactic"].__file__) == SRC / "tactic.py" and telperion.tactic is tactic
     assert tactic.prove_goal is prove.prove_goal
-
-
-# ---------------------------------------------------------------- C2-3 no package export moves
-def test_C2_3_package_init_is_byte_equal_to_mains():
-    assert hashlib.md5((SRC / "__init__.py").read_bytes()).hexdigest() == INIT_MD5_AT_MAIN
 
 
 # ---------------------------------------------------------------- n-2 the cost
