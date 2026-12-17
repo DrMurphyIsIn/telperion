@@ -3,7 +3,7 @@ Axiom guard for the RHLinalg prelude (ported from anthropics/zeta-23-lean, §3 o
 arXiv:2608.13637).  CI runs `lake env lean AxiomGuardRHLinalg.lean` and asserts every
 `#print axioms` line below is exactly `[propext, Classical.choice, Quot.sound]` — Lean's
 three standard axioms — with no `sorryAx` and no project-specific axiom.  This is the same
-enforced-honesty discipline used across the Arda formalization; a regression here fails CI.
+enforced-honesty discipline used across the development repository's formalization; a regression here fails CI.
 
 These nine anchors are the lemmas the `hermitian_moment` Telperion emitter family (and future
 Weil-positivity / Track-3 work) cites by name.  NOTE: this file only type-checks once the port

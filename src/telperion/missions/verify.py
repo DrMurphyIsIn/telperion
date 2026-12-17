@@ -93,7 +93,7 @@ class VerifyReport:
 
 def _repo_root(campaign_root: Path) -> Path:
     """Repository root (where `.github/` lives) from a campaign root, `<project>/missions/<campaign>`:
-    `<arda>/telperion/missions/<c>` -> `<arda>`, standalone `<repo>/missions/<c>` -> `<repo>`."""
+    `<host>/telperion/missions/<c>` -> `<host>`, standalone `<repo>/missions/<c>` -> `<repo>`."""
     from ..paths import repo_root
     return repo_root(Path(campaign_root).resolve().parents[1])
 

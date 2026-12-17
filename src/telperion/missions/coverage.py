@@ -64,7 +64,7 @@ __all__ = [
     "CoverageParseError",
 ]
 
-#: `<prefix>/examples/<island>/...`, prefix `telperion/` in Arda and none standalone
+#: `<prefix>/examples/<island>/...`, prefix `telperion/` in the nested layout and none standalone
 _ISLAND_RE = re.compile(r"(?:^|/)examples/([A-Za-z0-9_]+)(?:/|$)")
 
 #: a `cd` into an island inside a `run:` block
@@ -81,7 +81,7 @@ def island_of(path: Path | str) -> Optional[str]:
 
 
 def _examples_dir(repo_root: Path) -> Path:
-    """<repo>/telperion/examples in Arda, <repo>/examples standalone."""
+    """<repo>/telperion/examples in the nested layout, <repo>/examples standalone."""
     return project_of_repo(repo_root) / "examples"
 
 

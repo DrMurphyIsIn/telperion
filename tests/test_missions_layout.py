@@ -15,10 +15,10 @@ from telperion.missions.coverage import artifact_coverage_error, ci_built_island
 from telperion.missions.verify import _repo_root  # noqa: E402
 
 
-def _tree(tmp_path, *, arda: bool, wire_ci: bool = True):
+def _tree(tmp_path, *, nested: bool, wire_ci: bool = True):
     """A miniature checkout with campaign `demo` and one example island `isl`."""
     repo = tmp_path / "repo"
-    project = repo / "telperion" if arda else repo
+    project = repo / "telperion" if nested else repo
     camp = project / "missions" / "demo"
     camp.mkdir(parents=True)
     lean = project / "examples" / "isl" / "lean"
@@ -27,34 +27,34 @@ def _tree(tmp_path, *, arda: bool, wire_ci: bool = True):
     (lean / "lakefile.toml").write_text('name = "Isl"\ndefaultTargets = ["Art"]\n\n[[lean_lib]]\nname = "Art"\n')
     wf = repo / ".github" / "workflows"
     wf.mkdir(parents=True)
-    prefix = "telperion/examples" if arda else "examples"
+    prefix = "telperion/examples" if nested else "examples"
     run = "lake build" if wire_ci else "python generate.py --check"
     (wf / "ci.yml").write_text("on: push\njobs:\n  build:\n    steps:\n"
                                f"      - working-directory: {prefix}/isl/lean\n        run: {run}\n")
     return repo, camp, lean / "Art.lean"
 
 
-@pytest.mark.parametrize("arda", [True, False], ids=["arda", "standalone"])
-def test_repo_root_from_campaign_root(tmp_path, arda):
-    repo, camp, _ = _tree(tmp_path, arda=arda)
+@pytest.mark.parametrize("nested", [True, False], ids=["nested", "standalone"])
+def test_repo_root_from_campaign_root(tmp_path, nested):
+    repo, camp, _ = _tree(tmp_path, nested=nested)
     assert _repo_root(camp) == repo
 
 
-@pytest.mark.parametrize("arda", [True, False], ids=["arda", "standalone"])
-def test_wired_island_node_is_not_refused(tmp_path, arda):
-    repo, camp, art = _tree(tmp_path, arda=arda)
+@pytest.mark.parametrize("nested", [True, False], ids=["nested", "standalone"])
+def test_wired_island_node_is_not_refused(tmp_path, nested):
+    repo, camp, art = _tree(tmp_path, nested=nested)
     assert ci_built_islands(_repo_root(camp)) == {"isl"}
     assert artifact_coverage_error(art, _repo_root(camp)) is None
 
 
-@pytest.mark.parametrize("arda", [True, False], ids=["arda", "standalone"])
-def test_islands_with_lean_finds_the_examples_dir(tmp_path, arda):
-    repo, _camp, _ = _tree(tmp_path, arda=arda)
+@pytest.mark.parametrize("nested", [True, False], ids=["nested", "standalone"])
+def test_islands_with_lean_finds_the_examples_dir(tmp_path, nested):
+    repo, _camp, _ = _tree(tmp_path, nested=nested)
     assert islands_with_lean(repo) == {"isl"}
 
 
 def test_unwired_island_message_names_the_standalone_path(tmp_path):
-    repo, camp, art = _tree(tmp_path, arda=False, wire_ci=False)
+    repo, camp, art = _tree(tmp_path, nested=False, wire_ci=False)
     err = artifact_coverage_error(art, _repo_root(camp))
     assert err is not None and "`lake build` in examples/isl/lean" in err
     assert "telperion/examples" not in err
@@ -67,8 +67,8 @@ def test_empty_band_driver_has_no_lab_default_output(tmp_path):
         run_empty_band("1/100", "99/100", "0", "55/16", winding_prec=160, write=True, check=True)
 
 
-def test_unwired_island_message_names_the_arda_path(tmp_path):
-    repo, camp, art = _tree(tmp_path, arda=True, wire_ci=False)
+def test_unwired_island_message_names_the_nested_path(tmp_path):
+    repo, camp, art = _tree(tmp_path, nested=True, wire_ci=False)
     err = artifact_coverage_error(art, _repo_root(camp))
     assert err is not None and "`lake build` in telperion/examples/isl/lean" in err
 
@@ -77,5 +77,5 @@ def test_coverage_message_uses_the_shared_examples_prefix(tmp_path, monkeypatch)
     # one definition of "the examples dir as a workflow spells it": telperion.paths.examples_prefix
     import telperion.missions.coverage as cov
     monkeypatch.setattr(cov, "examples_prefix", lambda project=None, repo=None: "SHARED")
-    repo, camp, art = _tree(tmp_path, arda=False, wire_ci=False)
+    repo, camp, art = _tree(tmp_path, nested=False, wire_ci=False)
     assert "`lake build` in SHARED/isl/lean" in artifact_coverage_error(art, _repo_root(camp))

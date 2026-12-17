@@ -20,7 +20,7 @@ the gate pipelines the workflows really contain and run them against fixtures, s
 pinned is behaviour, not wording.  `telperion/scripts/guard_anchors.py` already uses the
 subset rule; `telperion-zeta-reflection.yml` is the reference shell implementation.
 
-The tests that read the workflows live in test_ci_axiom_gate_lab.py, which stays with them in Arda; this file
+The tests that read the workflows live in test_ci_axiom_gate_lab.py, which stays with them in the development repository; this file
 keeps the harness self-checks: the extractor must flag the two lying gate shapes above.
 """
 import subprocess

@@ -2562,7 +2562,7 @@ class RunResult:
     peak_kb: Optional[int] = None  # the largest child RSS so far (getrusage RUSAGE_CHILDREN), in kB
 
 
-#: The landrun pass-through shim, verbatim from Arda's missions/judge/rejudge_queue.sh setup (copied from
+#: The landrun pass-through shim, verbatim from the development repository's missions/judge/rejudge_queue.sh setup (copied from
 #: missions-comparator-heavy.yml). It does NOT sandbox anything: it drops landrun's flags and execs the command.
 #: Install it as `<tools>/bin/landrun` only inside a sandbox that already isolates the whole replay (the cap-drop
 #: container), or use a real landrun / a bwrap wrapper there instead.
