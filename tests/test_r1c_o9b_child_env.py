@@ -41,13 +41,6 @@ EXCEPTIONS = {
     ("tests/test_o8_lazy_init.py", "_version_in", "pythonpath_write"): (
         "C-4's sourceless-install row: the child must import a TEMPORARY copy of the package (tmp/src), so its "
         "PYTHONPATH is that copy's src on purpose, not this tree's", "no: the copy holds telperion/__init__.py only"),
-    ("tests/test_r1c_o6_routing.py", "_subprocess_leg", "isolated"): (
-        "C-2's BEFORE leg (bb c2-1): tests/r1c_o6_before_leg.py runs the pinned pre-move copies of prove and tactic "
-        "under a meta-path finder; -I keeps the caller's site and PYTHONPATH out of it, and the leg puts this tree's "
-        "src and tests first on sys.path itself",
-        "no: it cannot import mcp or anyio (its imports, lazy ones and the package's run-time loads followed, reach "
-        "neither, nor mcp_server or mcp_kernel); it can reach cvxpy through the SOS routes, which every CI job "
-        "installs and both legs share"),
 }
 OPTIONAL = ("mcp", "anyio")
 
