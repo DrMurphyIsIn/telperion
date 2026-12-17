@@ -34,6 +34,11 @@ The rows:
   in a scratch copy makes the identity rows' comparison fail; this process's telperion.prove and .tactic are the real
   modules afterwards.
 - n-2 the two legs' cost, printed for the RED console.
+- x-1 to x-4 (bb's ruling after the branch's first CI run, where one CLI row failed on a clock): the CLI rows compare
+  stdout and the exit code exactly and stderr through mask_clock, which replaces only the elapsed-time tokens of the
+  tool's own progress lines, each form named from the source (CLOCK_FORMS); controls that a different word, a
+  different count, stdout or the exit code still fail; the M-A golden holds no text the mask changes. x-6: after the
+  mask, no tool line of any recorded CLI row, either leg, holds a time token, so a new timed form is named at once.
 - Q-A (bb, WORD R1C-A9): the M-A 65 rows' BEFORE leg is a golden recorded at ee7b0873 (tests/fixtures/r1c_o6_premove/
   make_ma_golden.py), keyed by Python minor and sympy version, md5-pinned. O6-4m compares the live AFTER leg with it
   where this run's key has one; elsewhere the 65 rows SKIP by name, showing the key. A planted change in the golden
@@ -55,6 +60,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -99,6 +105,49 @@ ROUTING_BANNED = ("telperion.checks", "telperion.kernel", "telperion.prove", "te
 PLANT_IDS = ("k0a:polya_rational", "k0a:sos_square")
 PLANT_FROM = 'detail=f"certified and emitted via {rname}",'
 PLANT_TO = 'detail=f"certified and emitted via {rname}.",'         # one character added
+
+
+# ---------------------------------------------------------------- x-1 the clock mask (bb's ruling after CI)
+#: The elapsed-time tokens of the tool's own progress lines, each form named from the source that prints it (bb's
+#: x-1). Only the time becomes <t>; the counts, the words and every other line stay. A whole line must match.
+CLOCK_FORMS = {
+    # workflow.py:234  _phase(f"input hash done ({time.time() - t_hash:.1f}s); rendering...")
+    "phase_hash_done": (re.compile(r"^(\[telperion\] emit [^\n]*: input hash done \()\d+\.\ds(\); rendering\.\.\.)$",
+                                   re.M), r"\1<t>s\2"),
+    # workflow.py:293-294  _phase(f"rendered {n_theorems} theorems in {len(files)} file(s) ({...:.1f}s); linting...")
+    "phase_rendered": (re.compile(r"^(\[telperion\] emit [^\n]*: rendered \d+ theorems in \d+ file\(s\) \()"
+                                  r"\d+\.\ds(\); linting\.\.\.)$", re.M), r"\1<t>s\2"),
+    # provenance.py:37-38  heartbeat: f"[telperion] {phase}: {done}/{total} ({dt:.0f}s, eta {eta:.0f}s)"; eta is
+    # float("inf") when the rate is 0, printed "inf" (provenance.py:36)
+    "heartbeat": (re.compile(r"^(\[telperion\] [^\n]*: \d+/\d+ \()\d+s, eta (?:\d+|inf)s(\))$", re.M),
+                  r"\1<t>s, eta <t>s\2"),
+}
+
+
+def mask_clock(text: str) -> str:
+    for rx, repl in CLOCK_FORMS.values():
+        text = rx.sub(repl, text)
+    return text
+
+
+#: x-6 (bb): a time token on a tool line: digits, an optional decimal part, then "s" before ")" or ",".
+TOOL_PREFIX = "[telperion] "
+TIME_TOKEN = re.compile(r"\d+(?:\.\d+)?s(?=[),])")
+
+
+def unmasked_time_lines(legs: dict) -> list:
+    """x-6: (leg, row id, line) for each stderr line of each CLI row that begins with the tool's prefix and still
+    holds a time token AFTER the mask: a timed progress line of no named form (a new one in the source) is named
+    here, on the first run after it appears, whatever the clock says."""
+    return [(leg, rid, line) for leg, rows in legs.items() for rid, rec in rows.items()
+            for line in mask_clock(rec["stderr"]).splitlines()
+            if line.startswith(TOOL_PREFIX) and TIME_TOKEN.search(line)]
+
+
+def cli_row(rec: dict) -> dict:
+    """A CLI row as the identity rows compare it: stdout and the exit code exactly; stderr with the elapsed-time
+    tokens of the tool's own progress lines masked (x-1)."""
+    return {"stdout": rec["stdout"], "stderr": mask_clock(rec["stderr"]), "exit": rec["exit"]}
 
 
 # ---------------------------------------------------------------- the two legs (module fixtures)
@@ -286,7 +335,90 @@ def test_QA_control_a_planted_change_in_the_golden_fails_a_row(after):
 
 @pytest.mark.parametrize("rid", C.cli_ids())
 def test_O6_5_cli_prove_json_row_is_byte_identical(before, after, rid):
-    assert before["cli"][rid] == after["cli"][rid]
+    assert cli_row(before["cli"][rid]) == cli_row(after["cli"][rid])
+
+
+# x-1, x-2, x-4: the mask's own rows. RED: the CI job's two stderr texts (telperion-ci 49960025024,
+# test (3.11, sympy), row a4:g12), which differ only in a time.
+_CI_STDERR = ("[telperion] emit Goal: input hash over 1 cells...\n"
+              "[telperion] family_hash Goal: 1/1 (0s, eta 0s)\n"
+              "[telperion] emit Goal: input hash done (0.0s); rendering...\n"
+              "[telperion] emit Goal: rendered 1 theorems in 1 file(s) ({}s); linting...\n")
+_CI_ROW = {"stdout": '{"proved": true}\n', "stderr": _CI_STDERR.format("0.0"), "exit": 0}
+
+
+def _with(**kw) -> dict:
+    return {**_CI_ROW, **kw}
+
+
+def test_x1_red_two_cli_rows_differing_only_in_a_time_compare_equal():
+    assert cli_row(_CI_ROW) == cli_row(_with(stderr=_CI_STDERR.format("0.1")))
+
+
+MASK_SAMPLES = {   # form: (a line as the source prints it, the masked line)
+    "phase_hash_done": ("[telperion] emit Goal: input hash done (12.3s); rendering...",
+                        "[telperion] emit Goal: input hash done (<t>s); rendering..."),
+    "phase_rendered": ("[telperion] emit Goal: rendered 1 theorems in 1 file(s) (0.1s); linting...",
+                       "[telperion] emit Goal: rendered 1 theorems in 1 file(s) (<t>s); linting..."),
+    "heartbeat": ("[telperion] family_hash Goal: 1/1 (0s, eta 0s)",
+                  "[telperion] family_hash Goal: 1/1 (<t>s, eta <t>s)"),
+    "heartbeat_eta_inf": ("[telperion] render Goal [direct_polya]: 200/400 (0s, eta infs)",
+                          "[telperion] render Goal [direct_polya]: 200/400 (<t>s, eta <t>s)"),
+}
+
+
+@pytest.mark.parametrize("form", sorted(MASK_SAMPLES))
+def test_x1_the_mask_on_each_named_form(form):
+    line, want = MASK_SAMPLES[form]
+    assert cli_row(_with(stderr=line + "\n"))["stderr"] == want + "\n"
+
+
+def test_x1_a_line_with_no_time_is_untouched():
+    for line in ("[telperion] emit Goal: input hash over 1 cells...", "PROVED via DirectPolyaEmitter",
+                 "rendered 1 theorems in 1 file(s) (0.1s); linting...",          # not the tool's own line: no prefix
+                 "[telperion] emit Goal: something else (0.1s)"):               # the tool's prefix, not a named form
+        assert cli_row(_with(stderr=line + "\n"))["stderr"] == line + "\n"
+
+
+def test_x2_control_a_different_word_in_stderr_still_fails():
+    other = _CI_STDERR.format("0.1").replace("rendering...", "printing...")
+    assert cli_row(_CI_ROW) != cli_row(_with(stderr=other))
+
+
+@pytest.mark.parametrize("old,new", [("rendered 1 theorems", "rendered 2 theorems"), ("1/1 (0s", "2/2 (0s")],
+                         ids=["rendered", "heartbeat"])
+def test_x2_control_a_different_count_on_a_masked_line_still_fails(old, new):
+    other = _CI_STDERR.format("0.1").replace(old, new)
+    assert other != _CI_STDERR.format("0.1")
+    assert cli_row(_CI_ROW) != cli_row(_with(stderr=other))
+
+
+def test_x2_control_stdout_and_exit_are_compared_exactly():
+    assert cli_row(_CI_ROW) != cli_row(_with(stdout='{"proved": true} \n'))
+    assert cli_row(_CI_ROW) != cli_row(_with(exit=1))
+
+
+def test_x6_no_tool_line_holds_a_time_after_the_mask(before, after):
+    assert unmasked_time_lines({"before": before["cli"], "after": after["cli"]}) == []
+
+
+def test_x6_control_a_fourth_timed_form_is_reported():
+    planted = "[telperion] emit Goal: proof search done (0.3s); writing..."      # a timed line of no named form
+    legs = {"before": {"a4:g12": _CI_ROW},
+            "after": {"a4:g12": _with(stderr=_CI_STDERR.format("0.1") + planted + "\n"), "a4:g01": _CI_ROW}}
+    assert unmasked_time_lines({"before": {"a4:g12": _CI_ROW}, "after": {"a4:g12": _CI_ROW}}) == []
+    assert unmasked_time_lines(legs) == [("after", "a4:g12", planted)]
+
+
+def test_x4_the_golden_holds_nothing_the_mask_changes():
+    """x-4: the M-A golden records API rows only (result and events, which check_ma_row compares, and the coverage
+    facts): no stderr; none of its texts holds a masked form."""
+    doc = _ma_doc()
+    for key in doc["keys"]:
+        for rid, row in doc["keys"][key]["rows"].items():
+            assert set(row) == {"result", "events", "facts"}, (key, rid)
+            for text in (row["result"], row["events"], json.dumps(row["facts"])):
+                assert cli_row(_with(stderr=text))["stderr"] == text, (key, rid)
 
 
 @pytest.mark.parametrize("rid", C.DISCHARGE_IDS)
@@ -499,7 +631,7 @@ def test_C2_1_control_a_planted_character_fails_the_identity_rows(planted, after
     assert planted["modules"]["telperion.prove"]["md5"] != C.PREMOVE_MD5["telperion.prove"]
     for rid in PLANT_IDS:
         assert planted["api"][rid]["result"] != after["api"][rid]["result"], rid
-        assert planted["cli"][rid] != after["cli"][rid], rid
+        assert cli_row(planted["cli"][rid]) != cli_row(after["cli"][rid]), rid
 
 
 def test_C2_1_this_process_runs_the_real_modules_afterwards(before, after):
