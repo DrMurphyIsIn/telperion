@@ -42,9 +42,9 @@ class DiskCache:
 
 
 def cert_key(expr: sp.Expr, lift_max: int) -> str:
-    from . import __version__
+    from . import STAMP_VERSION
 
-    payload = f"{__version__}|{lift_max}|{sp.srepr(expr)}"
+    payload = f"{STAMP_VERSION}|{lift_max}|{sp.srepr(expr)}"
     return hashlib.sha256(payload.encode()).hexdigest()[:32]
 
 
