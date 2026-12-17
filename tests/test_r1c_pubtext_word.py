@@ -21,9 +21,8 @@ It NEEDS A GIT CHECKOUT: the tracked files come from one git child, `git ls-file
 parent's (tests/child_env.py, C-5b). Outside a checkout the row FAILS with that sentence; it never skips.
 
 ALLOWED is the table at this train's tip (commit 2 took test_missions_layout.py and test_paths.py off it, with the
-five test names and their line-mates). One later change edits it, named in its own message:
-- the fallback item (branch telperion/r1c-ghrepo, 93b6aed0) removes cli.py's last mention: whichever of the two
-  trains lands second removes the cli.py entry.
+five test names and their line-mates). The fallback item (on main since f2ef5723) removed cli.py's last mention, and
+this train, landing second, took the cli.py entry off (commit 3).
 """
 from __future__ import annotations
 
@@ -56,7 +55,6 @@ ALLOWED = {
     "scripts/judge_materialize.sh": (1, "the same module name (bb Q-4)"),
     "src/telperion/missions/judge.py": (1, "an emitted header: committed judge bundles are compared with it byte "
                                            "for byte (bb, review of v0.3)"),
-    "src/telperion/cli.py": (1, "the fixed fallback, removed by its own item (telperion/r1c-ghrepo 93b6aed0)"),
 }
 
 _HIT_CACHE: dict[str, bool] = {}
