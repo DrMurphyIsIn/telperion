@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
 sys.path.insert(0, str(TESTS))
 import conftest  # noqa: E402
+from child_env import child_pythonpath  # noqa: E402  (tests/child_env.py, Round One C-5b)
 
 pytest_plugins = ["pytester"]
 
@@ -266,7 +267,7 @@ def test_C52_every_gate_variable_the_walk_finds_is_in_the_guards_tuple():
 
 
 def _child_env(monkeypatch):
-    monkeypatch.setenv("PYTHONPATH", str(ROOT / "src"))
+    monkeypatch.setenv("PYTHONPATH", child_pythonpath())
     monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
 
 

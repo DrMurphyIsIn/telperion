@@ -26,6 +26,7 @@ import sys
 from pathlib import Path
 
 import yaml
+from child_env import child_env  # noqa: E402  (tests/child_env.py, Round One C-5b)
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "lean-checks.yml"
@@ -77,7 +78,7 @@ def _test_step() -> dict:
 
 def _collect(files: list[str], k: str | None, m: str | None = None) -> list[str]:
     """The test ids pytest selects from `files` with `-k k` (and `-m m`) (collection only: nothing runs)."""
-    env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+    env = child_env()
     p = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", *files,
                         *(["-k", k] if k else []), *(["-m", m] if m else [])], cwd=ROOT, env=env, capture_output=True,
                        text=True, timeout=300)

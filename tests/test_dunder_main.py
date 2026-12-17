@@ -4,13 +4,13 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from child_env import child_env  # noqa: E402  (tests/child_env.py, Round One C-5b)
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_module_help_exits_zero():
-    env = dict(os.environ)
-    env["PYTHONPATH"] = str(ROOT / "src")
+    env = child_env()
     proc = subprocess.run(
         [sys.executable, "-m", "telperion", "--help"],
         capture_output=True, text=True, timeout=60, env=env)

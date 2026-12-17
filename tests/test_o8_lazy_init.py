@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from child_env import child_env  # noqa: E402  (tests/child_env.py, Round One C-5b)
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -27,8 +28,7 @@ IMPORTABLE = [m for m in PIN["modules"] if m not in PIN["not_importable"]]
 def _child_env() -> dict:
     """src/ first, then the inherited PYTHONPATH: a suite-level blocker of an optional package (the way CI's jobs
     without mcp are reproduced) reaches the children too (bb's f-1)."""
-    path = os.pathsep.join(p for p in (str(SRC), os.environ.get("PYTHONPATH", "")) if p)
-    return {**os.environ, "PYTHONPATH": path, "PYTHONDONTWRITEBYTECODE": "1"}
+    return child_env(PYTHONDONTWRITEBYTECODE="1")                 # Round One C-5b: the shared helper (bb Q-3)
 
 
 def _mcp_installed() -> bool:

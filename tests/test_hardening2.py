@@ -21,6 +21,7 @@ from telperion import (  # noqa: E402
     safe_parse_expr,
 )
 from telperion.scaffold import init_project  # noqa: E402
+from child_env import child_pythonpath  # noqa: E402  (tests/child_env.py, Round One C-5b)
 
 u, v = sp.symbols("u v", nonnegative=True)
 GREEN = ValidationReport(checks=(("stub", True),))
@@ -100,7 +101,7 @@ def test_init_scaffold_generates_and_checks(tmp_path):
     names = {p.name for p in created}
     assert {"family.py", "generate.py", "telperion.toml", "lakefile.toml",
             "lean-toolchain", "lean-verify.yml"} <= names
-    env = {"PYTHONPATH": str(SRC), "PATH": "/usr/bin:/bin"}
+    env = {"PYTHONPATH": child_pythonpath(), "PATH": "/usr/bin:/bin"}
     r1 = subprocess.run(
         [sys.executable, "generate.py"],
         cwd=tmp_path / "proj", env=env, capture_output=True, text=True,
