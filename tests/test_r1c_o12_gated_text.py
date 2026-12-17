@@ -124,8 +124,12 @@ def test_G2b_a_use_native_family_certifies_then_is_refused_at_emit():
 # ---------------------------------------------------------------- G-4 the inventory of side-layer Lean writers
 
 SIDE = re.compile(r"^(emit[^/]*|hinge|padic|gap_fill|negative_control|scaffold)\.py$")
+#: A line that starts a Lean command. C-9 meets C-1 (bb's ruling on the meeting, Q-4): `example` and the `#` commands
+#: (`#eval`, `#print`, ...) are commands too; without `example` the walk could not see a writer of bare `example` lines
+#: (kernel/identity.py's statement_match_example).
 LEAN = re.compile(r"(?m)^\s*(?:@\[[^\]]*\]\s*)?(?:private\s+|protected\s+|noncomputable\s+)*"
-                  r"(theorem|lemma|def|abbrev|instance|structure|namespace|section|import|open|axiom)\b")
+                  r"(theorem|lemma|def|abbrev|instance|structure|namespace|section|import|open|axiom|example"
+                  r"|#[a-z][A-Za-z_]*)\b")
 
 #: The 49 writers of the C-9 note (groups A to D), by module: each returns, or is defined, through gated_text.
 GATED = {
@@ -270,24 +274,124 @@ def test_G4_each_exclusion_still_exists():
 #: emit()'s gate; R-24 (NOTE R1C-B13) adds the ASSEMBLED list and the NAME net below. Directories left out, with
 #: their reasons:
 EXCLUDED_DIRS_W = {
-    "kernel/": "checker-side: the Lean Telperion builds for --kernel, governed by kernel/validate (bb (f))",
     "checks/": "checker-side: replay, probe and fingerprint text, governed by the replay checks (bb (f))",
     "trust/": "L0: the policy, lexer, scanner and claims hold Lean words only as data and patterns",
     "missions/": "missions' challenge, audit and statement text, checker-side by the ruling (bb (e))",
     "negctrl_adapters/": "negative controls built to FAIL in Lean: out of gated_text, held by N-1 (bb Q-3)",
 }
+#: C-9 meets C-1 (bb's ruling on the meeting, Q-2): kernel/ is no longer left out as a directory. C-1 (9be3ab9) moved
+#: the syntactic cross-checks into kernel/identity.py, which the directory rule then covered for a reason not true of
+#: it. Every module under kernel/ is walked, but those listed here by name, each with the gate that governs its text
+#: and where that gate is read; a module that comes to kernel/ later is walked without a list edit.
+KERNEL_LISTED = {
+    "kernel/assemble.py": ("the Stmt, Cert and Tie texts assemble() returns each pass validate_module, and the Cert "
+                           "require_cert_theorem, before any build (kernel/pipeline.py :782-785; a refusal is "
+                           "GATE_ERROR, row 3); reassemble() joins those three validated and built texts under a "
+                           "header comment"),
+}
+
+
+def _walked(rel: str) -> bool:
+    """A module under src/telperion is walked unless its directory is left out or it is a listed kernel module."""
+    return not rel.startswith(tuple(EXCLUDED_DIRS_W)) and rel not in KERNEL_LISTED
+
+
 _MSG = "a message or help text: its line only begins with a Lean word"
 _PARSE = "a parser or pattern over Lean text, not a writer of it"
 _TERM = ("returns a Lean TERM, not a declaration or a module; a term reaches a file only spliced into a "
          "writer's text, and that text is gated where it is returned or at emit()")
+#: bb's review of the meeting's staging (k-1): the five writers of the judge's own replay text, kind "replay". For each,
+#: every value that goes into its text and the control it passed before it does: (what, path under src/telperion,
+#: line, the text quoted from that line). Read in full (C9_MEETING_STAGED2 console, section 1): no value without one.
+REPLAY_CONTROLS = {
+    ("kernel/batch.py", "TiedSection.render"): (
+        ("ns: a fixed vocabulary and an int (render_batch)", "kernel/batch.py", 109,
+         'return f"{_BASE[section.key]}_{i}"'),
+        ("ns: held again by the inner's as_section", "checks/lean_replay.py", 763,
+         "if not _SECTION_NS_RE.fullmatch(ns):"),
+        ("the tie's nonce: 32 lowercase hex characters", "kernel/batch.py", 166,
+         'if not re.fullmatch(r"[0-9a-f]{32}", self.nonce):'),
+        ("the inner section's text: its own renderer's controls (render_composite's entry)", "kernel/composite.py", 78,
+         "if any(k not in KEYS for k in keys):"),
+    ),
+    ("kernel/batch.py", "render_batch"): (
+        ("section keys: composite's plan check on every group", "kernel/batch.py", 121,
+         "plan_of([s.inner if isinstance(s, TiedSection) else s for s in g])"),
+        ("section keys: KEYS", "kernel/composite.py", 78, "if any(k not in KEYS for k in keys):"),
+        ("ns: a fixed vocabulary and an int", "kernel/batch.py", 109, 'return f"{_BASE[section.key]}_{i}"'),
+        ("heartbeats: an int", "kernel/batch.py", 138, 'WRAPPER.replace("__HEARTBEATS__", str(int(heartbeats)))'),
+    ),
+    ("kernel/batch.py", "render_witnessed"): (
+        ("the plan: tied witnessed S3 sections only", "kernel/batch.py", 209,
+         "if not all(isinstance(s, TiedSection) and isinstance(s.inner, WitnessedS3Section) for s in sections):"),
+        ("ns: S3W_ and an int", "kernel/batch.py", 223,
+         'parts = [s.render(f"S3W_{i}") for i, s in enumerate(sections)]'),
+        ("the witness: R2's own, a function of the symbol count", "kernel/sections.py", 171,
+         "if r2_witness(n) is None or w != r2_witness(n):"),
+        ("the theorem name: plain identifier components", "checks/negation_probe.py", 191,
+         'if not _IDENT_RE.fullmatch(c) or any(ch in c for ch in "λΠΣ"):'),
+        ("the theorem name: JSON-escaped string data", "checks/negation_probe.py", 198,
+         "json.dumps(c, ensure_ascii=False) for c in name_components(name)"),
+        ("heartbeats: an int", "kernel/batch.py", 225, 'WRAPPER.replace("__HEARTBEATS__", str(int(heartbeats)))'),
+    ),
+    ("kernel/composite.py", "render_composite"): (
+        ("section keys: KEYS", "kernel/composite.py", 78, "if any(k not in KEYS for k in keys):"),
+        ("ns: a fixed vocabulary and an int", "kernel/composite.py", 66,
+         'return {"AUDIT": "Audit", "TIE": "Tie", "FP": "Fingerprint", "PROBE": f"Probe{i}"'),
+        ("heartbeats: an int", "kernel/composite.py", 107, '_WRAPPER.replace("__HEARTBEATS__", str(int(heartbeats)))'),
+        ("AUDIT's nonce: alphanumeric", "checks/audit.py", 313, 'if not re.fullmatch(r"[A-Za-z0-9]+", nonce):'),
+        ("AUDIT's targets: each component string data", "checks/audit.py", 320, '"__TARGETS__": names(spec.targets),'),
+        ("TIE's rand: 16 lowercase hex characters", "kernel/identity.py", 88,
+         'if not re.fullmatch(r"[0-9a-f]{16}", rand or ""):'),
+        ("FP's targets: identifiers or guillemet-quoted", "checks/fingerprint.py", 531,
+         'return "[" + ", ".join(lean_name_literal(n) for n in names) + "]"'),
+        ("FP's targets: no closing quote inside a quoted component", "checks/lean_text.py", 24, 'if "»" in p:'),
+        ("FP's nonce: its one source on every src path (no check of its own; a note)", "kernel/sections.py", 51,
+         "return nonce if nonce is not None else secrets.token_hex(16)"),
+        ("PROBE's and S3's theorem: plain identifier components", "checks/negation_probe.py", 191,
+         'if not _IDENT_RE.fullmatch(c) or any(ch in c for ch in "λΠΣ"):'),
+        ("TELE's theorem: the name rule", "kernel/telescope.py", 404, "check_name(theorem)"),
+    ),
+    ("kernel/telescope.py", "render_tele_callback"): (
+        ("the theorem name: the name rule", "kernel/telescope.py", 404, "check_name(theorem)"),
+        ("the theorem name: string data", "kernel/telescope.py", 412, "negation_probe._lean_name_expr(theorem)"),
+        ("the theorem name: an escaped string literal", "kernel/telescope.py", 413,
+         "negation_probe._lean_string(theorem)"),
+    ),
+}
 #: Names left out, each with its reason: G-4's ten, bb's (f) twelve check-kind functions, and the non-writers the
 #: widened walker found (RED-W, C9_RED_W_console.txt).
 EXCLUDED_W = {**{(f, n): r for (f, n), r in EXCLUDED.items()}, **{
     ("statement_match.py", "statement_match_check"): "check text compiled by the tie harness (bb (f))",
-    ("statement_match.py", "statement_match_example"): "check text compiled by the tie harness (bb (f))",
     ("statement_match.py", "def_identity_check"): "check text compiled by the tie harness (bb (f))",
-    ("signature_gate.py", "build_sig_guards"): "signature guard text compiled by the gate's own check (bb (f))",
     ("signature_gate.py", "check_signatures"): "signature guard text compiled by the gate's own check (bb (f))",
+    # C-9 meets C-1 (bb's ruling on the meeting, Q-2): the syntactic cross-checks C-1 moved to kernel/identity.py, by
+    # name, with their own reasons; each compiles its text with the runner its caller passes, and the only callers are
+    # the aliases statement_match.py and signature_gate.py, which pass the dev-loop runner verify.verify_lean
+    ("kernel/identity.py", "build_sig_guards"): (
+        "the guard block (`theorem <name>__sig_guard : <type> := <name>`), compiled only by check_signatures: check "
+        "text, not a proof handed on"),
+    ("kernel/identity.py", "check_signatures"): ("builds the guard file and compiles it with the runner its caller "
+                                                 "passes (signature_gate.py's alias: verify_lean): check text"),
+    ("kernel/identity.py", "def_identity_check"): ("builds one `example ... := Iff.rfl` check and compiles it with the "
+                                                   "runner its caller passes (statement_match.py's alias): check text"),
+    ("kernel/identity.py", "statement_match_check"): (
+        "builds `theorem __sigmatch_...` checks and compiles them with the runner its caller passes "
+        "(statement_match.py's alias): check text"),
+    # the kernel modules now walked (bb's ruling on the meeting, Q-2); the judge's own replay text is kind "replay",
+    # each entry with its own controls (REPLAY_CONTROLS, bb's review k-1)
+    **{k: "the judge's own replay text, which the kernel path writes and runs; " + "; ".join(c[0] for c in ctl)
+       for k, ctl in REPLAY_CONTROLS.items()},
+    ("kernel/batch.py", "goal_facts"): _MSG + " ('section RAISED')",
+    ("kernel/sections.py", "view_of"): _MSG + " ('section RAISED')",
+    ("kernel/verdict.py", "composite_facts"): _MSG + " ('section RAISED')",
+    ("kernel/verdict.py", "judge"): _MSG + " ('open')",
+    ("kernel/validate.py", "validate_input"): _MSG + " ('theorem name')",
+    ("kernel/composite.py", "split_sections"): _PARSE + " (the replay's section lines)",
+    ("kernel/validate.py", "require_cert_theorem"): _PARSE + " (the Cert text's theorem)",
+    ("kernel/validate.py", "validate_module"): _PARSE + " (the deny-list fence over GIVEN module text)",
+    # the `#` commands (Q-4): one newly seen holder, not Lean
+    ("source_mining_challenges.py", "parse_challenge_config"): _MSG + " ('#challenge:' is a tag of posted text)",
     ("verify.py", "verify_lean"): "the dev-loop compile of given text plus #print axioms lines (bb (f))",
     ("cert_meta.py", "measure_heartbeats"): "a measurement file compiled once (bb (f))",
     ("kernel_vacuity.py", "row_text"): "vacuity probe text, holds sorry on purpose (bb (f))",
@@ -341,22 +445,33 @@ EXCLUDED_W = {**{(f, n): r for (f, n), r in EXCLUDED.items()}, **{
                                          "texts, not to a file"),
     ("metacircular.py", "Probe.lean"): "a probe's own text, checker-side (as structural_accepts)",
     ("hub_objective.py", "hub_dom_cert"): "returns (ok, a certificate dict); no Lean text",
-    ("prove2me/workspace.py", "Workspace.scaffold_lift"): "writes a Python family.py stub, not Lean",
+    ("prove2me/workspace.py", "Workspace.scaffold_lift"): (
+        "writes a Python family.py stub and, as DATA (formal_statement.txt), the platform's Lean statement verbatim; "
+        "that text is built only by the attempt, the foreign-Lean row's subject (bb's ruling on the meeting, Q-6)"),
     ("vacuity_battery.py", "derive_v9_prelude"): "derives a probe prelude for the vacuity harness, checker-side",
 }}
 #: Public Lean text reached only through emit(): each held by a caller read (the row below), not gated.
 REACHED_VIA_EMIT = {
     ("lean.py", "DEFAULT_SKELETONS"): ("read by LeanProfile.skeleton(), whose callers are Emitter methods (emit.py) "
                                        "and provenance.family_hash (a hash, not a write)"),
+    # bb's ruling on the meeting, Q-5 (its earlier reason "check text compiled by the tie harness" was wrong here)
+    ("kernel/identity.py", "statement_match_example"): (
+        "its `example` line is returned by Emitter.emit_gate (workflow.py) alone, whose every call is in an Emitter "
+        "method: the line goes into a generated body, which emit() puts through gated_text (workflow.py :305-309); "
+        "the call-site row below"),
 }
 #: bb's ruling (WORD R1C-B15): each exclusion's kind. writer-excluded: it writes Lean, left out with its reason;
 #: term: it returns a Lean TERM (the row below holds that its own literals hold no declaration); reader: it reads or
-#: rewrites GIVEN Lean; none: it holds no Lean text (messages, data, Python).
-KINDS = ("writer-excluded", "term", "reader", "none")
+#: rewrites GIVEN Lean; none: it holds no Lean text (messages, data, Python); replay (bb's review k-1): the judge's
+#: own replay text, which the kernel path writes and RUNS, each entry with the controls of what goes into it.
+KINDS = ("writer-excluded", "term", "reader", "none", "replay")
 _WRITER_EXCLUDED = {
     ("scaffold.py", "ROOT_LEAN_TEMPLATE"), ("statement_match.py", "statement_match_check"),
-    ("statement_match.py", "statement_match_example"), ("statement_match.py", "def_identity_check"),
-    ("signature_gate.py", "build_sig_guards"), ("signature_gate.py", "check_signatures"), ("verify.py", "verify_lean"),
+    ("statement_match.py", "def_identity_check"),
+    ("signature_gate.py", "check_signatures"), ("verify.py", "verify_lean"),
+    ("kernel/identity.py", "build_sig_guards"), ("kernel/identity.py", "check_signatures"),
+    ("kernel/identity.py", "def_identity_check"), ("kernel/identity.py", "statement_match_check"),
+    ("prove2me/workspace.py", "Workspace.scaffold_lift"),
     ("cert_meta.py", "measure_heartbeats"), ("kernel_vacuity.py", "row_text"),
     ("metacircular.py", "structural_accepts"),
     ("lean_server.py", "LeanServer.probe"), ("closure_audit.py", "render_audit_script"), ("vacuity_probes.py", "ZOO"),
@@ -368,9 +483,11 @@ _READER = {
     ("door_b_names.py", "qualified_names"), ("islands.py", "parse_overlay"), ("islands.py", "read_inner"),
     ("port_match.py", "decl_kind"), ("port_match.py", "statement_text"), ("lean_lint.py", "lint_lean_text"),
     ("cli.py", "cmd_lint_lean"), ("mcp_server.py", "audit_lean"), ("normalize.py", "normalize_lean"),
+    ("kernel/composite.py", "split_sections"), ("kernel/validate.py", "require_cert_theorem"),
+    ("kernel/validate.py", "validate_module"),
 }
-KIND_W = {k: ("term" if r == _TERM else "writer-excluded" if k in _WRITER_EXCLUDED else "reader" if k in _READER
-              else "none") for k, r in EXCLUDED_W.items()}
+KIND_W = {k: ("term" if r == _TERM else "replay" if k in REPLAY_CONTROLS else "writer-excluded" if k in _WRITER_EXCLUDED
+              else "reader" if k in _READER else "none") for k, r in EXCLUDED_W.items()}
 
 
 #: bb's R-24, the by-name net: writers that assemble Lean only from other returns, so they hold no Lean literal of
@@ -396,10 +513,11 @@ def _is_emitter(cls) -> bool:
 
 def _public_defs():
     """(path under src/telperion, qualified name, node, docstring ids): every public top-level function or constant,
-    and every public method of a class that is not an Emitter, in every module outside EXCLUDED_DIRS_W."""
+    and every public method of a class that is not an Emitter, in every module _walked() admits (not
+    under EXCLUDED_DIRS_W, not in KERNEL_LISTED)."""
     for p in sorted(SRC.rglob("*.py")):
         rel = p.relative_to(SRC).as_posix()
-        if rel.startswith(tuple(EXCLUDED_DIRS_W)):
+        if not _walked(rel):
             continue
         tree = ast.parse(p.read_text(encoding="utf-8"))
         docs = _docstring_ids(tree)
@@ -564,6 +682,16 @@ PRIVATE_EXCLUDED: dict = {
     ("negative_control.py", "_splice_prelude"): {"kind": "writer-excluded", "reason": (
         "splices a prelude into a control file built to FAIL (assert_kernel_rejects) or into signature_gate's check "
         "file (check_signatures, excluded): checker-side")},
+    # the kernel modules now walked (bb's ruling on the meeting, Q-2)
+    **{k: {"kind": "none", "reason": _PMSG} for k in (
+        ("kernel/composite.py", "_check"), ("kernel/sections.py", "_ProbeLike.__init__"),
+        ("kernel/pipeline.py", "_section_error"), ("kernel/validate.py", "_check_args"))},
+    **{k: {"kind": "reader", "reason": _PARSE + " (the validate fence's own token patterns over GIVEN module text)"}
+       for k in (("kernel/validate.py", "_decls"), ("kernel/validate.py", "_imports"),
+                 ("kernel/validate.py", "_namespace"), ("kernel/validate.py", "_tokens"))},
+    ("kernel/pipeline.py", "_prepare"): {"kind": "reader", "reason": (
+        "rewrites one import line of the Tie text assemble() built, so that validate_module reads the module the cache "
+        "names; writes no Lean of its own (kernel/pipeline.py :780-784)")},
 }
 
 
@@ -588,7 +716,7 @@ def _private_index(src=None):
     mods = {}
     for p in sorted(src.rglob("*.py")):
         rel = p.relative_to(src).as_posix()
-        if rel.startswith(tuple(EXCLUDED_DIRS_W)):
+        if not _walked(rel):
             continue
         mods[rel] = ast.parse(p.read_text(encoding="utf-8"))
     holders, units, refs = {}, {}, {}
@@ -807,3 +935,85 @@ def test_N1_a_negctrl_adapter_prelude_holds_no_native_decide_and_no_refused_axio
     text = getattr(importlib.import_module(f"telperion.negctrl_adapters.{mod}"), name)
     assert isinstance(text, str)
     assert [r.what for r in refusals(text) if r.what in {"native_decide", *REFUSED_AXIOMS}] == []
+
+
+# ---------------------------------------------------------------- C-9 meets C-1 (bb's ruling on the meeting)
+
+def test_G4k_every_kernel_module_is_listed_with_its_gate_or_walked():
+    """Q-2: no directory rule leaves kernel/ out; each listed module exists and names its gate; every other module under
+    kernel/ is walked, so a module that comes there later is walked without a list edit."""
+    assert not any("kernel/".startswith(d) or d.startswith("kernel/") for d in EXCLUDED_DIRS_W)
+    mods = sorted(p.relative_to(SRC).as_posix() for p in (SRC / "kernel").rglob("*.py"))
+    assert set(KERNEL_LISTED) <= set(mods), sorted(set(KERNEL_LISTED) - set(mods))
+    assert all("kernel/" in reason and "validate" in reason for reason in KERNEL_LISTED.values())
+    assert [m for m in mods if m not in KERNEL_LISTED and not _walked(m)] == []
+    assert "kernel/identity.py" not in KERNEL_LISTED and _walked("kernel/identity.py")
+
+
+def _call_sites(name: str, attr: bool):
+    """(module, enclosing class or None, enclosing function) for each call of `name` under src: by Name when
+    attr is False, by attribute when True."""
+    out = []
+    for p in sorted(SRC.rglob("*.py")):
+        rel = p.relative_to(SRC).as_posix()
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+
+        def visit(node, cls, fn):
+            for c in ast.iter_child_nodes(node):
+                if isinstance(c, ast.Call) and (getattr(c.func, "attr" if attr else "id", None) == name):
+                    out.append((rel, cls, fn))
+                visit(c, c if isinstance(c, ast.ClassDef) else cls,
+                      c.name if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef)) else fn)
+        visit(tree, None, None)
+    return out
+
+
+def test_G4k_statement_match_example_reaches_a_file_only_through_an_emitter():
+    """Q-5: statement_match_example is called by Emitter.emit_gate (workflow.py) alone, and every emit_gate call sits in
+    a method of an Emitter class: so its line reaches a file only inside a body emit() gates."""
+    assert [(r, getattr(c, "name", None), f) for r, c, f in _call_sites("statement_match_example", attr=False)] == [
+        ("workflow.py", "Emitter", "emit_gate")]
+    gates = _call_sites("emit_gate", attr=True)
+    assert gates and [(r, getattr(c, "name", None), f) for r, c, f in gates if c is None or not _is_emitter(c)] == []
+
+
+def test_G4k_scaffold_lift_is_held_as_a_writer_of_lean_data():
+    """Q-6: scaffold_lift writes the platform's Lean statement as data (formal_statement.txt): its kind is
+    writer-excluded and its reason names that file, which the workspace module still writes."""
+    key = ("prove2me/workspace.py", "Workspace.scaffold_lift")
+    assert KIND_W[key] == "writer-excluded" and "formal_statement.txt" in EXCLUDED_W[key]
+    assert 'STATEMENT_FILE = "formal_statement.txt"' in (SRC / "prove2me" / "workspace.py").read_text(encoding="utf-8")
+
+
+def test_G4k_the_pattern_sees_example_and_the_hash_commands():
+    """Q-4: `example` and the `#` commands start a Lean command line; and the walk now sees the bare-`example` writer
+    that showed the gap (kernel/identity.py's statement_match_example, held through REACHED_VIA_EMIT)."""
+    for line in ("example : (2:ℕ) + 2 = 4 := by norm_num", "#print axioms t", "  #eval 1"):
+        assert LEAN.search(line), line
+    for not_lean in ("an example of a refusal", "args=${#args[@]}", "https://host/#narrow/stream/1"):
+        assert not LEAN.search(not_lean), not_lean
+    assert ("kernel/identity.py", "statement_match_example") in {(rel, n) for rel, n, _ in src_lean_writers()}
+
+
+#: bb's review k-1: the kind "replay" is exactly these five; a sixth is entered on purpose
+REPLAY_FIVE = {("kernel/batch.py", "TiedSection.render"), ("kernel/batch.py", "render_batch"),
+               ("kernel/batch.py", "render_witnessed"), ("kernel/composite.py", "render_composite"),
+               ("kernel/telescope.py", "render_tele_callback")}
+
+
+def test_G4r_every_replay_entry_names_its_controls_and_the_kind_is_these_five():
+    replay = {k for k, kind in KIND_W.items() if kind == "replay"}
+    assert replay == set(REPLAY_CONTROLS) == REPLAY_FIVE, sorted(replay ^ REPLAY_FIVE)
+    bad = {f"{rel}:{n}": ctl for (rel, n), ctl in REPLAY_CONTROLS.items()
+           if not ctl or not all(len(c) == 4 and c[0] and (SRC / c[1]).is_file() and isinstance(c[2], int) and c[3]
+                                 for c in ctl)}
+    assert bad == {}, bad
+
+
+def test_G4r_each_quoted_control_line_still_holds_its_text():
+    """bb's review k-1: a control's entry cannot go stale silently when the source moves: the quoted text is on the
+    quoted line, read from the source as the other rows read it."""
+    stale = [f"{rel}:{n} -> {path}:{line} {quote!r}" for (rel, n), ctl in REPLAY_CONTROLS.items()
+             for _what, path, line, quote in ctl
+             if quote not in (SRC / path).read_text(encoding="utf-8").splitlines()[line - 1]]
+    assert stale == [], stale
