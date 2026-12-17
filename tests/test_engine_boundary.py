@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from telperion.boundary import LABS, engine_files, lab_imports
+from child_env import child_env  # noqa: E402  (tests/child_env.py, Round One C-5b)
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 CORE_DIR = SRC / "telperion"
@@ -60,5 +61,5 @@ def test_importing_engine_loads_no_lab_module():
             f"labs = {tuple('telperion.' + l for l in LABS)!r}; "
             "print([m for m in sys.modules if m.startswith(labs)])")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
-                         env={**os.environ, "PYTHONPATH": str(SRC)}, check=True).stdout.strip()
+                         env=child_env(), check=True).stdout.strip()
     assert out == "[]"

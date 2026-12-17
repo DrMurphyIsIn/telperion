@@ -153,6 +153,7 @@ _ENV = Path(__file__).resolve().parents[1] / "examples" / "log_combination" / "l
 _ADAPTER_ITEMS = sorted(registered_adapters().items())
 
 
+@pytest.mark.lean
 @pytest.mark.skipif(
     not lean_env_ready(_ENV),
     reason="no built Lean/mathlib env (fresh clone) — Lean-backed control skipped",

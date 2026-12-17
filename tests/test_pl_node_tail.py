@@ -143,6 +143,7 @@ def test_adapter_twins_match_layer_one():
         pl_node_tail_certificate(M=f.M, **kw)
 
 
+@pytest.mark.lean
 @pytest.mark.skipif(not lean_env_ready(_ENV), reason="Lean env not built")
 def test_kernel_negative_control():
     res = generic_negative_control(_adapter(), env_dir=str(_ENV))

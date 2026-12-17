@@ -35,6 +35,9 @@ ALLOWED = [
      "a dated changelog entry records what was said then (bb, REVIEW_LISTB_SHEET_v0.1 N-1.3)"),
     ("src/telperion/trust/policy.py", '"Lean.ofReduceBool": "native evaluation (`native_decide`)',
      "the refused name's own reason: Lean.ofReduceBool IS native evaluation; true as stated"),
+    ("docs/TRUST.md", "| `Lean.ofReduceBool` | native evaluation (`native_decide`)",
+     "generated from policy.py's REFUSED_AXIOMS reason, the allowed line above; test_r1c_o11's D-1 holds TRUST.md "
+     "equal to the generator"),
 ]
 
 

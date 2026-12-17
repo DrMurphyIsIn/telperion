@@ -44,6 +44,7 @@ def test_twins_differ_only_in_the_claimed_value():
                         and ("1 / 9" in b or "1/9" in b) for a, b in diff)
 
 
+@pytest.mark.lean
 @pytest.mark.skipif(not lean_env_ready(_ENV), reason="no built curvature_boundary Lean env")
 def test_kink_kernel_control_holds():
     res = generic_negative_control(_ad(), env_dir=str(_ENV))

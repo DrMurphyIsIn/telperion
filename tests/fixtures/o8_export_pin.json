@@ -1,0 +1,4910 @@
+{
+ "generated_at_commit": "2fabd91a0259ee0c86438713b97fc3dde6f93c18",
+ "init_md5": "92b0a77491c6c37d440e4ca248908a4f",
+ "python": "3.14.6",
+ "exports": {
+  "ADAPTERS": [
+   "negative_control_harness",
+   "ADAPTERS"
+  ],
+  "ADELIC_NOTE": [
+   "padic",
+   "ADELIC_NOTE"
+  ],
+  "ALL_SOURCES": [
+   "source_mining",
+   "ALL_SOURCES"
+  ],
+  "AchievabilityClosureEmitter": [
+   "emit_achievability",
+   "AchievabilityClosureEmitter"
+  ],
+  "AdmissibleTupleEmitter": [
+   "emit_admissible_tuple",
+   "AdmissibleTupleEmitter"
+  ],
+  "AffineHullDominanceEmitter": [
+   "emit_affine_hull_dominance",
+   "AffineHullDominanceEmitter"
+  ],
+  "AffineLedgerEmitter": [
+   "emit_ns_ledger",
+   "AffineLedgerEmitter"
+  ],
+  "AffineParamEndpointEmitter": [
+   "emit_affine_param_endpoint",
+   "AffineParamEndpointEmitter"
+  ],
+  "AlgebraicBracketEmitter": [
+   "emit_algebraic_bracket",
+   "AlgebraicBracketEmitter"
+  ],
+  "AnchoredMonotoneCert": [
+   "emit_anchored_monotone_extension",
+   "AnchoredMonotoneCert"
+  ],
+  "AnchoredMonotoneExtensionEmitter": [
+   "emit_anchored_monotone_extension",
+   "AnchoredMonotoneExtensionEmitter"
+  ],
+  "AnchoredMonotoneRefusal": [
+   "emit_anchored_monotone_extension",
+   "AnchoredMonotoneRefusal"
+  ],
+  "AnnulusCountEmitter": [
+   "emit_annulus_count",
+   "AnnulusCountEmitter"
+  ],
+  "ArgumentPrincipleEmitter": [
+   "emit_argument_principle",
+   "ArgumentPrincipleEmitter"
+  ],
+  "AuditFinding": [
+   "audit",
+   "AuditFinding"
+  ],
+  "AuditReport": [
+   "audit",
+   "AuditReport"
+  ],
+  "AutocorrSupportEmitter": [
+   "emit_autocorr_support",
+   "AutocorrSupportEmitter"
+  ],
+  "BCDerivReEmitter": [
+   "emit_bc_deriv_re",
+   "BCDerivReEmitter"
+  ],
+  "BCSplitEmitter": [
+   "emit_bc_split",
+   "BCSplitEmitter"
+  ],
+  "BaezDuarteEmitter": [
+   "emit_baez_duarte",
+   "BaezDuarteEmitter"
+  ],
+  "BagchiRecurrenceEmitter": [
+   "emit_bagchi_recurrence",
+   "BagchiRecurrenceEmitter"
+  ],
+  "BenchmarkEntry": [
+   "benchmark",
+   "BenchmarkEntry"
+  ],
+  "BenchmarkReport": [
+   "benchmark",
+   "BenchmarkReport"
+  ],
+  "BernsteinEmitter": [
+   "emit_bernstein",
+   "BernsteinEmitter"
+  ],
+  "BilinearBoxEmitter": [
+   "emit",
+   "BilinearBoxEmitter"
+  ],
+  "BilinearCornerBoxEmitter": [
+   "emit_bilinear_corner",
+   "BilinearCornerBoxEmitter"
+  ],
+  "BohrMollerupGammaRatioEmitter": [
+   "emit_bohr_mollerup_gamma_ratio",
+   "BohrMollerupGammaRatioEmitter"
+  ],
+  "BoxAxis": [
+   "family",
+   "BoxAxis"
+  ],
+  "BoxLocalizationEmitter": [
+   "emit_box_localization",
+   "BoxLocalizationEmitter"
+  ],
+  "BoxResidueSumEmitter": [
+   "emit_box_residue_sum",
+   "BoxResidueSumEmitter"
+  ],
+  "BoxRobustEmitter": [
+   "emit_box_robust",
+   "BoxRobustEmitter"
+  ],
+  "BoxRobustPayload": [
+   "emit_box_robust",
+   "BoxRobustPayload"
+  ],
+  "BracketSpec": [
+   "emit_bracket",
+   "BracketSpec"
+  ],
+  "BraggAmplitudeEmitter": [
+   "emit_bragg_amplitude",
+   "BraggAmplitudeEmitter"
+  ],
+  "BraggFloorCert": [
+   "emit_bragg_floor",
+   "BraggFloorCert"
+  ],
+  "BraggFloorEmitter": [
+   "emit_bragg_floor",
+   "BraggFloorEmitter"
+  ],
+  "BroomOptimumCertificate": [
+   "spider_broom",
+   "BroomOptimumCertificate"
+  ],
+  "CGRoundEmitter": [
+   "emit_cg_round",
+   "CGRoundEmitter"
+  ],
+  "CHERRY": [
+   "tie_regime",
+   "CHERRY"
+  ],
+  "CLEAN_AXIOMS": [
+   "comparator",
+   "CLEAN_AXIOMS"
+  ],
+  "CaseDispatchAssemblyEmitter": [
+   "emit_adapters",
+   "CaseDispatchAssemblyEmitter"
+  ],
+  "CauchyDerivBoundEmitter": [
+   "emit_cauchy_deriv",
+   "CauchyDerivBoundEmitter"
+  ],
+  "CauchySchwarzEmitter": [
+   "emit_cs",
+   "CauchySchwarzEmitter"
+  ],
+  "CavityExchangeEmitter": [
+   "emit_cavity_exchange",
+   "CavityExchangeEmitter"
+  ],
+  "CertIndex": [
+   "cert_meta",
+   "CertIndex"
+  ],
+  "CertMeta": [
+   "cert_meta",
+   "CertMeta"
+  ],
+  "CertificationError": [
+   "certify",
+   "CertificationError"
+  ],
+  "CertifiedFamily": [
+   "certify",
+   "CertifiedFamily"
+  ],
+  "Cmp": [
+   "emit_finite_decide",
+   "Cmp"
+  ],
+  "CoefficientMassEmitter": [
+   "emit_coefficient_mass",
+   "CoefficientMassEmitter"
+  ],
+  "CoefficientwiseDomination": [
+   "weighted_matching",
+   "CoefficientwiseDomination"
+  ],
+  "ComparabilityEnvelopeEmitter": [
+   "emit_comparability_envelope",
+   "ComparabilityEnvelopeEmitter"
+  ],
+  "ComplexFace": [
+   "emit_preordering_multiplier",
+   "ComplexFace"
+  ],
+  "ComplexReImSplitCert": [
+   "emit_complex_re_im_split",
+   "ComplexReImSplitCert"
+  ],
+  "ComplexReImSplitEmitter": [
+   "emit_complex_re_im_split",
+   "ComplexReImSplitEmitter"
+  ],
+  "ConcavePooledCert": [
+   "emit_concave_pooled_induction",
+   "ConcavePooledCert"
+  ],
+  "ConcavePooledInductionEmitter": [
+   "emit_concave_pooled_induction",
+   "ConcavePooledInductionEmitter"
+  ],
+  "ConcaveStationaryMaxEmitter": [
+   "emit_concave_stationary_max",
+   "ConcaveStationaryMaxEmitter"
+  ],
+  "ConeCombination": [
+   "cone",
+   "ConeCombination"
+  ],
+  "ConeFarkasEmitter": [
+   "emit_cone",
+   "ConeFarkasEmitter"
+  ],
+  "ConsequenceEmitter": [
+   "emit_consequence",
+   "ConsequenceEmitter"
+  ],
+  "ConstrainedSOSEmitter": [
+   "emit_constrained_sos",
+   "ConstrainedSOSEmitter"
+  ],
+  "ContinuousBarrierEmitter": [
+   "emit_continuous_barrier",
+   "ContinuousBarrierEmitter"
+  ],
+  "CurvatureBoundaryEmitter": [
+   "emit_curvature_boundary",
+   "CurvatureBoundaryEmitter"
+  ],
+  "CustomAssemblyEmitter": [
+   "emit_adapters",
+   "CustomAssemblyEmitter"
+  ],
+  "DefectWitnessEmitter": [
+   "emit_defect_witness",
+   "DefectWitnessEmitter"
+  ],
+  "DepGraph": [
+   "cert_deps",
+   "DepGraph"
+  ],
+  "DichotomyGlueEmitter": [
+   "dichotomy",
+   "DichotomyGlueEmitter"
+  ],
+  "DiffReport": [
+   "provenance",
+   "DiffReport"
+  ],
+  "DirectPolyaEmitter": [
+   "emit",
+   "DirectPolyaEmitter"
+  ],
+  "DiscreteMomentEmitter": [
+   "emit_discrete_moment",
+   "DiscreteMomentEmitter"
+  ],
+  "DisjointDiscsEmitter": [
+   "emit_disjoint_discs",
+   "DisjointDiscsEmitter"
+  ],
+  "DiskCache": [
+   "cache",
+   "DiskCache"
+  ],
+  "DiskCoordBoundsEmitter": [
+   "emit_disk_coord",
+   "DiskCoordBoundsEmitter"
+  ],
+  "EmitResult": [
+   "provenance",
+   "EmitResult"
+  ],
+  "EnclosureIntervalFoldEmitter": [
+   "emit_enclosure_fold",
+   "EnclosureIntervalFoldEmitter"
+  ],
+  "EnclosureSpec": [
+   "gap_fill",
+   "EnclosureSpec"
+  ],
+  "EnclosureTreeCert": [
+   "emit_enclosure_tree",
+   "EnclosureTreeCert"
+  ],
+  "EnclosureTreeEmitter": [
+   "emit_enclosure_tree",
+   "EnclosureTreeEmitter"
+  ],
+  "EnclosureTreeRefusal": [
+   "emit_enclosure_tree",
+   "EnclosureTreeRefusal"
+  ],
+  "EndpointGeomCapEmitter": [
+   "emit_endpoint_geom_cap",
+   "EndpointGeomCapEmitter"
+  ],
+  "EntirePartBoundEmitter": [
+   "emit_entire_part_bound",
+   "EntirePartBoundEmitter"
+  ],
+  "EntryResult": [
+   "benchmark",
+   "EntryResult"
+  ],
+  "Environment": [
+   "environment",
+   "Environment"
+  ],
+  "EventualThresholdEmitter": [
+   "emit_eventual_threshold",
+   "EventualThresholdEmitter"
+  ],
+  "ExactFactEmitter": [
+   "emit_facts",
+   "ExactFactEmitter"
+  ],
+  "ExpEnclosureCert": [
+   "emit_exp_enclosure",
+   "ExpEnclosureCert"
+  ],
+  "ExpEnclosureEmitter": [
+   "emit_exp_enclosure",
+   "ExpEnclosureEmitter"
+  ],
+  "ExpLaurentIdentityEmitter": [
+   "emit_exp_laurent_identity",
+   "ExpLaurentIdentityEmitter"
+  ],
+  "ExpThresholdCert": [
+   "emit_exp_threshold",
+   "ExpThresholdCert"
+  ],
+  "ExpThresholdEmitter": [
+   "emit_exp_threshold",
+   "ExpThresholdEmitter"
+  ],
+  "ExpThresholdStep": [
+   "emit_exp_threshold",
+   "ExpThresholdStep"
+  ],
+  "ExtremalityPriceMapCertificate": [
+   "tie_regime",
+   "ExtremalityPriceMapCertificate"
+  ],
+  "F_STAR": [
+   "branch_potential",
+   "F_STAR"
+  ],
+  "FactoredEndpointCert": [
+   "emit_factored_endpoint_enclosure",
+   "FactoredEndpointCert"
+  ],
+  "FactoredEndpointEnclosureEmitter": [
+   "emit_factored_endpoint_enclosure",
+   "FactoredEndpointEnclosureEmitter"
+  ],
+  "FactoredEndpointRefusal": [
+   "emit_factored_endpoint_enclosure",
+   "FactoredEndpointRefusal"
+  ],
+  "FarPoleSumEmitter": [
+   "emit_far_pole_sum",
+   "FarPoleSumEmitter"
+  ],
+  "FarkasDual": [
+   "cone",
+   "FarkasDual"
+  ],
+  "FillResult": [
+   "gap_fill",
+   "FillResult"
+  ],
+  "FiniteArgmaxMarginEmitter": [
+   "emit_finite_argmax",
+   "FiniteArgmaxMarginEmitter"
+  ],
+  "FiniteDecideEmitter": [
+   "emit_finite_decide",
+   "FiniteDecideEmitter"
+  ],
+  "FinitePrefixAbsorptionEmitter": [
+   "emit_finite_prefix_absorption",
+   "FinitePrefixAbsorptionEmitter"
+  ],
+  "FloatAtDecisionPoint": [
+   "verdict",
+   "FloatAtDecisionPoint"
+  ],
+  "ForallIn": [
+   "emit_finite_decide",
+   "ForallIn"
+  ],
+  "FormalizeResult": [
+   "formalize",
+   "FormalizeResult"
+  ],
+  "FreeClosureCertificate": [
+   "tie_regime",
+   "FreeClosureCertificate"
+  ],
+  "FullArgumentPrincipleEmitter": [
+   "emit_full_argument_principle",
+   "FullArgumentPrincipleEmitter"
+  ],
+  "FwdTelescopeEmitter": [
+   "emit_fwd_telescope",
+   "FwdTelescopeEmitter"
+  ],
+  "Gap": [
+   "gap_fill",
+   "Gap"
+  ],
+  "GapBudgetCert": [
+   "emit_gap_budget_multiplicity",
+   "GapBudgetCert"
+  ],
+  "GapBudgetMultiplicityEmitter": [
+   "emit_gap_budget_multiplicity",
+   "GapBudgetMultiplicityEmitter"
+  ],
+  "GapBudgetRefusal": [
+   "emit_gap_budget_multiplicity",
+   "GapBudgetRefusal"
+  ],
+  "GenericNegativeControlResult": [
+   "negative_control_harness",
+   "GenericNegativeControlResult"
+  ],
+  "GevreyMajorantEmitter": [
+   "emit_gevrey_majorant",
+   "GevreyMajorantEmitter"
+  ],
+  "GradedConvolutionEmitter": [
+   "emit_graded_convolution",
+   "GradedConvolutionEmitter"
+  ],
+  "GridModulusNonvanishingEmitter": [
+   "emit_grid_modulus_nonvanishing",
+   "GridModulusNonvanishingEmitter"
+  ],
+  "GridSpec": [
+   "family",
+   "GridSpec"
+  ],
+  "HalfPlaneDiskEmitter": [
+   "emit_halfplane_disk",
+   "HalfPlaneDiskEmitter"
+  ],
+  "HandelmanEmitter": [
+   "emit_handelman",
+   "HandelmanEmitter"
+  ],
+  "HaveStep": [
+   "simplify",
+   "HaveStep"
+  ],
+  "HerglotzLowerEmitter": [
+   "emit_herglotz_lower",
+   "HerglotzLowerEmitter"
+  ],
+  "HighDegreeTailCertificate": [
+   "tie_regime",
+   "HighDegreeTailCertificate"
+  ],
+  "HingeFloorCertificate": [
+   "hinge",
+   "HingeFloorCertificate"
+  ],
+  "HullDominanceCert": [
+   "emit_affine_hull_dominance",
+   "HullDominanceCert"
+  ],
+  "HullRecursion": [
+   "emit_affine_hull_dominance",
+   "HullRecursion"
+  ],
+  "HyperbolicityEmitter": [
+   "emit_hyperbolicity",
+   "HyperbolicityEmitter"
+  ],
+  "HyperbolicityPayload": [
+   "emit_hyperbolicity",
+   "HyperbolicityPayload"
+  ],
+  "IdentityEmitter": [
+   "emit_facts",
+   "IdentityEmitter"
+  ],
+  "Imp": [
+   "emit_finite_decide",
+   "Imp"
+  ],
+  "InequalityFamily": [
+   "family",
+   "InequalityFamily"
+  ],
+  "InfeasibilityEmitter": [
+   "emit_infeasible",
+   "InfeasibilityEmitter"
+  ],
+  "IntegralityGateEmitter": [
+   "emit_integrality_gate",
+   "IntegralityGateEmitter"
+  ],
+  "InterlacingEmitter": [
+   "emit_interlacing",
+   "InterlacingEmitter"
+  ],
+  "IntervalBracketEmitter": [
+   "emit_bracket",
+   "IntervalBracketEmitter"
+  ],
+  "IntervalGramInertiaCert": [
+   "emit_interval_gram_inertia",
+   "IntervalGramInertiaCert"
+  ],
+  "IntervalGramInertiaEmitter": [
+   "emit_interval_gram_inertia",
+   "IntervalGramInertiaEmitter"
+  ],
+  "JensenPolynomialHyperbolicityEmitter": [
+   "emit_jensen_polynomial_hyperbolicity",
+   "JensenPolynomialHyperbolicityEmitter"
+  ],
+  "JensenZeroCountEmitter": [
+   "emit_jensen_zero_count",
+   "JensenZeroCountEmitter"
+  ],
+  "LEAD_FORMALIZED": [
+   "source_mining",
+   "LEAD_FORMALIZED"
+  ],
+  "LEAD_RAW": [
+   "source_mining",
+   "LEAD_RAW"
+  ],
+  "LFunctionProductEmitter": [
+   "emit_lfunction_product",
+   "LFunctionProductEmitter"
+  ],
+  "LatticeBoxEmitter": [
+   "emit_lattice_box",
+   "LatticeBoxEmitter"
+  ],
+  "LeafExchangeCertificate": [
+   "vdb_exchange",
+   "LeafExchangeCertificate"
+  ],
+  "LeakageDictionaryEmitter": [
+   "emit_leakage_dictionary",
+   "LeakageDictionaryEmitter"
+  ],
+  "LeanLintError": [
+   "lean_lint",
+   "LeanLintError"
+  ],
+  "LeanLintIssue": [
+   "lean_lint",
+   "LeanLintIssue"
+  ],
+  "LeanProfile": [
+   "lean",
+   "LeanProfile"
+  ],
+  "LeeYangStablePairEmitter": [
+   "emit_lee_yang",
+   "LeeYangStablePairEmitter"
+  ],
+  "LehmerPairEmitter": [
+   "emit_lehmer_pair",
+   "LehmerPairEmitter"
+  ],
+  "LiPositivityLadderEmitter": [
+   "emit_li_positivity",
+   "LiPositivityLadderEmitter"
+  ],
+  "LiftOutcome": [
+   "backend_lift",
+   "LiftOutcome"
+  ],
+  "LiftProblem": [
+   "backend_lift",
+   "LiftProblem"
+  ],
+  "LiftReport": [
+   "backend_lift",
+   "LiftReport"
+  ],
+  "Lit": [
+   "emit_finite_decide",
+   "Lit"
+  ],
+  "LocusCertificate": [
+   "emit_preordering_multiplier",
+   "LocusCertificate"
+  ],
+  "LogCombinationEmitter": [
+   "emit_log_combination",
+   "LogCombinationEmitter"
+  ],
+  "LogConcaveSinglePointEmitter": [
+   "emit_logconcave",
+   "LogConcaveSinglePointEmitter"
+  ],
+  "LogConvexInterpEmitter": [
+   "emit_logconvex_interp",
+   "LogConvexInterpEmitter"
+  ],
+  "LogDerivRegionCoreEmitter": [
+   "emit_logderiv_region",
+   "LogDerivRegionCoreEmitter"
+  ],
+  "LogEpsOptimizeEmitter": [
+   "emit_log_eps_optimize",
+   "LogEpsOptimizeEmitter"
+  ],
+  "LogProductBoundEmitter": [
+   "emit_log_product_bound",
+   "LogProductBoundEmitter"
+  ],
+  "LogSqrtCert": [
+   "emit_enclosure_tree",
+   "LogSqrtCert"
+  ],
+  "Lookup": [
+   "emit_finite_decide",
+   "Lookup"
+  ],
+  "LowOrderTailEmitter": [
+   "emit_low_order_tail",
+   "LowOrderTailEmitter"
+  ],
+  "MagnitudeSplitBoundEmitter": [
+   "emit_magnitude_split",
+   "MagnitudeSplitBoundEmitter"
+  ],
+  "MapSpec": [
+   "varmap",
+   "MapSpec"
+  ],
+  "MaxModulusEmitter": [
+   "emit_max_modulus",
+   "MaxModulusEmitter"
+  ],
+  "MdGeometricTailCertificate": [
+   "tie_regime",
+   "MdGeometricTailCertificate"
+  ],
+  "MdStepCertificate": [
+   "tie_regime",
+   "MdStepCertificate"
+  ],
+  "MiningCandidate": [
+   "palomar_mine",
+   "MiningCandidate"
+  ],
+  "MixedHubKKTCertificate": [
+   "tie_regime",
+   "MixedHubKKTCertificate"
+  ],
+  "MobiusTangentCellCert": [
+   "emit_mobius_tangent_cell",
+   "MobiusTangentCellCert"
+  ],
+  "MobiusTangentCellEmitter": [
+   "emit_mobius_tangent_cell",
+   "MobiusTangentCellEmitter"
+  ],
+  "MobiusTangentProblem": [
+   "emit_mobius_tangent_cell",
+   "MobiusTangentProblem"
+  ],
+  "MobiusTangentRefusal": [
+   "emit_mobius_tangent_cell",
+   "MobiusTangentRefusal"
+  ],
+  "MonomialLadderEmitter": [
+   "emit_monomial_ladder",
+   "MonomialLadderEmitter"
+  ],
+  "MonotoneRatioTailEmitter": [
+   "emit_monotone_tail",
+   "MonotoneRatioTailEmitter"
+  ],
+  "MonotoneTailCertificate": [
+   "tie_regime",
+   "MonotoneTailCertificate"
+  ],
+  "Mul": [
+   "emit_finite_decide",
+   "Mul"
+  ],
+  "MultilinearPerturbationEmitter": [
+   "emit_multilinear_perturbation",
+   "MultilinearPerturbationEmitter"
+  ],
+  "NatRootBracketCert": [
+   "emit_nat_root_bracket_table",
+   "NatRootBracketCert"
+  ],
+  "NatRootBracketTableCert": [
+   "emit_nat_root_bracket_table",
+   "NatRootBracketTableCert"
+  ],
+  "NatRootBracketTableEmitter": [
+   "emit_nat_root_bracket_table",
+   "NatRootBracketTableEmitter"
+  ],
+  "NatTable": [
+   "emit_finite_decide",
+   "NatTable"
+  ],
+  "NearBroomUnimodalityCertificate": [
+   "tie_regime",
+   "NearBroomUnimodalityCertificate"
+  ],
+  "NegativeControlAdapter": [
+   "negative_control_harness",
+   "NegativeControlAdapter"
+  ],
+  "NegativeControlResult": [
+   "negative_control",
+   "NegativeControlResult"
+  ],
+  "NonVacuityError": [
+   "nonvacuity",
+   "NonVacuityError"
+  ],
+  "NullstellensatzEmitter": [
+   "emit_nullstellensatz",
+   "NullstellensatzEmitter"
+  ],
+  "OrderBalanceEmitter": [
+   "emit_order_balance",
+   "OrderBalanceEmitter"
+  ],
+  "PSDCertificate": [
+   "psd",
+   "PSDCertificate"
+  ],
+  "PSDFormEmitter": [
+   "emit_psd_form",
+   "PSDFormEmitter"
+  ],
+  "PadicValuationEmitter": [
+   "emit_padic",
+   "PadicValuationEmitter"
+  ],
+  "PairTable": [
+   "emit_finite_decide",
+   "PairTable"
+  ],
+  "ParametricHolomorphyEmitter": [
+   "emit_parametric_holomorphy",
+   "ParametricHolomorphyEmitter"
+  ],
+  "PartitionCompositionEmitter": [
+   "emit_partition_composition",
+   "PartitionCompositionEmitter"
+  ],
+  "PerSizeDominanceSweepEmitter": [
+   "emit_per_size_dominance_sweep",
+   "PerSizeDominanceSweepEmitter"
+  ],
+  "PolyExpAbsorptionEmitter": [
+   "emit_poly_exp_absorption",
+   "PolyExpAbsorptionEmitter"
+  ],
+  "PolyGeomClosureEmitter": [
+   "emit_poly_geom_closure",
+   "PolyGeomClosureEmitter"
+  ],
+  "PolyaCertificate": [
+   "certify",
+   "PolyaCertificate"
+  ],
+  "PolyaZerosEmitter": [
+   "emit_polya_zeros",
+   "PolyaZerosEmitter"
+  ],
+  "PolytopeMaxMonotoneEmitter": [
+   "emit_polytope_max",
+   "PolytopeMaxMonotoneEmitter"
+  ],
+  "PolytopeMomentEmitter": [
+   "emit_polytope_moment",
+   "PolytopeMomentEmitter"
+  ],
+  "Pop": [
+   "emit_finite_decide",
+   "Pop"
+  ],
+  "PowerTowerEmitter": [
+   "emit_power_tower",
+   "PowerTowerEmitter"
+  ],
+  "PrattCertificate": [
+   "pratt",
+   "PrattCertificate"
+  ],
+  "PreorderingGenerator": [
+   "emit_preordering_multiplier",
+   "Generator"
+  ],
+  "PreorderingMultiplierCert": [
+   "emit_preordering_multiplier",
+   "PreorderingMultiplierCert"
+  ],
+  "PreorderingMultiplierEmitter": [
+   "emit_preordering_multiplier",
+   "PreorderingMultiplierEmitter"
+  ],
+  "PreorderingObstruction": [
+   "emit_preordering_multiplier",
+   "PreorderingObstruction"
+  ],
+  "PreorderingRefusal": [
+   "emit_preordering_multiplier",
+   "PreorderingRefusal"
+  ],
+  "PrimeFace": [
+   "emit_quadratic_order_root_table",
+   "PrimeFace"
+  ],
+  "ProbeVerdict": [
+   "verdict",
+   "ProbeVerdict"
+  ],
+  "ProofResult": [
+   "prove",
+   "ProofResult"
+  ],
+  "Proposer": [
+   "formalize",
+   "Proposer"
+  ],
+  "PseudoExpectationDualityEmitter": [
+   "emit_pe_duality",
+   "PseudoExpectationDualityEmitter"
+  ],
+  "QuadraticIrrationalEmitter": [
+   "emit_quadratic_irrational",
+   "QuadraticIrrationalEmitter"
+  ],
+  "QuadraticOrderRootTableCert": [
+   "emit_quadratic_order_root_table",
+   "QuadraticOrderRootTableCert"
+  ],
+  "QuadraticOrderRootTableEmitter": [
+   "emit_quadratic_order_root_table",
+   "QuadraticOrderRootTableEmitter"
+  ],
+  "RangeCompletenessCert": [
+   "emit_range_completeness",
+   "RangeCompletenessCert"
+  ],
+  "RangeCompletenessEmitter": [
+   "emit_range_completeness",
+   "RangeCompletenessEmitter"
+  ],
+  "RankTraceScalarEmitter": [
+   "emit_hermitian_moment",
+   "RankTraceScalarEmitter"
+  ],
+  "RatioTelescopeEmitter": [
+   "emit_ratio_telescope",
+   "RatioTelescopeEmitter"
+  ],
+  "RationalIdentityEmitter": [
+   "emit_rational_identity",
+   "RationalIdentityEmitter"
+  ],
+  "RationalSOSEmitter": [
+   "emit_rational_sos",
+   "RationalSOSEmitter"
+  ],
+  "RayleighGramEmitter": [
+   "emit_rayleigh_gram",
+   "RayleighGramEmitter"
+  ],
+  "RealNullstellensatzEmitter": [
+   "emit_real_nullstellensatz",
+   "RealNullstellensatzEmitter"
+  ],
+  "RectArgumentPrincipleEmitter": [
+   "emit_rect_argument_principle",
+   "RectArgumentPrincipleEmitter"
+  ],
+  "RectWindingEmitter": [
+   "emit_rect_winding",
+   "RectWindingEmitter"
+  ],
+  "RecursionClosureEmitter": [
+   "emit_recursion_closure",
+   "RecursionClosureEmitter"
+  ],
+  "RecursiveDominationRatioEmitter": [
+   "emit_domination_ratio",
+   "RecursiveDominationRatioEmitter"
+  ],
+  "ReflectionHalvingEmitter": [
+   "emit_reflection_halving",
+   "ReflectionHalvingEmitter"
+  ],
+  "RegularWordEmitter": [
+   "emit_regular_word",
+   "RegularWordEmitter"
+  ],
+  "Reparam": [
+   "emit_adapters",
+   "Reparam"
+  ],
+  "ReparamAdapterEmitter": [
+   "emit_adapters",
+   "ReparamAdapterEmitter"
+  ],
+  "RobinGrowthEmitter": [
+   "emit_robin_growth",
+   "RobinGrowthEmitter"
+  ],
+  "RpowBudgetEmitter": [
+   "emit_rpow_budget",
+   "RpowBudgetEmitter"
+  ],
+  "SHAPE_RULES": [
+   "palomar_mine",
+   "SHAPE_RULES"
+  ],
+  "SIENode": [
+   "emit_scaled_interval_eval",
+   "SIENode"
+  ],
+  "SONCCertificate": [
+   "sonc",
+   "SONCCertificate"
+  ],
+  "SOSEmitter": [
+   "emit_sos",
+   "SOSEmitter"
+  ],
+  "SOSRefutationEmitter": [
+   "emit_sos_refutation",
+   "SOSRefutationEmitter"
+  ],
+  "SPLIT_LEMMA": [
+   "padic",
+   "SPLIT_LEMMA"
+  ],
+  "ScaleInvarianceEmitter": [
+   "emit_scale_invariance",
+   "ScaleInvarianceEmitter"
+  ],
+  "ScaledIntervalEvalCert": [
+   "emit_scaled_interval_eval",
+   "ScaledIntervalEvalCert"
+  ],
+  "ScaledIntervalEvalEmitter": [
+   "emit_scaled_interval_eval",
+   "ScaledIntervalEvalEmitter"
+  ],
+  "ScalingResult": [
+   "bench",
+   "ScalingResult"
+  ],
+  "SchurConvexityCertificate": [
+   "majorization",
+   "SchurConvexityCertificate"
+  ],
+  "SchurVerdict": [
+   "majorization",
+   "SchurVerdict"
+  ],
+  "SecondOrderRecurrenceEmitter": [
+   "emit_second_order",
+   "SecondOrderRecurrenceEmitter"
+  ],
+  "SegmentWindingCertificate": [
+   "emit_winding_count",
+   "SegmentWindingCertificate"
+  ],
+  "SelfInversiveRigidityEmitter": [
+   "emit_selfinversive_rigidity",
+   "SelfInversiveRigidityEmitter"
+  ],
+  "SeparableConvexExtremumEmitter": [
+   "emit_separable_convex",
+   "SeparableConvexExtremumEmitter"
+  ],
+  "SignatureMatch": [
+   "signature_gate",
+   "SignatureMatch"
+  ],
+  "SignatureResult": [
+   "signature_gate",
+   "SignatureResult"
+  ],
+  "SimplifyResult": [
+   "simplify",
+   "SimplifyResult"
+  ],
+  "SimplifyStep": [
+   "simplify",
+   "SimplifyStep"
+  ],
+  "SingleCrossingCert": [
+   "emit_single_crossing_ladder",
+   "SingleCrossingCert"
+  ],
+  "SingleCrossingLadderEmitter": [
+   "emit_single_crossing_ladder",
+   "SingleCrossingLadderEmitter"
+  ],
+  "SingleCrossingRefusal": [
+   "emit_single_crossing_ladder",
+   "SingleCrossingRefusal"
+  ],
+  "SlitLoopWindingZeroEmitter": [
+   "emit_slit_loop_winding_zero",
+   "SlitLoopWindingZeroEmitter"
+  ],
+  "SmoothNoGoCertificate": [
+   "spider_broom",
+   "SmoothNoGoCertificate"
+  ],
+  "Source": [
+   "source_mining",
+   "Source"
+  ],
+  "SpacingTailBoundEmitter": [
+   "emit_spacing_tail",
+   "SpacingTailBoundEmitter"
+  ],
+  "SphereBoundEmitter": [
+   "emit_sphere_bound",
+   "SphereBoundEmitter"
+  ],
+  "SpiderBeatsCaterpillarCertificate": [
+   "transfer_caterpillar",
+   "SpiderBeatsCaterpillarCertificate"
+  ],
+  "SqrtRootEliminationEmitter": [
+   "emit_sqrt_root_elimination",
+   "SqrtRootEliminationEmitter"
+  ],
+  "SquarefreeSurrogate": [
+   "emit_range_completeness",
+   "SquarefreeSurrogate"
+  ],
+  "StatementMatchResult": [
+   "statement_match",
+   "StatementMatchResult"
+  ],
+  "SturmPositiveEmitter": [
+   "emit_sturm_positive",
+   "SturmPositiveEmitter"
+  ],
+  "SubdivisionGlueEmitter": [
+   "emit_adapters",
+   "SubdivisionGlueEmitter"
+  ],
+  "SymmetricQuadD2Emitter": [
+   "emit_symmetric_quad_d2",
+   "SymmetricQuadD2Emitter"
+  ],
+  "SymmetricQuadFormEmitter": [
+   "emit_symmetric_quad",
+   "SymmetricQuadFormEmitter"
+  ],
+  "TELESCOPE_LEMMA": [
+   "padic",
+   "TELESCOPE_LEMMA"
+  ],
+  "TELESCOPE_PRELUDE": [
+   "emit_telescope",
+   "TELESCOPE_PRELUDE"
+  ],
+  "TOPIC_KEYWORDS": [
+   "palomar_mine",
+   "TOPIC_KEYWORDS"
+  ],
+  "TTransform": [
+   "majorization",
+   "TTransform"
+  ],
+  "TailFrom": [
+   "tails",
+   "TailFrom"
+  ],
+  "TailNatEmitter": [
+   "tails",
+   "TailNatEmitter"
+  ],
+  "TangentSumEmitter": [
+   "emit_tangent",
+   "TangentSumEmitter"
+  ],
+  "TelescopingPotentialEmitter": [
+   "emit_telescope",
+   "TelescopingPotentialEmitter"
+  ],
+  "TemplateError": [
+   "lean",
+   "TemplateError"
+  ],
+  "TieCherryWorstCertificate": [
+   "tie_regime",
+   "TieCherryWorstCertificate"
+  ],
+  "TieSlackCertificate": [
+   "tie_regime",
+   "TieSlackCertificate"
+  ],
+  "TightCapEnclosureEmitter": [
+   "emit_tight_cap_enclosure",
+   "TightCapEnclosureEmitter"
+  ],
+  "TranscendentalEnclosureEmitter": [
+   "emit_transcendental_enclosure",
+   "TranscendentalEnclosureEmitter"
+  ],
+  "TransferCaterpillarCertificate": [
+   "transfer_caterpillar",
+   "TransferCaterpillarCertificate"
+  ],
+  "TuringBandCertificate": [
+   "emit_turing_band",
+   "TuringBandCertificate"
+  ],
+  "TuringBandEmitter": [
+   "emit_turing_band",
+   "TuringBandEmitter"
+  ],
+  "TwoFreqOfflineEmitter": [
+   "emit_twofreq_offline",
+   "TwoFreqOfflineEmitter"
+  ],
+  "TwoMomentCountEmitter": [
+   "emit_hermitian_moment",
+   "TwoMomentCountEmitter"
+  ],
+  "TwoPointMomentEmitter": [
+   "emit_twopoint_moment",
+   "TwoPointMomentEmitter"
+  ],
+  "TwoRowSolveEmitter": [
+   "emit_two_row_solve",
+   "TwoRowSolveEmitter"
+  ],
+  "TwoScaleSeparationEmitter": [
+   "emit_two_scale_separation",
+   "TwoScaleSeparationEmitter"
+  ],
+  "TypedCavityCert": [
+   "emit_typed_cavity_induction",
+   "TypedCavityCert"
+  ],
+  "TypedCavityInductionEmitter": [
+   "emit_typed_cavity_induction",
+   "TypedCavityInductionEmitter"
+  ],
+  "TypedCavityRefusal": [
+   "emit_typed_cavity_induction",
+   "TypedCavityRefusal"
+  ],
+  "UNBOUNDED": [
+   "upgradability",
+   "UNBOUNDED"
+  ],
+  "UNIMODAL_PRELUDE": [
+   "emit_unimodal",
+   "UNIMODAL_PRELUDE"
+  ],
+  "UnimodalMaxEmitter": [
+   "emit_unimodal",
+   "UnimodalMaxEmitter"
+  ],
+  "UnimodalityCertificate": [
+   "unimodal",
+   "UnimodalityCertificate"
+  ],
+  "UnitModulusCertificate": [
+   "emit_unit_modulus_sos",
+   "UnitModulusCertificate"
+  ],
+  "UnitModulusSOSEmitter": [
+   "emit_unit_modulus_sos",
+   "UnitModulusSOSEmitter"
+  ],
+  "UnknownEnvironmentError": [
+   "environment",
+   "UnknownEnvironmentError"
+  ],
+  "UnsafeExpressionError": [
+   "parsing",
+   "UnsafeExpressionError"
+  ],
+  "ValidationReport": [
+   "workflow",
+   "ValidationReport"
+  ],
+  "ValuationFact": [
+   "padic",
+   "ValuationFact"
+  ],
+  "Var": [
+   "emit_finite_decide",
+   "Var"
+  ],
+  "VarMapAdapterEmitter": [
+   "varmap",
+   "VarMapAdapterEmitter"
+  ],
+  "Verdict": [
+   "verdict",
+   "Verdict"
+  ],
+  "VerifyResult": [
+   "verify",
+   "VerifyResult"
+  ],
+  "WZEmitter": [
+   "emit_wz",
+   "WZEmitter"
+  ],
+  "WZ_PRELUDE": [
+   "emit_wz",
+   "WZ_PRELUDE"
+  ],
+  "WeilBox": [
+   "emit_weil_form_enclosure",
+   "WeilBox"
+  ],
+  "WeilFormEnclosureCert": [
+   "emit_weil_form_enclosure",
+   "WeilFormEnclosureCert"
+  ],
+  "WeilFormEnclosureData": [
+   "emit_weil_form_enclosure",
+   "WeilFormEnclosureData"
+  ],
+  "WeilFormEnclosureEmitter": [
+   "emit_weil_form_enclosure",
+   "WeilFormEnclosureEmitter"
+  ],
+  "WindingBoxZeroEmitter": [
+   "emit_winding_box_zero",
+   "WindingBoxZeroEmitter"
+  ],
+  "WindingCountEmitter": [
+   "emit_winding_count",
+   "WindingCountEmitter"
+  ],
+  "WindowFormFloorCert": [
+   "emit_window_form_floor",
+   "WindowFormFloorCert"
+  ],
+  "WindowFormFloorData": [
+   "emit_window_form_floor",
+   "WindowFormFloorData"
+  ],
+  "WindowFormFloorEmitter": [
+   "emit_window_form_floor",
+   "WindowFormFloorEmitter"
+  ],
+  "WorkflowError": [
+   "workflow",
+   "WorkflowError"
+  ],
+  "XiLineZerosEmitter": [
+   "emit_xi_line_zeros",
+   "XiLineZerosEmitter"
+  ],
+  "XiLineZerosPayload": [
+   "emit_xi_line_zeros",
+   "XiLineZerosPayload"
+  ],
+  "Xor": [
+   "emit_finite_decide",
+   "Xor"
+  ],
+  "Xor3MomentPSDEmitter": [
+   "emit_xor3",
+   "Xor3MomentPSDEmitter"
+  ],
+  "Z_recurrence": [
+   "transfer_caterpillar",
+   "Z_recurrence"
+  ],
+  "ZeroSumMajorantCert": [
+   "emit_zero_sum_majorant",
+   "ZeroSumMajorantCert"
+  ],
+  "ZeroSumMajorantEmitter": [
+   "emit_zero_sum_majorant",
+   "ZeroSumMajorantEmitter"
+  ],
+  "achievability_certificate": [
+   "emit_achievability",
+   "achievability_certificate"
+  ],
+  "achievability_family": [
+   "emit_achievability",
+   "achievability_family"
+  ],
+  "admissible_tuple_certificate": [
+   "emit_admissible_tuple",
+   "admissible_tuple_certificate"
+  ],
+  "admissible_tuple_family": [
+   "emit_admissible_tuple",
+   "admissible_tuple_family"
+  ],
+  "affine_hull_dominance_family": [
+   "emit_affine_hull_dominance",
+   "affine_hull_dominance_family"
+  ],
+  "affine_ledger_certificate": [
+   "emit_ns_ledger",
+   "affine_ledger_certificate"
+  ],
+  "affine_ledger_family": [
+   "emit_ns_ledger",
+   "affine_ledger_family"
+  ],
+  "affine_param_endpoint_certificate": [
+   "emit_affine_param_endpoint",
+   "affine_param_endpoint_certificate"
+  ],
+  "affine_param_endpoint_family": [
+   "emit_affine_param_endpoint",
+   "affine_param_endpoint_family"
+  ],
+  "algebraic_bracket_certificate": [
+   "emit_algebraic_bracket",
+   "algebraic_bracket_certificate"
+  ],
+  "algebraic_bracket_family": [
+   "emit_algebraic_bracket",
+   "algebraic_bracket_family"
+  ],
+  "anchored_monotone_extension_certificate": [
+   "emit_anchored_monotone_extension",
+   "anchored_monotone_extension_certificate"
+  ],
+  "anchored_monotone_extension_family": [
+   "emit_anchored_monotone_extension",
+   "anchored_monotone_extension_family"
+  ],
+  "annulus_count_certificate": [
+   "emit_annulus_count",
+   "annulus_count_certificate"
+  ],
+  "annulus_count_family": [
+   "emit_annulus_count",
+   "annulus_count_family"
+  ],
+  "apply_move": [
+   "vdb_exchange",
+   "apply_move"
+  ],
+  "argument_principle_certificate": [
+   "emit_argument_principle",
+   "argument_principle_certificate"
+  ],
+  "argument_principle_family": [
+   "emit_argument_principle",
+   "argument_principle_family"
+  ],
+  "arm_balance_delta_g": [
+   "transfer_caterpillar",
+   "arm_balance_delta_g"
+  ],
+  "arxiv_source": [
+   "source_mining",
+   "arxiv_source"
+  ],
+  "assert_certificate_sensitive": [
+   "nonvacuity",
+   "assert_certificate_sensitive"
+  ],
+  "assert_kernel_accepts": [
+   "negative_control_harness",
+   "assert_kernel_accepts"
+  ],
+  "assert_kernel_rejects": [
+   "negative_control",
+   "assert_kernel_rejects"
+  ],
+  "audit_lean_file": [
+   "audit",
+   "audit_lean_file"
+  ],
+  "audit_lean_text": [
+   "audit",
+   "audit_lean_text"
+  ],
+  "autocorr_support_certificate": [
+   "emit_autocorr_support",
+   "autocorr_support_certificate"
+  ],
+  "autocorr_support_family": [
+   "emit_autocorr_support",
+   "autocorr_support_family"
+  ],
+  "baez_duarte_certificate": [
+   "emit_baez_duarte",
+   "baez_duarte_certificate"
+  ],
+  "baez_duarte_family": [
+   "emit_baez_duarte",
+   "baez_duarte_family"
+  ],
+  "baez_duarte_upper_bound": [
+   "emit_baez_duarte",
+   "baez_duarte_upper_bound"
+  ],
+  "bagchi_grid_max": [
+   "emit_bagchi_recurrence",
+   "bagchi_grid_max"
+  ],
+  "bagchi_recurrence_certificate": [
+   "emit_bagchi_recurrence",
+   "bagchi_recurrence_certificate"
+  ],
+  "bagchi_recurrence_family": [
+   "emit_bagchi_recurrence",
+   "bagchi_recurrence_family"
+  ],
+  "bc_deriv_re_certificate": [
+   "emit_bc_deriv_re",
+   "bc_deriv_re_certificate"
+  ],
+  "bc_deriv_re_family": [
+   "emit_bc_deriv_re",
+   "bc_deriv_re_family"
+  ],
+  "bc_split_certificate": [
+   "emit_bc_split",
+   "bc_split_certificate"
+  ],
+  "bc_split_family": [
+   "emit_bc_split",
+   "bc_split_family"
+  ],
+  "bernstein_family": [
+   "emit_bernstein",
+   "bernstein_family"
+  ],
+  "bilinear_corner_certificate": [
+   "emit_bilinear_corner",
+   "bilinear_corner_certificate"
+  ],
+  "bilinear_corner_family": [
+   "emit_bilinear_corner",
+   "bilinear_corner_family"
+  ],
+  "binding_j": [
+   "tie_regime",
+   "binding_j"
+  ],
+  "bohr_mollerup_gamma_ratio_certificate": [
+   "emit_bohr_mollerup_gamma_ratio",
+   "bohr_mollerup_gamma_ratio_certificate"
+  ],
+  "bohr_mollerup_gamma_ratio_family": [
+   "emit_bohr_mollerup_gamma_ratio",
+   "bohr_mollerup_gamma_ratio_family"
+  ],
+  "bohr_mollerup_prelude_lean": [
+   "emit_bohr_mollerup_gamma_ratio",
+   "bohr_mollerup_prelude_lean"
+  ],
+  "box_localization_certificate": [
+   "emit_box_localization",
+   "box_localization_certificate"
+  ],
+  "box_localization_family": [
+   "emit_box_localization",
+   "box_localization_family"
+  ],
+  "box_min_lower_bound": [
+   "emit_box_robust",
+   "box_min_lower_bound"
+  ],
+  "box_residue_sum_certificate": [
+   "emit_box_residue_sum",
+   "box_residue_sum_certificate"
+  ],
+  "box_residue_sum_family": [
+   "emit_box_residue_sum",
+   "box_residue_sum_family"
+  ],
+  "box_robust_family": [
+   "emit_box_robust",
+   "box_robust_family"
+  ],
+  "bracket_family": [
+   "emit_bracket",
+   "bracket_family"
+  ],
+  "bragg_amplitude_certificate": [
+   "emit_bragg_amplitude",
+   "bragg_amplitude_certificate"
+  ],
+  "bragg_amplitude_family": [
+   "emit_bragg_amplitude",
+   "bragg_amplitude_family"
+  ],
+  "bragg_below_floor_refutes_rh_lean": [
+   "emit_bragg_floor",
+   "bragg_below_floor_refutes_rh_lean"
+  ],
+  "bragg_floor_certificate": [
+   "emit_bragg_floor",
+   "bragg_floor_certificate"
+  ],
+  "bragg_floor_family": [
+   "emit_bragg_floor",
+   "bragg_floor_family"
+  ],
+  "branch_ell": [
+   "branch_potential",
+   "branch_ell"
+  ],
+  "branch_ell_by_vertex": [
+   "branch_potential",
+   "branch_ell_by_vertex"
+  ],
+  "branch_total": [
+   "branch_potential",
+   "branch_total"
+  ],
+  "broom_argmax_c": [
+   "spider_broom",
+   "broom_argmax_c"
+  ],
+  "broom_child": [
+   "tie_regime",
+   "broom_child"
+  ],
+  "broom_dominance_holds": [
+   "branch_potential",
+   "broom_dominance_holds"
+  ],
+  "broom_edges": [
+   "branch_potential",
+   "broom_edges"
+  ],
+  "broom_free_energy": [
+   "spider_broom",
+   "broom_free_energy"
+  ],
+  "broom_optimum_prime": [
+   "branch_potential",
+   "broom_optimum_prime"
+  ],
+  "broom_rate": [
+   "spider_broom",
+   "broom_rate"
+  ],
+  "broom_ratio": [
+   "spider_broom",
+   "broom_ratio"
+  ],
+  "broom_total": [
+   "spider_broom",
+   "broom_total"
+  ],
+  "build_sig_guards": [
+   "signature_gate",
+   "build_sig_guards"
+  ],
+  "build_single_instance_family": [
+   "negative_control_harness",
+   "build_single_instance_family"
+  ],
+  "build_source": [
+   "source_mining",
+   "build_source"
+  ],
+  "bundle_stats": [
+   "bundle",
+   "bundle_stats"
+  ],
+  "c5_unimodal_witness": [
+   "spider_broom",
+   "c5_unimodal_witness"
+  ],
+  "canonical_statement": [
+   "normalize",
+   "canonical_statement"
+  ],
+  "caterpillar_edges": [
+   "transfer_caterpillar",
+   "caterpillar_edges"
+  ],
+  "cauchy_deriv_certificate": [
+   "emit_cauchy_deriv",
+   "cauchy_deriv_certificate"
+  ],
+  "cauchy_deriv_family": [
+   "emit_cauchy_deriv",
+   "cauchy_deriv_family"
+  ],
+  "cauchy_schwarz_family": [
+   "emit_cs",
+   "cauchy_schwarz_family"
+  ],
+  "cavity_exchange_certificate": [
+   "emit_cavity_exchange",
+   "cavity_exchange_certificate"
+  ],
+  "cavity_exchange_family": [
+   "emit_cavity_exchange",
+   "cavity_exchange_family"
+  ],
+  "certifiable_seed_corpus": [
+   "benchmark",
+   "certifiable_seed_corpus"
+  ],
+  "certify": [
+   "certify",
+   "certify"
+  ],
+  "certify_affine_hull_dominance_point": [
+   "emit_affine_hull_dominance",
+   "certify_affine_hull_dominance_point"
+  ],
+  "certify_affine_param_endpoint_point": [
+   "emit_affine_param_endpoint",
+   "certify_affine_param_endpoint_point"
+  ],
+  "certify_anchored_monotone_extension_point": [
+   "emit_anchored_monotone_extension",
+   "certify_anchored_monotone_extension_point"
+  ],
+  "certify_annulus_count_point": [
+   "emit_annulus_count",
+   "certify_annulus_count_point"
+  ],
+  "certify_argument_principle_point": [
+   "emit_argument_principle",
+   "certify_argument_principle_point"
+  ],
+  "certify_bc_deriv_re_point": [
+   "emit_bc_deriv_re",
+   "certify_bc_deriv_re_point"
+  ],
+  "certify_bc_split_point": [
+   "emit_bc_split",
+   "certify_bc_split_point"
+  ],
+  "certify_box_localization_point": [
+   "emit_box_localization",
+   "certify_box_localization_point"
+  ],
+  "certify_box_residue_sum_point": [
+   "emit_box_residue_sum",
+   "certify_box_residue_sum_point"
+  ],
+  "certify_box_robust_point": [
+   "emit_box_robust",
+   "certify_box_robust_point"
+  ],
+  "certify_bragg_amplitude_point": [
+   "emit_bragg_amplitude",
+   "certify_bragg_amplitude_point"
+  ],
+  "certify_bragg_floor_point": [
+   "emit_bragg_floor",
+   "certify_bragg_floor_point"
+  ],
+  "certify_cavity_exchange_point": [
+   "emit_cavity_exchange",
+   "certify_cavity_exchange_point"
+  ],
+  "certify_cg_round_point": [
+   "emit_cg_round",
+   "certify_cg_round_point"
+  ],
+  "certify_complex_re_im_split_point": [
+   "emit_complex_re_im_split",
+   "certify_complex_re_im_split_point"
+  ],
+  "certify_concave_pooled_induction_point": [
+   "emit_concave_pooled_induction",
+   "certify_concave_pooled_induction_point"
+  ],
+  "certify_curvature_boundary_point": [
+   "emit_curvature_boundary",
+   "certify_curvature_boundary_point"
+  ],
+  "certify_defect_witness_point": [
+   "emit_defect_witness",
+   "certify_defect_witness_point"
+  ],
+  "certify_disjoint_discs_point": [
+   "emit_disjoint_discs",
+   "certify_disjoint_discs_point"
+  ],
+  "certify_enclosure_tree_point": [
+   "emit_enclosure_tree",
+   "certify_enclosure_tree_point"
+  ],
+  "certify_endpoint_geom_cap_point": [
+   "emit_endpoint_geom_cap",
+   "certify_endpoint_geom_cap_point"
+  ],
+  "certify_entire_part_bound_point": [
+   "emit_entire_part_bound",
+   "certify_entire_part_bound_point"
+  ],
+  "certify_exp_enclosure_point": [
+   "emit_exp_enclosure",
+   "certify_exp_enclosure_point"
+  ],
+  "certify_exp_threshold_point": [
+   "emit_exp_threshold",
+   "certify_exp_threshold_point"
+  ],
+  "certify_factored_endpoint_enclosure_point": [
+   "emit_factored_endpoint_enclosure",
+   "certify_factored_endpoint_enclosure_point"
+  ],
+  "certify_far_pole_sum_point": [
+   "emit_far_pole_sum",
+   "certify_far_pole_sum_point"
+  ],
+  "certify_full_argument_principle_point": [
+   "emit_full_argument_principle",
+   "certify_full_argument_principle_point"
+  ],
+  "certify_gap_budget_multiplicity_point": [
+   "emit_gap_budget_multiplicity",
+   "certify_gap_budget_multiplicity_point"
+  ],
+  "certify_grid_modulus_nonvanishing_point": [
+   "emit_grid_modulus_nonvanishing",
+   "certify_grid_modulus_nonvanishing_point"
+  ],
+  "certify_herglotz_lower_point": [
+   "emit_herglotz_lower",
+   "certify_herglotz_lower_point"
+  ],
+  "certify_hyperbolicity_point": [
+   "emit_hyperbolicity",
+   "certify_hyperbolicity_point"
+  ],
+  "certify_interval_gram_inertia_point": [
+   "emit_interval_gram_inertia",
+   "certify_interval_gram_inertia_point"
+  ],
+  "certify_jensen_zero_count_point": [
+   "emit_jensen_zero_count",
+   "certify_jensen_zero_count_point"
+  ],
+  "certify_leakage_dictionary_point": [
+   "emit_leakage_dictionary",
+   "certify_leakage_dictionary_point"
+  ],
+  "certify_log_combination_point": [
+   "emit_log_combination",
+   "certify_log_combination_point"
+  ],
+  "certify_log_product_bound_point": [
+   "emit_log_product_bound",
+   "certify_log_product_bound_point"
+  ],
+  "certify_max_modulus_point": [
+   "emit_max_modulus",
+   "certify_max_modulus_point"
+  ],
+  "certify_mobius_tangent_cell_point": [
+   "emit_mobius_tangent_cell",
+   "certify_mobius_tangent_cell_point"
+  ],
+  "certify_nat_root_bracket_table_point": [
+   "emit_nat_root_bracket_table",
+   "certify_nat_root_bracket_table_point"
+  ],
+  "certify_per_size_dominance_sweep_point": [
+   "emit_per_size_dominance_sweep",
+   "certify_per_size_dominance_sweep_point"
+  ],
+  "certify_preordering_multiplier_point": [
+   "emit_preordering_multiplier",
+   "certify_preordering_multiplier_point"
+  ],
+  "certify_quadratic_order_root_table_point": [
+   "emit_quadratic_order_root_table",
+   "certify_quadratic_order_root_table_point"
+  ],
+  "certify_range_completeness_point": [
+   "emit_range_completeness",
+   "certify_range_completeness_point"
+  ],
+  "certify_rect_argument_principle_point": [
+   "emit_rect_argument_principle",
+   "certify_rect_argument_principle_point"
+  ],
+  "certify_rect_winding_point": [
+   "emit_rect_winding",
+   "certify_rect_winding_point"
+  ],
+  "certify_recursion_closure_point": [
+   "emit_recursion_closure",
+   "certify_recursion_closure_point"
+  ],
+  "certify_scaled_interval_eval_point": [
+   "emit_scaled_interval_eval",
+   "certify_scaled_interval_eval_point"
+  ],
+  "certify_selfinversive_rigidity_point": [
+   "emit_selfinversive_rigidity",
+   "certify_selfinversive_rigidity_point"
+  ],
+  "certify_single_crossing_ladder_point": [
+   "emit_single_crossing_ladder",
+   "certify_single_crossing_ladder_point"
+  ],
+  "certify_slit_loop_winding_zero_point": [
+   "emit_slit_loop_winding_zero",
+   "certify_slit_loop_winding_zero_point"
+  ],
+  "certify_sphere_bound_point": [
+   "emit_sphere_bound",
+   "certify_sphere_bound_point"
+  ],
+  "certify_tight_cap_enclosure_point": [
+   "emit_tight_cap_enclosure",
+   "certify_tight_cap_enclosure_point"
+  ],
+  "certify_transcendental_enclosure_point": [
+   "emit_transcendental_enclosure",
+   "certify_transcendental_enclosure_point"
+  ],
+  "certify_turing_band_point": [
+   "emit_turing_band",
+   "certify_turing_band_point"
+  ],
+  "certify_two_scale_separation_point": [
+   "emit_two_scale_separation",
+   "certify_two_scale_separation_point"
+  ],
+  "certify_twofreq_offline_point": [
+   "emit_twofreq_offline",
+   "certify_twofreq_offline_point"
+  ],
+  "certify_typed_cavity_induction_point": [
+   "emit_typed_cavity_induction",
+   "certify_typed_cavity_induction_point"
+  ],
+  "certify_unit_modulus_point": [
+   "emit_unit_modulus_sos",
+   "certify_unit_modulus_point"
+  ],
+  "certify_weil_form_enclosure_point": [
+   "emit_weil_form_enclosure",
+   "certify_weil_form_enclosure_point"
+  ],
+  "certify_winding_box_zero_point": [
+   "emit_winding_box_zero",
+   "certify_winding_box_zero_point"
+  ],
+  "certify_winding_count_point": [
+   "emit_winding_count",
+   "certify_winding_count_point"
+  ],
+  "certify_window_form_floor_point": [
+   "emit_window_form_floor",
+   "certify_window_form_floor_point"
+  ],
+  "certify_xi_line_zeros_point": [
+   "emit_xi_line_zeros",
+   "certify_xi_line_zeros_point"
+  ],
+  "certify_zero_sum_majorant_point": [
+   "emit_zero_sum_majorant",
+   "certify_zero_sum_majorant_point"
+  ],
+  "cg_round_family": [
+   "emit_cg_round",
+   "cg_round_family"
+  ],
+  "challenge_config": [
+   "comparator",
+   "challenge_config"
+  ],
+  "challenge_for_result": [
+   "comparator",
+   "challenge_for_result"
+  ],
+  "chebyshev_pair_polynomial": [
+   "emit_preordering_multiplier",
+   "chebyshev_pair_polynomial"
+  ],
+  "check_lean_text": [
+   "lean_lint",
+   "check_lean_text"
+  ],
+  "check_nonvacuous": [
+   "nonvacuity",
+   "check_nonvacuous"
+  ],
+  "check_signatures": [
+   "signature_gate",
+   "check_signatures"
+  ],
+  "cherry_is_kkt_argmax": [
+   "tie_regime",
+   "cherry_is_kkt_argmax"
+  ],
+  "cherry_vs_broom_ratio": [
+   "tie_regime",
+   "cherry_vs_broom_ratio"
+  ],
+  "child_value": [
+   "tie_regime",
+   "child_value"
+  ],
+  "child_x": [
+   "tie_regime",
+   "child_x"
+  ],
+  "choose_ball": [
+   "emit_box_localization",
+   "choose_ball"
+  ],
+  "circularity_check": [
+   "circularity",
+   "circularity_check"
+  ],
+  "classify_entry": [
+   "palomar_mine",
+   "classify_entry"
+  ],
+  "clear_environments": [
+   "environment",
+   "clear_environments"
+  ],
+  "coefficient_mass_certificate": [
+   "emit_coefficient_mass",
+   "coefficient_mass_certificate"
+  ],
+  "coefficient_mass_family": [
+   "emit_coefficient_mass",
+   "coefficient_mass_family"
+  ],
+  "comb_mass": [
+   "emit_window_form_floor",
+   "comb_mass"
+  ],
+  "comparability_envelope_certificate": [
+   "emit_comparability_envelope",
+   "comparability_envelope_certificate"
+  ],
+  "comparability_envelope_family": [
+   "emit_comparability_envelope",
+   "comparability_envelope_family"
+  ],
+  "complex_re_im_split_certificate": [
+   "emit_complex_re_im_split",
+   "complex_re_im_split_certificate"
+  ],
+  "complex_re_im_split_family": [
+   "emit_complex_re_im_split",
+   "complex_re_im_split_family"
+  ],
+  "concave_pooled_certificate": [
+   "emit_concave_pooled_induction",
+   "concave_pooled_certificate"
+  ],
+  "concave_pooled_induction_family": [
+   "emit_concave_pooled_induction",
+   "concave_pooled_induction_family"
+  ],
+  "concave_stationary_max_certificate": [
+   "emit_concave_stationary_max",
+   "concave_stationary_max_certificate"
+  ],
+  "concave_stationary_max_family": [
+   "emit_concave_stationary_max",
+   "concave_stationary_max_family"
+  ],
+  "cone_combination": [
+   "cone",
+   "cone_combination"
+  ],
+  "cone_decide": [
+   "cone",
+   "cone_decide"
+  ],
+  "cone_family": [
+   "emit_cone",
+   "cone_family"
+  ],
+  "consequence_family": [
+   "emit_consequence",
+   "consequence_family"
+  ],
+  "continuous_barrier_certificate": [
+   "emit_continuous_barrier",
+   "continuous_barrier_certificate"
+  ],
+  "continuous_barrier_family": [
+   "emit_continuous_barrier",
+   "continuous_barrier_family"
+  ],
+  "cs_certificate": [
+   "emit_cs",
+   "cs_certificate"
+  ],
+  "curvature_boundary_certificate": [
+   "emit_curvature_boundary",
+   "curvature_boundary_certificate"
+  ],
+  "curvature_boundary_family": [
+   "emit_curvature_boundary",
+   "curvature_boundary_family"
+  ],
+  "decide": [
+   "verdict",
+   "decide"
+  ],
+  "def_identity_check": [
+   "statement_match",
+   "def_identity_check"
+  ],
+  "default_examples_root": [
+   "environment",
+   "default_examples_root"
+  ],
+  "defect_witness_certificate": [
+   "emit_defect_witness",
+   "defect_witness_certificate"
+  ],
+  "defect_witness_family": [
+   "emit_defect_witness",
+   "defect_witness_family"
+  ],
+  "delta_Z": [
+   "vdb_exchange",
+   "delta_Z"
+  ],
+  "delta_Zk": [
+   "vdb_exchange",
+   "delta_Zk"
+  ],
+  "derive_locus": [
+   "emit_preordering_multiplier",
+   "derive_locus"
+  ],
+  "diff_frozen": [
+   "provenance",
+   "diff_frozen"
+  ],
+  "discharge": [
+   "tactic",
+   "discharge"
+  ],
+  "discharge_json": [
+   "tactic",
+   "discharge_json"
+  ],
+  "discharging_check": [
+   "discharging",
+   "discharging_check"
+  ],
+  "discover_environments": [
+   "environment",
+   "discover_environments"
+  ],
+  "discrete_moment_certificate": [
+   "emit_discrete_moment",
+   "discrete_moment_certificate"
+  ],
+  "discrete_moment_family": [
+   "emit_discrete_moment",
+   "discrete_moment_family"
+  ],
+  "disjoint_discs_certificate": [
+   "emit_disjoint_discs",
+   "disjoint_discs_certificate"
+  ],
+  "disjoint_discs_family": [
+   "emit_disjoint_discs",
+   "disjoint_discs_family"
+  ],
+  "disk_coord_certificate": [
+   "emit_disk_coord",
+   "disk_coord_certificate"
+  ],
+  "disk_coord_family": [
+   "emit_disk_coord",
+   "disk_coord_family"
+  ],
+  "domination_ratio_certificate": [
+   "emit_domination_ratio",
+   "domination_ratio_certificate"
+  ],
+  "domination_ratio_family": [
+   "emit_domination_ratio",
+   "domination_ratio_family"
+  ],
+  "emit": [
+   "workflow",
+   "emit"
+  ],
+  "emit_per_box_instantiation": [
+   "emit_box_localization",
+   "emit_per_box_instantiation"
+  ],
+  "emit_turing_band_instantiation": [
+   "emit_turing_band",
+   "emit_turing_band_instantiation"
+  ],
+  "emit_via_single_instance_family": [
+   "negative_control_harness",
+   "emit_via_single_instance_family"
+  ],
+  "emitted_theorem_names": [
+   "comparator",
+   "emitted_theorem_names"
+  ],
+  "emitted_theorem_names_by_file": [
+   "comparator",
+   "emitted_theorem_names_by_file"
+  ],
+  "emitter_for": [
+   "certify",
+   "emitter_for"
+  ],
+  "enclose_lambda_segment": [
+   "arb_enclosure",
+   "enclose_lambda_segment"
+  ],
+  "enclose_lambda_segments": [
+   "arb_enclosure",
+   "enclose_lambda_segments"
+  ],
+  "enclose_zeta_segment": [
+   "arb_enclosure",
+   "enclose_zeta_segment"
+  ],
+  "enclose_zeta_segments": [
+   "arb_enclosure",
+   "enclose_zeta_segments"
+  ],
+  "enclosure_interval_fold_certificate": [
+   "emit_enclosure_fold",
+   "enclosure_interval_fold_certificate"
+  ],
+  "enclosure_interval_fold_family": [
+   "emit_enclosure_fold",
+   "enclosure_interval_fold_family"
+  ],
+  "enclosure_tree_certificate": [
+   "emit_enclosure_tree",
+   "enclosure_tree_certificate"
+  ],
+  "enclosure_tree_family": [
+   "emit_enclosure_tree",
+   "enclosure_tree_family"
+  ],
+  "endpoint_geom_cap_certificate": [
+   "emit_endpoint_geom_cap",
+   "endpoint_geom_cap_certificate"
+  ],
+  "endpoint_geom_cap_family": [
+   "emit_endpoint_geom_cap",
+   "endpoint_geom_cap_family"
+  ],
+  "entire_part_bound_certificate": [
+   "emit_entire_part_bound",
+   "entire_part_bound_certificate"
+  ],
+  "entire_part_bound_family": [
+   "emit_entire_part_bound",
+   "entire_part_bound_family"
+  ],
+  "envelope_tail_case": [
+   "tie_regime",
+   "envelope_tail_case"
+  ],
+  "eventual_threshold_certificate": [
+   "emit_eventual_threshold",
+   "eventual_threshold_certificate"
+  ],
+  "eventual_threshold_family": [
+   "emit_eventual_threshold",
+   "eventual_threshold_family"
+  ],
+  "exp_enclosure_certificate": [
+   "emit_exp_enclosure",
+   "exp_enclosure_certificate"
+  ],
+  "exp_enclosure_family": [
+   "emit_exp_enclosure",
+   "exp_enclosure_family"
+  ],
+  "exp_laurent_certificate": [
+   "emit_exp_laurent_identity",
+   "exp_laurent_certificate"
+  ],
+  "exp_laurent_identity_family": [
+   "emit_exp_laurent_identity",
+   "exp_laurent_identity_family"
+  ],
+  "exp_threshold_certificate": [
+   "emit_exp_threshold",
+   "exp_threshold_certificate"
+  ],
+  "exp_threshold_family": [
+   "emit_exp_threshold",
+   "exp_threshold_family"
+  ],
+  "extract_cert_meta": [
+   "cert_meta",
+   "extract_cert_meta"
+  ],
+  "extract_deps": [
+   "cert_deps",
+   "extract_deps"
+  ],
+  "extract_gaps": [
+   "gap_fill",
+   "extract_gaps"
+  ],
+  "extract_sorry_goals": [
+   "gap_fill",
+   "extract_sorry_goals"
+  ],
+  "fact_pow": [
+   "emit_facts",
+   "fact_pow"
+  ],
+  "factored_endpoint_certificate": [
+   "emit_factored_endpoint_enclosure",
+   "factored_endpoint_certificate"
+  ],
+  "factored_endpoint_enclosure_family": [
+   "emit_factored_endpoint_enclosure",
+   "factored_endpoint_enclosure_family"
+  ],
+  "faithfulness_check": [
+   "faithfulness",
+   "faithfulness_check"
+  ],
+  "family_hash": [
+   "provenance",
+   "family_hash"
+  ],
+  "far_pole_sum_certificate": [
+   "emit_far_pole_sum",
+   "far_pole_sum_certificate"
+  ],
+  "far_pole_sum_family": [
+   "emit_far_pole_sum",
+   "far_pole_sum_family"
+  ],
+  "fetch_feed": [
+   "palomar_mine",
+   "fetch_feed"
+  ],
+  "fetch_registry": [
+   "palomar_mine",
+   "fetch_registry"
+  ],
+  "fill_gap": [
+   "gap_fill",
+   "fill_gap"
+  ],
+  "find_bernstein_certificate": [
+   "emit_bernstein",
+   "find_bernstein_certificate"
+  ],
+  "find_circuit_certificate": [
+   "sonc",
+   "find_circuit_certificate"
+  ],
+  "find_closest_pair": [
+   "emit_lehmer_pair",
+   "find_closest_pair"
+  ],
+  "find_handelman_certificate": [
+   "emit_handelman",
+   "find_handelman_certificate"
+  ],
+  "find_have_steps": [
+   "simplify",
+   "find_have_steps"
+  ],
+  "find_polya_zeros_certificate": [
+   "emit_polya_zeros",
+   "find_polya_zeros_certificate"
+  ],
+  "find_pratt_certificate": [
+   "pratt",
+   "find_pratt_certificate"
+  ],
+  "find_preordering_terms": [
+   "emit_preordering_multiplier",
+   "find_preordering_terms"
+  ],
+  "find_psd_certificate": [
+   "psd",
+   "find_psd_certificate"
+  ],
+  "find_putinar_certificate": [
+   "sos_sdp",
+   "find_putinar_certificate"
+  ],
+  "find_rational_sos": [
+   "emit_rational_sos",
+   "find_rational_sos"
+  ],
+  "find_real_nullstellensatz": [
+   "sdp_finder",
+   "find_real_nullstellensatz"
+  ],
+  "find_real_nullstellensatz_certificate": [
+   "emit_real_nullstellensatz",
+   "find_real_nullstellensatz_certificate"
+  ],
+  "find_refutation": [
+   "emit_infeasible",
+   "find_refutation"
+  ],
+  "find_sos_refutation": [
+   "sdp_finder",
+   "find_sos_refutation"
+  ],
+  "finite_argmax_certificate": [
+   "emit_finite_argmax",
+   "finite_argmax_certificate"
+  ],
+  "finite_argmax_family": [
+   "emit_finite_argmax",
+   "finite_argmax_family"
+  ],
+  "finite_decide_family": [
+   "emit_finite_decide",
+   "finite_decide_family"
+  ],
+  "finite_prefix_absorption_certificate": [
+   "emit_finite_prefix_absorption",
+   "finite_prefix_absorption_certificate"
+  ],
+  "finite_prefix_absorption_family": [
+   "emit_finite_prefix_absorption",
+   "finite_prefix_absorption_family"
+  ],
+  "forall_type": [
+   "signature_gate",
+   "forall_type"
+  ],
+  "formalize": [
+   "formalize",
+   "formalize"
+  ],
+  "free_energy": [
+   "transfer_caterpillar",
+   "free_energy"
+  ],
+  "freeze": [
+   "provenance",
+   "freeze"
+  ],
+  "full_argument_principle_certificate": [
+   "emit_full_argument_principle",
+   "full_argument_principle_certificate"
+  ],
+  "full_argument_principle_family": [
+   "emit_full_argument_principle",
+   "full_argument_principle_family"
+  ],
+  "fwd_telescope_family": [
+   "emit_fwd_telescope",
+   "fwd_telescope_family"
+  ],
+  "gap_budget_multiplicity_certificate": [
+   "emit_gap_budget_multiplicity",
+   "gap_budget_multiplicity_certificate"
+  ],
+  "gap_budget_multiplicity_family": [
+   "emit_gap_budget_multiplicity",
+   "gap_budget_multiplicity_family"
+  ],
+  "gb_log": [
+   "emit_gap_budget_multiplicity",
+   "gb_log"
+  ],
+  "gb_logk": [
+   "emit_gap_budget_multiplicity",
+   "gb_logk"
+  ],
+  "generic_negative_control": [
+   "negative_control_harness",
+   "generic_negative_control"
+  ],
+  "get_environment": [
+   "environment",
+   "get_environment"
+  ],
+  "gevrey_majorant_certificate": [
+   "emit_gevrey_majorant",
+   "gevrey_majorant_certificate"
+  ],
+  "gevrey_majorant_family": [
+   "emit_gevrey_majorant",
+   "gevrey_majorant_family"
+  ],
+  "graded_convolution_certificate": [
+   "emit_graded_convolution",
+   "graded_convolution_certificate"
+  ],
+  "graded_convolution_family": [
+   "emit_graded_convolution",
+   "graded_convolution_family"
+  ],
+  "grid_modulus_nonvanishing_certificate": [
+   "emit_grid_modulus_nonvanishing",
+   "grid_modulus_nonvanishing_certificate"
+  ],
+  "grid_modulus_nonvanishing_family": [
+   "emit_grid_modulus_nonvanishing",
+   "grid_modulus_nonvanishing_family"
+  ],
+  "halfplane_disk_certificate": [
+   "emit_halfplane_disk",
+   "halfplane_disk_certificate"
+  ],
+  "halfplane_disk_family": [
+   "emit_halfplane_disk",
+   "halfplane_disk_family"
+  ],
+  "handelman_family": [
+   "emit_handelman",
+   "handelman_family"
+  ],
+  "herglotz_lower_certificate": [
+   "emit_herglotz_lower",
+   "herglotz_lower_certificate"
+  ],
+  "herglotz_lower_family": [
+   "emit_herglotz_lower",
+   "herglotz_lower_family"
+  ],
+  "hinge_floor_certificate": [
+   "hinge",
+   "hinge_floor_certificate"
+  ],
+  "hinge_floor_module": [
+   "hinge",
+   "hinge_floor_module"
+  ],
+  "hinge_floor_theorem": [
+   "hinge",
+   "hinge_floor_theorem"
+  ],
+  "hull_dominance_certificate": [
+   "emit_affine_hull_dominance",
+   "hull_dominance_certificate"
+  ],
+  "hull_recursion": [
+   "emit_affine_hull_dominance",
+   "hull_recursion"
+  ],
+  "hyperbolicity_family": [
+   "emit_hyperbolicity",
+   "hyperbolicity_family"
+  ],
+  "infeasible_family": [
+   "emit_infeasible",
+   "infeasible_family"
+  ],
+  "int_expr_lean": [
+   "emit_facts",
+   "int_expr_lean"
+  ],
+  "integrality_gate_certificate": [
+   "emit_integrality_gate",
+   "integrality_gate_certificate"
+  ],
+  "integrality_gate_family": [
+   "emit_integrality_gate",
+   "integrality_gate_family"
+  ],
+  "interlacing_family": [
+   "emit_interlacing",
+   "interlacing_family"
+  ],
+  "interval_family": [
+   "interval",
+   "interval_family"
+  ],
+  "interval_gram_inertia_certificate": [
+   "emit_interval_gram_inertia",
+   "interval_gram_inertia_certificate"
+  ],
+  "interval_gram_inertia_family": [
+   "emit_interval_gram_inertia",
+   "interval_gram_inertia_family"
+  ],
+  "interval_gram_inertia_prelude_lean": [
+   "emit_interval_gram_inertia",
+   "interval_gram_inertia_prelude_lean"
+  ],
+  "is_schur_concave": [
+   "majorization",
+   "is_schur_concave"
+  ],
+  "is_schur_convex": [
+   "majorization",
+   "is_schur_convex"
+  ],
+  "jensen_zero_count_certificate": [
+   "emit_jensen_zero_count",
+   "jensen_zero_count_certificate"
+  ],
+  "jensen_zero_count_family": [
+   "emit_jensen_zero_count",
+   "jensen_zero_count_family"
+  ],
+  "lattice_box_family": [
+   "emit_lattice_box",
+   "lattice_box_family"
+  ],
+  "leakage_certificate": [
+   "emit_leakage_dictionary",
+   "leakage_certificate"
+  ],
+  "leakage_dictionary_family": [
+   "emit_leakage_dictionary",
+   "leakage_dictionary_family"
+  ],
+  "lee_yang_stable_pair_certificate": [
+   "emit_lee_yang",
+   "lee_yang_stable_pair_certificate"
+  ],
+  "lee_yang_stable_pair_family": [
+   "emit_lee_yang",
+   "lee_yang_stable_pair_family"
+  ],
+  "lehmer_pair_certificate": [
+   "emit_lehmer_pair",
+   "lehmer_pair_certificate"
+  ],
+  "lehmer_pair_family": [
+   "emit_lehmer_pair",
+   "lehmer_pair_family"
+  ],
+  "lehmer_pair_quality": [
+   "emit_lehmer_pair",
+   "lehmer_pair_quality"
+  ],
+  "lfunction_product_certificate": [
+   "emit_lfunction_product",
+   "lfunction_product_certificate"
+  ],
+  "lfunction_product_family": [
+   "emit_lfunction_product",
+   "lfunction_product_family"
+  ],
+  "li_box_rung_target": [
+   "emit_preordering_multiplier",
+   "li_box_rung_target"
+  ],
+  "li_disk_generators": [
+   "emit_preordering_multiplier",
+   "li_disk_generators"
+  ],
+  "li_positivity_family": [
+   "emit_li_positivity",
+   "li_positivity_family"
+  ],
+  "li_rung_certificate": [
+   "emit_li_positivity",
+   "li_rung_certificate"
+  ],
+  "lift_report": [
+   "backend_lift",
+   "lift_report"
+  ],
+  "limit_probe": [
+   "limit_probe",
+   "limit_probe"
+  ],
+  "lint_lean_file": [
+   "lean_lint",
+   "lint_lean_file"
+  ],
+  "lint_lean_text": [
+   "lean_lint",
+   "lint_lean_text"
+  ],
+  "list_environments": [
+   "environment",
+   "list_environments"
+  ],
+  "local_delta_from_pairs": [
+   "vdb_exchange",
+   "local_delta_from_pairs"
+  ],
+  "locate_negative_witness": [
+   "emit_preordering_multiplier",
+   "locate_negative_witness"
+  ],
+  "log_combination_certificate": [
+   "emit_log_combination",
+   "log_combination_certificate"
+  ],
+  "log_combination_family": [
+   "emit_log_combination",
+   "log_combination_family"
+  ],
+  "log_combination_negative_control": [
+   "negative_control",
+   "log_combination_negative_control"
+  ],
+  "log_eps_optimize_certificate": [
+   "emit_log_eps_optimize",
+   "log_eps_optimize_certificate"
+  ],
+  "log_eps_optimize_family": [
+   "emit_log_eps_optimize",
+   "log_eps_optimize_family"
+  ],
+  "log_product_bound_certificate": [
+   "emit_log_product_bound",
+   "log_product_bound_certificate"
+  ],
+  "log_product_bound_family": [
+   "emit_log_product_bound",
+   "log_product_bound_family"
+  ],
+  "log_sqrt_certificate": [
+   "emit_enclosure_tree",
+   "log_sqrt_certificate"
+  ],
+  "logconcave_family": [
+   "emit_logconcave",
+   "logconcave_family"
+  ],
+  "logconvex_interp_certificate": [
+   "emit_logconvex_interp",
+   "logconvex_interp_certificate"
+  ],
+  "logconvex_interp_family": [
+   "emit_logconvex_interp",
+   "logconvex_interp_family"
+  ],
+  "logderiv_region_certificate": [
+   "emit_logderiv_region",
+   "logderiv_region_certificate"
+  ],
+  "logderiv_region_family": [
+   "emit_logderiv_region",
+   "logderiv_region_family"
+  ],
+  "low_order_tail_certificate": [
+   "emit_low_order_tail",
+   "low_order_tail_certificate"
+  ],
+  "low_order_tail_family": [
+   "emit_low_order_tail",
+   "low_order_tail_family"
+  ],
+  "magnitude_split_certificate": [
+   "emit_magnitude_split",
+   "magnitude_split_certificate"
+  ],
+  "magnitude_split_family": [
+   "emit_magnitude_split",
+   "magnitude_split_family"
+  ],
+  "majorization_chain": [
+   "majorization",
+   "majorization_chain"
+  ],
+  "majorizes": [
+   "majorization",
+   "majorizes"
+  ],
+  "match_log_enclosure": [
+   "gap_fill",
+   "match_log_enclosure"
+  ],
+  "matching_generating_poly": [
+   "weighted_matching",
+   "matching_generating_poly"
+  ],
+  "mathlib_built": [
+   "environment",
+   "mathlib_built"
+  ],
+  "max_modulus_certificate": [
+   "emit_max_modulus",
+   "max_modulus_certificate"
+  ],
+  "max_modulus_family": [
+   "emit_max_modulus",
+   "max_modulus_family"
+  ],
+  "measure_heartbeats": [
+   "cert_meta",
+   "measure_heartbeats"
+  ],
+  "memoize": [
+   "cache",
+   "memoize"
+  ],
+  "merge_bundle": [
+   "bundle",
+   "merge_bundle"
+  ],
+  "mine": [
+   "palomar_mine",
+   "mine"
+  ],
+  "mine_source": [
+   "source_mining",
+   "mine_source"
+  ],
+  "minimal_snippet": [
+   "cert_deps",
+   "minimal_snippet"
+  ],
+  "mining_report": [
+   "palomar_mine",
+   "mining_report"
+  ],
+  "mixed_lambda": [
+   "tie_regime",
+   "mixed_lambda"
+  ],
+  "mobius_tangent_cell_certificate": [
+   "emit_mobius_tangent_cell",
+   "mobius_tangent_cell_certificate"
+  ],
+  "mobius_tangent_cell_family": [
+   "emit_mobius_tangent_cell",
+   "mobius_tangent_cell_family"
+  ],
+  "mobius_tangent_problem": [
+   "emit_mobius_tangent_cell",
+   "mobius_tangent_problem"
+  ],
+  "monomial_ladder_certificate": [
+   "emit_monomial_ladder",
+   "monomial_ladder_certificate"
+  ],
+  "monomial_ladder_family": [
+   "emit_monomial_ladder",
+   "monomial_ladder_family"
+  ],
+  "monotone_tail_family": [
+   "emit_monotone_tail",
+   "monotone_tail_family"
+  ],
+  "multilinear_perturbation_certificate": [
+   "emit_multilinear_perturbation",
+   "multilinear_perturbation_certificate"
+  ],
+  "multilinear_perturbation_family": [
+   "emit_multilinear_perturbation",
+   "multilinear_perturbation_family"
+  ],
+  "nat_iroot": [
+   "emit_nat_root_bracket_table",
+   "nat_iroot"
+  ],
+  "nat_root_bracket_certificate": [
+   "emit_nat_root_bracket_table",
+   "nat_root_bracket_certificate"
+  ],
+  "nat_root_bracket_prelude_body": [
+   "emit_nat_root_bracket_table",
+   "nat_root_bracket_prelude_body"
+  ],
+  "nat_root_bracket_prelude_lean": [
+   "emit_nat_root_bracket_table",
+   "nat_root_bracket_prelude_lean"
+  ],
+  "nat_root_bracket_table_certificate": [
+   "emit_nat_root_bracket_table",
+   "nat_root_bracket_table_certificate"
+  ],
+  "nat_root_bracket_table_family": [
+   "emit_nat_root_bracket_table",
+   "nat_root_bracket_table_family"
+  ],
+  "normalize_lean": [
+   "normalize",
+   "normalize_lean"
+  ],
+  "null": [
+   "verdict",
+   "null"
+  ],
+  "nullstellensatz_family": [
+   "emit_nullstellensatz",
+   "nullstellensatz_family"
+  ],
+  "obstructed": [
+   "verdict",
+   "obstructed"
+  ],
+  "obstruction_refutation_lean": [
+   "emit_preordering_multiplier",
+   "obstruction_refutation_lean"
+  ],
+  "ollama_proposer": [
+   "formalize",
+   "ollama_proposer"
+  ],
+  "optimal_coeffs": [
+   "emit_baez_duarte",
+   "optimal_coeffs"
+  ],
+  "order_balance_certificate": [
+   "emit_order_balance",
+   "order_balance_certificate"
+  ],
+  "order_balance_family": [
+   "emit_order_balance",
+   "order_balance_family"
+  ],
+  "padic_decompose": [
+   "padic",
+   "padic_decompose"
+  ],
+  "padic_val": [
+   "padic",
+   "padic_val"
+  ],
+  "padic_val_frac": [
+   "padic",
+   "padic_val_frac"
+  ],
+  "parametric_holomorphy_certificate": [
+   "emit_parametric_holomorphy",
+   "parametric_holomorphy_certificate"
+  ],
+  "parametric_holomorphy_family": [
+   "emit_parametric_holomorphy",
+   "parametric_holomorphy_family"
+  ],
+  "parse_arxiv_atom": [
+   "source_mining",
+   "parse_arxiv_atom"
+  ],
+  "parse_feed": [
+   "palomar_mine",
+   "parse_feed"
+  ],
+  "parse_theorems": [
+   "bundle",
+   "parse_theorems"
+  ],
+  "partition_composition_certificate": [
+   "emit_partition_composition",
+   "partition_composition_certificate"
+  ],
+  "partition_composition_family": [
+   "emit_partition_composition",
+   "partition_composition_family"
+  ],
+  "pe_duality_certificate": [
+   "emit_pe_duality",
+   "pe_duality_certificate"
+  ],
+  "pe_duality_family": [
+   "emit_pe_duality",
+   "pe_duality_family"
+  ],
+  "per_size_dominance_sweep_certificate": [
+   "emit_per_size_dominance_sweep",
+   "per_size_dominance_sweep_certificate"
+  ],
+  "per_size_dominance_sweep_family": [
+   "emit_per_size_dominance_sweep",
+   "per_size_dominance_sweep_family"
+  ],
+  "perron_eigenvalue": [
+   "transfer_caterpillar",
+   "perron_eigenvalue"
+  ],
+  "pick_route": [
+   "gap_fill",
+   "pick_route"
+  ],
+  "poll": [
+   "palomar_mine",
+   "poll"
+  ],
+  "poll_source": [
+   "source_mining",
+   "poll_source"
+  ],
+  "poly_exp_absorption_certificate": [
+   "emit_poly_exp_absorption",
+   "poly_exp_absorption_certificate"
+  ],
+  "poly_exp_absorption_family": [
+   "emit_poly_exp_absorption",
+   "poly_exp_absorption_family"
+  ],
+  "poly_geom_closure_certificate": [
+   "emit_poly_geom_closure",
+   "poly_geom_closure_certificate"
+  ],
+  "poly_geom_closure_family": [
+   "emit_poly_geom_closure",
+   "poly_geom_closure_family"
+  ],
+  "polya_certify": [
+   "certify",
+   "polya_certify"
+  ],
+  "polya_zeros_family": [
+   "emit_polya_zeros",
+   "polya_zeros_family"
+  ],
+  "polya_zeros_obstruction": [
+   "emit_polya_zeros",
+   "polya_zeros_obstruction"
+  ],
+  "polytope_max_certificate": [
+   "emit_polytope_max",
+   "polytope_max_certificate"
+  ],
+  "polytope_max_family": [
+   "emit_polytope_max",
+   "polytope_max_family"
+  ],
+  "polytope_moment_certificate": [
+   "emit_polytope_moment",
+   "polytope_moment_certificate"
+  ],
+  "polytope_moment_family": [
+   "emit_polytope_moment",
+   "polytope_moment_family"
+  ],
+  "power_tower_certificate": [
+   "emit_power_tower",
+   "power_tower_certificate"
+  ],
+  "power_tower_family": [
+   "emit_power_tower",
+   "power_tower_family"
+  ],
+  "preordering_multiplier_certificate": [
+   "emit_preordering_multiplier",
+   "preordering_multiplier_certificate"
+  ],
+  "preordering_multiplier_family": [
+   "emit_preordering_multiplier",
+   "preordering_multiplier_family"
+  ],
+  "primality_module": [
+   "emit_primality",
+   "primality_module"
+  ],
+  "primality_theorem": [
+   "emit_primality",
+   "primality_theorem"
+  ],
+  "probe": [
+   "verdict",
+   "probe"
+  ],
+  "problem_from_sides": [
+   "emit_mobius_tangent_cell",
+   "problem_from_sides"
+  ],
+  "profile_report": [
+   "certify",
+   "profile_report"
+  ],
+  "prove_goal": [
+   "prove",
+   "prove_goal"
+  ],
+  "psd_certificate": [
+   "emit_psd_form",
+   "psd_certificate"
+  ],
+  "psd_form_family": [
+   "emit_psd_form",
+   "psd_form_family"
+  ],
+  "putinar_family": [
+   "emit_constrained_sos",
+   "putinar_family"
+  ],
+  "quadratic_irrational_certificate": [
+   "emit_quadratic_irrational",
+   "quadratic_irrational_certificate"
+  ],
+  "quadratic_irrational_family": [
+   "emit_quadratic_irrational",
+   "quadratic_irrational_family"
+  ],
+  "quadratic_order_root_prelude_body": [
+   "emit_quadratic_order_root_table",
+   "quadratic_order_root_prelude_body"
+  ],
+  "quadratic_order_root_prelude_lean": [
+   "emit_quadratic_order_root_table",
+   "quadratic_order_root_prelude_lean"
+  ],
+  "quadratic_order_root_table_certificate": [
+   "emit_quadratic_order_root_table",
+   "quadratic_order_root_table_certificate"
+  ],
+  "quadratic_order_root_table_family": [
+   "emit_quadratic_order_root_table",
+   "quadratic_order_root_table_family"
+  ],
+  "range_completeness_certificate": [
+   "emit_range_completeness",
+   "range_completeness_certificate"
+  ],
+  "range_completeness_family": [
+   "emit_range_completeness",
+   "range_completeness_family"
+  ],
+  "rank_trace_scalar_certificate": [
+   "emit_hermitian_moment",
+   "rank_trace_scalar_certificate"
+  ],
+  "rank_trace_scalar_family": [
+   "emit_hermitian_moment",
+   "rank_trace_scalar_family"
+  ],
+  "rate_dominates": [
+   "spider_broom",
+   "rate_dominates"
+  ],
+  "ratio_telescope_certificate": [
+   "emit_ratio_telescope",
+   "ratio_telescope_certificate"
+  ],
+  "ratio_telescope_family": [
+   "emit_ratio_telescope",
+   "ratio_telescope_family"
+  ],
+  "rational_identity_family": [
+   "emit_rational_identity",
+   "rational_identity_family"
+  ],
+  "rational_sos_family": [
+   "emit_rational_sos",
+   "rational_sos_family"
+  ],
+  "rayleigh_gram_certificate": [
+   "emit_rayleigh_gram",
+   "rayleigh_gram_certificate"
+  ],
+  "rayleigh_gram_family": [
+   "emit_rayleigh_gram",
+   "rayleigh_gram_family"
+  ],
+  "re_derivation": [
+   "verdict",
+   "re_derivation"
+  ],
+  "real_nullstellensatz_family": [
+   "emit_real_nullstellensatz",
+   "real_nullstellensatz_family"
+  ],
+  "recompose": [
+   "majorization",
+   "recompose"
+  ],
+  "rect_argument_principle_certificate": [
+   "emit_rect_argument_principle",
+   "rect_argument_principle_certificate"
+  ],
+  "rect_argument_principle_family": [
+   "emit_rect_argument_principle",
+   "rect_argument_principle_family"
+  ],
+  "rect_winding_certificate": [
+   "emit_rect_winding",
+   "rect_winding_certificate"
+  ],
+  "rect_winding_family": [
+   "emit_rect_winding",
+   "rect_winding_family"
+  ],
+  "recursion_closure_certificate": [
+   "emit_recursion_closure",
+   "recursion_closure_certificate"
+  ],
+  "recursion_closure_family": [
+   "emit_recursion_closure",
+   "recursion_closure_family"
+  ],
+  "reflection_halving_certificate": [
+   "emit_reflection_halving",
+   "reflection_halving_certificate"
+  ],
+  "reflection_halving_family": [
+   "emit_reflection_halving",
+   "reflection_halving_family"
+  ],
+  "register": [
+   "negative_control_harness",
+   "register"
+  ],
+  "register_backend": [
+   "emit_grid_modulus_nonvanishing",
+   "register_backend"
+  ],
+  "register_environment": [
+   "environment",
+   "register_environment"
+  ],
+  "register_matcher": [
+   "gap_fill",
+   "register_matcher"
+  ],
+  "registered_adapters": [
+   "negative_control_harness",
+   "registered_adapters"
+  ],
+  "regular_word_certificate": [
+   "emit_regular_word",
+   "regular_word_certificate"
+  ],
+  "regular_word_family": [
+   "emit_regular_word",
+   "regular_word_family"
+  ],
+  "remove_unused_haves": [
+   "simplify",
+   "remove_unused_haves"
+  ],
+  "render_challenge_scaffold": [
+   "comparator",
+   "render_challenge_scaffold"
+  ],
+  "render_sharded_challenge_scaffolds": [
+   "comparator",
+   "render_sharded_challenge_scaffolds"
+  ],
+  "repair_lean": [
+   "repair",
+   "repair_lean"
+  ],
+  "require_exact": [
+   "verdict",
+   "require_exact"
+  ],
+  "resolve": [
+   "environment",
+   "resolve"
+  ],
+  "restrict_instances": [
+   "certify",
+   "restrict_instances"
+  ],
+  "robin_growth_certificate": [
+   "emit_robin_growth",
+   "robin_growth_certificate"
+  ],
+  "robin_growth_family": [
+   "emit_robin_growth",
+   "robin_growth_family"
+  ],
+  "robin_rhs_lower_bound": [
+   "emit_robin_growth",
+   "robin_rhs_lower_bound"
+  ],
+  "rpow_budget_certificate": [
+   "emit_rpow_budget",
+   "rpow_budget_certificate"
+  ],
+  "rpow_budget_family": [
+   "emit_rpow_budget",
+   "rpow_budget_family"
+  ],
+  "run_backend": [
+   "backend_lift",
+   "run_backend"
+  ],
+  "run_benchmark": [
+   "benchmark",
+   "run_benchmark"
+  ],
+  "safe_parse_expr": [
+   "parsing",
+   "safe_parse_expr"
+  ],
+  "scale_invariance_certificate": [
+   "emit_scale_invariance",
+   "scale_invariance_certificate"
+  ],
+  "scale_invariance_family": [
+   "emit_scale_invariance",
+   "scale_invariance_family"
+  ],
+  "scaled_interval_eval_certificate": [
+   "emit_scaled_interval_eval",
+   "scaled_interval_eval_certificate"
+  ],
+  "scaled_interval_eval_family": [
+   "emit_scaled_interval_eval",
+   "scaled_interval_eval_family"
+  ],
+  "scaled_interval_prelude_body": [
+   "emit_scaled_interval_eval",
+   "scaled_interval_prelude_body"
+  ],
+  "scaled_interval_prelude_lean": [
+   "emit_scaled_interval_eval",
+   "scaled_interval_prelude_lean"
+  ],
+  "scaling_probe": [
+   "bench",
+   "scaling_probe"
+  ],
+  "scan_best_shift": [
+   "emit_bagchi_recurrence",
+   "scan_best_shift"
+  ],
+  "second_order_certificate": [
+   "emit_second_order",
+   "second_order_certificate"
+  ],
+  "second_order_family": [
+   "emit_second_order",
+   "second_order_family"
+  ],
+  "seeded_rational_points": [
+   "faithfulness",
+   "seeded_rational_points"
+  ],
+  "segment_winding_certificate": [
+   "emit_winding_count",
+   "segment_winding_certificate"
+  ],
+  "selfinversive_rigidity_certificate": [
+   "emit_selfinversive_rigidity",
+   "selfinversive_rigidity_certificate"
+  ],
+  "selfinversive_rigidity_family": [
+   "emit_selfinversive_rigidity",
+   "selfinversive_rigidity_family"
+  ],
+  "separable_convex_certificate": [
+   "emit_separable_convex",
+   "separable_convex_certificate"
+  ],
+  "separable_convex_family": [
+   "emit_separable_convex",
+   "separable_convex_family"
+  ],
+  "sharded_challenge_configs": [
+   "comparator",
+   "sharded_challenge_configs"
+  ],
+  "sig_guard_name": [
+   "signature_gate",
+   "sig_guard_name"
+  ],
+  "sigma_exact": [
+   "emit_robin_growth",
+   "sigma_exact"
+  ],
+  "sign_change_count": [
+   "emit_xi_line_zeros",
+   "sign_change_count"
+  ],
+  "simplify_proof": [
+   "simplify",
+   "simplify_proof"
+  ],
+  "single_crossing_ladder_certificate": [
+   "emit_single_crossing_ladder",
+   "single_crossing_ladder_certificate"
+  ],
+  "single_crossing_ladder_family": [
+   "emit_single_crossing_ladder",
+   "single_crossing_ladder_family"
+  ],
+  "slack_g": [
+   "tie_regime",
+   "slack_g"
+  ],
+  "slack_hub_bound": [
+   "tie_regime",
+   "slack_hub_bound"
+  ],
+  "slack_linobj": [
+   "tie_regime",
+   "slack_linobj"
+  ],
+  "slit_loop_winding_zero_certificate": [
+   "emit_slit_loop_winding_zero",
+   "slit_loop_winding_zero_certificate"
+  ],
+  "slit_loop_winding_zero_family": [
+   "emit_slit_loop_winding_zero",
+   "slit_loop_winding_zero_family"
+  ],
+  "small_degree_threshold": [
+   "tie_regime",
+   "small_degree_threshold"
+  ],
+  "solution_module_of": [
+   "comparator",
+   "solution_module_of"
+  ],
+  "solve_nonneg_exact": [
+   "emit_preordering_multiplier",
+   "solve_nonneg_exact"
+  ],
+  "sos_family": [
+   "emit_sos",
+   "sos_family"
+  ],
+  "sos_refutation_family": [
+   "emit_sos_refutation",
+   "sos_refutation_family"
+  ],
+  "source_report": [
+   "source_mining",
+   "source_report"
+  ],
+  "spacing_tail_bound_certificate": [
+   "emit_spacing_tail",
+   "spacing_tail_bound_certificate"
+  ],
+  "spacing_tail_bound_family": [
+   "emit_spacing_tail",
+   "spacing_tail_bound_family"
+  ],
+  "sphere_bound_certificate": [
+   "emit_sphere_bound",
+   "sphere_bound_certificate"
+  ],
+  "sphere_bound_family": [
+   "emit_sphere_bound",
+   "sphere_bound_family"
+  ],
+  "spider_Z": [
+   "spider_broom",
+   "spider_Z"
+  ],
+  "spider_edges": [
+   "spider_broom",
+   "spider_edges"
+  ],
+  "sqrt_root_elim_certificate": [
+   "emit_sqrt_root_elimination",
+   "sqrt_root_elim_certificate"
+  ],
+  "sqrt_root_elimination_family": [
+   "emit_sqrt_root_elimination",
+   "sqrt_root_elimination_family"
+  ],
+  "statement_match_check": [
+   "statement_match",
+   "statement_match_check"
+  ],
+  "sturm_positive_family": [
+   "emit_sturm_positive",
+   "sturm_positive_family"
+  ],
+  "super_solution_check": [
+   "super_solution",
+   "super_solution_check"
+  ],
+  "symmetric_quad_certificate": [
+   "emit_symmetric_quad",
+   "symmetric_quad_certificate"
+  ],
+  "symmetric_quad_d2_certificate": [
+   "emit_symmetric_quad_d2",
+   "symmetric_quad_d2_certificate"
+  ],
+  "symmetric_quad_d2_family": [
+   "emit_symmetric_quad_d2",
+   "symmetric_quad_d2_family"
+  ],
+  "symmetric_quad_family": [
+   "emit_symmetric_quad",
+   "symmetric_quad_family"
+  ],
+  "tail_family": [
+   "tails",
+   "tail_family"
+  ],
+  "tangent_certificate": [
+   "emit_tangent",
+   "tangent_certificate"
+  ],
+  "tangent_sum_family": [
+   "emit_tangent",
+   "tangent_sum_family"
+  ],
+  "taylor_box": [
+   "emit_exp_enclosure",
+   "taylor_box"
+  ],
+  "taylor_parts": [
+   "emit_exp_enclosure",
+   "taylor_parts"
+  ],
+  "telescope_family": [
+   "emit_telescope",
+   "telescope_family"
+  ],
+  "theorem2sorry": [
+   "normalize",
+   "theorem2sorry"
+  ],
+  "tight_cap_enclosure_certificate": [
+   "emit_tight_cap_enclosure",
+   "tight_cap_enclosure_certificate"
+  ],
+  "tight_cap_enclosure_family": [
+   "emit_tight_cap_enclosure",
+   "tight_cap_enclosure_family"
+  ],
+  "time_op": [
+   "bench",
+   "time_op"
+  ],
+  "topo_sort_blocks": [
+   "bundle",
+   "topo_sort_blocks"
+  ],
+  "transcendental_enclosure_certificate": [
+   "emit_transcendental_enclosure",
+   "transcendental_enclosure_certificate"
+  ],
+  "transcendental_enclosure_family": [
+   "emit_transcendental_enclosure",
+   "transcendental_enclosure_family"
+  ],
+  "turan_box_family": [
+   "emit_turan_box",
+   "turan_box_family"
+  ],
+  "turing_band_certificate": [
+   "emit_turing_band",
+   "turing_band_certificate"
+  ],
+  "turing_band_family": [
+   "emit_turing_band",
+   "turing_band_family"
+  ],
+  "two_hub_Z": [
+   "transfer_caterpillar",
+   "two_hub_Z"
+  ],
+  "two_moment_count_certificate": [
+   "emit_hermitian_moment",
+   "two_moment_count_certificate"
+  ],
+  "two_moment_count_family": [
+   "emit_hermitian_moment",
+   "two_moment_count_family"
+  ],
+  "two_row_solve_certificate": [
+   "emit_two_row_solve",
+   "two_row_solve_certificate"
+  ],
+  "two_row_solve_family": [
+   "emit_two_row_solve",
+   "two_row_solve_family"
+  ],
+  "two_scale_certificate": [
+   "emit_two_scale_separation",
+   "two_scale_certificate"
+  ],
+  "two_scale_separation_family": [
+   "emit_two_scale_separation",
+   "two_scale_separation_family"
+  ],
+  "twofreq_offline_certificate": [
+   "emit_twofreq_offline",
+   "twofreq_offline_certificate"
+  ],
+  "twofreq_offline_family": [
+   "emit_twofreq_offline",
+   "twofreq_offline_family"
+  ],
+  "twopoint_moment_certificate": [
+   "emit_twopoint_moment",
+   "twopoint_moment_certificate"
+  ],
+  "twopoint_moment_family": [
+   "emit_twopoint_moment",
+   "twopoint_moment_family"
+  ],
+  "type_hash": [
+   "cert_meta",
+   "type_hash"
+  ],
+  "typed_cavity_certificate": [
+   "emit_typed_cavity_induction",
+   "typed_cavity_certificate"
+  ],
+  "typed_cavity_induction_family": [
+   "emit_typed_cavity_induction",
+   "typed_cavity_induction_family"
+  ],
+  "uniform_hub_ell": [
+   "tie_regime",
+   "uniform_hub_ell"
+  ],
+  "uniform_transfer_matrix": [
+   "transfer_caterpillar",
+   "uniform_transfer_matrix"
+  ],
+  "unimodal_certificate": [
+   "unimodal",
+   "unimodal_certificate"
+  ],
+  "unimodal_max_family": [
+   "emit_unimodal",
+   "unimodal_max_family"
+  ],
+  "unit_modulus_certificate": [
+   "emit_unit_modulus_sos",
+   "unit_modulus_certificate"
+  ],
+  "unit_modulus_sos_family": [
+   "emit_unit_modulus_sos",
+   "unit_modulus_sos_family"
+  ],
+  "unused_have_steps": [
+   "simplify",
+   "unused_have_steps"
+  ],
+  "upgradability_check": [
+   "upgradability",
+   "upgradability_check"
+  ],
+  "upgradability_of_family": [
+   "upgradability",
+   "upgradability_of_family"
+  ],
+  "validated": [
+   "verdict",
+   "validated"
+  ],
+  "valuation_facts_lean": [
+   "padic",
+   "valuation_facts_lean"
+  ],
+  "valuation_family": [
+   "emit_padic",
+   "valuation_family"
+  ],
+  "verify_circuit_certificate": [
+   "sonc",
+   "verify_circuit_certificate"
+  ],
+  "verify_hinge_floor": [
+   "hinge",
+   "verify_hinge_floor"
+  ],
+  "verify_lean": [
+   "verify",
+   "verify_lean"
+  ],
+  "verify_pratt_certificate": [
+   "pratt",
+   "verify_pratt_certificate"
+  ],
+  "verify_psd_certificate": [
+   "psd",
+   "verify_psd_certificate"
+  ],
+  "verify_quadratic_order_root_table": [
+   "emit_quadratic_order_root_table",
+   "verify_certificate"
+  ],
+  "verify_with_repair": [
+   "repair",
+   "verify_with_repair"
+  ],
+  "weighted_Z": [
+   "weighted_matching",
+   "weighted_Z"
+  ],
+  "weil_form_enclosure_certificate": [
+   "emit_weil_form_enclosure",
+   "weil_form_enclosure_certificate"
+  ],
+  "weil_form_enclosure_family": [
+   "emit_weil_form_enclosure",
+   "weil_form_enclosure_family"
+  ],
+  "weil_form_prelude_lean": [
+   "emit_weil_form_enclosure",
+   "weil_form_prelude_lean"
+  ],
+  "winding_box_zero_certificate": [
+   "emit_winding_box_zero",
+   "winding_box_zero_certificate"
+  ],
+  "winding_box_zero_family": [
+   "emit_winding_box_zero",
+   "winding_box_zero_family"
+  ],
+  "winding_count_certificate": [
+   "emit_winding_count",
+   "winding_count_certificate"
+  ],
+  "winding_count_family": [
+   "emit_winding_count",
+   "winding_count_family"
+  ],
+  "window_form_floor_certificate": [
+   "emit_window_form_floor",
+   "window_form_floor_certificate"
+  ],
+  "window_form_floor_family": [
+   "emit_window_form_floor",
+   "window_form_floor_family"
+  ],
+  "window_form_floor_prelude_lean": [
+   "emit_window_form_floor",
+   "window_form_floor_prelude_lean"
+  ],
+  "witnessed_bound_check": [
+   "witnessed_bound",
+   "witnessed_bound_check"
+  ],
+  "write_challenge_config": [
+   "comparator",
+   "write_challenge_config"
+  ],
+  "wz_family": [
+   "emit_wz",
+   "wz_family"
+  ],
+  "xi_line_zeros_family": [
+   "emit_xi_line_zeros",
+   "xi_line_zeros_family"
+  ],
+  "xor3_certificate": [
+   "emit_xor3",
+   "xor3_certificate"
+  ],
+  "xor3_family": [
+   "emit_xor3",
+   "xor3_family"
+  ],
+  "y_floor": [
+   "tie_regime",
+   "y_floor"
+  ],
+  "zero_sum_majorant_certificate": [
+   "emit_zero_sum_majorant",
+   "zero_sum_majorant_certificate"
+  ],
+  "zero_sum_majorant_family": [
+   "emit_zero_sum_majorant",
+   "zero_sum_majorant_family"
+  ],
+  "zsm_symbols": [
+   "emit_zero_sum_majorant",
+   "zsm_symbols"
+  ]
+ },
+ "module_attrs": [
+  "arb_enclosure",
+  "audit",
+  "backend_lift",
+  "bench",
+  "benchmark",
+  "bragg_coeff",
+  "branch_potential",
+  "bundle",
+  "cache",
+  "cert_deps",
+  "cert_meta",
+  "circularity",
+  "comparator",
+  "cone",
+  "diagnose",
+  "dichotomy",
+  "discharging",
+  "emit_achievability",
+  "emit_adapters",
+  "emit_admissible_tuple",
+  "emit_affine_hull_dominance",
+  "emit_affine_param_endpoint",
+  "emit_algebraic_bracket",
+  "emit_anchored_monotone_extension",
+  "emit_annulus_count",
+  "emit_argument_principle",
+  "emit_autocorr_support",
+  "emit_baez_duarte",
+  "emit_bagchi_recurrence",
+  "emit_bc_deriv_re",
+  "emit_bc_split",
+  "emit_bernstein",
+  "emit_bilinear_corner",
+  "emit_bohr_mollerup_gamma_ratio",
+  "emit_box_localization",
+  "emit_box_residue_sum",
+  "emit_box_robust",
+  "emit_bracket",
+  "emit_bragg_amplitude",
+  "emit_bragg_floor",
+  "emit_cauchy_deriv",
+  "emit_cavity_exchange",
+  "emit_cg_round",
+  "emit_coefficient_mass",
+  "emit_comparability_envelope",
+  "emit_complex_re_im_split",
+  "emit_concave_pooled_induction",
+  "emit_concave_stationary_max",
+  "emit_cone",
+  "emit_consequence",
+  "emit_constrained_sos",
+  "emit_continuous_barrier",
+  "emit_cs",
+  "emit_curvature_boundary",
+  "emit_defect_witness",
+  "emit_discrete_moment",
+  "emit_disjoint_discs",
+  "emit_disk_coord",
+  "emit_domination_ratio",
+  "emit_enclosure_fold",
+  "emit_enclosure_tree",
+  "emit_endpoint_geom_cap",
+  "emit_entire_part_bound",
+  "emit_eventual_threshold",
+  "emit_exp_enclosure",
+  "emit_exp_laurent_identity",
+  "emit_exp_threshold",
+  "emit_factored_endpoint_enclosure",
+  "emit_facts",
+  "emit_far_pole_sum",
+  "emit_finite_argmax",
+  "emit_finite_decide",
+  "emit_finite_prefix_absorption",
+  "emit_full_argument_principle",
+  "emit_fwd_telescope",
+  "emit_gap_budget_multiplicity",
+  "emit_gevrey_majorant",
+  "emit_graded_convolution",
+  "emit_grid_modulus_nonvanishing",
+  "emit_halfplane_disk",
+  "emit_handelman",
+  "emit_herglotz_lower",
+  "emit_hermitian_moment",
+  "emit_hyperbolicity",
+  "emit_infeasible",
+  "emit_integrality_gate",
+  "emit_interlacing",
+  "emit_interval_gram_inertia",
+  "emit_jensen_polynomial_hyperbolicity",
+  "emit_jensen_zero_count",
+  "emit_lattice_box",
+  "emit_leakage_dictionary",
+  "emit_lee_yang",
+  "emit_lehmer_pair",
+  "emit_lfunction_product",
+  "emit_li_positivity",
+  "emit_log_combination",
+  "emit_log_eps_optimize",
+  "emit_log_product_bound",
+  "emit_logconcave",
+  "emit_logconvex_interp",
+  "emit_logderiv_region",
+  "emit_low_order_tail",
+  "emit_magnitude_split",
+  "emit_max_modulus",
+  "emit_mobius_tangent_cell",
+  "emit_monomial_ladder",
+  "emit_monotone_tail",
+  "emit_multilinear_perturbation",
+  "emit_nat_root_bracket_table",
+  "emit_ns_ledger",
+  "emit_nullstellensatz",
+  "emit_order_balance",
+  "emit_padic",
+  "emit_parametric_holomorphy",
+  "emit_partition_composition",
+  "emit_pe_duality",
+  "emit_per_size_dominance_sweep",
+  "emit_poly_exp_absorption",
+  "emit_poly_geom_closure",
+  "emit_polya_zeros",
+  "emit_polytope_max",
+  "emit_polytope_moment",
+  "emit_power_tower",
+  "emit_preordering_multiplier",
+  "emit_primality",
+  "emit_psd_form",
+  "emit_quadratic_irrational",
+  "emit_quadratic_order_root_table",
+  "emit_range_completeness",
+  "emit_ratio_telescope",
+  "emit_rational_identity",
+  "emit_rational_sos",
+  "emit_rayleigh_gram",
+  "emit_real_nullstellensatz",
+  "emit_rect_argument_principle",
+  "emit_rect_winding",
+  "emit_recursion_closure",
+  "emit_reflection_halving",
+  "emit_regular_word",
+  "emit_robin_growth",
+  "emit_rpow_budget",
+  "emit_scale_invariance",
+  "emit_scaled_interval_eval",
+  "emit_second_order",
+  "emit_selfinversive_rigidity",
+  "emit_separable_convex",
+  "emit_single_crossing_ladder",
+  "emit_slit_loop_winding_zero",
+  "emit_sos",
+  "emit_sos_refutation",
+  "emit_spacing_tail",
+  "emit_sphere_bound",
+  "emit_sqrt_root_elimination",
+  "emit_sturm_positive",
+  "emit_symmetric_quad",
+  "emit_symmetric_quad_d2",
+  "emit_tangent",
+  "emit_telescope",
+  "emit_tight_cap_enclosure",
+  "emit_transcendental_enclosure",
+  "emit_turan_box",
+  "emit_turing_band",
+  "emit_two_row_solve",
+  "emit_two_scale_separation",
+  "emit_twofreq_offline",
+  "emit_twopoint_moment",
+  "emit_typed_cavity_induction",
+  "emit_unimodal",
+  "emit_unit_modulus_sos",
+  "emit_weil_form_enclosure",
+  "emit_winding_box_zero",
+  "emit_winding_count",
+  "emit_window_form_floor",
+  "emit_wz",
+  "emit_xi_line_zeros",
+  "emit_xor3",
+  "emit_zero_free_cosine",
+  "emit_zero_sum_majorant",
+  "environment",
+  "expr",
+  "faithfulness",
+  "family",
+  "gap_fill",
+  "hinge",
+  "interval",
+  "lean",
+  "lean_lint",
+  "majorization",
+  "matching_free_energy",
+  "negative_control",
+  "negative_control_harness",
+  "negctrl_adapters",
+  "nonvacuity",
+  "normalize",
+  "padic",
+  "palomar_mine",
+  "parsing",
+  "pratt",
+  "prove",
+  "provenance",
+  "psd",
+  "repair",
+  "sdp_finder",
+  "signature_gate",
+  "simplify",
+  "sonc",
+  "sos",
+  "sos_sdp",
+  "source_mining",
+  "spider_broom",
+  "statement_match",
+  "super_solution",
+  "tactic",
+  "tails",
+  "tie_regime",
+  "transfer_caterpillar",
+  "trust",
+  "unimodal",
+  "upgradability",
+  "varmap",
+  "vdb_exchange",
+  "verdict",
+  "verify",
+  "weighted_matching",
+  "witnessed_bound",
+  "workflow"
+ ],
+ "submodules": [
+  "arb_dh",
+  "arb_edges",
+  "arb_enclosure",
+  "arb_fakes",
+  "arb_platt",
+  "arb_winding",
+  "audit",
+  "backend_lift",
+  "bench",
+  "benchmark",
+  "boundary",
+  "bragg_coeff",
+  "branch_potential",
+  "bundle",
+  "cache",
+  "cert_deps",
+  "cert_leaf",
+  "cert_meta",
+  "certify",
+  "checks",
+  "cilog",
+  "circularity",
+  "cli",
+  "closure_audit",
+  "comparator",
+  "cone",
+  "coverage",
+  "deprecations",
+  "diagnose",
+  "dichotomy",
+  "discharging",
+  "door_b_names",
+  "door_b_vacuity",
+  "driver_empty_band",
+  "emit",
+  "emit_achievability",
+  "emit_adapters",
+  "emit_admissible_tuple",
+  "emit_affine_hull_dominance",
+  "emit_affine_param_endpoint",
+  "emit_algebraic_bracket",
+  "emit_anchored_monotone_extension",
+  "emit_annulus_count",
+  "emit_argument_principle",
+  "emit_autocorr_support",
+  "emit_baez_duarte",
+  "emit_bagchi_recurrence",
+  "emit_bc_deriv_re",
+  "emit_bc_split",
+  "emit_bernstein",
+  "emit_bilinear_corner",
+  "emit_bohr_mollerup_gamma_ratio",
+  "emit_borel_caratheodory",
+  "emit_box_localization",
+  "emit_box_residue_sum",
+  "emit_box_robust",
+  "emit_bracket",
+  "emit_bragg_amplitude",
+  "emit_bragg_floor",
+  "emit_cauchy_deriv",
+  "emit_cavity_exchange",
+  "emit_cg_round",
+  "emit_coefficient_mass",
+  "emit_comparability_envelope",
+  "emit_complex_re_im_split",
+  "emit_concave_pooled_induction",
+  "emit_concave_stationary_max",
+  "emit_cone",
+  "emit_consequence",
+  "emit_constrained_sos",
+  "emit_continuous_barrier",
+  "emit_cs",
+  "emit_curvature_boundary",
+  "emit_defect_witness",
+  "emit_dirichlet_repr",
+  "emit_discrete_moment",
+  "emit_disjoint_discs",
+  "emit_disk_coord",
+  "emit_domain_to_orthant",
+  "emit_dominated_integrability",
+  "emit_domination_ratio",
+  "emit_enclosure_fold",
+  "emit_enclosure_tree",
+  "emit_endpoint_geom_cap",
+  "emit_entire_part_bound",
+  "emit_eventual_threshold",
+  "emit_exp_enclosure",
+  "emit_exp_laurent_identity",
+  "emit_exp_threshold",
+  "emit_factored_endpoint_enclosure",
+  "emit_facts",
+  "emit_far_pole_sum",
+  "emit_finite_argmax",
+  "emit_finite_decide",
+  "emit_finite_prefix_absorption",
+  "emit_full_argument_principle",
+  "emit_fwd_telescope",
+  "emit_gap_budget_multiplicity",
+  "emit_gevrey_majorant",
+  "emit_graded_convolution",
+  "emit_grid_modulus_nonvanishing",
+  "emit_halfplane_disk",
+  "emit_handelman",
+  "emit_herglotz_lower",
+  "emit_hermitian_moment",
+  "emit_hyperbolicity",
+  "emit_infeasible",
+  "emit_integrality_gate",
+  "emit_interlacing",
+  "emit_interval_gram_inertia",
+  "emit_jensen_polynomial_hyperbolicity",
+  "emit_jensen_zero_count",
+  "emit_lattice_box",
+  "emit_leakage_dictionary",
+  "emit_lee_yang",
+  "emit_lehmer_pair",
+  "emit_lfunction_product",
+  "emit_li_positivity",
+  "emit_log_combination",
+  "emit_log_eps_optimize",
+  "emit_log_product_bound",
+  "emit_logconcave",
+  "emit_logconvex_interp",
+  "emit_logderiv_region",
+  "emit_low_order_tail",
+  "emit_magnitude_split",
+  "emit_max_modulus",
+  "emit_mobius_tangent_cell",
+  "emit_monomial_ladder",
+  "emit_monotone_tail",
+  "emit_mt_cosine",
+  "emit_multilinear_perturbation",
+  "emit_nat_root_bracket_table",
+  "emit_nonneg_orthant",
+  "emit_ns_ledger",
+  "emit_nullstellensatz",
+  "emit_order_balance",
+  "emit_order_residue",
+  "emit_padic",
+  "emit_parametric_holomorphy",
+  "emit_partition_composition",
+  "emit_pe_duality",
+  "emit_per_size_dominance_sweep",
+  "emit_poly_exp_absorption",
+  "emit_poly_geom_closure",
+  "emit_polya_zeros",
+  "emit_polytope_max",
+  "emit_polytope_moment",
+  "emit_power_tower",
+  "emit_preconnected_cover",
+  "emit_preordering_multiplier",
+  "emit_primality",
+  "emit_psd_form",
+  "emit_quadratic_irrational",
+  "emit_quadratic_order_root_table",
+  "emit_range_completeness",
+  "emit_ratio_telescope",
+  "emit_rational_identity",
+  "emit_rational_sos",
+  "emit_rayleigh_gram",
+  "emit_real_nullstellensatz",
+  "emit_rect_argument_principle",
+  "emit_rect_winding",
+  "emit_recursion_closure",
+  "emit_reexport",
+  "emit_reflection_halving",
+  "emit_regular_word",
+  "emit_robin_growth",
+  "emit_rpow_budget",
+  "emit_scale_invariance",
+  "emit_scaled_interval_eval",
+  "emit_second_order",
+  "emit_selfinversive_rigidity",
+  "emit_separable_convex",
+  "emit_single_crossing_ladder",
+  "emit_slit_loop_winding_zero",
+  "emit_sos",
+  "emit_sos_refutation",
+  "emit_spacing_tail",
+  "emit_spectral_factorization",
+  "emit_sphere_bound",
+  "emit_sqrt_root_elimination",
+  "emit_sturm_positive",
+  "emit_symmetric_quad",
+  "emit_symmetric_quad_d2",
+  "emit_tangent",
+  "emit_telescope",
+  "emit_tight_cap_enclosure",
+  "emit_transcendental_enclosure",
+  "emit_turan_box",
+  "emit_turing_band",
+  "emit_two_row_solve",
+  "emit_two_scale_separation",
+  "emit_twofreq_offline",
+  "emit_twopoint_moment",
+  "emit_typed_cavity_induction",
+  "emit_unimodal",
+  "emit_unit_modulus_sos",
+  "emit_weil_form_enclosure",
+  "emit_winding_box_zero",
+  "emit_winding_count",
+  "emit_window_form_floor",
+  "emit_wz",
+  "emit_xi_line_zeros",
+  "emit_xor3",
+  "emit_zero_free_cosine",
+  "emit_zero_free_region",
+  "emit_zero_sum_majorant",
+  "emitter_sensitivity",
+  "environment",
+  "evolve",
+  "expr",
+  "faithfulness",
+  "fakes_library",
+  "family",
+  "flag_discharge",
+  "formalize",
+  "freeze_manifest",
+  "gap_fill",
+  "girardeau",
+  "guarded_read",
+  "hinge",
+  "hub_objective",
+  "hunt",
+  "interchange",
+  "interval",
+  "islands",
+  "jensen_margin",
+  "kernel",
+  "kernel_lock",
+  "kernel_vacuity",
+  "latex",
+  "lean",
+  "lean_lint",
+  "lean_server",
+  "ledger",
+  "lift",
+  "limit_probe",
+  "lint",
+  "majorization",
+  "margins",
+  "matching_free_energy",
+  "mcp_kernel",
+  "mcp_server",
+  "metacircular",
+  "missions",
+  "mt_optimize",
+  "multilinear_corner",
+  "negative_control",
+  "negative_control_harness",
+  "negctrl_adapters",
+  "nonvacuity",
+  "normalize",
+  "padic",
+  "palomar_mine",
+  "parsing",
+  "paths",
+  "port_match",
+  "pratt",
+  "probe_sharp",
+  "prove",
+  "prove2me",
+  "provenance",
+  "psd",
+  "recheck",
+  "reference_values",
+  "relax",
+  "repair",
+  "scaffold",
+  "sdp_finder",
+  "self_hosting",
+  "signature_gate",
+  "simplify",
+  "sonc",
+  "sos",
+  "sos_sdp",
+  "source_mining",
+  "source_mining_challenges",
+  "source_mining_github",
+  "source_mining_zulip",
+  "spectral",
+  "spider_broom",
+  "statement_authors",
+  "statement_match",
+  "status",
+  "super_solution",
+  "tactic",
+  "tails",
+  "tie_regime",
+  "transfer_caterpillar",
+  "trust",
+  "unimodal",
+  "upgradability",
+  "vacuity_battery",
+  "vacuity_probes",
+  "validate",
+  "varmap",
+  "vdb_exchange",
+  "verdict",
+  "verify",
+  "weighted_matching",
+  "witnessed_bound",
+  "workflow",
+  "worst_corner",
+  "zero_free_watch"
+ ],
+ "modules": [
+  "telperion.arb_dh",
+  "telperion.arb_edges",
+  "telperion.arb_enclosure",
+  "telperion.arb_fakes",
+  "telperion.arb_platt",
+  "telperion.arb_winding",
+  "telperion.audit",
+  "telperion.backend_lift",
+  "telperion.bench",
+  "telperion.benchmark",
+  "telperion.boundary",
+  "telperion.bragg_coeff",
+  "telperion.branch_potential",
+  "telperion.bundle",
+  "telperion.cache",
+  "telperion.cert_deps",
+  "telperion.cert_leaf",
+  "telperion.cert_meta",
+  "telperion.certify",
+  "telperion.checks",
+  "telperion.checks.audit",
+  "telperion.checks.build",
+  "telperion.checks.fingerprint",
+  "telperion.checks.kernel_policy",
+  "telperion.checks.lean_replay",
+  "telperion.checks.lean_run",
+  "telperion.checks.lean_text",
+  "telperion.checks.negation_probe",
+  "telperion.checks.vacuity_sections",
+  "telperion.cilog",
+  "telperion.circularity",
+  "telperion.cli",
+  "telperion.closure_audit",
+  "telperion.comparator",
+  "telperion.cone",
+  "telperion.coverage",
+  "telperion.deprecations",
+  "telperion.diagnose",
+  "telperion.dichotomy",
+  "telperion.discharging",
+  "telperion.door_b_names",
+  "telperion.door_b_vacuity",
+  "telperion.driver_empty_band",
+  "telperion.emit",
+  "telperion.emit_achievability",
+  "telperion.emit_adapters",
+  "telperion.emit_admissible_tuple",
+  "telperion.emit_affine_hull_dominance",
+  "telperion.emit_affine_param_endpoint",
+  "telperion.emit_algebraic_bracket",
+  "telperion.emit_anchored_monotone_extension",
+  "telperion.emit_annulus_count",
+  "telperion.emit_argument_principle",
+  "telperion.emit_autocorr_support",
+  "telperion.emit_baez_duarte",
+  "telperion.emit_bagchi_recurrence",
+  "telperion.emit_bc_deriv_re",
+  "telperion.emit_bc_split",
+  "telperion.emit_bernstein",
+  "telperion.emit_bilinear_corner",
+  "telperion.emit_bohr_mollerup_gamma_ratio",
+  "telperion.emit_borel_caratheodory",
+  "telperion.emit_box_localization",
+  "telperion.emit_box_residue_sum",
+  "telperion.emit_box_robust",
+  "telperion.emit_bracket",
+  "telperion.emit_bragg_amplitude",
+  "telperion.emit_bragg_floor",
+  "telperion.emit_cauchy_deriv",
+  "telperion.emit_cavity_exchange",
+  "telperion.emit_cg_round",
+  "telperion.emit_coefficient_mass",
+  "telperion.emit_comparability_envelope",
+  "telperion.emit_complex_re_im_split",
+  "telperion.emit_concave_pooled_induction",
+  "telperion.emit_concave_stationary_max",
+  "telperion.emit_cone",
+  "telperion.emit_consequence",
+  "telperion.emit_constrained_sos",
+  "telperion.emit_continuous_barrier",
+  "telperion.emit_cs",
+  "telperion.emit_curvature_boundary",
+  "telperion.emit_defect_witness",
+  "telperion.emit_dirichlet_repr",
+  "telperion.emit_discrete_moment",
+  "telperion.emit_disjoint_discs",
+  "telperion.emit_disk_coord",
+  "telperion.emit_domain_to_orthant",
+  "telperion.emit_dominated_integrability",
+  "telperion.emit_domination_ratio",
+  "telperion.emit_enclosure_fold",
+  "telperion.emit_enclosure_tree",
+  "telperion.emit_endpoint_geom_cap",
+  "telperion.emit_entire_part_bound",
+  "telperion.emit_eventual_threshold",
+  "telperion.emit_exp_enclosure",
+  "telperion.emit_exp_laurent_identity",
+  "telperion.emit_exp_threshold",
+  "telperion.emit_factored_endpoint_enclosure",
+  "telperion.emit_facts",
+  "telperion.emit_far_pole_sum",
+  "telperion.emit_finite_argmax",
+  "telperion.emit_finite_decide",
+  "telperion.emit_finite_prefix_absorption",
+  "telperion.emit_full_argument_principle",
+  "telperion.emit_fwd_telescope",
+  "telperion.emit_gap_budget_multiplicity",
+  "telperion.emit_gevrey_majorant",
+  "telperion.emit_graded_convolution",
+  "telperion.emit_grid_modulus_nonvanishing",
+  "telperion.emit_halfplane_disk",
+  "telperion.emit_handelman",
+  "telperion.emit_herglotz_lower",
+  "telperion.emit_hermitian_moment",
+  "telperion.emit_hyperbolicity",
+  "telperion.emit_infeasible",
+  "telperion.emit_integrality_gate",
+  "telperion.emit_interlacing",
+  "telperion.emit_interval_gram_inertia",
+  "telperion.emit_jensen_polynomial_hyperbolicity",
+  "telperion.emit_jensen_zero_count",
+  "telperion.emit_lattice_box",
+  "telperion.emit_leakage_dictionary",
+  "telperion.emit_lee_yang",
+  "telperion.emit_lehmer_pair",
+  "telperion.emit_lfunction_product",
+  "telperion.emit_li_positivity",
+  "telperion.emit_log_combination",
+  "telperion.emit_log_eps_optimize",
+  "telperion.emit_log_product_bound",
+  "telperion.emit_logconcave",
+  "telperion.emit_logconvex_interp",
+  "telperion.emit_logderiv_region",
+  "telperion.emit_low_order_tail",
+  "telperion.emit_magnitude_split",
+  "telperion.emit_max_modulus",
+  "telperion.emit_mobius_tangent_cell",
+  "telperion.emit_monomial_ladder",
+  "telperion.emit_monotone_tail",
+  "telperion.emit_mt_cosine",
+  "telperion.emit_multilinear_perturbation",
+  "telperion.emit_nat_root_bracket_table",
+  "telperion.emit_nonneg_orthant",
+  "telperion.emit_ns_ledger",
+  "telperion.emit_nullstellensatz",
+  "telperion.emit_order_balance",
+  "telperion.emit_order_residue",
+  "telperion.emit_padic",
+  "telperion.emit_parametric_holomorphy",
+  "telperion.emit_partition_composition",
+  "telperion.emit_pe_duality",
+  "telperion.emit_per_size_dominance_sweep",
+  "telperion.emit_poly_exp_absorption",
+  "telperion.emit_poly_geom_closure",
+  "telperion.emit_polya_zeros",
+  "telperion.emit_polytope_max",
+  "telperion.emit_polytope_moment",
+  "telperion.emit_power_tower",
+  "telperion.emit_preconnected_cover",
+  "telperion.emit_preordering_multiplier",
+  "telperion.emit_primality",
+  "telperion.emit_psd_form",
+  "telperion.emit_quadratic_irrational",
+  "telperion.emit_quadratic_order_root_table",
+  "telperion.emit_range_completeness",
+  "telperion.emit_ratio_telescope",
+  "telperion.emit_rational_identity",
+  "telperion.emit_rational_sos",
+  "telperion.emit_rayleigh_gram",
+  "telperion.emit_real_nullstellensatz",
+  "telperion.emit_rect_argument_principle",
+  "telperion.emit_rect_winding",
+  "telperion.emit_recursion_closure",
+  "telperion.emit_reexport",
+  "telperion.emit_reflection_halving",
+  "telperion.emit_regular_word",
+  "telperion.emit_robin_growth",
+  "telperion.emit_rpow_budget",
+  "telperion.emit_scale_invariance",
+  "telperion.emit_scaled_interval_eval",
+  "telperion.emit_second_order",
+  "telperion.emit_selfinversive_rigidity",
+  "telperion.emit_separable_convex",
+  "telperion.emit_single_crossing_ladder",
+  "telperion.emit_slit_loop_winding_zero",
+  "telperion.emit_sos",
+  "telperion.emit_sos_refutation",
+  "telperion.emit_spacing_tail",
+  "telperion.emit_spectral_factorization",
+  "telperion.emit_sphere_bound",
+  "telperion.emit_sqrt_root_elimination",
+  "telperion.emit_sturm_positive",
+  "telperion.emit_symmetric_quad",
+  "telperion.emit_symmetric_quad_d2",
+  "telperion.emit_tangent",
+  "telperion.emit_telescope",
+  "telperion.emit_tight_cap_enclosure",
+  "telperion.emit_transcendental_enclosure",
+  "telperion.emit_turan_box",
+  "telperion.emit_turing_band",
+  "telperion.emit_two_row_solve",
+  "telperion.emit_two_scale_separation",
+  "telperion.emit_twofreq_offline",
+  "telperion.emit_twopoint_moment",
+  "telperion.emit_typed_cavity_induction",
+  "telperion.emit_unimodal",
+  "telperion.emit_unit_modulus_sos",
+  "telperion.emit_weil_form_enclosure",
+  "telperion.emit_winding_box_zero",
+  "telperion.emit_winding_count",
+  "telperion.emit_window_form_floor",
+  "telperion.emit_wz",
+  "telperion.emit_xi_line_zeros",
+  "telperion.emit_xor3",
+  "telperion.emit_zero_free_cosine",
+  "telperion.emit_zero_free_region",
+  "telperion.emit_zero_sum_majorant",
+  "telperion.emitter_sensitivity",
+  "telperion.environment",
+  "telperion.evolve",
+  "telperion.evolve.archive",
+  "telperion.evolve.cli",
+  "telperion.evolve.config",
+  "telperion.evolve.fitness",
+  "telperion.evolve.freeze",
+  "telperion.evolve.genome",
+  "telperion.evolve.kernel",
+  "telperion.evolve.loop",
+  "telperion.evolve.measure",
+  "telperion.evolve.mutate",
+  "telperion.evolve.ollama",
+  "telperion.expr",
+  "telperion.faithfulness",
+  "telperion.fakes_library",
+  "telperion.family",
+  "telperion.flag_discharge",
+  "telperion.formalize",
+  "telperion.freeze_manifest",
+  "telperion.gap_fill",
+  "telperion.girardeau",
+  "telperion.guarded_read",
+  "telperion.hinge",
+  "telperion.hub_objective",
+  "telperion.hunt",
+  "telperion.interchange",
+  "telperion.interval",
+  "telperion.islands",
+  "telperion.jensen_margin",
+  "telperion.kernel",
+  "telperion.kernel.assemble",
+  "telperion.kernel.batch",
+  "telperion.kernel.build",
+  "telperion.kernel.cache",
+  "telperion.kernel.check_json",
+  "telperion.kernel.composite",
+  "telperion.kernel.pipeline",
+  "telperion.kernel.prove_plan",
+  "telperion.kernel.render_ref",
+  "telperion.kernel.sections",
+  "telperion.kernel.telescope",
+  "telperion.kernel.tie_tactics",
+  "telperion.kernel.validate",
+  "telperion.kernel.verdict",
+  "telperion.kernel_lock",
+  "telperion.kernel_vacuity",
+  "telperion.latex",
+  "telperion.lean",
+  "telperion.lean_lint",
+  "telperion.lean_server",
+  "telperion.ledger",
+  "telperion.lift",
+  "telperion.limit_probe",
+  "telperion.lint",
+  "telperion.majorization",
+  "telperion.margins",
+  "telperion.matching_free_energy",
+  "telperion.mcp_kernel",
+  "telperion.mcp_server",
+  "telperion.metacircular",
+  "telperion.missions",
+  "telperion.missions.attempts",
+  "telperion.missions.check_record",
+  "telperion.missions.claims",
+  "telperion.missions.compose",
+  "telperion.missions.coverage",
+  "telperion.missions.judge",
+  "telperion.missions.judge_log",
+  "telperion.missions.kernel_policy_scan",
+  "telperion.missions.mirrors",
+  "telperion.missions.nanoda_direct",
+  "telperion.missions.process",
+  "telperion.missions.provenance",
+  "telperion.missions.registry",
+  "telperion.missions.rejudge",
+  "telperion.missions.schema",
+  "telperion.missions.statements",
+  "telperion.missions.verify",
+  "telperion.mt_optimize",
+  "telperion.multilinear_corner",
+  "telperion.negative_control",
+  "telperion.negative_control_harness",
+  "telperion.negctrl_adapters",
+  "telperion.negctrl_adapters.adapter_affine_hull_dominance",
+  "telperion.negctrl_adapters.adapter_anchored_monotone_extension",
+  "telperion.negctrl_adapters.adapter_bohr_mollerup_gamma_ratio",
+  "telperion.negctrl_adapters.adapter_bragg_floor",
+  "telperion.negctrl_adapters.adapter_c_g_round",
+  "telperion.negctrl_adapters.adapter_complex_re_im_split",
+  "telperion.negctrl_adapters.adapter_concave_pooled_induction",
+  "telperion.negctrl_adapters.adapter_concave_stationary_max",
+  "telperion.negctrl_adapters.adapter_cone_farkas",
+  "telperion.negctrl_adapters.adapter_consequence",
+  "telperion.negctrl_adapters.adapter_constrained_s_o_s",
+  "telperion.negctrl_adapters.adapter_curvature_boundary",
+  "telperion.negctrl_adapters.adapter_disjoint_discs",
+  "telperion.negctrl_adapters.adapter_enclosure_tree",
+  "telperion.negctrl_adapters.adapter_eventual_threshold",
+  "telperion.negctrl_adapters.adapter_exact_fact",
+  "telperion.negctrl_adapters.adapter_exp_enclosure",
+  "telperion.negctrl_adapters.adapter_exp_laurent_identity",
+  "telperion.negctrl_adapters.adapter_exp_threshold",
+  "telperion.negctrl_adapters.adapter_factored_endpoint_enclosure",
+  "telperion.negctrl_adapters.adapter_finite_argmax",
+  "telperion.negctrl_adapters.adapter_fwd_telescope",
+  "telperion.negctrl_adapters.adapter_gap_budget_multiplicity",
+  "telperion.negctrl_adapters.adapter_grid_modulus_nonvanishing",
+  "telperion.negctrl_adapters.adapter_handelman",
+  "telperion.negctrl_adapters.adapter_identity",
+  "telperion.negctrl_adapters.adapter_infeasibility",
+  "telperion.negctrl_adapters.adapter_interval_gram_inertia",
+  "telperion.negctrl_adapters.adapter_li_positivity",
+  "telperion.negctrl_adapters.adapter_mobius_tangent_cell",
+  "telperion.negctrl_adapters.adapter_monotone_tail",
+  "telperion.negctrl_adapters.adapter_nat_root_bracket_table",
+  "telperion.negctrl_adapters.adapter_nullstellensatz",
+  "telperion.negctrl_adapters.adapter_order_balance",
+  "telperion.negctrl_adapters.adapter_preordering_multiplier",
+  "telperion.negctrl_adapters.adapter_quadratic_order_root_table",
+  "telperion.negctrl_adapters.adapter_range_completeness",
+  "telperion.negctrl_adapters.adapter_rational_identity",
+  "telperion.negctrl_adapters.adapter_rational_s_o_s",
+  "telperion.negctrl_adapters.adapter_real_nullstellensatz",
+  "telperion.negctrl_adapters.adapter_recursive_domination_ratio",
+  "telperion.negctrl_adapters.adapter_s_o_s",
+  "telperion.negctrl_adapters.adapter_s_o_s_refutation",
+  "telperion.negctrl_adapters.adapter_scaled_interval_eval",
+  "telperion.negctrl_adapters.adapter_second_order",
+  "telperion.negctrl_adapters.adapter_single_crossing_ladder",
+  "telperion.negctrl_adapters.adapter_symmetric_quad_d2",
+  "telperion.negctrl_adapters.adapter_telescoping_potential",
+  "telperion.negctrl_adapters.adapter_transcendental_enclosure",
+  "telperion.negctrl_adapters.adapter_two_moment_count",
+  "telperion.negctrl_adapters.adapter_twofreq_offline",
+  "telperion.negctrl_adapters.adapter_typed_cavity_induction",
+  "telperion.negctrl_adapters.adapter_w_z",
+  "telperion.negctrl_adapters.adapter_weil_form_enclosure",
+  "telperion.negctrl_adapters.adapter_window_form_floor",
+  "telperion.negctrl_adapters.adapter_zero_free_cosine",
+  "telperion.negctrl_adapters.adapter_zero_sum_majorant",
+  "telperion.nonvacuity",
+  "telperion.normalize",
+  "telperion.padic",
+  "telperion.palomar_mine",
+  "telperion.parsing",
+  "telperion.paths",
+  "telperion.port_match",
+  "telperion.pratt",
+  "telperion.probe_sharp",
+  "telperion.prove",
+  "telperion.prove2me",
+  "telperion.prove2me.api",
+  "telperion.prove2me.attempt",
+  "telperion.prove2me.ledger",
+  "telperion.prove2me.triage",
+  "telperion.prove2me.workspace",
+  "telperion.provenance",
+  "telperion.psd",
+  "telperion.recheck",
+  "telperion.reference_values",
+  "telperion.relax",
+  "telperion.repair",
+  "telperion.scaffold",
+  "telperion.sdp_finder",
+  "telperion.self_hosting",
+  "telperion.signature_gate",
+  "telperion.simplify",
+  "telperion.sonc",
+  "telperion.sos",
+  "telperion.sos_sdp",
+  "telperion.source_mining",
+  "telperion.source_mining_challenges",
+  "telperion.source_mining_github",
+  "telperion.source_mining_zulip",
+  "telperion.spectral",
+  "telperion.spider_broom",
+  "telperion.statement_authors",
+  "telperion.statement_match",
+  "telperion.status",
+  "telperion.super_solution",
+  "telperion.tactic",
+  "telperion.tails",
+  "telperion.tie_regime",
+  "telperion.transfer_caterpillar",
+  "telperion.trust",
+  "telperion.trust.claims",
+  "telperion.trust.lean_tokens",
+  "telperion.trust.lexer",
+  "telperion.trust.names",
+  "telperion.trust.policy",
+  "telperion.trust.scan",
+  "telperion.unimodal",
+  "telperion.upgradability",
+  "telperion.vacuity_battery",
+  "telperion.vacuity_probes",
+  "telperion.validate",
+  "telperion.varmap",
+  "telperion.vdb_exchange",
+  "telperion.verdict",
+  "telperion.verify",
+  "telperion.weighted_matching",
+  "telperion.witnessed_bound",
+  "telperion.workflow",
+  "telperion.worst_corner",
+  "telperion.zero_free_watch"
+ ],
+ "not_importable": {},
+ "registry": [
+  "LogCombinationEmitter",
+  "AffineHullDominanceEmitter",
+  "AnchoredMonotoneExtensionEmitter",
+  "BraggFloorEmitter",
+  "BohrMollerupGammaRatioEmitter",
+  "CGRoundEmitter",
+  "ComplexReImSplitEmitter",
+  "ConcavePooledInductionEmitter",
+  "ConcaveStationaryMaxEmitter",
+  "CurvatureBoundaryEmitter",
+  "ConeFarkasEmitter",
+  "ConsequenceEmitter",
+  "ConstrainedSOSEmitter",
+  "DisjointDiscsEmitter",
+  "EnclosureTreeEmitter",
+  "EventualThresholdEmitter",
+  "ExactFactEmitter",
+  "GapBudgetMultiplicityEmitter",
+  "ExpEnclosureEmitter",
+  "ExpLaurentIdentityEmitter",
+  "ExpThresholdEmitter",
+  "ScaledIntervalEvalEmitter",
+  "QuadraticOrderRootTableEmitter",
+  "NatRootBracketTableEmitter",
+  "FactoredEndpointEnclosureEmitter",
+  "FiniteArgmaxMarginEmitter",
+  "FwdTelescopeEmitter",
+  "GridModulusNonvanishingEmitter",
+  "HandelmanEmitter",
+  "IdentityEmitter",
+  "InfeasibilityEmitter",
+  "IntervalGramInertiaEmitter",
+  "LiPositivityLadderEmitter",
+  "MobiusTangentCellEmitter",
+  "MonotoneRatioTailEmitter",
+  "NullstellensatzEmitter",
+  "OrderBalanceEmitter",
+  "PreorderingMultiplierEmitter",
+  "RangeCompletenessEmitter",
+  "RationalIdentityEmitter",
+  "RationalSOSEmitter",
+  "RealNullstellensatzEmitter",
+  "RecursiveDominationRatioEmitter",
+  "SOSEmitter",
+  "SOSRefutationEmitter",
+  "SecondOrderRecurrenceEmitter",
+  "SingleCrossingLadderEmitter",
+  "SymmetricQuadD2Emitter",
+  "TelescopingPotentialEmitter",
+  "TranscendentalEnclosureEmitter",
+  "TypedCavityInductionEmitter",
+  "TwoMomentCountEmitter",
+  "TwoFreqOfflineEmitter",
+  "WZEmitter",
+  "WeilFormEnclosureEmitter",
+  "WindowFormFloorEmitter",
+  "ZeroFreeCosineEmitter",
+  "ZeroSumMajorantEmitter"
+ ],
+ "emitters": {
+  "discovered": [
+   "AchievabilityClosureEmitter",
+   "AdmissibleTupleEmitter",
+   "AffineHullDominanceEmitter",
+   "AffineLedgerEmitter",
+   "AffineParamEndpointEmitter",
+   "AlgebraicBracketEmitter",
+   "AnchoredMonotoneExtensionEmitter",
+   "AnnulusCountEmitter",
+   "ArgumentPrincipleEmitter",
+   "AutocorrSupportEmitter",
+   "BCDerivReEmitter",
+   "BCSplitEmitter",
+   "BaezDuarteEmitter",
+   "BagchiRecurrenceEmitter",
+   "BernsteinEmitter",
+   "BilinearBoxEmitter",
+   "BilinearCornerBoxEmitter",
+   "BohrMollerupGammaRatioEmitter",
+   "BoxLocalizationEmitter",
+   "BoxResidueSumEmitter",
+   "BoxRobustEmitter",
+   "BraggAmplitudeEmitter",
+   "BraggFloorEmitter",
+   "CGRoundEmitter",
+   "CaseDispatchAssemblyEmitter",
+   "CauchyDerivBoundEmitter",
+   "CauchySchwarzEmitter",
+   "CavityExchangeEmitter",
+   "CoefficientMassEmitter",
+   "ComparabilityEnvelopeEmitter",
+   "ComplexReImSplitEmitter",
+   "ConcavePooledInductionEmitter",
+   "ConcaveStationaryMaxEmitter",
+   "ConeFarkasEmitter",
+   "ConsequenceEmitter",
+   "ConstrainedSOSEmitter",
+   "ContinuousBarrierEmitter",
+   "CurvatureBoundaryEmitter",
+   "CustomAssemblyEmitter",
+   "DefectWitnessEmitter",
+   "DichotomyGlueEmitter",
+   "DirectPolyaEmitter",
+   "DiscreteMomentEmitter",
+   "DisjointDiscsEmitter",
+   "DiskCoordBoundsEmitter",
+   "EnclosureIntervalFoldEmitter",
+   "EnclosureTreeEmitter",
+   "EndpointGeomCapEmitter",
+   "EntirePartBoundEmitter",
+   "EventualThresholdEmitter",
+   "ExactFactEmitter",
+   "ExpEnclosureEmitter",
+   "ExpLaurentIdentityEmitter",
+   "ExpThresholdEmitter",
+   "FactoredEndpointEnclosureEmitter",
+   "FarPoleSumEmitter",
+   "FiniteArgmaxMarginEmitter",
+   "FiniteDecideEmitter",
+   "FinitePrefixAbsorptionEmitter",
+   "FullArgumentPrincipleEmitter",
+   "FwdTelescopeEmitter",
+   "GapBudgetMultiplicityEmitter",
+   "GevreyMajorantEmitter",
+   "GradedConvolutionEmitter",
+   "GridModulusNonvanishingEmitter",
+   "HalfPlaneDiskEmitter",
+   "HandelmanEmitter",
+   "HerglotzLowerEmitter",
+   "HyperbolicityEmitter",
+   "IdentityEmitter",
+   "InfeasibilityEmitter",
+   "IntegralityGateEmitter",
+   "InterlacingEmitter",
+   "IntervalBracketEmitter",
+   "IntervalGramInertiaEmitter",
+   "JensenPolynomialHyperbolicityEmitter",
+   "JensenZeroCountEmitter",
+   "LFunctionProductEmitter",
+   "LatticeBoxEmitter",
+   "LeakageDictionaryEmitter",
+   "LeeYangStablePairEmitter",
+   "LehmerPairEmitter",
+   "LiPositivityLadderEmitter",
+   "LogCombinationEmitter",
+   "LogConcaveSinglePointEmitter",
+   "LogConvexInterpEmitter",
+   "LogDerivRegionCoreEmitter",
+   "LogEpsOptimizeEmitter",
+   "LogProductBoundEmitter",
+   "LowOrderTailEmitter",
+   "MagnitudeSplitBoundEmitter",
+   "MaxModulusEmitter",
+   "MobiusTangentCellEmitter",
+   "MonomialLadderEmitter",
+   "MonotoneRatioTailEmitter",
+   "MultilinearPerturbationEmitter",
+   "NatRootBracketTableEmitter",
+   "NullstellensatzEmitter",
+   "OrderBalanceEmitter",
+   "PSDFormEmitter",
+   "PadicValuationEmitter",
+   "ParametricHolomorphyEmitter",
+   "PartitionCompositionEmitter",
+   "PerSizeDominanceSweepEmitter",
+   "PolyExpAbsorptionEmitter",
+   "PolyGeomClosureEmitter",
+   "PolyaZerosEmitter",
+   "PolytopeMaxMonotoneEmitter",
+   "PolytopeMomentEmitter",
+   "PowerTowerEmitter",
+   "PreorderingMultiplierEmitter",
+   "PseudoExpectationDualityEmitter",
+   "QuadraticIrrationalEmitter",
+   "QuadraticOrderRootTableEmitter",
+   "RangeCompletenessEmitter",
+   "RankTraceScalarEmitter",
+   "RatioTelescopeEmitter",
+   "RationalIdentityEmitter",
+   "RationalSOSEmitter",
+   "RayleighGramEmitter",
+   "RealNullstellensatzEmitter",
+   "RectArgumentPrincipleEmitter",
+   "RectWindingEmitter",
+   "RecursionClosureEmitter",
+   "RecursiveDominationRatioEmitter",
+   "ReflectionHalvingEmitter",
+   "RegularWordEmitter",
+   "ReparamAdapterEmitter",
+   "RobinGrowthEmitter",
+   "RpowBudgetEmitter",
+   "SOSEmitter",
+   "SOSRefutationEmitter",
+   "ScaleInvarianceEmitter",
+   "ScaledIntervalEvalEmitter",
+   "SecondOrderRecurrenceEmitter",
+   "SelfInversiveRigidityEmitter",
+   "SeparableConvexExtremumEmitter",
+   "SingleCrossingLadderEmitter",
+   "SlitLoopWindingZeroEmitter",
+   "SpacingTailBoundEmitter",
+   "SphereBoundEmitter",
+   "SqrtRootEliminationEmitter",
+   "SturmPositiveEmitter",
+   "SubdivisionGlueEmitter",
+   "SymmetricQuadD2Emitter",
+   "SymmetricQuadFormEmitter",
+   "TailNatEmitter",
+   "TangentSumEmitter",
+   "TelescopingPotentialEmitter",
+   "TightCapEnclosureEmitter",
+   "TranscendentalEnclosureEmitter",
+   "TwoFreqOfflineEmitter",
+   "TwoMomentCountEmitter",
+   "TwoPointMomentEmitter",
+   "TwoRowSolveEmitter",
+   "TwoScaleSeparationEmitter",
+   "TypedCavityInductionEmitter",
+   "UnimodalMaxEmitter",
+   "UnitModulusSOSEmitter",
+   "VarMapAdapterEmitter",
+   "WZEmitter",
+   "WeilFormEnclosureEmitter",
+   "WindingBoxZeroEmitter",
+   "WindingCountEmitter",
+   "WindowFormFloorEmitter",
+   "XiLineZerosEmitter",
+   "Xor3MomentPSDEmitter",
+   "ZeroFreeCosineEmitter",
+   "ZeroSumMajorantEmitter",
+   "_TuringBandEmitter"
+  ],
+  "unclassified": [],
+  "stray": []
+ },
+ "version": {
+  "__version__": "0.1.6",
+  "pyproject": "0.2.0.dev0"
+ }
+}

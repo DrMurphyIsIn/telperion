@@ -118,6 +118,7 @@ def _ready() -> bool:
     return lean_env_ready(_ENV)
 
 
+@pytest.mark.lean
 @pytest.mark.skipif(not _ready(), reason="typed_cavity_induction Lean env not built")
 def test_kernel_rejects_forgery_and_accepts_twin():
     res = generic_negative_control(_adapter(), env_dir=str(_ENV))

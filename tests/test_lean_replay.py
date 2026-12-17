@@ -743,6 +743,7 @@ def _replay(lib: Path, manifest: Path, target: str, cb: str, **kw):
     return run_replay(target, cb, untrusted_paths=[lib], trusted_env=LEAN_ENV, manifest=manifest, **kw)
 
 
+@pytest.mark.lean
 @lean
 def test_a_replayed_types_are_identical_to_imported_ones(lib, manifest):
     _build(lib, "TpHonest", HONEST)
@@ -761,6 +762,7 @@ def test_a_replayed_types_are_identical_to_imported_ones(lib, manifest):
     assert imported == replayed, ctl[-3000:]
 
 
+@pytest.mark.lean
 @lean
 def test_b_evil_module_runs_nothing(lib, manifest):
     _build(lib, "TpEvil", EVIL)
@@ -777,6 +779,7 @@ def test_b_evil_module_runs_nothing(lib, manifest):
     assert "sorryAx" not in r.axioms
 
 
+@pytest.mark.lean
 @lean
 def test_c_kernel_invalid_module_is_rejected(lib, manifest):
     _build(lib, "TpBogus", BOGUS)
@@ -785,6 +788,7 @@ def test_c_kernel_invalid_module_is_rejected(lib, manifest):
     assert r.lines == []
 
 
+@pytest.mark.lean
 @lean
 def test_d_mathlib_named_module_outside_the_prefixes_is_never_trusted(lib, manifest):
     # An import resolves `Mathlib.Evil` under the Mathlib package (the first entry holding the root `Mathlib`), where
@@ -796,6 +800,7 @@ def test_d_mathlib_named_module_outside_the_prefixes_is_never_trusted(lib, manif
     assert r.lines == []
 
 
+@pytest.mark.lean
 @lean
 def test_e_trusted_target_and_missing_target_are_refused(lib, manifest):
     r = _replay(lib, manifest, "Mathlib.Order.Basic", FOUND_CB, trusted_imports=("Mathlib.Order.Basic",))
@@ -804,6 +809,7 @@ def test_e_trusted_target_and_missing_target_are_refused(lib, manifest):
     assert r.status == "FAILED" and "build it first" in r.detail, (r.status, r.detail)
 
 
+@pytest.mark.lean
 @lean
 def test_f_needed_trusted_module_is_added(lib, manifest):
     _build(lib, "TpHonest", HONEST)
@@ -811,6 +817,7 @@ def test_f_needed_trusted_module_is_added(lib, manifest):
     assert r.status == "OK" and len(r.lines) == 4, (r.status, r.detail, r.output[-3000:])
 
 
+@pytest.mark.lean
 @lean
 def test_g_module_system_file_is_read_in_full(lib, manifest):
     # A `module` file's exported part holds a theorem as an AXIOM, and its private data (here a non-public def) is
@@ -822,6 +829,7 @@ def test_g_module_system_file_is_read_in_full(lib, manifest):
     assert r.lines == ["CB-KIND TpMod.t theorem", "CB-KIND TpMod.hidden def"]
 
 
+@pytest.mark.lean
 @lean
 def test_h_callback_heartbeat_timeout_is_reported_and_done_still_printed(lib, manifest):
     _build(lib, "TpTiny", TINY)
@@ -830,6 +838,7 @@ def test_h_callback_heartbeat_timeout_is_reported_and_done_still_printed(lib, ma
     assert r.lines[0] == "CB start" and "CB unreachable" not in r.lines
 
 
+@pytest.mark.lean
 @lean
 def test_i_untrusted_axiom_is_refused(lib, manifest):
     _build(lib, "TpAx", AXIOM)
@@ -841,6 +850,7 @@ def test_i_untrusted_axiom_is_refused(lib, manifest):
     assert r.status == "OK" and r.declared == ["TpAx.bad"] and "TpAx.bad" in r.axioms, (r.status, r.detail)
 
 
+@pytest.mark.lean
 @lean
 def test_j_sorry_in_the_target_is_refused(lib, manifest):
     _build(lib, "TpSorry", SORRY)
@@ -851,6 +861,7 @@ def test_j_sorry_in_the_target_is_refused(lib, manifest):
     assert r.status == "OK" and "sorryAx" in r.axioms, (r.status, r.detail)
 
 
+@pytest.mark.lean
 @lean
 def test_k_fidelity_comparison(lib, manifest):
     _build(lib, "TpTiny", TINY)
@@ -861,6 +872,7 @@ def test_k_fidelity_comparison(lib, manifest):
                        "CB-FID missing refused"]
 
 
+@pytest.mark.lean
 @lean
 def test_k2_same_const_rejects_a_change_in_any_one_field(lib, manifest):       # MUST-REJECT control, per field
     _build(lib, "TpTiny", TINY)
@@ -869,6 +881,7 @@ def test_k2_same_const_rejects_a_change_in_any_one_field(lib, manifest):       #
     check_same_lines(r.lines)
 
 
+@pytest.mark.lean
 @lean
 def test_k3_same_const_is_at_least_as_strict_as_the_derived_beq(lib, manifest):
     if not pinned_env(LEAN_ENV).toolchain.startswith("leanprover/lean4:v4.35"):
@@ -888,6 +901,7 @@ def test_k3_same_const_is_at_least_as_strict_as_the_derived_beq(lib, manifest):
             assert (derived, ours) == ("false", "false"), (label, derived, ours)
 
 
+@pytest.mark.lean
 @lean
 def test_l_target_olean_binding_and_several_targets(lib, manifest):
     _build(lib, "TpTiny", TINY)
@@ -900,6 +914,7 @@ def test_l_target_olean_binding_and_several_targets(lib, manifest):
     assert r.olean_closure == closure and r.olean_sha256 == closure_digest(closure)
 
 
+@pytest.mark.lean
 @lean
 def test_m_changing_an_untrusted_dependency_changes_the_binding(lib, manifest):
     # R2-I2: M imports the untrusted N; rebuilding N with a different statement must change olean_sha256 although

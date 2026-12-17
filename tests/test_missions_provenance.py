@@ -704,6 +704,7 @@ def test_comparator_record_refuses_rather_than_skipping_the_check_silently(tmp_p
     _open_with_proof(croot, "N_cmp", stmt, f"{stmt} := by rfl\n")
     grant_status(load_campaign(croot), "N_cmp", **GATE)
     monkeypatch.setenv("PATH", str(tmp_path))          # no `gh` on PATH
+    monkeypatch.setenv("GITHUB_REPOSITORY", "example-owner/example-repo")   # the repository is known: gh is what fails
     rc = _cli(mroot, "comparator-record", "N_cmp", "--campaign", "demo",
               "--run-id", "42", "--theorem", "n_cmp")
     assert rc == 1

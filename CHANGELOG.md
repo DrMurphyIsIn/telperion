@@ -1,5 +1,158 @@
 # Changelog
 
+## Unreleased -- the platform lift: no foreign text as Python source; names and ids checked (2026-12-17)
+
+- [BC] `telperion p2m lift` and `telperion p2m attempt` (and the MCP tools p2m_lift and p2m_attempt, which run them):
+  the milestone id and the name (`--name`, else `M<id>`) must now be ASCII letters, digits, underscore and hyphen, at
+  most 64 characters, with no leading hyphen. Otherwise the command prints one INPUT_REFUSED status line on stderr
+  (the value shown by its repr, cut at 200 characters with its full length), nothing on stdout, and exits 10, before
+  anything is fetched or written and before any file is loaded. Before, a name or an id was written unescaped into
+  family.py's Python source, and a name was a path part with no check: a quote in either became code that the
+  attempt ran, and an absolute or climbing name made the lift write, and the attempt run, a family.py outside the
+  workspace. Kind: a classed defect corrected (F-1; `tests/test_r1c_p2mlift.py`).
+- [BC] The lift's folder, at the lift and again at the attempt before family.py is loaded, must not be a symbolic
+  link, and the attempt loads family.py only as a regular file (not a link). A workspace whose attempts/ folder is
+  itself a symbolic link is refused at both. The workspace root's own path is not checked: where it lies is the
+  person's choice. Before, each of these was followed. Kind: a classed defect corrected.
+- [BC] The platform's statement is no longer written into family.py. The lift writes it, byte for byte (UTF-8, no
+  newline translation), to `formal_statement.txt` beside family.py, and family.py's `FORMAL_STATEMENT` reads that
+  file. Before, it was written into the stub's docstring, where a line of the statement could end the docstring and
+  run as code, and a backslash in it made family.py fail to compile. Kind: a classed defect corrected.
+- [BC] The lift CREATES each of its two files (formal_statement.txt, then family.py) exclusively and without
+  following a symbolic link (one open with O_CREAT | O_EXCL | O_NOFOLLOW). A folder that already holds a data file,
+  as a file or as a link, is refused (exit 10), and its file is left unchanged. Before, the lift wrote through such a
+  link to a file of the link's choosing, or overwrote the file. If family.py's create fails after the data file was
+  written, the data file alone remains, and the attempt refuses that folder as an incomplete lift, by name. Before
+  family.py is loaded, the attempt also checks that the data file is a regular file and not a link, as it does for
+  family.py. Kind: a classed defect corrected.
+- [BC] Lifts already scaffolded are left as they are on disk, but the attempt refuses, before it loads anything,
+  every lift in the OLD layout: a family.py with no formal_statement.txt beside it. That version wrote the
+  platform's text into the Python file, so the refusal says to read the file, then lift again under a new name and
+  carry your own edits over. There is no override. This check recognises the old layout only; it is not a judgement
+  that a file is safe: a lift in the new layout is still Python that you edit and that the attempt runs, as
+  intended. A lift under a name outside the form is refused by name first; that refusal says the folder is left as
+  it is and that renaming it to a name of the form makes it usable. Kind: a classed defect corrected.
+- The MCP tools p2m_lift and p2m_attempt put `--` before the milestone id, and their docstrings and the server's
+  instructions say that p2m_attempt EXECUTES attempts/<name>/family.py as Python with the user's rights. The
+  p2m_attempt docstring also says that it BUILDS, on this machine, a Lean file that includes the platform's
+  formal_statement and preamble, after fetching a build cache (`lake exe cache get`, then `lake build`).
+- [BC] The MCP server's instructions: "prove_kernel alone runs Lean (the kernel check of one goal); no other tool
+  builds" was false, since p2m_attempt runs a Lean build on this machine. They now say that prove_kernel alone gives a
+  kernel check (of one goal); that p2m_attempt also runs a Lean build, after fetching a build cache, of text that
+  includes the platform's statement and preamble, as a gate before it submits, and that this build is not a kernel
+  check by this tool. They then say that certify_family, emit_family, diff_family, margins, relax and p2m_attempt
+  execute the caller's Python module, and verify_project runs the scripts its manifest names, each with the user's
+  rights, and that what that code starts is not the tool's doing and is not checked by it. Finally they say that no
+  other tool starts Lean or runs the caller's code. Each of those seven tools' docstrings says the same of itself.
+  These sentences rest on a list of all 23 tools, read from the source and kept in `tests/test_r1c_p2mlift.py`; its
+  completeness row fails if a tool is added without it, or if a tool the list marks is not named. Kind: a classed
+  defect corrected (a false sentence on a claim surface; the tools that run the caller's code did not say so). The
+  command line's help for the same commands is not changed here.
+- The row tests/test_prove2me_workspace.py::test_scaffold_lift_embeds_verbatim_statement, which asserted the
+  statement inside family.py (the defect's own shape), is now
+  tests/test_prove2me_workspace.py::test_scaffold_lift_keeps_statement_verbatim_in_data_file: the statement is
+  byte-exact in the data file, and family.py's FORMAL_STATEMENT, read from it, equals it. Kind: a row following a
+  classed defect's correction.
+- Rows following these corrections, with no assertion removed or loosened:
+  - tests/test_k4_4_mcp_tool.py::test_instructions_text pins "prove_kernel alone gives a kernel check" in place of
+    "prove_kernel alone runs Lean".
+  - tests/test_prove2me_cli.py::test_p2m_attempt_dry_run_certify_refused and
+    tests/test_prove2me_cli.py::test_p2m_attempt_proof_body_composition_reaches_dry_run build their lift in the new
+    layout. They write formal_statement.txt, and their family.py reads it with the stub's own line. Only the set-up
+    changed.
+
+## Unreleased -- one strict converter before any library call (R1C C-5, an F-1 item, 2026-12-17)
+
+A target that was not a string was handed on as it was by `tactic.discharge` (version 1) and by
+`tactic.discharge_json`, and reached sympy's loose conversion inside `polya_certify`, which evaluates text it finds
+inside a list, tuple, dict or set: a JSON array or object as the target of a `discharge_json` request had its text run.
+The command line and the MCP tools were not affected (they parse strings with the guarded parser first).
+
+- [BC, correction of a defect] `discharge_json` takes the wire form in both versions: a JSON object whose `target` is
+  present and a JSON string, and whose `symbols` and `aux_name`, when present, are JSON strings. Anything else raises
+  `parsing.NotAnExpressionError` (a `TypeError`) before anything runs.
+- [BC, correction of a defect] `prove_goal`, `kernel_rungs` and `polya_certify` refuse, as their first statement, a
+  target that is not a sympy expression (a str, bytes, a list, tuple, dict or set, a sympy `Tuple`, a relation) and
+  symbols that are not a tuple or list of sympy `Symbol`s, with `NotAnExpressionError`. `discharge` (version 1) refuses
+  a target that is neither a str nor a sympy expression the same way. Nothing in the refused value is converted.
+- [BC, correction of a defect] `discharge` with the symbols given as a sequence of NAMES now proves what the string
+  form proves: each name becomes the same nonnegative Symbol the string form makes (`parsing.nonnegative_symbol`).
+  Before, the names stayed strings and the goal was refused or ended in a gate error (a false refusal).
+- [BC, behaviour change] A plain Python number (int, float, Fraction) is no longer accepted as a target by
+  `prove_goal`, `kernel_rungs`, `polya_certify` or `discharge`: it raises `NotAnExpressionError`, whose text says to
+  wrap it (`sympy.Integer(2)`, `sympy.Rational(1, 3)`). A search of this repository's source, tests, README, docs
+  and examples found no call that passes one.
+- [BC, behaviour change] `discharge`'s symbols, when not a str, must be a tuple or a list (a set, a dict or a
+  generator raises `NotAnExpressionError`).
+- [BC, behaviour change] `prove_goal`, `kernel_rungs` and `polya_certify` take their symbols as a tuple or a list of
+  sympy `Symbol`s only. Another iterable of true Symbols (a set, a generator, a sympy `Tuple`, a dict's keys), which
+  they accepted before, now raises `NotAnExpressionError`: pass `tuple(...)`. A set has no defined order, and the
+  symbols' order reaches the emitted text.
+- New in `telperion.parsing`: `NotAnExpressionError`, `strict_expression`, `strict_symbols`, `nonnegative_symbol`.
+  sympy's own strict conversion is not used: its tuple and dict converters convert their elements loosely.
+
+## Unreleased -- the certification cache re-checks what it stores (R1C, an F-1 item, 2026-12-17)
+
+The certification cache (`certify(..., cache_dir=...)`) was off on every door (the command line, the MCP tools and
+the tactic interface never turn it on), and it was NOT SAFE TO TURN ON before this change. With it on, the same
+expression under a different set of nonnegative symbols got the first call's certificate, a stored file's text was
+evaluated as Python when it was read, and once turned on it stayed on for every later call in the process.
+
+- [BC, correction of a defect] A stored certificate is used only after it passes the same acceptance check as a fresh
+  one (`certify.polya_pair_certifies`), against the calling expression and symbols: the pair and its lift exponent
+  must equal the fresh answer's, the least exponent included. A stored refusal is replayed only for the identical
+  call: every recorded input equal, a digest of the certifier's own source included.
+- [BC, correction of a defect] The cache key and each entry hold every input that decides the answer: the
+  expression, the symbols in order with their assumptions, `lift_max`, the stamp, sympy's version, a digest of the
+  source of the certifier and the lifting function, and the cache format (now 2). A mismatch of any of them is a miss.
+- [BC, correction of a defect] Nothing stored is evaluated: certificates are stored as exact data, never as text for
+  a parser. Entries are written to a temporary file and moved into place (removed if that fails). An entry that is
+  truncated, malformed, larger than 1 MiB, not a regular file or not owned by the current user is a miss, never a
+  refusal, and is counted (`DiskCache.rejected`).
+- [BC, behaviour change] `DiskCache.get`, which `memoize` uses too, no longer reads an entry that is not a regular
+  file owned by the current user.
+- [BC, behaviour change] Every fresh answer of `polya_certify` now passes the acceptance check before it is returned.
+  If the certifier's own answer ever failed it, that is a fault of the tool: it raises
+  `certify.CertifierInconsistencyError` (not a `ValueError`, so it is never read as a refusal) and nothing is stored.
+- [BC, behaviour change] The cache is on for the one `certify()` call that is given `cache_dir`, and is put back
+  when that call returns or raises. `polya_certify`, `diagnose_expr` and the `probe` command, called outside such a
+  call, never read it.
+- [BC, behaviour change] A cache folder written before this change is not read (its keys are not the new format's);
+  its files are left in place. The first run with it recomputes every entry.
+- `memoize`'s docstring now states what it does not key on (keyword arguments; the assumptions of a sympy Symbol).
+
+## Unreleased -- `mission comparator-record` fails closed on an unknown GitHub repository (2026-12-17)
+
+- [BC] `telperion mission comparator-record`: when the GitHub repository cannot be determined (GITHUB_REPOSITORY
+  unset and the current directory's origin remote not a github.com URL), the command now stops before any request to
+  the hosting service: one line on stderr, nothing on stdout, exit 1, no record. This holds on the default path, on a
+  compositional node, and on the `--log --job-id` path, which now stops instead of recording without the head-commit
+  cross-check its flags asked for. Before, the helper fell back to a fixed owner and name (the development
+  repository's) and sent the request there: the default path then refused with a misleading "is `gh` installed"
+  message, and the `--log --job-id` path skipped its head-commit cross-check without saying so. The fixed owner and
+  name are gone from the code (`tests/test_r1c_ghrepo_fallback.py`).
+
+## Unreleased -- O8: a lazy package init; `__version__` from package metadata (C-4, 2026-12-15)
+
+- `import telperion` no longer imports the package's modules (PEP 562): an exported name imports its module on first
+  use (`from telperion import X` or `telperion.X`), and `telperion.X` for a submodule X imports X. For a submodule
+  `import telperion` did not load before, that is new: it used to raise AttributeError (wider than before, never
+  narrower). If X cannot be imported (say mcp_server without the mcp extra), `telperion.X` raises AttributeError with
+  the import error as its cause, and `from telperion import X` shows the error itself. Every name importable
+  before is importable now, as the same object (`tests/test_o8_lazy_init.py`, against a pin of main's exports). An
+  import error in a module now shows when one of its names is first used, not at `import telperion`. The package
+  reads that table from its own source file: an install without `telperion/__init__.py`'s source raises an
+  ImportError saying so. `dir(telperion)` and `from telperion import *` import every module the package exports
+  from, which is what `import telperion` did before.
+- The negative-control registry (`negative_control_harness.ADAPTERS`) is filled when the harness is imported (it
+  imports `negctrl_adapters` at its end), no longer by `import telperion`. `emitter_sensitivity.discover_emitters`
+  imports every module the package exports from before it walks the Emitter subclasses, so its completeness and stray
+  gates see the same emitters as before.
+- `telperion.__version__` is the package's version from its metadata (`0.2.0.dev0`; in a source checkout with no
+  installed distribution, the version in `pyproject.toml`). The stamp of every emitted file (the provenance hash, the
+  header, `tool_version`, the cert cache key) is the new `telperion.STAMP_VERSION`, still `0.1.6`: no emitted byte or
+  hash changes.
+
 ## Unreleased -- K-0a: Door A says what it did (user decision D-1, 2026-12-03)
 
 - `telperion prove` now prints one status line on stderr after the Lean text on success:

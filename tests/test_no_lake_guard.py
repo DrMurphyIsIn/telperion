@@ -29,17 +29,18 @@ def test_tool_on_path_is_absent_or_the_sandbox_shim(tool):
     assert found is None or Path(found).parent == Path.home() / ".elan" / "bin", found
 
 
-@pytest.mark.parametrize("tool", ("leanchecker", "lean4export"))
-def test_bare_call_cannot_start(tool):
-    with pytest.raises(FileNotFoundError):
-        subprocess.run([tool, "--version"], capture_output=True, timeout=10)
-
-
-@pytest.mark.parametrize("tool", ("lake", "lean", "elan"))
+@pytest.mark.parametrize("tool", TOOLS)
 def test_bare_call_reaches_only_the_shim(tool, tmp_path):
+    """Round One C-5 (bb c5-7, ruling R-78): all five tools have a shim, so leanchecker and lean4export, which raised
+    FileNotFoundError before, are refused and logged too. The log is this test's own (LOG_ENV to tmp_path), so the call
+    does not fail the session; the row reads the line it caused: the tool and the test's id."""
+    log = tmp_path / "calls.log"
     p = subprocess.run([tool, "--version"], capture_output=True, text=True, timeout=10,
-                       env={**os.environ, conftest.LOG_ENV: str(tmp_path / "calls.log")})
+                       env={**os.environ, conftest.LOG_ENV: str(log)})
     assert p.returncode == 97 and "BLOCKED" in p.stderr
+    line = log.read_text()
+    assert f"argv={tool} --version" in line, line
+    assert f"test=tests/test_no_lake_guard.py::test_bare_call_reaches_only_the_shim[{tool}]" in line, line
 
 
 def test_lean_env_ready_is_false_under_the_guard(tmp_path):

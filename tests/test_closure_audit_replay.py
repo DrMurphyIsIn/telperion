@@ -417,6 +417,7 @@ def _sha(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+@pytest.mark.lean
 @lean
 @pytest.mark.parametrize("recursors", [True, False])
 def test_lean_parity_with_the_legacy_audit_on_a_clean_module(lib, manifest, recursors):
@@ -462,6 +463,7 @@ public theorem TpModP.t : True := let _ := TpModP.hidden; trivial
 """
 
 
+@pytest.mark.lean
 @lean
 @pytest.mark.parametrize("module, body, target", [("TpPriv", PRIV, "TpPriv.t"),
                                                   ("TpModP", MODULE_SYSTEM, "TpModP.t")])
@@ -483,6 +485,7 @@ def test_lean_parity_private_opaque_and_module_file(lib, manifest, module, body,
         assert "TpPriv.secret" in new.nonlib_modules[module]
 
 
+@pytest.mark.lean
 @lean
 def test_lean_private_constant_is_matched_by_its_numeric_component(lib, manifest):
     """Cleanup M5: `_private.TpPriv.0.TpPriv.hidden` (a `Name.num` 0) is found as a target and as a forbidden
@@ -496,6 +499,7 @@ def test_lean_private_constant_is_matched_by_its_numeric_component(lib, manifest
     assert r.verdict == "PASS" and [(t.name, t.kind) for t in r.targets] == [(private, "definition")], r.failures
 
 
+@pytest.mark.lean
 @lean
 def test_lean_evil_module_cannot_change_the_replayed_verdict(lib, manifest):
     """The step-4 evil module (an initializer, a `#eval` command_elab override, an `omega` tactic override): imported,
@@ -522,6 +526,7 @@ def test_lean_evil_module_cannot_change_the_replayed_verdict(lib, manifest):
     assert [t.kind for t in new.targets] == ["theorem"] and new.nonlib_modules["TpEvil"] == ["TpEvil.t"]
 
 
+@pytest.mark.lean
 @lean
 def test_lean_forged_legacy_pass_is_caught_by_replay(lib, manifest):
     """A theorem proved by `sorry` whose module forges the legacy audit's PASS: the replayed audit FAILs it."""
@@ -535,6 +540,7 @@ def test_lean_forged_legacy_pass_is_caught_by_replay(lib, manifest):
     assert "forbidden constant sorryAx is in the closure" in new.failures
 
 
+@pytest.mark.lean
 @lean
 def test_lean_sorry_and_untrusted_axiom_are_refused(lib, manifest):
     _build(lib, "TpSorry", SORRY)
@@ -547,6 +553,7 @@ def test_lean_sorry_and_untrusted_axiom_are_refused(lib, manifest):
     assert any("untrusted axiom TpAx.bad" in f for f in a.failures), a.failures
 
 
+@pytest.mark.lean
 @lean
 def test_lean_redeclared_constant_is_refused(lib, manifest):
     """Two untrusted modules declaring one name (the legacy audit's re-declaration hazard) are refused by replay."""
