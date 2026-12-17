@@ -20,11 +20,11 @@ from typing import Sequence
 
 import sympy as sp
 
+from . import routing as _routing
 from .certify import CertificationError, certify
 from .diagnose import diagnose_expr
-from .emit import DirectPolyaEmitter
-from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
+from .parsing import strict_expression, strict_symbols
 from .workflow import ValidationReport, emit
 
 
@@ -79,83 +79,13 @@ def door_a_status(res: ProofResult, *, json_hint: bool) -> str:
     return line
 
 
-# A rung builds the (family, emitter) pair for one certificate shape, or returns
-# None when the shape does not apply to this target.  The ladder is tried in
-# order; the first rung that certifies AND emits wins.  This is the Phase-0.1
-# kind-router: v1.1 covers the rational-inequality workhorse (Pólya) plus a
-# polynomial-nonnegativity fallback (exact SOS, which reaches the interior ties
-# Pólya cannot).  Putinar / Handelman / WZ / CG rungs slot in here next.
-def _base_family(target: sp.Expr, syms: tuple, name: str) -> InequalityFamily:
-    return InequalityFamily(
-        name=name,
-        symbols=syms,
-        grid=GridSpec([("_", [0])]),
-        lean_name=lambda pt: name.lower(),
-        target=lambda pt: target,
-    )
-
-
-def _direct_polya_rung(target: sp.Expr, syms: tuple, name: str):
-    return _base_family(target, syms, name), DirectPolyaEmitter()
-
-
-def _sos_rung(target: sp.Expr, syms: tuple, name: str):
-    # SOS proves `0 <= p` over ALL reals for a polynomial p (an exact rational
-    # PSD-Gram decomposition) — a strictly stronger claim than the nonneg-orthant
-    # goal, so it soundly discharges it, and it reaches perfect-square interior
-    # ties Pólya refuses.  Non-polynomial targets fall through untouched; a
-    # polynomial that is not globally SOS makes certify refuse, so no false claim.
-    if not target.is_polynomial(*syms):
-        return None
-    from .emit_sos import SOSEmitter, sos_family
-
-    fam = sos_family(
-        name=name,
-        symbols=syms,
-        grid=GridSpec([("_", [0])]),
-        lean_name=lambda pt: name.lower(),
-        target=lambda pt: target,
-    )
-    return fam, SOSEmitter()
-
-
-def _rational_sos_rung(target: sp.Expr, syms: tuple, name: str):
-    # Artin/Positivstellensatz: `0 <= p` over ALL reals for a polynomial p that
-    # is nonnegative but NOT a sum of squares (e.g. Motzkin), via a strictly
-    # positive multiplier q with `q·p = Σ dᵢℓᵢ²`.  Strictly more general than the
-    # plain SOS rung, so it sits after it.  Needs the SDP finder (cvxpy); absent
-    # it, find_rational_sos returns None and this rung is skipped.
-    # O-14c (bb Q-7): no symbols is refused before sympy, as the SOS builder refuses it (a ValueError, so the rung
-    # refuses by the certify rule); sympy's GeneratorsNeeded made it a gate error at family before.
-    if not syms:
-        raise ValueError("rational-SOS families require at least one symbol")
-    if not target.is_polynomial(*syms):
-        return None
-    from .emit_rational_sos import (
-        RationalSOSEmitter, find_rational_sos, rational_sos_family,
-    )
-
-    found = find_rational_sos(target, syms)
-    if found is None:
-        return None
-    q, sos = found
-    fam = rational_sos_family(
-        name=name,
-        symbols=syms,
-        grid=GridSpec([("_", [0])]),
-        lean_name=lambda pt: name.lower(),
-        spec=lambda pt: (target, q, sos),
-    )
-    return fam, RationalSOSEmitter()
-
-
-#: K4-5f: each rung's fixed label, the class name of the emitter it builds, so a rung whose builder raises (no emitter
-#: exists yet) still has the event field the others have.
-_direct_polya_rung.label = "DirectPolyaEmitter"
-_sos_rung.label = "SOSEmitter"
-_rational_sos_rung.label = "RationalSOSEmitter"
-
-_DEFAULT_RUNGS = (_direct_polya_rung, _sos_rung, _rational_sos_rung)
+# R1C C-2 (O6): the routes live in routing.py, one table (KERNEL_BRIDGE_ARCH v0.3 line 58). The ladder is built from
+# it, in ROUTES' order; the old names stay as aliases of the same objects: each rung is routing.rung(route), named
+# `_<kind>_rung` and labelled with its emitter's class name (K4-5f), and `_base_family` is the route's builder that
+# the `emitters=` override uses too. _select_rungs reads _DEFAULT_RUNGS at call time, so a test may patch it.
+_base_family = _routing._base_family
+_DEFAULT_RUNGS = tuple(_routing.rung(r) for r in _routing.ROUTES)
+_direct_polya_rung, _sos_rung, _rational_sos_rung = _DEFAULT_RUNGS
 
 
 def prove_goal(
@@ -176,8 +106,12 @@ def prove_goal(
     Without ``emitters`` the kind-router ladder is used (Pólya, then SOS).
     Passing ``emitters`` overrides it with those emitters over the base family
     (back-compat / explicit control).
+
+    R1C C-5: the first statement is the strict converter (parsing.strict_expression, strict_symbols): a target that is
+    not a sympy expression, or symbols that are not a tuple or list of sympy Symbols, raise
+    parsing.NotAnExpressionError (a TypeError) before any library call or operator touches them.
     """
-    syms = tuple(symbols)
+    target, syms = strict_expression(target), strict_symbols(symbols)
     profile = LeanProfile(namespace=namespace or (name,))
     refusals: list[tuple[str, str]] = []
     gate_errors: list[tuple[str, str, str, str]] = []
@@ -260,8 +194,9 @@ def kernel_rungs(target: sp.Expr, symbols: Sequence[sp.Symbol], *, name: str = "
     """The rung source `prove --kernel` hands kernel/pipeline (K-2 K2-9): called with the namespace the pipeline
     forces (("TelperionK.<name>",)), it yields one kernel.pipeline.RungEvent per rung, lazily, so a rung is
     certified and emitted only when the pipeline asks for it. The emitter's theorem is `name.lower()`, as every rung's
-    family names it."""
-    syms = tuple(symbols)
+    family names it. R1C C-5: the first statement is the strict converter, as in prove_goal; a refused input raises
+    when kernel_rungs is called, before any rung exists."""
+    target, syms = strict_expression(target), strict_symbols(symbols)
 
     def source(namespace: tuple[str, ...]):
         from .kernel.pipeline import RungEvent

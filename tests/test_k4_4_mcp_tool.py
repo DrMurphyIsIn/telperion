@@ -192,4 +192,4 @@ def test_tool_limits_applied(monkeypatch):
 
 def test_instructions_text():
     text = S.mcp.instructions or ""
-    assert "prove_kernel alone runs Lean" in text and "No tool here compiles Lean" not in text
+    assert "prove_kernel alone gives a kernel check" in text and "No tool here compiles Lean" not in text
