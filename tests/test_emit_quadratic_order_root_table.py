@@ -12,7 +12,7 @@ independent re-check; the emitted text; the prelude single-source; the sensitivi
 classification and the negative-control adapter; and, Lean-gated, an end-to-end kernel check
 plus the two-sided negative control.
 
-The example, CI-gate and Lean-gated checks live in test_emit_quadratic_order_root_table_lab.py, which stays in Arda.
+The example, CI-gate and Lean-gated checks live in test_emit_quadratic_order_root_table_lab.py, which stays in the development repository.
 
 conjecture1_proved = False.
 """

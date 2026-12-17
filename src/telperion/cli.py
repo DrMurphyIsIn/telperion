@@ -2793,7 +2793,7 @@ def _checks_record_from_check_json(args, camp_root, node, slug, art, refuse) -> 
 
 
 def _nanoda_rev_path() -> Path:
-    """The pinned nanoda rev, <project>/NANODA_REV, in the Arda and the standalone layout alike."""
+    """The pinned nanoda rev, <project>/NANODA_REV, in the nested and the standalone layout alike."""
     from . import paths
     return paths.project_root() / "NANODA_REV"
 

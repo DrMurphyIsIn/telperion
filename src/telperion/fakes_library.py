@@ -852,7 +852,7 @@ _ROOTS = {"notes": ("TELPERION_NOTES_ROOT",), "research": ("TELPERION_RESEARCH_R
 
 def resolve_provenance(ref: str) -> Path | None:
     """'<prefix>:<dir>/<memo>.md 3.2' -> $<PREFIX_ROOT>/<dir>/<memo>.md (section suffix dropped); the two prefixes are the keys of _ROOTS.
-    Arda-relative 'telperion/...' paths resolve against this project (either layout).  Returns None for free text."""
+    Paths relative to the host repository ('telperion/...') resolve against this project (either layout).  Returns None for free text."""
     ref = ref.split(";")[0].strip()
     if ":" in ref.split(" ")[0]:
         root, rest = ref.split(":", 1)

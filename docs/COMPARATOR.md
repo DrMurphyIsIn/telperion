@@ -10,7 +10,7 @@ kernel written by someone else.
 
 This is the canonical reference. For runnable examples see
 [`examples/bernoulli/lean/`](../examples/bernoulli/lean/) (single-file, end-to-end
-CI) and `examples/r7_starofhubs/comparator/` (sharded), which stayed in Arda:
+CI) and `examples/r7_starofhubs/comparator/` (sharded), which stayed in the development repository:
 [`examples/r7_starofhubs/`](https://github.com/DrMurphyIsIn/Arda/tree/main/telperion/examples/r7_starofhubs/).
 
 ## What the Comparator checks
@@ -211,7 +211,7 @@ security-critical — the kernel replay is the guarantee — so the CI points
 child un-sandboxed with `--` preserved.
 
 For judging **untrusted third-party** solutions, use
-`.github/comparator/landrun-bwrap.sh`, which stayed in Arda (at the Arda repo root, not
+`.github/comparator/landrun-bwrap.sh`, which stayed in the development repository (at its repo root, not
 under `telperion/`):
 [`.github/comparator/landrun-bwrap.sh`](https://github.com/DrMurphyIsIn/Arda/blob/main/.github/comparator/landrun-bwrap.sh).
 It is a landrun-CLI-compatible wrapper backed by [bubblewrap](https://github.com/containers/bubblewrap)
@@ -231,9 +231,9 @@ the flag. With `--cap-drop ALL` the child starts with no capabilities at all.
 On GitHub's hosted runners, which run jobs as the unprivileged `runner` user,
 bwrap grants no capabilities in the first place, so the flag is a no-op there.
 That is exactly why it has to be in the shim anyway: the shim should be safe
-wherever it is run, not only where it was tested. Arda's
+wherever it is run, not only where it was tested. The development repository's
 `.github/comparator/landrun-bwrap.sh` did not pass it in the copy checked on
-2026-10-30 and needs the same flag; that file lives in the Arda repository, so
+2026-10-30 and needs the same flag; that file lives in the development repository, so
 the fix is made there, not here.
 
 ## Applied to a real proof — Brualdi–Goldwasser

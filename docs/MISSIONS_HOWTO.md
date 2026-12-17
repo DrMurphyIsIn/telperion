@@ -903,4 +903,4 @@ Two read-only tools in the Telperion MCP server:
 
 ## For Parallel Sessions
 
-The registry is git-backed: one file per node, one append-only attempts ledger. Claim files are committed; git merge handles the rest. Collision-guard conventions (arda-style) continue to protect races.
+The registry is git-backed: one file per node, one append-only attempts ledger. Claim files are committed; git merge handles the rest. Collision-guard conventions (as in the development repository) continue to protect races.

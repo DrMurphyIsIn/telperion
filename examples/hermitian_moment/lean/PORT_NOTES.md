@@ -18,7 +18,7 @@ faithful text transcription; compilation is confirmed later in CI. Risks are fla
 The pin was **copied exactly** from the sibling example
 `telperion/examples/zero_free_bridge/lean/` — its `lean-toolchain` (`leanprover/lean4:v4.32.0`),
 its `lakefile.toml` `[[require]] mathlib rev = "v4.32.0"`, and its `lake-manifest.json` mathlib
-`rev`/`inputRev` (transitive dep pins copied verbatim from that manifest). This matches the Arda
+`rev`/`inputRev` (transitive dep pins copied verbatim from that manifest). This matches the development
 repo's repo-wide v4.32.0 pin, NOT the source repo's v4.33.0-rc2.
 
 ## Files written (all under `.../hermitian_moment/lean/`)

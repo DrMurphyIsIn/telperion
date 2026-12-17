@@ -19,10 +19,10 @@ conditions that keep every denominator well-defined:
       field_simp
       ring
 
-MOTIVATING STRUCTURE — the Arda trading system's leverage↔position_size
+MOTIVATING STRUCTURE — a backtester's leverage↔position_size
 degeneracy in the Sharpe objective.  In
-``src/arda/acceleration/rust_core.py`` (~L1250–1318) and its Rust twin
-``arda_rust/src/backtesting.rs`` (``compute_weighted_sharpe``, ~L317–330):
+``rust_core.py`` in the development repository (~L1250–1318) and its Rust twin
+``backtesting.rs`` (``compute_weighted_sharpe``, ~L317–330):
 
     pnl_i          = Δprice_i · direction_i · pos_size,   pos_size = capital·s·L/price
     fee_i          ∝ notional = capital · s · L
@@ -285,7 +285,7 @@ def certify_scale_invariance_point(family, pt, name):
 class ScaleInvarianceEmitter(Emitter):
     """Emit ``f(scale•args) = f(args)`` (homogeneity) or ``f(p) = f(p')``
     (parameter cancellation) over ℝ via ``field_simp; ring`` under the nonzero
-    denominator side conditions.  Models the Arda leverage↔position_size Sharpe
+    denominator side conditions.  Models the leverage↔position_size Sharpe
     degeneracy (``rust_core.py`` / ``backtesting.rs``)."""
 
     def __post_init__(self):
