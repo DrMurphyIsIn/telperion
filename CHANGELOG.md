@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased -- `mission comparator-record` fails closed on an unknown GitHub repository (2026-12-17)
+
+- [BC] `telperion mission comparator-record`: when the GitHub repository cannot be determined (GITHUB_REPOSITORY
+  unset and the current directory's origin remote not a github.com URL), the command now stops before any request to
+  the hosting service: one line on stderr, nothing on stdout, exit 1, no record. This holds on the default path, on a
+  compositional node, and on the `--log --job-id` path, which now stops instead of recording without the head-commit
+  cross-check its flags asked for. Before, the helper fell back to a fixed owner and name (the development
+  repository's) and sent the request there: the default path then refused with a misleading "is `gh` installed"
+  message, and the `--log --job-id` path skipped its head-commit cross-check without saying so. The fixed owner and
+  name are gone from the code (`tests/test_r1c_ghrepo_fallback.py`).
+
 ## Unreleased -- O8: a lazy package init; `__version__` from package metadata (C-4, 2026-12-15)
 
 - `import telperion` no longer imports the package's modules (PEP 562): an exported name imports its module on first
