@@ -21,6 +21,7 @@ import sympy as sp
 
 from . import routing as _routing
 from .family import BoxAxis, GridPoint, InequalityFamily
+from .parsing import strict_expression, strict_symbols
 
 
 class CertificationError(Exception):
@@ -263,7 +264,13 @@ def polya_certify(
     accepted only if polya_pair_certifies passes them for THIS expression, THESE symbols and this lift_max, and a
     stored refusal is replayed only for that identical call. Anything else, a malformed or hostile entry included, is
     a miss, and the answer is computed afresh.
+
+    R1C C-5: the first statement is the strict converter (parsing.strict_expression, strict_symbols), before the
+    cache's lines and before any library call or operator: a target that is not a sympy expression, or symbols that
+    are not a tuple or list of sympy Symbols, raise parsing.NotAnExpressionError (a TypeError, never read as a
+    refusal of the claim).
     """
+    expr, syms = strict_expression(expr), strict_symbols(syms)
     cache = _ACTIVE_CACHE
     key = inputs = None
     if cache is not None:
