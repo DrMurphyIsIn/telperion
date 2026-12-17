@@ -307,7 +307,7 @@ def certify_turing_band_point(family, pt, name):
     """Certify one instance from ``family.special[1](pt)`` — a dict with keys
     ``n, re_lo, re_hi, im_lo, im_hi, edges`` (edges: av2/aht/ahb/ag1/ag2 ->
     (lo, hi) rationals).  All refusals via `turing_band_certificate`."""
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
 
     spec = family.special[1](pt)
     cert = turing_band_certificate(

@@ -23,8 +23,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
-from .certify import CertifiedInstance
-from .certify import CertificationError as _CE
+from .certificates import CertifiedInstance
+from .certificates import CertificationError as _CE
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .padic import ValuationFact

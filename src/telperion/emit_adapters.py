@@ -21,7 +21,7 @@ from typing import Callable, Mapping
 
 import sympy as sp
 
-from .certify import CertifiedFamily, CertifiedInstance
+from .certificates import CertifiedFamily, CertifiedInstance
 from .emit import _hyp_lines, _den_factor_hyps
 from .expr import expr_lean_factored, poly_lean, den_lean
 from .lean import LeanProfile, render

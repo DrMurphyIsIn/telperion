@@ -56,7 +56,7 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .emit_finite_decide import (
     And, Cmp, ForallIcc, ForallIn, ForallRange, Imp, Lit, Mul, NatTable, Not,
     NotMem, Mem, Var, _eval_prop, _lean_prop,

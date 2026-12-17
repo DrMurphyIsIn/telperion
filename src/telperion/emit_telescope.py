@@ -36,8 +36,8 @@ from typing import Callable, Sequence
 
 import sympy as sp
 
-from .certify import CertifiedInstance
-from .certify import polya_certify
+from .certificates import CertifiedInstance
+from .certificates import polya_certify
 from .expr import expr_lean_from_parts
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile

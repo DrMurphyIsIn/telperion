@@ -43,7 +43,7 @@ from typing import Callable
 from dataclasses import dataclass as _dataclass
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
     from .workflow import Emitter
@@ -52,7 +52,7 @@ except ImportError:  # run directly
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
     from telperion.workflow import Emitter

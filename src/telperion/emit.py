@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import sympy as sp
 
-from .certify import CertifiedFamily, CertifiedInstance
+from .certificates import CertifiedFamily, CertifiedInstance
 from .expr import (_poly_any_lean, den_lean, expr_lean_factored,
                    expr_lean_from_parts, poly_lean)
 from .lean import LeanProfile, render

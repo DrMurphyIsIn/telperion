@@ -96,6 +96,9 @@ _BANNED = {
     "checks": ("missions", "islands", "closure_audit", "kernel", "prove", "tactic", "cli", "mcp_server",
                "vacuity_probes", "vacuity_battery"),
     "kernel": _ABOVE_L2,
+    # R1C C-2c (bb's c2c-3): certificates.py, the certificate types and polya_certify, sits below certify and every
+    # emit module, so it may import none of them, nor routing, the checks, the kernel or anything above L2.
+    "certificates": _ABOVE_L2 + ("checks", "kernel", "certify", "routing"),
 }
 
 

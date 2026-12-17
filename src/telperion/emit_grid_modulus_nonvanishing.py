@@ -60,7 +60,7 @@ from fractions import Fraction
 from typing import Callable
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile  # noqa: F401
     from .workflow import Emitter
@@ -69,7 +69,7 @@ except ImportError:  # run directly
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile  # noqa: F401
     from telperion.workflow import Emitter
