@@ -3061,7 +3061,10 @@ def cmd_mission_comparator_record(args) -> int:
     if getattr(args, "log", None):
         log_text = Path(args.log).read_text(errors="replace")
         log_check = "verified-offline"
-        # When `gh` is reachable the caller's --head-sha is not taken on trust either.
+        # When `gh` is reachable the caller's --head-sha is not taken on trust either.  With a job
+        # id the repository must be known first: no record without the cross-check asked for.
+        if job_id and not _gh_repo_or_refuse(slug):
+            return 1
         api_sha = _job_head_sha(job_id) if job_id else None
         if api_sha and head_sha and not (api_sha == head_sha or api_sha.startswith(head_sha)):
             print(f"{slug}: --head-sha {head_sha} is not the head of job {job_id}, which the "
@@ -3073,6 +3076,8 @@ def cmd_mission_comparator_record(args) -> int:
                   f"`gh api repos/<owner>/<repo>/actions/jobs/<job-id> --jq .head_sha`.")
             return 1
     elif not getattr(args, "no_verify", False):
+        if not _gh_repo_or_refuse(slug):
+            return 1
         found = _fetch_judge_job(run_id, slug)
         if found is None:
             print(f"{slug}: could not read the judge logs for run {run_id} (is `gh` installed and "
@@ -3349,8 +3354,17 @@ def _try_fetch(path: Path, commit: str) -> None:
     _run_ok(["git", "-C", top.stdout.strip(), "fetch", "--quiet", "origin", commit])
 
 
+class RepoUnknown(ValueError):
+    """The GitHub repository could not be determined: no request is sent anywhere."""
+
+
+REPO_UNKNOWN = ("cannot determine the GitHub repository: GITHUB_REPOSITORY is unset and the origin remote "
+                "of the current directory is not a github.com URL; set GITHUB_REPOSITORY=<owner>/<name>")
+
+
 def _gh_repo() -> str:
-    """owner/name of the origin remote, for the GitHub API."""
+    """owner/name for the GitHub API: GITHUB_REPOSITORY, else the origin remote of the current
+    directory. Neither: RepoUnknown (fail closed; there is no fixed fallback)."""
     import os
     import re
     import subprocess
@@ -3360,7 +3374,19 @@ def _gh_repo() -> str:
         return env
     r = _run_ok(["git", "remote", "get-url", "origin"], text=True)
     m = re.search(r"github\.com[:/](?P<repo>[^/]+/[^/.]+)", (r.stdout if r else "") or "")
-    return m.group("repo") if m else "DrMurphyIsIn/Arda"
+    if m:
+        return m.group("repo")
+    raise RepoUnknown(REPO_UNKNOWN)
+
+
+def _gh_repo_or_refuse(slug: str) -> bool:
+    """Resolve the repository once, before a command's first request: False after one line on stderr."""
+    try:
+        _gh_repo()
+    except RepoUnknown as exc:
+        print(f"{slug}: {exc}", file=sys.stderr)
+        return False
+    return True
 
 
 
