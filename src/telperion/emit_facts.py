@@ -23,7 +23,7 @@ from dataclasses import dataclass
 
 import sympy as sp
 
-from .certify import CertifiedFamily
+from .certificates import CertifiedFamily
 from .emit import _binders, _hyp_lines
 from .expr import _poly_any_lean, expr_lean_raw, rat_lean
 from .lean import LeanProfile, render

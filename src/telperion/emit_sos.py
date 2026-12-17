@@ -26,7 +26,7 @@ from dataclasses import dataclass
 
 import sympy as sp
 
-from .certify import CertifiedInstance, _dual_engine_check
+from .certificates import CertifiedInstance, _dual_engine_check
 from .expr import _poly_any_lean, rat_lean
 from .family import InequalityFamily
 from .lean import LeanProfile

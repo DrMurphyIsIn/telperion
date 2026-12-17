@@ -41,7 +41,7 @@ from typing import Callable, Mapping
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter

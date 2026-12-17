@@ -56,7 +56,7 @@ from typing import Callable, Sequence
 import sympy as sp
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .emit_handelman import find_handelman_certificate
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
@@ -66,7 +66,7 @@ except ImportError:  # run directly: `python src/telperion/emit_lfunction_produc
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.emit_handelman import find_handelman_certificate
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile

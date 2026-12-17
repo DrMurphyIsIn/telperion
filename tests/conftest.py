@@ -197,15 +197,15 @@ def pytest_unconfigure(config):
 
 # ------------------------------------------------------ R1C certcache (bb's c-3, R-142): no test leaves the cache on
 def certify_cache_left_set() -> str | None:
-    """What a test left in telperion.certify's certification-cache global, or None. Read from sys.modules only (the
-    lazy package init: nothing is imported here). The cache is meant for ONE certify() call; a test that leaves it set
-    makes every later test in this process certify through its folder."""
+    """What a test left in telperion.certificates' certification-cache global (R1C C-2c moved it there from certify),
+    or None. Read from sys.modules only (the lazy package init: nothing is imported here). The cache is meant for ONE
+    certify() call; a test that leaves it set makes every later test in this process certify through its folder."""
     import sys
-    mod = sys.modules.get("telperion.certify")
+    mod = sys.modules.get("telperion.certificates")
     left = getattr(mod, "_ACTIVE_CACHE", None) if mod is not None else None
     if left is None:
         return None
-    return f"left telperion.certify._ACTIVE_CACHE set (a cache on {getattr(left, 'dir', left)!r})"
+    return f"left telperion.certificates._ACTIVE_CACHE set (a cache on {getattr(left, 'dir', left)!r})"
 
 
 @pytest.fixture(autouse=True)
@@ -217,16 +217,17 @@ def _certify_cache_frame():
     left = certify_cache_left_set()
     if left is not None:
         import sys
-        sys.modules["telperion.certify"]._ACTIVE_CACHE = None
+        sys.modules["telperion.certificates"]._ACTIVE_CACHE = None
         pytest.fail(left, pytrace=False)
 
 
 # --------------------------------------- R1C certcache k-4: no test passes while the certifier disagrees with itself
 def certify_fault_count() -> int:
-    """How many CertifierInconsistencyError faults this process has counted (telperion.certify._FAULT_COUNT), read
-    from sys.modules only: 0 while certify is not loaded (nothing is imported here)."""
+    """How many CertifierInconsistencyError faults this process has counted (telperion.certificates._FAULT_COUNT; R1C
+    C-2c moved it there from certify), read from sys.modules only: 0 while it is not loaded (nothing is imported
+    here)."""
     import sys
-    mod = sys.modules.get("telperion.certify")
+    mod = sys.modules.get("telperion.certificates")
     return int(getattr(mod, "_FAULT_COUNT", 0)) if mod is not None else 0
 
 

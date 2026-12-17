@@ -103,7 +103,7 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .emit_enclosure_tree import (
     EnclosureTreeCert,
     EnclosureTreeRefusal,

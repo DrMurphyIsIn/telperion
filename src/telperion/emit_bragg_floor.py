@@ -52,7 +52,7 @@ from typing import Callable
 import sympy as sp
 
 from .bragg_coeff import BraggFloorData
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile

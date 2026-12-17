@@ -1,0 +1,41 @@
+{
+ "from": "telperion.certify",
+ "hints": {
+  "BilinearDecomposition": {
+   "c1": "sympy.core.expr.Expr",
+   "c2": "sympy.core.expr.Expr",
+   "c3": "sympy.core.expr.Expr",
+   "c4": "sympy.core.expr.Expr",
+   "q_axis": "telperion.family.BoxAxis",
+   "r_axis": "telperion.family.BoxAxis"
+  },
+  "CertifiedFamily": {
+   "checks_passed": "builtins.int",
+   "family": "telperion.family.InequalityFamily",
+   "instances": "builtins.tuple[MOVED:CertifiedInstance, ...]",
+   "subdivisions": "builtins.tuple",
+   "timings": "builtins.tuple"
+  },
+  "CertifiedInstance": {
+   "bracket": "Union[None, builtins.object]",
+   "corners": "builtins.tuple[MOVED:PolyaCertificate, ...]",
+   "decomposition": "Union[MOVED:BilinearDecomposition, None]",
+   "den_atoms": "builtins.tuple[sympy.core.expr.Expr, ...]",
+   "equation": "Union[None, builtins.tuple[sympy.core.expr.Expr, sympy.core.expr.Expr]]",
+   "lean_name": "builtins.str",
+   "payload": "Union[None, builtins.object]",
+   "point": "builtins.dict",
+   "sos": "Union[None, builtins.object]",
+   "tight": "builtins.tuple",
+   "valuation": "Union[None, builtins.object]",
+   "witness": "Union[None, builtins.str]"
+  },
+  "PolyaCertificate": {
+   "denominator": "sympy.core.expr.Expr",
+   "expr": "sympy.core.expr.Expr",
+   "lift_n": "builtins.int",
+   "numerator": "sympy.core.expr.Expr"
+  }
+ },
+ "made_at": "0fb531188e6907b032845f5146dfa15755017190"
+}

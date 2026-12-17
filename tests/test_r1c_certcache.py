@@ -40,6 +40,9 @@ import sympy as sp
 
 # the MODULE: under C-4's lazy init, `telperion.certify` the attribute is the function
 C = importlib.import_module("telperion.certify")
+# R1C C-2c: the cache global and the acceptance check polya_certify calls live in certificates; the rows patch and
+# read them there (a row following moved text). Through C, every other name is the same object as before.
+CT = importlib.import_module("telperion.certificates")
 K = importlib.import_module("telperion.cache")
 
 x, y, z = sp.symbols("x y z")
@@ -56,12 +59,12 @@ def _outcome(expr, syms, lift=0):
 
 
 def _fresh(monkeypatch, expr, syms, lift=0):
-    monkeypatch.setattr(C, "_ACTIVE_CACHE", None)
+    monkeypatch.setattr(CT, "_ACTIVE_CACHE", None)
     return _outcome(expr, syms, lift)
 
 
 def _cache_on(monkeypatch, d: pathlib.Path):
-    monkeypatch.setattr(C, "_ACTIVE_CACHE", K.DiskCache(d))
+    monkeypatch.setattr(CT, "_ACTIVE_CACHE", K.DiskCache(d))
 
 
 def _entries(d: pathlib.Path) -> list[pathlib.Path]:
@@ -134,7 +137,7 @@ def test_R3_a_superset_of_symbols_gets_its_own_answer(monkeypatch, tmp_path):
 
 # ---------------------------------------------------------------- R-4, R-142: one certify() call, then off
 def test_R4_a_certify_with_a_cache_leaves_later_calls_off_it(monkeypatch, tmp_path):
-    monkeypatch.setattr(C, "_ACTIVE_CACHE", None)
+    monkeypatch.setattr(CT, "_ACTIVE_CACHE", None)
     d = tmp_path / "c"
     C.certify(_direct_family(x * y + 1, (x, y)), cache_dir=d)
     before = [p.name for p in _entries(d)]
@@ -144,24 +147,24 @@ def test_R4_a_certify_with_a_cache_leaves_later_calls_off_it(monkeypatch, tmp_pa
 
 
 def test_R142a_the_global_is_none_after_certify_returns(monkeypatch, tmp_path):
-    monkeypatch.setattr(C, "_ACTIVE_CACHE", None)
+    monkeypatch.setattr(CT, "_ACTIVE_CACHE", None)
     C.certify(_direct_family(x * y + 1, (x, y)), cache_dir=tmp_path / "c")
-    assert C._ACTIVE_CACHE is None
+    assert CT._ACTIVE_CACHE is None
 
 
 def test_R142a_the_global_is_none_after_certify_raises(monkeypatch, tmp_path):
-    monkeypatch.setattr(C, "_ACTIVE_CACHE", None)
+    monkeypatch.setattr(CT, "_ACTIVE_CACHE", None)
     with pytest.raises(C.CertificationError):
         C.certify(_direct_family(x - 3, (x,), name="CR"), cache_dir=tmp_path / "c")
-    assert C._ACTIVE_CACHE is None
+    assert CT._ACTIVE_CACHE is None
 
 
 def test_R142b_control_the_frame_check_reports_a_set_global(monkeypatch, tmp_path):
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
     import conftest
-    monkeypatch.setattr(C, "_ACTIVE_CACHE", None)
+    monkeypatch.setattr(CT, "_ACTIVE_CACHE", None)
     assert conftest.certify_cache_left_set() is None
-    monkeypatch.setattr(C, "_ACTIVE_CACHE", K.DiskCache(tmp_path / "planted"))
+    monkeypatch.setattr(CT, "_ACTIVE_CACHE", K.DiskCache(tmp_path / "planted"))
     said = conftest.certify_cache_left_set()
     assert said is not None and "_ACTIVE_CACHE" in said and "planted" in said
 
@@ -257,7 +260,7 @@ def test_c1_fresh_and_hit_paths_call_the_one_acceptance_predicate(monkeypatch, t
     def spy(*a, **k):
         calls.append(a)
         return real(*a, **k)
-    monkeypatch.setattr(C, "polya_pair_certifies", spy)
+    monkeypatch.setattr(CT, "polya_pair_certifies", spy)
     _cache_on(monkeypatch, tmp_path / "c")
     assert _outcome(x * y + 1, (x, y))[0] == "cert"            # fresh
     assert len(calls) == 1
@@ -304,7 +307,7 @@ def test_c2_a_stored_refusal_with_another_source_digest_is_a_miss(monkeypatch, t
 # ---------------------------------------------------------------- c-4: the two commands that print CERTIFIABLE
 def _wrong_entry_after_certify(monkeypatch, tmp_path, expr, syms):
     """certify() with a cache folder (as a library user turns it on), then that folder's entry for expr made wrong."""
-    monkeypatch.setattr(C, "_ACTIVE_CACHE", None)
+    monkeypatch.setattr(CT, "_ACTIVE_CACHE", None)
     d = tmp_path / "c"
     C.certify(_direct_family(expr, syms), cache_dir=d)
     f = _only_entry(d)
@@ -317,7 +320,7 @@ def test_c4_diagnose_prints_what_it_prints_with_no_cache(monkeypatch, tmp_path):
     from telperion.diagnose import diagnose_expr
     from telperion.parsing import parse_goal
     expr, syms = parse_goal("x*y + 1", "x,y")
-    monkeypatch.setattr(C, "_ACTIVE_CACHE", None)
+    monkeypatch.setattr(CT, "_ACTIVE_CACHE", None)
     want = diagnose_expr(expr, syms)
     _wrong_entry_after_certify(monkeypatch, tmp_path, expr, syms)
     assert diagnose_expr(expr, syms) == want
@@ -327,7 +330,7 @@ def test_c4_probe_prints_what_it_prints_with_no_cache(monkeypatch, tmp_path, cap
     from telperion.cli import main
     from telperion.parsing import parse_goal
     expr, syms = parse_goal("x*y + 1", "x,y")
-    monkeypatch.setattr(C, "_ACTIVE_CACHE", None)
+    monkeypatch.setattr(CT, "_ACTIVE_CACHE", None)
     rc0 = main(["probe", "x*y + 1", "--symbols", "x,y"])
     want = capsys.readouterr().out
     _wrong_entry_after_certify(monkeypatch, tmp_path, expr, syms)
@@ -343,7 +346,7 @@ def test_R7_the_worker_path_writes_entries_a_serial_run_reads(monkeypatch, tmp_p
     except ValueError:
         pytest.skip("no fork context here: certify's worker path falls back to serial")
     from telperion import GridSpec, InequalityFamily
-    monkeypatch.setattr(C, "_ACTIVE_CACHE", None)
+    monkeypatch.setattr(CT, "_ACTIVE_CACHE", None)
     fam = InequalityFamily(name="CW", symbols=(x,), grid=GridSpec([("a", [1, 2, 3])]),
                            lean_name=lambda pt: f"cw_a{pt['a']}", target=lambda pt: x + pt["a"])
     d = tmp_path / "c"
@@ -431,7 +434,7 @@ def test_A_a_hostile_entry_is_a_miss_and_the_fresh_answer(monkeypatch, tmp_path,
     mutate, raw = HOSTILE[kind]
     want = _plant(monkeypatch, tmp_path, x * y + 1, (x, y), 0, mutate, raw)
     assert _outcome(x * y + 1, (x, y)) == want
-    assert C._ACTIVE_CACHE.rejected == 1          # not silent: the rejected entry is counted
+    assert CT._ACTIVE_CACHE.rejected == 1          # not silent: the rejected entry is counted
 
 
 def test_A_a_huge_exponent_builds_no_polynomial_beyond_the_degree_bound(monkeypatch, tmp_path):
@@ -449,7 +452,7 @@ def test_A_a_huge_exponent_builds_no_polynomial_beyond_the_degree_bound(monkeypa
     monkeypatch.setattr(sp, "Poly", real)
     assert got == want
     assert max(degrees, default=0) <= 2, max(degrees)
-    assert C._ACTIVE_CACHE.rejected == 1
+    assert CT._ACTIVE_CACHE.rejected == 1
 
 
 LIFT_PLANTS = {   # kind: (expr, syms, lift_max, the planted lift_n); x**2 - x + 1 certifies at lift 1 exactly
@@ -471,7 +474,7 @@ def test_B_a_planted_lift_n_is_not_returned(monkeypatch, tmp_path, kind):
     expr, syms, lift, value = LIFT_PLANTS[kind]
     want = _plant(monkeypatch, tmp_path, expr, syms, lift, _set(("lift_n",), value))
     assert _outcome(expr, syms, lift) == want
-    assert C._ACTIVE_CACHE.rejected == 1
+    assert CT._ACTIVE_CACHE.rejected == 1
 
 
 def test_B_the_one_predicate_checks_lift_n():
@@ -504,7 +507,7 @@ def test_A_an_over_size_entry_is_a_miss_without_being_parsed(monkeypatch, tmp_pa
     monkeypatch.setattr(K, "json", _Spy)
     assert _outcome(x * y + 1, (x, y)) == want
     assert all(n <= K.MAX_ENTRY_BYTES for n in parsed), parsed
-    assert C._ACTIVE_CACHE.rejected == 1
+    assert CT._ACTIVE_CACHE.rejected == 1
 
 
 CORPUS = {   # the row file's corpus: name -> (expr, syms, lift_max); certificates and stored refusals
@@ -538,7 +541,7 @@ def test_A_a_file_not_owned_by_this_user_is_a_miss(monkeypatch, tmp_path):
     real = os.getuid()
     monkeypatch.setattr(K.os, "getuid", lambda: real + 1)
     assert _outcome(x * y + 1, (x, y)) == want
-    assert C._ACTIVE_CACHE.rejected == 1
+    assert CT._ACTIVE_CACHE.rejected == 1
 
 
 def _no_temporary_file_after(monkeypatch, tmp_path, name, broken):
@@ -579,7 +582,7 @@ def test_B_a_true_pair_at_a_higher_power_than_fresh_is_a_miss(monkeypatch, tmp_p
     want = _plant(monkeypatch, tmp_path, e, (x,), 2, higher)
     assert want[3] == 1
     assert _outcome(e, (x,), 2) == want
-    assert C._ACTIVE_CACHE.rejected == 1
+    assert CT._ACTIVE_CACHE.rejected == 1
 
 
 def test_B_the_one_predicate_checks_leastness():
@@ -600,7 +603,7 @@ def test_B_a_hit_equals_the_fresh_answer_in_every_field(monkeypatch, tmp_path, i
     _cache_on(monkeypatch, tmp_path / "c")
     assert _outcome(expr, syms, lift) == want
     assert _outcome(expr, syms, lift) == want
-    cache = C._ACTIVE_CACHE
+    cache = CT._ACTIVE_CACHE
     assert (cache.hits, getattr(cache, "rejected", 0)) == (1, 0)
 
 
@@ -625,7 +628,7 @@ def test_k1_a_fresh_answer_that_fails_its_own_check_is_loud_and_not_stored(monke
     and stores nothing. It DECLARES its rise of the fault count (k-4's frame)."""
     d = tmp_path / "c"
     _cache_on(monkeypatch, d)
-    monkeypatch.setattr(C, "polya_pair_certifies", lambda *a, **k: False)
+    monkeypatch.setattr(CT, "polya_pair_certifies", lambda *a, **k: False)
     with pytest.raises(C.CertifierInconsistencyError) as exc:
         C.polya_certify(x * y + 1, (x, y))
     assert not isinstance(exc.value, ValueError) and not isinstance(exc.value, sp.PolynomialError)
@@ -657,7 +660,7 @@ def test_k2_a_named_pipe_under_the_right_key_is_a_miss_and_the_call_returns(monk
         t.join(10)
     assert not blocked, "the read of a named pipe blocked (no O_NONBLOCK)"
     assert got == [want]
-    assert C._ACTIVE_CACHE.rejected == 1
+    assert CT._ACTIVE_CACHE.rejected == 1
 
 
 # ------------------------------------------------ k-4: the fault is counted; the frame fails an undeclared rise
@@ -673,8 +676,8 @@ def test_k4_control_the_frame_reports_an_undeclared_rise_by_name(monkeypatch, re
     declaration cannot hide a later one); a declared rise and a quiet test pass. This row's own rise is declared."""
     cf = _conftest()
     before = cf.certify_fault_count()
-    monkeypatch.setattr(C, "polya_pair_certifies", lambda *a, **k: False)
-    monkeypatch.setattr(C, "_ACTIVE_CACHE", None)
+    monkeypatch.setattr(CT, "polya_pair_certifies", lambda *a, **k: False)
+    monkeypatch.setattr(CT, "_ACTIVE_CACHE", None)
     with pytest.raises(C.CertifierInconsistencyError):
         C.polya_certify(x + 1, (x,))
     assert cf.certify_fault_count() == before + 1
@@ -697,8 +700,8 @@ def test_k4_a_worker_s_fault_reaches_the_parent_as_the_error_and_the_count(monke
         pytest.skip("no fork context here: certify's worker path falls back to serial")
     from telperion import GridSpec, InequalityFamily
     cf = _conftest()
-    monkeypatch.setattr(C, "_ACTIVE_CACHE", None)
-    monkeypatch.setattr(C, "polya_pair_certifies", lambda *a, **k: False)   # inherited by the fork workers
+    monkeypatch.setattr(CT, "_ACTIVE_CACHE", None)
+    monkeypatch.setattr(CT, "polya_pair_certifies", lambda *a, **k: False)   # inherited by the fork workers
     fam = InequalityFamily(name="CF", symbols=(x,), grid=GridSpec([("a", [1, 2])]),
                            lean_name=lambda pt: f"cf_a{pt['a']}", target=lambda pt: x + pt["a"])
     before = cf.certify_fault_count()

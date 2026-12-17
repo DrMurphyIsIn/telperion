@@ -556,6 +556,8 @@ X2_FILES = (
     "src/telperion/emit_argument_principle.py", "src/telperion/emit_rect_argument_principle.py",
     "src/telperion/emit_rect_winding.py", "src/telperion/emit_slit_loop_winding_zero.py", "src/telperion/provenance.py",
     "src/telperion/arb_dh.py", "src/telperion/arb_fakes.py", "src/telperion/certify.py",
+    # R1C C-2c (bb's Q-6), a row following moved text: certify.py's certificate types moved to certificates.py
+    "src/telperion/certificates.py",
     "src/telperion/fakes_library.py", "src/telperion/emit_winding_box_zero.py", "src/telperion/trust/claims.py",
     "README.md", "CHANGELOG.md",
 )

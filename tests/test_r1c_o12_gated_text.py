@@ -662,7 +662,8 @@ def test_G4w_control_a_declaration_literal_in_a_term_renderer_is_flagged():
 _PMSG = "a message or problem text: its line only begins with a Lean word"
 PRIVATE_EXCLUDED: dict = {
     **{k: {"kind": "none", "reason": _PMSG} for k in (
-        ("certify.py", "CertifiedFamily.__post_init__"), ("cli.py", "_compositional_parts"),
+        ("certificates.py", "CertifiedFamily.__post_init__"),   # R1C C-2c moved the class from certify.py
+        ("cli.py", "_compositional_parts"),
         ("cli.py", "_kernel_signals.__enter__"), ("cli.py", "_kernel_status_line"), ("cli.py", "_resolve_emit"),
         ("emit_lfunction_product.py", "_self_test"), ("emit_zero_free_cosine.py", "_self_test"),
         ("islands.py", "_evidence_problems"), ("islands.py", "_inner_problems"), ("islands.py", "_probe_problems"),

@@ -70,7 +70,7 @@ from math import floor, log as _flog
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .emit_concave_pooled_induction import R_SYM, PolyCert, _facts, _poly1, _polycert, _q
 from .emit_enclosure_tree import (
     EnclosureTreeCert,
