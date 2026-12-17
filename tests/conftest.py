@@ -195,6 +195,74 @@ def pytest_unconfigure(config):
     GUARD_ACTIVE = False
 
 
+# ------------------------------------------------------ R1C certcache (bb's c-3, R-142): no test leaves the cache on
+def certify_cache_left_set() -> str | None:
+    """What a test left in telperion.certify's certification-cache global, or None. Read from sys.modules only (the
+    lazy package init: nothing is imported here). The cache is meant for ONE certify() call; a test that leaves it set
+    makes every later test in this process certify through its folder."""
+    import sys
+    mod = sys.modules.get("telperion.certify")
+    left = getattr(mod, "_ACTIVE_CACHE", None) if mod is not None else None
+    if left is None:
+        return None
+    return f"left telperion.certify._ACTIVE_CACHE set (a cache on {getattr(left, 'dir', left)!r})"
+
+
+@pytest.fixture(autouse=True)
+def _certify_cache_frame():
+    """The suite-frame row of R-142: after EVERY test, the certification cache is off. A test that leaves it set
+    fails at teardown, by name; the global is then reset, so the one leak is reported once, by the test that made
+    it."""
+    yield
+    left = certify_cache_left_set()
+    if left is not None:
+        import sys
+        sys.modules["telperion.certify"]._ACTIVE_CACHE = None
+        pytest.fail(left, pytrace=False)
+
+
+# --------------------------------------- R1C certcache k-4: no test passes while the certifier disagrees with itself
+def certify_fault_count() -> int:
+    """How many CertifierInconsistencyError faults this process has counted (telperion.certify._FAULT_COUNT), read
+    from sys.modules only: 0 while certify is not loaded (nothing is imported here)."""
+    import sys
+    mod = sys.modules.get("telperion.certify")
+    return int(getattr(mod, "_FAULT_COUNT", 0)) if mod is not None else 0
+
+
+@pytest.fixture
+def certifier_fault_expected(request):
+    """A test DECLARES that it makes the certifier disagree with itself on purpose (CertifierInconsistencyError) by
+    requesting this fixture. The declaration marks that one test only (its node); the frame then requires the rise."""
+    request.node._certifier_fault_expected = True
+
+
+def certifier_fault_declared(request) -> bool:
+    return bool(getattr(request.node, "_certifier_fault_expected", False))
+
+
+def certify_fault_frame_verdict(rose: int, declared: bool, nodeid: str) -> str | None:
+    """The frame's verdict on one test: a failure text, or None. An undeclared rise fails the test by name; so does a
+    declared rise that did not happen (a stale declaration cannot hide a later fault)."""
+    if rose and not declared:
+        return (f"{nodeid}: the certifier disagreed with itself {rose} time(s) during this test "
+                "(CertifierInconsistencyError, a fault of the tool), and the test did not declare it")
+    if declared and not rose:
+        return f"{nodeid}: declared certifier_fault_expected, but no CertifierInconsistencyError was counted"
+    return None
+
+
+@pytest.fixture(autouse=True)
+def _certify_fault_frame(request):
+    """k-4's standing frame row: the fault count before and after EVERY test, from the loaded module only."""
+    before = certify_fault_count()
+    yield
+    said = certify_fault_frame_verdict(certify_fault_count() - before, certifier_fault_declared(request),
+                                       request.node.nodeid)
+    if said is not None:
+        pytest.fail(said, pytrace=False)
+
+
 # ---------------------------------------------------------------- K-2 m-2: the kernel ledger never under the real home
 def _real_ledgers() -> set[str]:
     return {os.path.abspath(os.path.join(h, ".telperion", "kernel_ledger.jsonl"))

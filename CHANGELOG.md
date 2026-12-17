@@ -1,5 +1,65 @@
 # Changelog
 
+## Unreleased -- one strict converter before any library call (R1C C-5, an F-1 item, 2026-12-17)
+
+A target that was not a string was handed on as it was by `tactic.discharge` (version 1) and by
+`tactic.discharge_json`, and reached sympy's loose conversion inside `polya_certify`, which evaluates text it finds
+inside a list, tuple, dict or set: a JSON array or object as the target of a `discharge_json` request had its text run.
+The command line and the MCP tools were not affected (they parse strings with the guarded parser first).
+
+- [BC, correction of a defect] `discharge_json` takes the wire form in both versions: a JSON object whose `target` is
+  present and a JSON string, and whose `symbols` and `aux_name`, when present, are JSON strings. Anything else raises
+  `parsing.NotAnExpressionError` (a `TypeError`) before anything runs.
+- [BC, correction of a defect] `prove_goal`, `kernel_rungs` and `polya_certify` refuse, as their first statement, a
+  target that is not a sympy expression (a str, bytes, a list, tuple, dict or set, a sympy `Tuple`, a relation) and
+  symbols that are not a tuple or list of sympy `Symbol`s, with `NotAnExpressionError`. `discharge` (version 1) refuses
+  a target that is neither a str nor a sympy expression the same way. Nothing in the refused value is converted.
+- [BC, correction of a defect] `discharge` with the symbols given as a sequence of NAMES now proves what the string
+  form proves: each name becomes the same nonnegative Symbol the string form makes (`parsing.nonnegative_symbol`).
+  Before, the names stayed strings and the goal was refused or ended in a gate error (a false refusal).
+- [BC, behaviour change] A plain Python number (int, float, Fraction) is no longer accepted as a target by
+  `prove_goal`, `kernel_rungs`, `polya_certify` or `discharge`: it raises `NotAnExpressionError`, whose text says to
+  wrap it (`sympy.Integer(2)`, `sympy.Rational(1, 3)`). A search of this repository's source, tests, README, docs
+  and examples found no call that passes one.
+- [BC, behaviour change] `discharge`'s symbols, when not a str, must be a tuple or a list (a set, a dict or a
+  generator raises `NotAnExpressionError`).
+- [BC, behaviour change] `prove_goal`, `kernel_rungs` and `polya_certify` take their symbols as a tuple or a list of
+  sympy `Symbol`s only. Another iterable of true Symbols (a set, a generator, a sympy `Tuple`, a dict's keys), which
+  they accepted before, now raises `NotAnExpressionError`: pass `tuple(...)`. A set has no defined order, and the
+  symbols' order reaches the emitted text.
+- New in `telperion.parsing`: `NotAnExpressionError`, `strict_expression`, `strict_symbols`, `nonnegative_symbol`.
+  sympy's own strict conversion is not used: its tuple and dict converters convert their elements loosely.
+
+## Unreleased -- the certification cache re-checks what it stores (R1C, an F-1 item, 2026-12-17)
+
+The certification cache (`certify(..., cache_dir=...)`) was off on every door (the command line, the MCP tools and
+the tactic interface never turn it on), and it was NOT SAFE TO TURN ON before this change. With it on, the same
+expression under a different set of nonnegative symbols got the first call's certificate, a stored file's text was
+evaluated as Python when it was read, and once turned on it stayed on for every later call in the process.
+
+- [BC, correction of a defect] A stored certificate is used only after it passes the same acceptance check as a fresh
+  one (`certify.polya_pair_certifies`), against the calling expression and symbols: the pair and its lift exponent
+  must equal the fresh answer's, the least exponent included. A stored refusal is replayed only for the identical
+  call: every recorded input equal, a digest of the certifier's own source included.
+- [BC, correction of a defect] The cache key and each entry hold every input that decides the answer: the
+  expression, the symbols in order with their assumptions, `lift_max`, the stamp, sympy's version, a digest of the
+  source of the certifier and the lifting function, and the cache format (now 2). A mismatch of any of them is a miss.
+- [BC, correction of a defect] Nothing stored is evaluated: certificates are stored as exact data, never as text for
+  a parser. Entries are written to a temporary file and moved into place (removed if that fails). An entry that is
+  truncated, malformed, larger than 1 MiB, not a regular file or not owned by the current user is a miss, never a
+  refusal, and is counted (`DiskCache.rejected`).
+- [BC, behaviour change] `DiskCache.get`, which `memoize` uses too, no longer reads an entry that is not a regular
+  file owned by the current user.
+- [BC, behaviour change] Every fresh answer of `polya_certify` now passes the acceptance check before it is returned.
+  If the certifier's own answer ever failed it, that is a fault of the tool: it raises
+  `certify.CertifierInconsistencyError` (not a `ValueError`, so it is never read as a refusal) and nothing is stored.
+- [BC, behaviour change] The cache is on for the one `certify()` call that is given `cache_dir`, and is put back
+  when that call returns or raises. `polya_certify`, `diagnose_expr` and the `probe` command, called outside such a
+  call, never read it.
+- [BC, behaviour change] A cache folder written before this change is not read (its keys are not the new format's);
+  its files are left in place. The first run with it recomputes every entry.
+- `memoize`'s docstring now states what it does not key on (keyword arguments; the assumptions of a sympy Symbol).
+
 ## Unreleased -- `mission comparator-record` fails closed on an unknown GitHub repository (2026-12-17)
 
 - [BC] `telperion mission comparator-record`: when the GitHub repository cannot be determined (GITHUB_REPOSITORY
