@@ -38,6 +38,7 @@ def test_true_twins_are_identities():
     assert sp.rem(sp.expand(q.lhs - q.rhs), q.modulus, q.symbols[0]) == 0
 
 
+@pytest.mark.lean
 @pytest.mark.skipif(not lean_env_ready(_ENV), reason="no built rational_identity Lean env")
 @pytest.mark.parametrize("which", ["MULTIVARIATE_ADAPTER", "MODULAR_ADAPTER"])
 def test_extension_kernel_controls_hold(which):

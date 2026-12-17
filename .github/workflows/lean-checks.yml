@@ -104,6 +104,36 @@ permissions:
 # - K-2's lean-marked controls: not on main yet (6d749d9); the same rule applies to them when they merge.
 # - tests/test_negation_probe_memory.py (F-2's memory-abort control): local only, in an OKed Lean block that sets
 #   TELPERION_MEMORY_CONTROL=1. It plants a blow-up of Lean's memory, which can exhaust a hosted runner.
+# Round One C-5 (bb c5-5): the files below hold Lean-gated tests (each marked lean) that run in no shard. Each reason
+# was looked up in the run records, not guessed; a skip hides rot, and nothing shows these pass today.
+# - tests/evolve/test_kernel.py: local blocks only; last run on real Lean: not found.
+# - tests/test_admissible_tuple.py: local blocks only; last run on real Lean: not found.
+# - tests/test_bundle.py: local blocks only; last run on real Lean: not found.
+# - tests/test_cert_meta.py: local blocks only; last run on real Lean: not found.
+# - tests/test_certificate_sensitivity.py: local blocks only; last run on real Lean: not found.
+# - tests/test_closure_audit.py: local blocks only; last run on real Lean: not found.
+# - tests/test_emit_anchored_monotone_extension.py: local blocks only; last run on real Lean: not found.
+# - tests/test_emit_bohr_mollerup_gamma_ratio.py: local blocks only; last run on real Lean: not found.
+# - tests/test_emit_range_completeness.py: local blocks only; last run on real Lean: not found.
+# - tests/test_emit_scaled_interval_eval.py: local blocks only; last run on real Lean: not found.
+# - tests/test_environment.py: local blocks only; last run on real Lean: not found.
+# - tests/test_log_cancellation.py: local blocks only; last run on real Lean: not found.
+# - tests/test_negative_control.py: local blocks only; last run on real Lean: not found.
+# - tests/test_negctrl_anchored_monotone_extension.py: local blocks only; last run on real Lean: not found.
+# - tests/test_negctrl_concave_pooled_ext.py: local blocks only; last run on real Lean: not found.
+# - tests/test_negctrl_curvature_boundary.py: local blocks only; last run on real Lean: not found.
+# - tests/test_negctrl_factored_endpoint_enclosure.py: local blocks only; last run on real Lean: not found.
+# - tests/test_negctrl_gap_budget_multiplicity.py: local blocks only; last run on real Lean: not found.
+# - tests/test_negctrl_rational_identity_ext.py: local blocks only; last run on real Lean: not found.
+# - tests/test_negctrl_single_crossing_ladder.py: local blocks only; last run on real Lean: not found.
+# - tests/test_negctrl_typed_cavity_induction.py: local blocks only; last run on real Lean: not found.
+# - tests/test_pl_node_tail.py: local blocks only; last run on real Lean: not found.
+# - tests/test_quadratic_sign_race.py: local blocks only; last run on real Lean: not found.
+# - tests/test_rc2_compile.py: local blocks only; last run on real Lean: the K-0b rc2 block's run R1
+#   (2026-12-03), for its four @rc2 tests; for its four @rc2_env tests: not found.
+# - tests/test_simplify.py: local blocks only; last run on real Lean: not found.
+# - tests/test_statement_match.py: local blocks only; last run on real Lean: not found.
+# - tests/test_verify.py: local blocks only; last run on real Lean: not found.
 # END NOT IN CI
 jobs:
   lean-checks:

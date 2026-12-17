@@ -124,6 +124,7 @@ def test_cap_forgery_keeps_every_bound_honest():
     assert "Nat.le_zero.mp (gapBudget_nat_cap 0 (by norm_num) (hc 2 _ gb_cap_gap_2)" in txt
 
 
+@pytest.mark.lean
 @pytest.mark.skipif(not lean_env_ready(_ENV), reason="no built Lean env for the dogfood")
 def test_cap_forgery_is_kernel_rejected():
     txt = "import Mathlib\n" + _adapter().emit_call(make_false_cert_cap(), "gb_cap") + "\n"

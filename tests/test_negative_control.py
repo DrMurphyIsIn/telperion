@@ -58,6 +58,7 @@ def test_false_monotone_layer1_refuses():
         )
 
 
+@pytest.mark.lean
 @requires_env
 def test_false_monotone_negative_control_both_layers():
     """The full two-layer control on the FALSE instance ``log(3) − 4·FSTAR ≤ 0``.
@@ -76,6 +77,7 @@ def test_false_monotone_negative_control_both_layers():
     assert res.okay is True, res.detail
 
 
+@pytest.mark.lean
 @requires_env
 def test_assert_kernel_rejects_no_false_positive_on_true_theorem():
     """``assert_kernel_rejects`` must NOT flag a VALID proof of a TRUE statement.

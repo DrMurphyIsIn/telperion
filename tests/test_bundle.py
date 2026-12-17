@@ -22,6 +22,7 @@ from telperion.bundle import (  # noqa: E402
     topo_sort_blocks,
 )
 from lean_env import lean_env_ready  # noqa: E402
+import pytest
 
 # --- Small hardcoded theorem strings (BG-flavoured enclosure atoms) -----------
 
@@ -231,6 +232,7 @@ def test_dedup_both_name_conflict_still_raises():
         merge_bundle([_CELL_A, _CELL_CONFLICT], dedup="both")
 
 
+@pytest.mark.lean
 def test_merged_file_verifies_optional():
     """OPTIONAL slow kernel check: merge two real emitted atoms and elaborate the
     result against the built log_combination env.  Skipped (still PASS) if the env

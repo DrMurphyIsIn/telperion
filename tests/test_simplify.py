@@ -240,6 +240,7 @@ def _skip_unless_env():
         pytest.skip("log_combination Mathlib env not built (guard prevents rebuild)")
 
 
+@pytest.mark.lean
 def test_e2e_removes_genuinely_unused_have_and_still_verifies():
     _skip_unless_env()
     # A true theorem with a genuinely-DEAD `have` (dead_fact used nowhere): the
@@ -258,6 +259,7 @@ def test_e2e_removes_genuinely_unused_have_and_still_verifies():
     assert res.result.okay and res.result.axioms_clean, res.result.summary()
 
 
+@pytest.mark.lean
 def test_e2e_keeps_context_used_have_via_rollback():
     _skip_unless_env()
     # `hkey` LOOKS unused textually (name not referenced by the final `linarith`),
@@ -278,6 +280,7 @@ def test_e2e_keeps_context_used_have_via_rollback():
     assert res.result.okay and res.result.axioms_clean, res.result.summary()
 
 
+@pytest.mark.lean
 def test_e2e_noop_on_already_minimal_proof():
     _skip_unless_env()
     src = (
