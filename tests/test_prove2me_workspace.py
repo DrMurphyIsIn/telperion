@@ -28,13 +28,21 @@ def test_scratch_project_pins_platform_toolchain(tmp_path):
     assert 'rev = "v4.33.1"' in lakefile and "mathlib" in lakefile
 
 
-def test_scaffold_lift_embeds_verbatim_statement(tmp_path):
+def test_scaffold_lift_keeps_statement_verbatim_in_data_file(tmp_path):
+    # Round One, the lift item (F-1): the statement is DATA beside family.py, byte for byte, and family.py's
+    # FORMAL_STATEMENT is read from it; family.py no longer quotes it (it was the defect's own shape).
+    import importlib.util
+    from telperion.prove2me.workspace import STATEMENT_FILE
     ws = Workspace(root=tmp_path / "wsp")
     ws.ensure_layout()
     stmt = "theorem solution : ∀ x : ℚ, 0 ≤ x^2 := by sorry"
     fam = ws.scaffold_lift("mile42", stmt, name="M42")
+    assert (fam.parent / STATEMENT_FILE).read_bytes() == stmt.encode("utf-8")   # verbatim, for faithfulness review
+    spec = importlib.util.spec_from_file_location("p2m_lift_m42_row", fam)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.FORMAL_STATEMENT == stmt
     text = fam.read_text()
-    assert stmt in text                       # verbatim, for faithfulness review
     assert "InequalityFamily" in text
     assert "mile42" in text
 
