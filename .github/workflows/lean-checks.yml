@@ -234,7 +234,7 @@ jobs:
           echo "TELPERION_LEAN_ENV=$RUNNER_TEMP/lean-env" >> "$GITHUB_ENV"
           echo "PROBE_MANIFEST=$RUNNER_TEMP/trusted-manifests/lean-env.json" >> "$GITHUB_ENV"
 
-      - name: Write the probe env (the same lakefile as ~/telperion-tools/lean-env)
+      - name: Write the probe env (the same lakefile as the local pinned env)
         shell: bash
         run: |
           mkdir -p "$TELPERION_LEAN_ENV"

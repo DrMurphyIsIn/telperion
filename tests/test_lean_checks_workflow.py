@@ -47,7 +47,7 @@ SHARDS = [
 ENV_STEPS = [
     "Check free disk space (at least 10 GB)",
     "Place the probe env and its trusted manifest outside the checkout",
-    "Write the probe env (the same lakefile as ~/telperion-tools/lean-env)",
+    "Write the probe env (the same lakefile as the local pinned env)",
     "Cache elan toolchain",
     "Install elan",
     "Fetch Mathlib olean cache",

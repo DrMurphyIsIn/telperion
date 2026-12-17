@@ -13,10 +13,10 @@ sys.path.insert(0, str(ROOT / "src"))
 from telperion import paths  # noqa: E402
 
 
-def _layout(tmp_path, arda: bool) -> tuple[Path, Path]:
+def _layout(tmp_path, nested: bool) -> tuple[Path, Path]:
     """(repo, project) of a miniature checkout; the package dir is project/src/telperion."""
-    repo = tmp_path / ("arda" if arda else "telperion")
-    project = repo / "telperion" if arda else repo
+    repo = tmp_path / ("host" if nested else "telperion")
+    project = repo / "telperion" if nested else repo
     (project / "src" / "telperion").mkdir(parents=True)
     (project / "pyproject.toml").write_text('[project]\nname = "telperion"\n')
     (project / "examples").mkdir()
@@ -26,8 +26,8 @@ def _layout(tmp_path, arda: bool) -> tuple[Path, Path]:
     return repo, project
 
 
-def test_arda_layout(tmp_path, monkeypatch):
-    repo, project = _layout(tmp_path, arda=True)
+def test_nested_layout(tmp_path, monkeypatch):
+    repo, project = _layout(tmp_path, nested=True)
     monkeypatch.setattr(paths, "_PKG", project / "src" / "telperion")
     assert paths.project_root() == project
     assert paths.repo_root() == repo
@@ -37,7 +37,7 @@ def test_arda_layout(tmp_path, monkeypatch):
 
 
 def test_standalone_layout(tmp_path, monkeypatch):
-    repo, project = _layout(tmp_path, arda=False)
+    repo, project = _layout(tmp_path, nested=False)
     monkeypatch.setattr(paths, "_PKG", project / "src" / "telperion")
     assert paths.project_root() == repo
     assert paths.repo_root() == repo
@@ -48,7 +48,7 @@ def test_standalone_layout(tmp_path, monkeypatch):
 
 def test_worktree_git_file_counts_as_git_root(tmp_path):
     # a git worktree's root holds a `.git` FILE, not a directory
-    repo, project = _layout(tmp_path, arda=True)
+    repo, project = _layout(tmp_path, nested=True)
     (repo / ".git").rmdir()
     (repo / ".git").write_text("gitdir: /elsewhere\n")
     assert paths.repo_root(project) == repo
@@ -78,7 +78,7 @@ def test_nanoda_rev_resolves():
 
 
 def test_nanoda_rev_resolves_in_standalone_layout(tmp_path, monkeypatch):
-    repo, project = _layout(tmp_path, arda=False)
+    repo, project = _layout(tmp_path, nested=False)
     monkeypatch.setattr(paths, "_PKG", project / "src" / "telperion")
     from telperion.cli import _nanoda_rev_path
     assert _nanoda_rev_path() == repo / "NANODA_REV"
@@ -87,8 +87,8 @@ def test_nanoda_rev_resolves_in_standalone_layout(tmp_path, monkeypatch):
 def test_fakes_provenance_resolves_in_both_layouts(tmp_path, monkeypatch):
     # fakes-library refs are written relative to the host repository ("telperion/..."); they must land in the project either way
     from telperion.fakes_library import resolve_provenance
-    for arda in (True, False):
-        repo, project = _layout(tmp_path / str(arda), arda=arda)
+    for nested in (True, False):
+        repo, project = _layout(tmp_path / str(nested), nested=nested)
         monkeypatch.setattr(paths, "_PKG", project / "src" / "telperion")
         assert resolve_provenance("telperion/NANODA_REV (the pin)") == project / "NANODA_REV"
 

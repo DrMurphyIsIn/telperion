@@ -20,9 +20,8 @@ decompressed and read; a real English word that starts with the same four letter
 It NEEDS A GIT CHECKOUT: the tracked files come from one git child, `git ls-files -z`, whose environment is the
 parent's (tests/child_env.py, C-5b). Outside a checkout the row FAILS with that sentence; it never skips.
 
-ALLOWED is the table at this train's COMMIT 1. Two later changes edit it, each named in its own message:
-- commit 2 of this train (the five test names, their line-mates and the step rename) takes test_missions_layout.py and
-  test_paths.py off it;
+ALLOWED is the table at this train's tip (commit 2 took test_missions_layout.py and test_paths.py off it, with the
+five test names and their line-mates). One later change edits it, named in its own message:
 - the fallback item (branch telperion/r1c-ghrepo, 93b6aed0) removes cli.py's last mention: whichever of the two
   trains lands second removes the cli.py entry.
 """
@@ -58,8 +57,6 @@ ALLOWED = {
     "src/telperion/missions/judge.py": (1, "an emitted header: committed judge bundles are compared with it byte "
                                            "for byte (bb, review of v0.3)"),
     "src/telperion/cli.py": (1, "the fixed fallback, removed by its own item (telperion/r1c-ghrepo 93b6aed0)"),
-    "tests/test_missions_layout.py": (22, "the five test names and their line-mates: commit 2 of this train"),
-    "tests/test_paths.py": (13, "the five test names and their line-mates: commit 2 of this train"),
 }
 
 _HIT_CACHE: dict[str, bool] = {}
