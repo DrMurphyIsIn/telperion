@@ -24,7 +24,11 @@ sympy objects, 3 kernel rows, 3 GATE rows):
 
 `run_all()` imports telperion lazily, so the same code serves the BEFORE leg (a fresh subprocess whose meta-path finder
 maps telperion.prove and telperion.tactic to the pre-move copies; r1c_o6_before_leg.py) and the AFTER leg (the pytest
-process). Every output is a string, compared byte for byte."""
+process). Every output is a string, compared byte for byte.
+
+RETIRED, in C-2's retirement commit: the BEFORE leg (r1c_o6_before_leg.py), the pre-move copies and the golden, with
+the constants here that named them. This module now serves the AFTER leg of the structural rows (O6-6's tie row,
+O6-9)."""
 from __future__ import annotations
 
 import contextlib
@@ -39,24 +43,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
 FIXTURES = TESTS / "fixtures"
-PREMOVE_DIR = FIXTURES / "r1c_o6_premove"
-#: the pre-move copies: `git show ee7b0873:src/telperion/<name>.py`, byte for byte (main ee7b087379f4 at RED)
-PREMOVE = {"telperion.prove": PREMOVE_DIR / "prove_at_ee7b0873.py",
-           "telperion.tactic": PREMOVE_DIR / "tactic_at_ee7b0873.py"}
-PREMOVE_MD5 = {"telperion.prove": "186aeeb311e3f378f2436fa7923d82e2",
-               "telperion.tactic": "99990ad1f963ce764e61a5578393fb0a"}
 NO_ENV = "TELPERION_LEAN_ENV"           # unset in both legs: no --kernel, no env (f-4; after C-11 still no kernel)
-#: bb's Q-A (WORD R1C-A9): the M-A 65 rows' BEFORE leg is a golden recorded at ee7b0873 by make_ma_golden.py (beside
-#: it), keyed by Python minor and sympy version; the AFTER leg runs live and is compared where this run's key has one.
-MA_GOLDEN = PREMOVE_DIR / "ma_golden_at_ee7b0873.json"
-
-
-def env_key() -> str:
-    """The golden's key for this interpreter: Python major.minor and sympy's version, e.g. python3.14-sympy1.14.0."""
-    import sys
-
-    import sympy
-    return f"python{sys.version_info.major}.{sys.version_info.minor}-sympy{sympy.__version__}"
 
 
 def _load(name: str):
