@@ -18,6 +18,55 @@
 - The certification cache's source digest is unchanged by the move (it hashes the functions' source text), so a
   cache folder written before stays valid.
 
+## Unreleased -- gap_fill reads a statement with the doors' guarded parser (2026-12-17)
+
+- [BC] `telperion.gap_fill` (match_log_enclosure, fill_gap and `python -m telperion.gap_fill`): the statement taken
+  from a Lean file's `sorry` lemma is read by the doors' guarded parser (parsing.parse_expression), with LOGi and F as
+  its only declared names and integer powers only. A statement with any other name, character or form is not parsed
+  (match_log_enclosure returns None), where before the library's string parser evaluated it as Python, or an error
+  escaped (a free name, a non-finite value or a non-rational constant: TypeError; a constant beyond the interpreter's
+  digit limit: ValueError). A log term's number with a zero denominator or more than 1,000 digits, and a constant of
+  more than 1,000 digits, are not this family either. Kind: a classed defect corrected (F-1;
+  `tests/test_r1c_gapfill.py`).
+- For a statement it could not read, fill_gap's refusal (and so the module entry's "[skip]" line) now ends with
+  "; log_enclosure: not this family: <reason>", where it said only that the gap matched no registered family. A
+  statement of another family keeps the old line. match_log_enclosure takes an optional `why` list that receives the
+  reason.
+- [BC] A decimal anywhere in a statement is refused ("not this family", with its reason), where it was read as its
+  binary value: a weaker statement than the gap's. Kind: a classed defect corrected.
+- [BC] A non-integer coefficient of FSTAR is refused, where int() truncated it: the spec, and so the emitted lemma,
+  said another statement (one half became zero). A non-integer coefficient of the log term is refused with its reason,
+  where it was None with none. Kind: a classed defect corrected.
+- [BC] A statement that writes a placeholder's own name (LOG<digits>, or a bare F) is refused, where the file's own
+  identifiers were read as the placeholders. Kind: a classed defect corrected.
+- [BC] The matcher's last check: the spec, rendered back over the same names, must equal the parsed statement
+  exactly, else "not this family" (a dropped term, a power of a placeholder, or any other way the spec would say
+  another statement). Kind: a classed defect corrected.
+- [BC] `python -m telperion.gap_fill FILE --env DIR` prints, for a filled gap, "[the emitted lemma verified, axioms
+  clean; the gap's own text matched by the Python reading only]" (or "axioms DIRTY"), and "[the emitted lemma did NOT
+  verify]", where it printed "[verified, axioms clean]" and "[VERIFY FAILED]" beside the gap's name. FillResult's
+  `verified` and `axioms_clean` keep their names; they are about the emitted lemma. Kind: a classed defect corrected.
+- [BC] The log's argument is read as Lean reads it: a parenthesised argument needs its own closing parenthesis, and a
+  bare one is a run of digits and nothing more. `Real.log 3 / 4` is (Real.log 3) / 4, a coefficient of one quarter and
+  so not this family, where it was read as Real.log (3/4); `Real.log2` is no longer read as Real.log 2; and
+  `(Real.log 2) - FSTAR ≤ 1` is read, where the pattern swallowed its closing parenthesis and refused it. Kind: a
+  classed defect corrected.
+- [BC] A statement is read only if its raw text is made of a closed token grammar whose every token means the same
+  to Lean and to the Python reading (digits, + - * /, parentheses, Real.log with its argument, FSTAR, `(n : ℝ)` and
+  `(n / m : ℝ)`, `^` with a literal natural exponent, one `≤` or `<=`). Newly refused, each "not this family" with
+  its reason, where it was read as another statement or refused without one: a Lean comment (`--`, `/-`, `-/`), which
+  the reading took as arithmetic (`≤ 5 -- 4` was 9); an exponent other than a bare run of digits (`2 ^ (1/2)`, `2 ^
+  (1 - 2)`, `2 ^ -1`), which Lean elaborates in the natural numbers; `**`; a tower of powers; a unary minus directly
+  before a power's base; a prefix plus; two terms side by side; a type ascription anywhere else; a numeral with a
+  leading zero; `%`; another relation; a tab. A decimal and a placeholder's name are refused by the grammar, with the
+  same words, where two separate checks refused them. Kind: a classed defect corrected. That each kept token means
+  the same to Lean is by reading Lean's grammar; it is not measured by a Lean run.
+- [BC] A divisor must be a non-zero numeral (with its optional power), and a kept literal's denominator not zero:
+  Lean reads a division by zero as zero, and the Python reading's infinite value could vanish before the result, so
+  `... + 1 / (1/0 + 1) ≤ 1` was read as "at most 1" where Lean's statement is "at most 0". Refused now, each "not
+  this family" with its reason: a parenthesised divisor (`1 / (3 - 1)` too, which was read honestly), a signed one,
+  a name, a log, FSTAR, or 0. Kind: a classed defect corrected.
+
 ## Unreleased -- the platform lift: no foreign text as Python source; names and ids checked (2026-12-17)
 
 - [BC] `telperion p2m lift` and `telperion p2m attempt` (and the MCP tools p2m_lift and p2m_attempt, which run them):
