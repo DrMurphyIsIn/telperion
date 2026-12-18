@@ -25,7 +25,7 @@ import sympy as sp
 
 from .certificates import CertifiedFamily
 from .emit import _binders, _hyp_lines
-from .expr import _poly_any_lean, expr_lean_raw, rat_lean
+from .expr import _poly_any_lean, expr_lean_raw, rat_lean, typed_side
 from .lean import LeanProfile, render
 from .workflow import Emitter
 from .lean_lint import gated_text
@@ -93,7 +93,8 @@ class IdentityEmitter(Emitter):
                     {
                         "name": inst.lean_name,
                         "binders": _binders(syms),
-                        "lhs": expr_lean_raw(lhs, syms),
+                        "lhs": typed_side(expr_lean_raw(lhs, syms), "ℝ", numeral_only=not (
+                            sp.sympify(lhs).free_symbols | sp.sympify(rhs).free_symbols)),
                         "rhs": expr_lean_raw(rhs, syms),
                         "hyp_lines": _hyp_lines(_identity_hyps(inst, syms)),
                         "simp_clause": simp,

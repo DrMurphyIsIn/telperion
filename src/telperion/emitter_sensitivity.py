@@ -1443,11 +1443,11 @@ REFUTATION_REGISTRY: tuple[RefutationRow, ...] = (
        r'A\(f"namespace \{namespace\}\\n\\n"\)[\s\S]*?theorem hs1PB : \(1 : ℂ\) ∉ Metric\.ball cPB RPB := by', form=NOT_FORM,
        lean_name="{namespace}.hs1PB"),
     _R("IntegralityGateEmitter", "{base}_valuation", REFUTATION_NEVER, "emit_integrality_gate",
-       r'theorem \{base\}_valuation : "\s*f"\(\{pk\} ∣ \{vf\.n\}\) ∧ ¬ \(\{pk1\} ∣ \{vf\.n\}\) := by norm_num',
+       r'theorem \{base\}_valuation : "\s*f"\(\{dk\} ∣ \{vf\.n\}\) ∧ ¬ \(\{dk1\} ∣ \{vf\.n\}\) := by norm_num',
        reason="the ¬ sits under a top-level ∧: head symbol And, ordinary"),
     # -- data-dependent kinds -------------------------------------------------------------------------------------
     _R("FiniteDecideEmitter", "{prefix}", REFUTATION_DATA_DEPENDENT, "emit_finite_decide",
-       r'if isinstance\(node, Not\):\s*return f"¬ \{_lean_atom\(node\.body, prefix\)\}"[\s\S]*?'
+       r'if isinstance\(node, Not\):\s*return f"¬ \{_lean_atom\(node\.body, prefix, typed\)\}"[\s\S]*?'
        r'if isinstance\(node, NotMem\):\s*return f"\{_lean_expr\(node\.elem, prefix\)\} ∉ \{prefix\}_\{node\.table\}"'
        r'[\s\S]*?theorem \{prefix\} : \{_lean_prop\(prop, prefix\)\} := by decide',
        reason="the statement is the caller's prop AST rendered by _lean_prop: a Not or NotMem root gives a Not-form "

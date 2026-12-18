@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased -- an emitted statement whose side is numerals only states its type (R1C untyped statements)
+
+- [BC] An emitted statement one side of which is built of numerals only now carries the type its emitter states for
+  its claim, as an ascription `(<side> : <type>)`: DirectPolyaEmitter (a constant goal, ℝ), IdentityEmitter (ℝ),
+  SpacingTailBoundEmitter (ℚ), AffineLedgerEmitter (ℝ), PadicValuationEmitter and the integrality gate's `_valuation`
+  copy (ℤ), FiniteDecideEmitter (ℤ, or ℕ for a side holding `^^^` or `%`). Before, Lean read such a side in its
+  default type, the natural numbers, whatever the claim was about: `telperion prove '1/2'` reported PROVED for
+  `0 ≤ (1) / (2)`, which Lean reads as natural-number division (1 / 2 = 0 there). A side holding a symbol is
+  unchanged. The helper `telperion.expr.typed_side` refuses a numeral-only side with no stated type. Kind: a classed
+  defect corrected (F-1; `tests/test_r1c_untyped_statements.py`).
+- [BC] Every `prove` output of the first route (DirectPolyaEmitter) gets another `input-hash` header, because that
+  emitter's code changed; its statement changes only for a constant goal, which now has its own skeleton (closed by
+  `norm_num`). The other routes' outputs do not move. A committed file of the first route shows as drifted on
+  regeneration, the designed signal. Kind: a classed defect corrected.
+- [BC] For a constant goal, DirectPolyaEmitter uses its own skeleton (a class attribute), not the profile's: a user
+  profile that overrides `polya_nonneg` or `polya_nonneg_poly` is not used for a constant goal. Kind: a classed
+  defect corrected.
+- [BC] `telperion.valuation_facts_lean` (a public export) and `ValuationFact.lean` now write integer-typed
+  divisibility, `((p^k : ℤ) ∣ n) ∧ ¬ ((p^(k+1) : ℤ) ∣ n)`, still closed by the export's default tactic `decide`.
+  For a negative `n` the statement now has an integer reading (before, a natural-number reading of `-18` was
+  forecast not to build; not measured). Kind: a classed defect corrected.
+- The new texts are not yet built by Lean: whether each builds (the export's default `decide` on integer
+  divisibility among them) is unmeasured until the next Lean block.
+- Two numeral-only texts stay as they are, as named exceptions about natural numbers (the quadratic-order root
+  table's ramified face; the nat-root bracket's single-route facts), each pinned by the md5 of its template's source
+  text; the ramified one also requires the certificate's refusal of every input that would truncate its subtraction.
+- `telperion prove '0'` is unchanged: refused at the non-vacuity gate, nothing emitted.
+
 ## Unreleased -- the certificate types move to their own module; emit modules no longer import certify (R1C C-2c)
 
 - New module `telperion.certificates`: the certificate types (`CertificationError`, `CertifierInconsistencyError`,

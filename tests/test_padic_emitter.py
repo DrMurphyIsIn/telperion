@@ -74,8 +74,8 @@ def test_certify_and_emit_basic():
 
     text = res.files["Test.lean"]
     # Both theorems must use the norm_num divisibility shape
-    assert "theorem v23_621 : (23 ∣ 621) ∧ ¬ (529 ∣ 621) := by norm_num" in text
-    assert "theorem v23_64 : (1 ∣ 64) ∧ ¬ (23 ∣ 64) := by norm_num" in text
+    assert "theorem v23_621 : ((23 : ℤ) ∣ 621) ∧ ¬ ((529 : ℤ) ∣ 621) := by norm_num" in text
+    assert "theorem v23_64 : ((1 : ℤ) ∣ 64) ∧ ¬ ((23 : ℤ) ∣ 64) := by norm_num" in text
 
 
 def test_certify_single_fact():
@@ -89,7 +89,7 @@ def test_certify_single_fact():
     # 23^11 | 23^11 and 23^12 does not divide 23^11
     pk = 23 ** 11
     pk1 = 23 ** 12
-    expected = f"theorem v23_hub : ({pk} ∣ {pk}) ∧ ¬ ({pk1} ∣ {pk}) := by norm_num"
+    expected = f"theorem v23_hub : (({pk} : ℤ) ∣ {pk}) ∧ ¬ (({pk1} : ℤ) ∣ {pk}) := by norm_num"
     assert expected in text, f"norm_num shape missing; got:\n{text}"
 
 
