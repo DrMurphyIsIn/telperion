@@ -4,7 +4,8 @@ recursion by convex-hull pruning with convex-combination domination witnesses).
 Offline: the recursions against INDEPENDENT graph computations (matchings and edge sums from
 the adjacency lists, not the recursion), the certified maxima and maximizer lists against
 brute force over every tree, exact certificate re-verification, every refusal, the emitted Lean
-text, and the frozen dogfood.  The kernel run is the dogfood `lake build` (CI) and the
+text, and the frozen dogfood.  The kernel run is the dogfood `lake build`, at v4.32.0, below the floor
+(no workflow of this repository runs it), and the
 lean-gated negative control in `test_certificate_sensitivity`.
 
 conjecture1_proved = False.

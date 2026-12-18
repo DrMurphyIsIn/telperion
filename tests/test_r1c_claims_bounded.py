@@ -1,5 +1,5 @@
 """Public verification claims bounded to their evidence (R1C, an F-1 item; bb's class 8db71c88 and review 9f191b4f;
-CLAIMS_NOTE v0.5). bb's principle: a claim is SUPPORTED only by a record of the same text and the same property, at or
+CLAIMS_NOTE v0.8). bb's principle: a claim is SUPPORTED only by a record of the same text and the same property, at or
 above the floor, in this repository; everything else is bounded in words to what its evidence is, or corrected where it
 states a fact false today. No Lean.
 
@@ -126,6 +126,19 @@ PINNED = [
      "identity) |"),
     # The fingerprint follow-up (ADDENDUM R1C-B67a; bb's ruling cdbba501): README's stale-hash sentence
     ('R9', 'README.md:428-429', 'C', 'README.md', 'detects any drift byte-for-byte, and a change to emission logic can never ship\nunder a stale hash.', "detects any drift byte-for-byte. Of an emitter's own code the hash covers the\nclass source: a change inside an emitter's class moves it. A module-level helper\nfunction or constant that the class uses is not covered, unless it reaches the\nfile through the profile or the templates; a change there can leave the hash as\nit was, and the byte-for-byte check still reports it as drift."),
+    ('T1', 'tests/test_emit_affine_hull_dominance.py:7', 'C', 'tests/test_emit_affine_hull_dominance.py', '`lake build` (CI)', '`lake build`, at v4.32.0, below the floor\n(no workflow of this repository runs it),'),
+    ('T2', 'tests/test_emit_anchored_monotone_extension.py:10', 'C', 'tests/test_emit_anchored_monotone_extension.py', '`lake build` (CI)', "`lake build`, at v4.32.0, below the floor\n(no workflow of this repository runs it; at the pinned toolchain this emitter's text does not build,\nmeasured 2026-12-17),"),
+    ('T3', 'tests/test_emit_concave_pooled_induction.py:7', 'C', 'tests/test_emit_concave_pooled_induction.py', '`lake build` (CI)', '`lake build`, at v4.32.0, below the floor\n(no workflow of this repository runs it),'),
+    ('T4', 'tests/test_emit_factored_endpoint_enclosure.py:7', 'C', 'tests/test_emit_factored_endpoint_enclosure.py', '``lake build`` (CI)', '``lake build``, at v4.32.0, below the floor\n(no workflow of this repository runs it)'),
+    ('T5', 'tests/test_emit_single_crossing_ladder.py:8', 'C', 'tests/test_emit_single_crossing_ladder.py', '`lake build` (CI)', '`lake build`, at v4.32.0, below the floor\n(no workflow of this repository runs it),'),
+    ('T6', 'tests/test_emit_typed_cavity_induction.py:10', 'C', 'tests/test_emit_typed_cavity_induction.py', '`lake build` (CI)', '`lake build`, at v4.32.0, below the floor\n(no workflow of this repository runs it),'),
+    ('T7', 'tests/test_emit_dvp_atoms.py:2-3', 'C', 'tests/test_emit_dvp_atoms.py', 'Kernel verification of the emitted Lean is in\nCI (job `dvp-atoms-compiles`) + examples/dvp_atoms.', 'No workflow of this repository builds the emitted Lean, and\nexamples/dvp_atoms is not in this repository.'),
+    ('T8', 'tests/test_emit_dvp_bc_atoms.py:2-3', 'C', 'tests/test_emit_dvp_bc_atoms.py', 'Kernel verification of the emitted\nLean is in CI (job `dvp-bc-atoms-compiles`) + examples/dvp_bc_atoms.', 'No workflow of this repository builds the\nemitted Lean, and examples/dvp_bc_atoms is not in this repository.'),
+    ('T9', 'tests/test_emit_dvp_geom_atoms.py:2-3', 'C', 'tests/test_emit_dvp_geom_atoms.py', 'Kernel verification of the emitted Lean is in\nCI (job `dvp-geom-atoms-compiles`) + examples/dvp_geom_atoms.', 'No workflow of this repository builds the emitted Lean, and\nexamples/dvp_geom_atoms is not in this repository.'),
+    ('T10', 'tests/test_closure_audit.py:12-13', 'C', 'tests/test_closure_audit.py', 'the telperion-lean-e2e\n`closure-audit-compiles` job does that on examples/closure_audit, and', 'no workflow of this\nrepository does that on examples/closure_audit, and'),
+    ('T11', 'tests/test_negctrl_twofreq_offline.py:11-12', 'O', 'tests/test_negctrl_twofreq_offline.py', 'The hypothesis-free island theorem is what the\n`twofreq-offline-compiles` CI job builds.', "The hypothesis-free island theorem was compiled in\nthe quasicrystal island's project, not in this repository (no record here)."),
+    ('T12', 'tests/test_emit_range_completeness.py:9-10', 'IS', 'tests/test_emit_range_completeness.py', 'Lean-gated, the example compiling\naxiom-clean plus', 'Lean-gated, that the example compiles\naxiom-clean (checked when that test runs) plus'),
+    ('T13', 'tests/test_signature_gate.py:5-6', 'C', 'tests/test_signature_gate.py', 'runs against the built zero_free_bridge env\nin CI (job `rh-signature-gate`) and in scratch/rh_axle_apply.py #5.', 'runs against a built zero_free_bridge env\n(neither it nor scratch/rh_axle_apply.py is in this repository; no workflow of this repository runs it).'),
 ]
 AX_NEW = 'axiom-clean when it was written (no record of that check is kept in this repository)'
 #: (id, file, the Block 1 row that supports 'compiles clean'): the 13 re-classed docstrings.
@@ -144,22 +157,9 @@ RECLASS = [
     ('P12', 'src/telperion/negctrl_adapters/adapter_zero_sum_majorant.py', 'S1.58'),
     ('P14', 'src/telperion/emit_interval_gram_inertia.py', 'S1.28'),
 ]
-#: (id, file, words it still holds, reason): test docstrings of the list of record, fixed in the train's second commit;
-#: two comments inside emitted Lean text and one line inside an emitter's class body, fixed by their own item.
+#: (id, file, words it still holds, reason): two comments inside emitted Lean text and one line inside an emitter's
+#: class body, fixed by their own item.
 EXCEPTIONS = [
-    ('T1', 'tests/test_emit_affine_hull_dominance.py', '(CI)', 'a test docstring: the second, tier-3 commit of this train (bb)'),
-    ('T2', 'tests/test_emit_anchored_monotone_extension.py', '(CI)', 'a test docstring: the second, tier-3 commit of this train (bb)'),
-    ('T3', 'tests/test_emit_concave_pooled_induction.py', '(CI)', 'a test docstring: the second, tier-3 commit of this train (bb)'),
-    ('T4', 'tests/test_emit_factored_endpoint_enclosure.py', '(CI)', 'a test docstring: the second, tier-3 commit of this train (bb)'),
-    ('T5', 'tests/test_emit_single_crossing_ladder.py', '(CI)', 'a test docstring: the second, tier-3 commit of this train (bb)'),
-    ('T6', 'tests/test_emit_typed_cavity_induction.py', '(CI)', 'a test docstring: the second, tier-3 commit of this train (bb)'),
-    ('T7', 'tests/test_emit_dvp_atoms.py', 'dvp-atoms-compiles', 'a test docstring: the second, tier-3 commit of this train (bb)'),
-    ('T8', 'tests/test_emit_dvp_bc_atoms.py', 'dvp-bc-atoms-compiles', 'a test docstring: the second, tier-3 commit of this train (bb)'),
-    ('T9', 'tests/test_emit_dvp_geom_atoms.py', 'dvp-geom-atoms-compiles', 'a test docstring: the second, tier-3 commit of this train (bb)'),
-    ('T10', 'tests/test_closure_audit.py', 'closure-audit-compiles', 'a test docstring: the second, tier-3 commit of this train (bb)'),
-    ('T11', 'tests/test_negctrl_twofreq_offline.py', 'twofreq-offline-compiles', 'a test docstring: the second, tier-3 commit of this train (bb)'),
-    ('T12', 'tests/test_emit_range_completeness.py', 'axiom-clean', 'a test docstring: the second, tier-3 commit of this train (bb)'),
-    ('T13', 'tests/test_signature_gate.py', 'rh-signature-gate', 'a test docstring: the second, tier-3 commit of this train (bb)'),
     ('P20', 'src/telperion/emit_pe_duality.py', '(Copied verbatim from the kernel-green KnapsackSOS.Duality.SOSRefutation.)',
      'a comment inside emitted Lean text: correcting it changes emitted bytes; its own item'),
     ('P21', 'src/telperion/emit_pe_duality.py', '(Copied verbatim from the kernel-green KnapsackSOS.Duality.no_refutation:',
@@ -168,8 +168,8 @@ EXCEPTIONS = [
      "inside an emitter's class body: correcting it moves that emitter's header hash; with the item for claims inside "
      "emitted Lean"),
 ]
-#: The job-name row's exceptions: the test docstrings that name a job, and the entries below with their reasons.
-JOB_EXCEPTIONS = [e for e in EXCEPTIONS if e[0] in ('T7', 'T8', 'T9', 'T10', 'T11', 'T13')] + [
+#: The job-name row's exceptions, each with its reason.
+JOB_EXCEPTIONS = [
     ('J1', 'src/telperion/sos_sdp.py', 'audit-compiles', "a design comment naming a compile gate of another project's workflow, not a job of this repository and not a claim of a result (the sweep: NOT A CLAIM)"),
 ]
 JOB_EXCEPTION_DIRS = {'docs/superpowers/': 'plan documents: steps to take, not claims (bb)'}

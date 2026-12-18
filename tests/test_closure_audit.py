@@ -9,8 +9,8 @@ rendered with the nonce FIXTURENONCE:
   audit_redeclare_v4320.txt       Lean v4.32.0, the example's Redeclare control imported beside
                                   Example: the closure holds a native_decide axiom while the
                                   per-target cached record is clean -> FAIL.
-Running the audit for real needs a built Lake project; the telperion-lean-e2e
-`closure-audit-compiles` job does that on examples/closure_audit, and
+Running the audit for real needs a built Lake project; no workflow of this
+repository does that on examples/closure_audit, and
 `test_live_example_audits` runs it locally when TELPERION_CLOSURE_AUDIT_LIVE=1.
 """
 import json
