@@ -1,6 +1,6 @@
 """dVP-atom emitters (bc_split, jensen_zero_count, sphere_bound): self-check /
-negative-control + emitted-Lean shape.  Kernel verification of the emitted Lean is in
-CI (job `dvp-atoms-compiles`) + examples/dvp_atoms.  conjecture1_proved = False.
+negative-control + emitted-Lean shape.  No workflow of this repository builds the emitted Lean, and
+examples/dvp_atoms is not in this repository.  conjecture1_proved = False.
 """
 from fractions import Fraction
 

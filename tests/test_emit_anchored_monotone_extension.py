@@ -7,7 +7,9 @@ Offline: an independent numerical check of every dogfood claim over ALL rooted t
 rows, the antitone ratio, the anchored bound, and the falsity of the too-small normalizer), the
 exact certificate construction and re-verification, every refusal, the emitted Lean text and the
 frozen dogfood.  Lean-gated: the cell-split tactic generator compiles (subdivided obligations do
-not occur in the dogfood).  The kernel run of the dogfood is its `lake build` (CI) and the
+not occur in the dogfood).  The kernel run of the dogfood is its `lake build`, at v4.32.0, below the floor
+(no workflow of this repository runs it; at the pinned toolchain this emitter's text does not build,
+measured 2026-12-17), and the
 negative control (`test_negctrl_anchored_monotone_extension`).
 
 conjecture1_proved = False.

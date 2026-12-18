@@ -1,6 +1,6 @@
 """dVP geometry/two-scale emitters (two_scale_separation, far_pole_sum, herglotz_lower):
-self-check / negative-control + emitted-Lean shape. Kernel verification of the emitted Lean is in
-CI (job `dvp-geom-atoms-compiles`) + examples/dvp_geom_atoms. conjecture1_proved = False.
+self-check / negative-control + emitted-Lean shape. No workflow of this repository builds the emitted Lean, and
+examples/dvp_geom_atoms is not in this repository. conjecture1_proved = False.
 """
 from fractions import Fraction
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased -- public verification claims bounded to their evidence (an F-1 item, 2026-12-17)
+
+- Kind: a classed defect corrected (public claims bounded to their evidence). No behaviour changes. README.md, docs/
+  and module docstrings now say at which toolchain an example's theorems were built (v4.32.0, below the toolchain
+  floor; not rebuilt at the pinned toolchain); name no CI job that no workflow of this repository defines; say when a
+  result was built in another project or has no record in this repository; and say, for two rows of the README's
+  emitter table, that the emitted statement's numerals are not typed today for a constant or symbol-free instance.
+  One emitter's text does not build at the pinned toolchain (measured 2026-12-17), and its rows say so.
+  `tests/test_r1c_claims_bounded.py` holds the rules: a bound phrase for every claim that rests on an example below
+  the floor, the corrected lines, and every job name a workflow of this repository defines.
+
 ## Unreleased -- the certificate types move to their own module; emit modules no longer import certify (R1C C-2c)
 
 - New module `telperion.certificates`: the certificate types (`CertificationError`, `CertifierInconsistencyError`,

@@ -18,7 +18,7 @@ FALSE forgery: `Re ((a + b i)^2) = a^2 + b^2`.  The true real part is `a^2 - b^2
 guard exactly as `adapter_exp_enclosure` does, so the kernel is the arbiter.
 
 TRUE twin: the same expression, mode and binders with the honest claim `a^2 - b^2` -- the
-`re_pow_two` statement of the Li face verbatim -- compiles clean and axiom-clean.
+`re_pow_two` statement of the Li face verbatim -- compiles clean and axiom-clean when it was written (no record of that check is kept in this repository).
 
 Both twins are plain statements over Mathlib alone (imports_line `import Mathlib`, empty
 prelude), so the control needs no island definitions.

@@ -1,6 +1,6 @@
 """dVP entire-part (i-b') emitters (max_modulus, bc_deriv_re, entire_part_bound):
-self-check / negative-control + emitted-Lean shape.  Kernel verification of the emitted
-Lean is in CI (job `dvp-bc-atoms-compiles`) + examples/dvp_bc_atoms.  conjecture1_proved = False.
+self-check / negative-control + emitted-Lean shape.  No workflow of this repository builds the
+emitted Lean, and examples/dvp_bc_atoms is not in this repository.  conjecture1_proved = False.
 """
 from fractions import Fraction
 

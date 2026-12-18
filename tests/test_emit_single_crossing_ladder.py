@@ -5,7 +5,8 @@ Offline: exact certificate construction and re-verification, every refusal (incl
 breakpoint bracket and a double crossing), an independent high-precision check of the certified
 claims (mpmath: the zero of each D_j lies in its bracket, and the numerical argmax over the
 window agrees with the ladder on a grid), the emitted Lean text, and the frozen dogfood.  The
-kernel run is the dogfood `lake build` (CI) and the lean-gated negative controls
+kernel run is the dogfood `lake build`, at v4.32.0, below the floor
+(no workflow of this repository runs it), and the lean-gated negative controls
 (`test_certificate_sensitivity` and `test_negctrl_single_crossing_ladder`).
 
 conjecture1_proved = False.

@@ -8,8 +8,8 @@ is asked to derive False from (1 : R) = 1: it cannot, and the kernel rejects.
 The twins are rendered in BRIDGE-HYPOTHESIS mode (the island iff carried as an explicit
 hypothesis, twoFreq copied verbatim into the prelude) because the harness elaborates
 against plain Mathlib -- same discipline as adapter_bragg_floor, which likewise tests
-only the emitter's own arithmetic.  The hypothesis-free island theorem is what the
-`twofreq-offline-compiles` CI job builds.
+only the emitter's own arithmetic.  The hypothesis-free island theorem was compiled in
+the quasicrystal island's project, not in this repository (no record here).
 
 These tests are OFFLINE (string level); the kernel run itself is driven by the generic
 harness in test_certificate_sensitivity / CI.
