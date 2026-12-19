@@ -31,7 +31,7 @@ the disjunction of the piece predicates.  That is a FINITE, EXACT check (the
 and REFUSES any cover that misses a cell or overshoots the target (including the
 anti-phantom failure of a puncture that is not interior, `c <= b`).  Only after
 the finite certificate re-verifies is any Lean written; the emitted proof mirrors
-the kernel-checked `StripReprR3.lean` (CI job `strip-repr-r3-compiles`, green).
+`StripReprR3.lean`, built in another project (not in this repository; no record here; no workflow of this repository builds it).
 
 The Lean uses `convex_halfSpace_re_gt/re_lt/im_gt/im_lt` (capital S, Mathlib
 v4.32.0), `Convex.inter`, `Convex.isPreconnected`, and `IsPreconnected.union`

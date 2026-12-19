@@ -20,7 +20,7 @@ certificate), bypassing that guard exactly as `adapter_exp_threshold` does, so t
 arbiter: the emitted `key` identity is false and `ring` cannot close it.
 
 TRUE twin: the same instance with `C = 9/4` (the E6Bridge19 / E6Bridge15 / RvMBridgeXi strip
-inequality, sharp at `Re rho -> 0`, `|Im rho| = 1`); compiles clean and axiom-clean.
+inequality, sharp at `Re rho -> 0`, `|Im rho| = 1`); compiles clean and axiom-clean when it was written (no record of that check is kept in this repository).
 
 Both twins share every tactic line; only the `C` literal moves.  They elaborate against
 `import Mathlib` with the zero vocabulary supplied as stand-ins in the adapter prelude: the strip

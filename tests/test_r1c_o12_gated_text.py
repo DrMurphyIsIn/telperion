@@ -674,6 +674,14 @@ PRIVATE_EXCLUDED: dict = {
     ("nonvacuity.py", "_iter_theorem_statements"): {"kind": "reader", "reason": _PARSE + " (GIVEN Lean's theorems)"},
     ("gap_fill.py", "_extract_theorem"): {"kind": "reader", "reason": (
         "cuts one theorem block out of the text emit() returned (gated there); writes no Lean of its own")},
+    # the gap filler's closed grammar (R1C gap_fill, r-6): its one Lean-looking literal is the token name "open"
+    ("gap_fill.py", "_check_grammar"): {"kind": "reader", "reason": (
+        "parses a GIVEN statement against a closed token grammar; its literals are token names and refusal reasons; "
+        "it returns None or raises _NotThisFamily, which match_log_enclosure turns into None and a reason; writes no "
+        "Lean")},
+    ("gap_fill.py", "_base_follows_a_unary_minus"): {"kind": "reader", "reason": (
+        "reads _check_grammar's token list of a GIVEN statement; its literals are token names; returns a bool; "
+        "writes no Lean")},
     ("emit_bohr_mollerup_gamma_ratio.py", "_render_instance"): {"kind": "writer-excluded", "reason": (
         "its text reaches a file through BohrMollerupGammaRatioEmitter (emit()); its one other use is the module's "
         "__main__ demo, which prints it")},

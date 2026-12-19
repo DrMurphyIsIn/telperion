@@ -16,14 +16,14 @@ and must derive False from it.  `norm_num` cannot, and the theorem is rejected.
 
 TRUE twin: the Euler factor at p = 2, `1 - 2^(-s)` on `s = 1/2 + i x`, i.e.
 `twoFreq 1 (-(1/sqrt 2)) 0 (-(log 2))`, whose moduli are 1 and 1/2 -- a genuine off-line
-section, compiles clean and axiom-clean.
+section, compiles clean and axiom-clean when it was written (no record of that check is kept in this repository).
 
 BRIDGE-HYPOTHESIS MODE.  The harness elaborates twins against plain `import Mathlib`, so
 both carry `twoFreq` VERBATIM from TwoFreqRigidity.lean:40-42 in the prelude and take the
 island iff `twoFreq_realRooted_iff` as an EXPLICIT hypothesis `hiff`.  This is the same
 discipline as `adapter_bragg_floor`: the control tests the EMITTER's own arithmetic, and
 nothing else.  The hypothesis-free island theorem (which discharges `hiff` from the real
-lemma) is compiled by the `twofreq-offline-compiles` CI job inside the quasicrystal
+lemma) was compiled in that project, not in this repository (no record here), inside the quasicrystal
 island.
 
 conjecture1_proved = False.

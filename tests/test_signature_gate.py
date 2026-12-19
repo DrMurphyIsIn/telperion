@@ -2,8 +2,8 @@
 
 Offline unit tests for the PURE pieces (type builder, guard-block construction,
 early-return contract).  The kernel-level check (a real weaker/∃ restatement is
-REJECTED, the intended claim ACCEPTED) runs against the built zero_free_bridge env
-in CI (job `rh-signature-gate`) and in scratch/rh_axle_apply.py #5.
+REJECTED, the intended claim ACCEPTED) runs against a built zero_free_bridge env
+(neither it nor scratch/rh_axle_apply.py is in this repository; no workflow of this repository runs it).
 conjecture1_proved = False.
 """
 import sys

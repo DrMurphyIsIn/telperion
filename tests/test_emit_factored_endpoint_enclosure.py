@@ -4,7 +4,8 @@ singular endpoint, by factorization plus a box sign) and for the ``log_taylor`` 
 
 Offline: exact certificate construction and re-verification, every refusal, an independent
 high-precision check of the certified claims (mpmath on a grid, including the endpoint), the
-emitted Lean text, and the frozen dogfood.  The kernel run is the dogfood ``lake build`` (CI)
+emitted Lean text, and the frozen dogfood.  The kernel run is the dogfood ``lake build``, at v4.32.0, below the floor
+(no workflow of this repository runs it)
 and the lean-gated negative controls (``test_negctrl_factored_endpoint_enclosure``).
 
 conjecture1_proved = False.

@@ -6,8 +6,8 @@ These tests pin, in order: the finite_decide AST extension (exact evaluation and
 ForallRange / ForallIcc / Not / And / Mem / NotMem / Mod / dvd, and that the pre-existing
 nodes render exactly as before); the certify-time refusals (false coverage, vacuous coverage,
 weak surrogate bound, duplicates, unsound list, floats); the emitted text; the registry
-classification and the negative-control adapter; and, Lean-gated, the example compiling
-axiom-clean plus the two-sided kernel negative control (drop one element, kernel rejects).
+classification and the negative-control adapter; and, Lean-gated, that the example compiles
+axiom-clean (checked when that test runs) plus the two-sided kernel negative control (drop one element, kernel rejects).
 
 conjecture1_proved = False.
 """

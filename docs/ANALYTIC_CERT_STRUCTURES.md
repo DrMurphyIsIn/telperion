@@ -55,10 +55,10 @@ Non-separable monomials (degree > 2, or `vi^2 * vj`) raise `CertificationError`
 (honest refusal, not silent miscertification). Margin gate: if the computed lower
 bound is ≤ 0 the family is refused.
 
-**Example:** `examples/box_robust/lean/BoxRobust.lean` — axiom-clean
+**Example:** `examples/box_robust/lean/BoxRobust.lean` (not in this repository; no record here) — axiom-clean
 (`propext, Classical.choice, Quot.sound`), no `sorryAx`.
 
-**CI job:** `box-robust-compiles`
+**CI job:** none (no workflow of this repository builds the Box-Robust Emitter's text)
 
 ---
 
@@ -91,7 +91,7 @@ theorem hyperbolic_deg2_of_discrim_nonneg (a b c : R) (ha : a != 0)
 
 This bridge lemma is proven via explicit root construction in `R[X]` (Vieta form),
 `Polynomial.roots_C_mul_X_sub_C`, and `Finset.card_insert_of_not_mem`. It is
-sorry-free and axiom-clean.
+sorry-free and axiom-clean in the project where it was built (not in this repository; no record here).
 
 **Deferred extension — degree >= 3:** Mathlib currently lacks the
 discriminant-to-real-roots bridges for cubics and quartics (degree 3 and 4). A
@@ -100,7 +100,7 @@ signed subresultant sequences) is the correct foundation but is not yet
 implemented. Hyperbolicity at degree >= 3 is therefore deferred until those
 Mathlib bridges exist.
 
-**CI job:** `hyperbolicity-compiles`
+**CI job:** none (no workflow of this repository builds the Hyperbolicity Emitter's text)
 
 ---
 
@@ -153,7 +153,7 @@ emission, and statement-match gate logic flow through the existing #2 path end t
 end. The inner spec normalises box endpoints to `Fraction` (via `sp.Rational`
 round-trip) and fixes the sympy target `a1**2 - a0*a2`.
 
-**CI job:** `turan-box-compiles`
+**CI job:** none (no workflow of this repository builds the Turan-Box Log-Concavity Emitter's text)
 
 ---
 
