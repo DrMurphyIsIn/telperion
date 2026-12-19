@@ -7,7 +7,8 @@ instances, R_{-1} computed from the EDGES of every half-tree and every tree up t
 (the table c_d is attained, the Theorem 6 constant is attained); for the synthetic instance,
 every rooted tree up to 10 vertices plus stars and brooms far past the band (so the tail is
 exercised).  Also the emitted Lean text and the frozen dogfood.  The kernel run is the dogfood
-`lake build` (CI) and the lean-gated negative controls (`test_certificate_sensitivity` and
+`lake build`, at v4.32.0, below the floor
+(no workflow of this repository runs it), and the lean-gated negative controls (`test_certificate_sensitivity` and
 `test_negctrl_typed_cavity_induction`).
 
 conjecture1_proved = False.

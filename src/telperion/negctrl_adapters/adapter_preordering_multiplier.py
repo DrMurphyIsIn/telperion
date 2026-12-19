@@ -25,7 +25,7 @@ so the kernel is the arbiter: `positivity` cannot prove `0 <= d - B` and the pro
 elaborate.
 
 TRUE twin: `p = x - x^2 = d + B`, certificate `{d: 1, B: 1}` -- `0 <= x - x^2` on the disk
-(`x - x^2 >= y^2 >= 0`), proved by the same frozen script; compiles clean and axiom-clean over
+(`x - x^2 >= y^2 >= 0`), proved by the same frozen script; compiles clean and axiom-clean when it was written (no record of that check is kept in this repository) over
 Mathlib alone (imports_line `import Mathlib`, empty prelude).
 
 The twins share every tactic line; only the target's `y ^ 2` coefficient and the cone's sign on

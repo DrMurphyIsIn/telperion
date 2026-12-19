@@ -146,9 +146,9 @@ generator-producible / kernel-checkable certificate boundary.
 - **Registry stance.** `CERTIFICATE_SENSITIVE` with a two-sided kernel adapter
   (`negctrl_adapters/adapter_weil_form_enclosure.py`): a forged off-diagonal box that exceeds
   Cauchy–Schwarz makes `max(c0², c1²) < a0·b0` FALSE and the kernel rejects; the true bump-pair
-  block (worst-case determinant ≈ +6.19e−10) compiles.
+  block (worst-case determinant ≈ +6.19e−10) compiles (no record of this kernel run is kept in this repository).
 - **Dogfood.** `examples/weil_form_enclosure/` (`generate.py --check` also gates the `WeilExplicit`
-  vocabulary mirror against `E6Bridge4.lean` byte-for-byte); CI job `weil-form-enclosure-compiles`.
+  vocabulary mirror against `E6Bridge4.lean` byte-for-byte); no workflow of this repository builds it (the example is not in this repository).
 - **Honest scope.** Category-(b): finite, consistent with RH, PROVING NOTHING about it. A positive
   autocorrelation pairing is what RH PREDICTS; Weil positivity over EVERY admissible test function
   is RH-equivalent and no finite family approaches "every". Arb is a non-kernel trust seam.

@@ -13,7 +13,7 @@ adapter edits the frozen dataclass BY HAND and calls ``_render_instance`` direct
 emitter's own re-check -- exactly as ``adapter_scaled_interval_eval`` does, so the kernel is the
 arbiter.
 
-TRUE twin: the same certificate unmodified -- compiles clean and axiom-clean.  The two emitted
+TRUE twin: the same certificate unmodified -- compiles clean and axiom-clean when it was written (no record of that check is kept in this repository).  The two emitted
 texts differ exactly in the lines carrying the literal ``y``.
 
 Both twins elaborate over Mathlib alone: the ``QuadraticOrderRoot`` prelude is spliced in as the
