@@ -474,9 +474,9 @@ class LeakageDictionaryEmitter(Emitter):
             [f"hb{i}lo, hb{i}hi" for i in range(len(self.atom_bounds_lean))]
             + [f"sq_nonneg {self.kappa_lean}"])
         return (
-            f"/-- **The certified number.**  The re-derived composite amplitude at `n = {cert.n}`,\n"
+            f"/-- **The number, from the generator's certificate.**  The re-derived composite amplitude at `n = {cert.n}`,\n"
             f"    pinned to a rational interval of width ~{float(hi - lo):.2e} from the island's\n"
-            f"    kernel-proved atom enclosures.  Roadmap value: `b({cert.n}) = +1.9364`. -/\n"
+            f"    atom enclosures (the island is not part of this file).  Roadmap value: `b({cert.n}) = +1.9364`. -/\n"
             f"theorem {base}_enclosure {{b : ℕ → ℝ}}\n"
             f"    (hb : Quasicrystal.IsLogDerivCoeff {base}_amp b) :\n"
             f"    {_rat(lo)} < b {cert.n} ∧ b {cert.n} < {_rat(hi)} := by\n"
@@ -506,7 +506,7 @@ class LeakageDictionaryEmitter(Emitter):
             f"  exact ⟨b, hb, {base}_composite_leak_pos hb⟩\n\n"
             f"/-- **THE FALSIFICATION TWIN.**  Delete the multiplicativity hypothesis from\n"
             f"    `Quasicrystal.composite_bragg_amplitude_zero` and the statement is FALSE --\n"
-            f"    refuted in-kernel by THIS amplitude at `n = {n}`.\n\n"
+            f"    refuted by THIS amplitude at `n = {n}` (the theorem below; Lean checks it when this file is built).\n\n"
             f"    This is the probe that would fail if the dictionary were the `rfl`-grade von\n"
             f"    Mangoldt-support statement in disguise: a support-level reading admits no\n"
             f"    counterexample, because `Λ` vanishes off prime powers unconditionally.  The\n"

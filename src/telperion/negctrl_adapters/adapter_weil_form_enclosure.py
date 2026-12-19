@@ -76,7 +76,7 @@ _PRELUDE = (
     "namespace WeilForm\n"
     "/-- Stand-in for the dogfood island's `weilForm` (archSide - primeSide): the control tests\n"
     "    the emitter's certificate ARITHMETIC, so the pairing enters only as an opaque real.\n"
-    "    The real definitions are CI-compiled in examples/weil_form_enclosure. -/\n"
+    "    The real definitions are in the weil_form_enclosure island, which is not part of this repository. -/\n"
     "noncomputable opaque weilForm : (ℝ → ℂ) → ℂ\n"
     "noncomputable opaque crossCorr : (ℝ → ℂ) → (ℝ → ℂ) → (ℝ → ℂ)\n"
     "end WeilForm\n"

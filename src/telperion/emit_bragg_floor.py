@@ -174,7 +174,7 @@ def bragg_below_floor_refutes_rh_lean() -> str:
     return (
         gated_text("-- bragg_below_floor_refutes_rh: the falsifiability face of the diffraction ladder.  Through\n"
         "-- the CONDITIONAL reduction taylorCoeff_companion_bragg_of_exhaustion_limits (hypothesis\n"
-        "-- hcomp, the RH-hard exhaustion/extraction seam — NEVER discharged), a certified Bragg\n"
+        "-- hcomp, the RH-hard exhaustion/extraction seam — NEVER discharged), a Bragg (a hypothesis here)\n"
         "-- datum strictly below the archimedean floor refutes RH via companion_below_floor_refutes_rh.\n"
         "-- Not expected to fire; emitted so the ladder is falsifiable, not confirmation-only.\n"
         "-- conjecture1_proved = False.\n"

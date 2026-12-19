@@ -1,4 +1,4 @@
-/- telperion 0.1.6 | family GramInertia | input-hash 6f49eaa3ebc99ebb
+/- telperion 0.1.6 | family GramInertia | input-hash 3a47f42c379c9d9e
    4 theorems, 4 generation-time self-checks passed.
    Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check
    DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/
@@ -9,7 +9,7 @@ namespace GramInertia
 
 open Matrix
 
--- inertia_pair_block_2: certified inertia of EVERY real symmetric matrix in the rational box
+-- inertia_pair_block_2: the inertia, from the generator's certificate, of EVERY real symmetric matrix in the rational box
 -- lo ≤ G ≤ hi (n = 2, half-width w = 1/10).  Signature (p, q) = (1, 1).
 -- Witness bases have unit absolute-sum columns; the compressed midpoint forms are
 -- diagonal with margins delta_X = 1 > w*S_X = 1/10 and
@@ -90,7 +90,7 @@ theorem inertia_pair_block_2 (G : Matrix (Fin 2) (Fin 2) ℝ) (hG : G.IsHermitia
       inertia_entries_sum <;> norm_num <;> nlinarith [sq_nonneg (v 0)]
   exact RHInertia.inertia_eq_of_witnesses hG _ _ (by norm_num) hX hY
 
--- inertia_coupled_3: certified inertia of EVERY real symmetric matrix in the rational box
+-- inertia_coupled_3: the inertia, from the generator's certificate, of EVERY real symmetric matrix in the rational box
 -- lo ≤ G ≤ hi (n = 3, half-width w = 1/20).  Signature (p, q) = (2, 1).
 -- Witness bases have unit absolute-sum columns; the compressed midpoint forms are
 -- diagonal with margins delta_X = 2/3 > w*S_X = 1/10 and
@@ -221,7 +221,7 @@ theorem inertia_coupled_3 (G : Matrix (Fin 3) (Fin 3) ℝ) (hG : G.IsHermitian)
       inertia_entries_sum <;> norm_num <;> nlinarith [sq_nonneg (v 0)]
   exact RHInertia.inertia_eq_of_witnesses hG _ _ (by norm_num) hX hY
 
--- inertia_offline_pairs_4: certified inertia of EVERY real symmetric matrix in the rational box
+-- inertia_offline_pairs_4: the inertia, from the generator's certificate, of EVERY real symmetric matrix in the rational box
 -- lo ≤ G ≤ hi (n = 4, half-width w = 1/60).  Signature (p, q) = (2, 2).
 -- Witness bases have unit absolute-sum columns; the compressed midpoint forms are
 -- diagonal with margins delta_X = 3/2 > w*S_X = 1/30 and
@@ -422,7 +422,7 @@ theorem inertia_offline_pairs_4 (G : Matrix (Fin 4) (Fin 4) ℝ) (hG : G.IsHermi
       inertia_entries_sum <;> norm_num <;> nlinarith [sq_nonneg (v 0), sq_nonneg (v 1)]
   exact RHInertia.inertia_eq_of_witnesses hG _ _ (by norm_num) hX hY
 
--- inertia_fractional_3: certified inertia of EVERY real symmetric matrix in the rational box
+-- inertia_fractional_3: the inertia, from the generator's certificate, of EVERY real symmetric matrix in the rational box
 -- lo ≤ G ≤ hi (n = 3, half-width w = 1/100).  Signature (p, q) = (1, 2).
 -- Witness bases have unit absolute-sum columns; the compressed midpoint forms are
 -- diagonal with margins delta_X = 1/2 > w*S_X = 1/100 and

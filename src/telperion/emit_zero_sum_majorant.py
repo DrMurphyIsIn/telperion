@@ -1100,7 +1100,7 @@ def _le_theorem(cert: ZeroSumMajorantCert, nm: str) -> str:
         f"by `b` on the finite ordinate window `{sp_.ord_abs} < {sp_.h}` and by "
         f"`m(rho) * {sp_.shape}` off it, is bounded pointwise by the island atom "
         f"`RvMBridgeXi.zeroBoundAt` (the window indicator plus the local-count tail "
-        f"`m(rho) C/(1 + |gamma_rho|^2)`), through the certified `{nm}_strip`.  "
+        f"`m(rho) C/(1 + |gamma_rho|^2)`), through `{nm}_strip` (checked by the generator).  "
         f"conjecture1_proved = False.")
     return (
         doc +

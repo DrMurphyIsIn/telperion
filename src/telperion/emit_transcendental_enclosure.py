@@ -460,7 +460,7 @@ class TranscendentalEnclosureEmitter(Emitter):
             f"\n"
             f"-- (2) rational LOWER bound on the box [{x0}, {x1}]: {L} ≤ log(1+x).\n"
             f"-- log monotone ⇒ log(1+x) ≥ log(1+{x0}); and {L} ≤ log(1+{x0}) via\n"
-            f"-- Real.le_log_iff_exp_le reduced to the certified exp({L}) ≤ 1+{x0}.\n"
+            f"-- Real.le_log_iff_exp_le reduced to exp({L}) ≤ 1+{x0}, a bound the generator checked exactly.\n"
             f"theorem {name}_lower_box (x : ℝ) (hx : x ∈ Set.Icc ({x0} : ℝ) ({x1} : ℝ)) :\n"
             f"    ({L} : ℝ) ≤ Real.log (1 + x) := by\n"
             f"  obtain ⟨hlo, _hhi⟩ := hx\n"

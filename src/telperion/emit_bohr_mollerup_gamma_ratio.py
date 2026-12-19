@@ -457,11 +457,11 @@ def _render_instance(c: BohrMollerupGammaRatioCert, nm: str,
     L.append(f"  unfold {gB}")
     L.append("  exact Finset.prod_pos fun c _ => Finset.prod_pos fun j _ => by omega")
     L.append("")
-    decide_lemma("/-- `LOn u2 gB ≤ LOd n l1 gA`: the lower claim against the certified lower bound. -/",
+    decide_lemma("/-- `LOn u2 gB ≤ LOd n l1 gA`: the lower claim against the generator's exact lower bound. -/",
                  f"lemma {nm}_key_lo : {_key_lo(c, gA, gB)} := by")
     L.append("  decide +kernel")
     L.append("")
-    decide_lemma("/-- `HId u3 gA ≤ HIn n l4 gB`: the upper claim against the certified upper bound. -/",
+    decide_lemma("/-- `HId u3 gA ≤ HIn n l4 gB`: the upper claim against the generator's exact upper bound. -/",
                  f"lemma {nm}_key_hi : {_key_hi(c, gA, gB)} := by")
     L.append("  decide +kernel")
     L.append("")
@@ -628,6 +628,7 @@ The once-proved part of Telperion's `bohr_mollerup_gamma_ratio` emitter.  Ported
 hand-built CN-1 modules `GammaBounds.lean`, `GammaRatio.lean` and `RpowBounds.lean`
 (github.com/DrMurphyIsIn/tenth-discriminant, Lean v4.34.1 / Mathlib d13f23b) to Lean v4.32.0 /
 Mathlib v4.32.0.  Mathlib only.
+Lean v4.32.0 is the toolchain the port was written for, not a record of a build; Lean checks this file when it is built.
 
 Mathlib has `Real.convexOn_log_Gamma` (log-convexity of `Γ` on `(0, ∞)`) and the Bohr-Mollerup
 inequality `Real.BohrMollerup.f_add_nat_le`.  From these, for `n ≥ 1` and `0 < x < 1`:

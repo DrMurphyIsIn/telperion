@@ -195,7 +195,7 @@ class DisjointDiscsEmitter(Emitter):
 
             lines.append(
                 f"/-- Isolation instance `{base}`: {n} explicitly given point(s) of the open\n"
-                f"    critical strip, with the rational radius `r = {rr}`.  Certified separation\n"
+                f"    critical strip, with the rational radius `r = {rr}`.  Separation, checked by the generator:\n"
                 f"    `min dist² = {cert.min_sep_sq}` and strip margin `min (re, 1 - re) = {cert.min_margin}`,\n"
                 f"    both strictly beating `(2r)² = {(2 * cert.r) ** 2}` resp. `r`.\n"
                 f"    conjecture1_proved = False — the points are INPUT, not a claim about ζ. -/\n"

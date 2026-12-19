@@ -7,7 +7,7 @@ import Mathlib
 
 namespace GapBudgetMultiplicity
 
-/-- The tangent step for the certified concave family `c * log`: for `c >= 0`,
+/-- The tangent step for the concave family `c * log` (concavity checked by the generator): for `c >= 0`,
     `c log x <= c log x0 + (c / x0) (x - x0)` (`Real.log_le_sub_one_of_pos` at `x / x0`).
     conjecture1_proved = False. -/
 theorem gapBudget_log_tangent {c x x0 : ℝ} (hc : 0 ≤ c) (hx0 : 0 < x0) (hx : 0 < x) :
@@ -101,7 +101,7 @@ noncomputable def maxprod_mod0_ell (k : ℕ) : ℝ := (k : ℝ)
 noncomputable def maxprod_mod0_gap (k : ℕ) : ℝ :=
   (1 / 3 * Real.log 3) * maxprod_mod0_ell k - maxprod_mod0_w k
 
-/-- `maxprod_mod0_enc0` -- a certified RATIONAL ENCLOSURE of `Real.log 2`.
+/-- `maxprod_mod0_enc0` -- a RATIONAL ENCLOSURE of `Real.log 2`, checked by the generator in exact arithmetic.
     Route: Real.log_two_gt_d9 / Real.log_two_lt_d9.
     Exact fold [6931471803/10000000000, 108304247/156250000], inside the stated bracket with slack (0, 0).
     The generator REFUSES a bracket the fold does not imply rather than
@@ -114,7 +114,7 @@ theorem maxprod_mod0_enc0 :
   norm_num at h1 h2
   constructor <;> linarith
 
-/-- `maxprod_mod0_enc1` -- a certified RATIONAL ENCLOSURE of `Real.log (3 / 4)`.
+/-- `maxprod_mod0_enc1` -- a RATIONAL ENCLOSURE of `Real.log (3 / 4)`, checked by the generator in exact arithmetic.
     Route: the order-24 Taylor estimate Real.abs_log_sub_add_sum_range_le (exact rational S and radius).
     Exact fold [-24086684149372061194723/83726747183417875496960, -72260052448115588669849/251180241550253626490880], inside the stated bracket with slack (0, 0).
     The generator REFUSES a bracket the fold does not imply rather than
@@ -131,7 +131,7 @@ theorem maxprod_mod0_enc1 :
   norm_num [Finset.sum_range_succ] at h
   constructor <;> linarith [h.1, h.2]
 
-/-- `maxprod_mod0_enc2` -- a certified RATIONAL ENCLOSURE of `Real.log 3`.
+/-- `maxprod_mod0_enc2` -- a RATIONAL ENCLOSURE of `Real.log 3`, checked by the generator in exact arithmetic.
     Route: the multiplicative fold log (prod f^c) = sum c log f (Real.log_mul, backwards).
     Exact fold [179654752543714987187393692273/163528803092613038080000000000, 538964258121732532782051441059/490586409277839114240000000000], inside the stated bracket with slack (0, 0).
     The generator REFUSES a bracket the fold does not imply rather than
@@ -149,7 +149,7 @@ theorem maxprod_mod0_enc2 :
   rw [hfold]
   constructor <;> linarith
 
-/-- `maxprod_mod0_gap_1_enc` -- a certified RATIONAL ENCLOSURE of `1 / 3 * Real.log 3`.
+/-- `maxprod_mod0_gap_1_enc` -- a RATIONAL ENCLOSURE of `1 / 3 * Real.log 3`, checked by the generator in exact arithmetic.
     Route: constant scaling (linarith).
     Exact fold [179654752543714987187393692273/490586409277839114240000000000, 538964258121732532782051441059/1471759227833517342720000000000], inside the stated bracket with slack (47120533192196248732273/490586409277839114240000000000, 1329907040685708726158941/1471759227833517342720000000000).
     The generator REFUSES a bracket the fold does not imply rather than
@@ -167,7 +167,7 @@ theorem maxprod_mod0_gap_1 : (91551 / 250000 : ℝ) ≤ maxprod_mod0_gap 1 := by
   norm_num [maxprod_mod0_w, maxprod_mod0_ell, maxprod_mod0_gap]
   linarith
 
-/-- `maxprod_mod0_gap_2_enc` -- a certified RATIONAL ENCLOSURE of `2 / 3 * Real.log 3 - Real.log 2`.
+/-- `maxprod_mod0_gap_2_enc` -- a RATIONAL ENCLOSURE of `2 / 3 * Real.log 3 - Real.log 2`, checked by the generator in exact arithmetic.
     Route: the exact interval fold (linarith).
     Exact fold [9630459278850414211681124977/245293204638919557120000000000, 28891378695078620813293074851/735879613916758671360000000000], inside the stated bracket with slack (2771521793479592804977/245293204638919557120000000000, 726706521158141643245149/735879613916758671360000000000).
     The generator REFUSES a bracket the fold does not imply rather than
@@ -195,7 +195,7 @@ theorem maxprod_mod0_gap_3 : (0 : ℝ) ≤ maxprod_mod0_gap 3 := by
     ring_nf
   exact e.symm.le
 
-/-- `maxprod_mod0_enc3` -- a certified RATIONAL ENCLOSURE of `Real.log 4`.
+/-- `maxprod_mod0_enc3` -- a RATIONAL ENCLOSURE of `Real.log 4`, checked by the generator in exact arithmetic.
     Route: the multiplicative fold log (prod f^c) = sum c log f (Real.log_mul, backwards).
     Exact fold [6931471803/5000000000, 108304247/78125000], inside the stated bracket with slack (0, 0).
     The generator REFUSES a bracket the fold does not imply rather than
@@ -210,7 +210,7 @@ theorem maxprod_mod0_enc3 :
   rw [hfold]
   constructor <;> linarith
 
-/-- `maxprod_mod0_gap_4_enc` -- a certified RATIONAL ENCLOSURE of `(-1) * Real.log 4 + 4 / 3 * Real.log 3`.
+/-- `maxprod_mod0_gap_4_enc` -- a RATIONAL ENCLOSURE of `(-1) * Real.log 4 + 4 / 3 * Real.log 3`, checked by the generator in exact arithmetic.
     Route: the exact interval fold (linarith).
     Exact fold [9630459278850414211681124977/122646602319459778560000000000, 28891378695078620813293074851/367939806958379335680000000000], inside the stated bracket with slack (2771521793479592804977/122646602319459778560000000000, 358766714199762307565149/367939806958379335680000000000).
     The generator REFUSES a bracket the fold does not imply rather than
@@ -230,7 +230,7 @@ theorem maxprod_mod0_gap_4 : (39261 / 500000 : ℝ) ≤ maxprod_mod0_gap 4 := by
   norm_num [maxprod_mod0_w, maxprod_mod0_ell, maxprod_mod0_gap]
   linarith
 
-/-- `maxprod_mod0_enc4` -- a certified RATIONAL ENCLOSURE of `Real.log (5 / 4)`.
+/-- `maxprod_mod0_enc4` -- a RATIONAL ENCLOSURE of `Real.log (5 / 4)`, checked by the generator in exact arithmetic.
     Route: the order-24 Taylor estimate Real.abs_log_sub_add_sum_range_le (exact rational S and radius).
     Exact fold [33629550671690590118849/150708144930152175894528, 33629550671690947067441/150708144930152175894528], inside the stated bracket with slack (0, 0).
     The generator REFUSES a bracket the fold does not imply rather than
@@ -247,7 +247,7 @@ theorem maxprod_mod0_enc4 :
   norm_num [Finset.sum_range_succ] at h
   constructor <;> linarith [h.1, h.2]
 
-/-- `maxprod_mod0_enc5` -- a certified RATIONAL ENCLOSURE of `Real.log 5`.
+/-- `maxprod_mod0_enc5` -- a RATIONAL ENCLOSURE of `Real.log 5`, checked by the generator in exact arithmetic.
     Route: the multiplicative fold log (prod f^c) = sum c log f (Real.log_mul, backwards).
     Exact fold [2368705098484844067004418230457/1471759227833517342720000000000, 2368705099956606780664029323177/1471759227833517342720000000000], inside the stated bracket with slack (0, 0).
     The generator REFUSES a bracket the fold does not imply rather than
@@ -265,7 +265,7 @@ theorem maxprod_mod0_enc5 :
   rw [hfold]
   constructor <;> linarith
 
-/-- `maxprod_mod0_gap_5_enc` -- a certified RATIONAL ENCLOSURE of `(-1) * Real.log 5 + 5 / 3 * Real.log 3`.
+/-- `maxprod_mod0_gap_5_enc` -- a RATIONAL ENCLOSURE of `(-1) * Real.log 5 + 5 / 3 * Real.log 3`, checked by the generator in exact arithmetic.
     Route: the exact interval fold (linarith).
     Exact fold [14823463099959910324858002769/66898146719705333760000000000, 14823463278355390768447226129/66898146719705333760000000000], inside the stated bracket with slack (37953514163059649682769/66898146719705333760000000000, 28766237076202094853871/66898146719705333760000000000).
     The generator REFUSES a bracket the fold does not imply rather than
@@ -285,7 +285,7 @@ theorem maxprod_mod0_gap_5 : (110791 / 500000 : ℝ) ≤ maxprod_mod0_gap 5 := b
   norm_num [maxprod_mod0_w, maxprod_mod0_ell, maxprod_mod0_gap]
   linarith
 
-/-- `maxprod_mod0_tail` -- the certified TAIL: every atom k >= 5 has gap at least 110791/500000.
+/-- `maxprod_mod0_tail` -- the TAIL (checked by the generator): every atom k >= 5 has gap at least 110791/500000.
     The gap is P k - 1 log(k + 0) + d with P >= 91551/250000 >= 1/5; the
     log tangent at K0 + s (convexity) makes it nondecreasing from the anchor.
     conjecture1_proved = False. -/
@@ -404,7 +404,7 @@ theorem maxprod_mod2_gap_5 : (110791 / 500000 : ℝ) ≤ maxprod_mod2_gap 5 := b
   norm_num [maxprod_mod2_w, maxprod_mod2_ell, maxprod_mod2_gap]
   linarith
 
-/-- `maxprod_mod2_tail` -- the certified TAIL: every atom k >= 5 has gap at least 110791/500000.
+/-- `maxprod_mod2_tail` -- the TAIL (checked by the generator): every atom k >= 5 has gap at least 110791/500000.
     The gap is P k - 1 log(k + 0) + d with P >= 91551/250000 >= 1/5; the
     log tangent at K0 + s (convexity) makes it nondecreasing from the anchor.
     conjecture1_proved = False. -/
@@ -524,7 +524,7 @@ theorem maxprod_mod1_gap_5 : (110791 / 500000 : ℝ) ≤ maxprod_mod1_gap 5 := b
   norm_num [maxprod_mod1_w, maxprod_mod1_ell, maxprod_mod1_gap]
   linarith
 
-/-- `maxprod_mod1_tail` -- the certified TAIL: every atom k >= 5 has gap at least 110791/500000.
+/-- `maxprod_mod1_tail` -- the TAIL (checked by the generator): every atom k >= 5 has gap at least 110791/500000.
     The gap is P k - 1 log(k + 0) + d with P >= 91551/250000 >= 1/5; the
     log tangent at K0 + s (convexity) makes it nondecreasing from the anchor.
     conjecture1_proved = False. -/
@@ -785,7 +785,7 @@ theorem concave_knapsack_gap_6 : (6 / 5 : ℝ) ≤ concave_knapsack_gap 6 := by
     ring_nf
   exact e.symm.le
 
-/-- `concave_knapsack_enc0` -- a certified RATIONAL ENCLOSURE of `Real.log (11 / 10)`.
+/-- `concave_knapsack_enc0` -- a RATIONAL ENCLOSURE of `Real.log (11 / 10)`, checked by the generator in exact arithmetic.
     Route: the order-24 Taylor estimate Real.abs_log_sub_add_sum_range_le (exact rational S and radius).
     Exact fold [51031251726630891454928591335441/535422888000000000000000000000000, 3402083448442059430328580687887/35694859200000000000000000000000], inside the stated bracket with slack (0, 0).
     The generator REFUSES a bracket the fold does not imply rather than
@@ -802,7 +802,7 @@ theorem concave_knapsack_enc0 :
   norm_num [Finset.sum_range_succ] at h
   constructor <;> linarith [h.1, h.2]
 
-/-- `concave_knapsack_enc1` -- a certified RATIONAL ENCLOSURE of `Real.log (11 / 5)`.
+/-- `concave_knapsack_enc1` -- a RATIONAL ENCLOSURE of `Real.log (11 / 5)`, checked by the generator in exact arithmetic.
     Route: the multiplicative fold log (prod f^c) = sum c log f (Real.log_mul, backwards).
     Exact fold [422158116811913597854928591335441/535422888000000000000000000000000, 28143874471975002790328580687887/35694859200000000000000000000000], inside the stated bracket with slack (0, 0).
     The generator REFUSES a bracket the fold does not imply rather than
@@ -819,7 +819,7 @@ theorem concave_knapsack_enc1 :
   rw [hfold]
   constructor <;> linarith
 
-/-- `concave_knapsack_theta_enc` -- a certified RATIONAL ENCLOSURE of `12 * Real.log 2 - 12 * Real.log (11 / 5) + 14 / 9`.
+/-- `concave_knapsack_theta_enc` -- a RATIONAL ENCLOSURE of `12 * Real.log 2 - 12 * Real.log (11 / 5) + 14 / 9`, checked by the generator in exact arithmetic.
     Route: the exact interval fold (linarith).
     Exact fold [11025251203394598727042773809017/26771144400000000000000000000000, 55126257623241657635214225993677/133855722000000000000000000000000], inside the stated bracket with slack (10491709398727042773809017/26771144400000000000000000000000, 79790906342364785774006323/133855722000000000000000000000000).
     The generator REFUSES a bracket the fold does not imply rather than
