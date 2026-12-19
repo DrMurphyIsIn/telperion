@@ -99,7 +99,7 @@ class MonomialLadderEmitter(Emitter):
                 lines.append(
                     f"-- {nm}_rung{i}: monomial rung (c,k,b)=({c},{k},{b}) off the master\n"
                     f"-- budget Cm·e·Θ^Kmax ≤ 1 (Cm={cert.Cm}, Kmax={kmax}); c/Cm = {sp.Rational(c)/cert.Cm}\n"
-                    f"-- ≤ b certified exactly.  Trust seam: the master budget is a HYPOTHESIS.\n"
+                    f"-- ≤ b checked exactly by the generator.  Trust seam: the master budget is a HYPOTHESIS.\n"
                     f"theorem {nm}_rung{i} (e Θ : ℝ) (he : 0 ≤ e) (hΘ : 1 ≤ Θ)\n"
                     f"    (hmaster : ({cm}) * e * Θ ^ {kmax} ≤ 1) :\n"
                     f"    ({cs}) * e * Θ ^ {k} ≤ ({bs}) := by\n"

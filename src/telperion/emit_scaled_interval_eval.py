@@ -490,7 +490,7 @@ def _render_instance(cert: ScaledIntervalEvalCert, p: str) -> tuple[list[str], i
     body = _tree_text(cert, root)
     intro = "".join(f" {n} h_{n}_lo h_{n}_hi" for n, _, _ in cert.var_ranges)
     L.append(
-        f"/-- `{p}`: the kernel-checked enclosure (exact-evaluated pre-emission). -/\n"
+        f"/-- `{p}`: the enclosure (exact-evaluated pre-emission; Lean checks it when this file is built). -/\n"
         f"theorem {p} : {stmt} := by\n"
         + (f"  intro{intro}\n" if intro else "")
         + f"  have h : RI.Mem {S} {rb} {body} := {app(root, 'm')}\n"

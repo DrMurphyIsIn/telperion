@@ -1459,7 +1459,7 @@ class AffineHullDominanceEmitter(Emitter):
                  f"Dimension {D}, trees on n = 2..{N} vertices, "
                  f"{sum(len(K) for K in KB.values()) + sum(len(K) for K in KH.values())} kept "
                  f"points, {c.n_candidates} candidate witnesses.\n"
-                 f"Certified values: {vals}. -/\n")
+                 f"Values (checked by the generator in exact arithmetic): {vals}. -/\n")
         P_rows = ", ".join(
             "![" + ", ".join(_expr_lean(rec.P[i][j], C_SYM, "c") for j in range(D)) + "]"
             for i in range(D))

@@ -156,7 +156,7 @@ class ContinuousBarrierEmitter(Emitter):
             t, b, a = rat_lean(cert.T), rat_lean(cert.B), rat_lean(cert.a)
             lines.append(
                 f"-- {nm}: barrier bootstrap at the concrete budget T={cert.T}, "
-                f"B={cert.B}, a={cert.a} (B·T = {cert.B*cert.T} < {cert.a} certified exactly).\n"
+                f"B={cert.B}, a={cert.a} (B·T = {cert.B*cert.T} < {cert.a} checked exactly by the generator).\n"
                 f"-- Trust seam: continuity, f 0 = 0, and the conditional step bound are\n"
                 f"-- HYPOTHESES supplied by the analytic side.\n"
                 f"theorem {nm} (f : ℝ → ℝ)\n"

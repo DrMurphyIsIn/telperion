@@ -434,7 +434,7 @@ class GevreyMajorantEmitter(Emitter):
                 lines.append(
                     f"-- {nm}: triangular-recurrence closure at the concrete budget\n"
                     f"-- A={cert.A}, Rc={cert.Rc}, R={cert.R} (2·A·(Rc+1) = "
-                    f"{2*cert.A*(cert.Rc+1)} ≤ {cert.R} certified exactly).\n"
+                    f"{2*cert.A*(cert.Rc+1)} ≤ {cert.R} checked exactly by the generator).\n"
                     f"-- Trust seam: hF and the recurrence shape hZ are HYPOTHESES.\n"
                     f"theorem {nm} (d : ℕ) (F Z : ℕ → ℝ)\n"
                     f"    (hF : ∀ n, F n ≤ majorant ({r}) d n)\n"
@@ -450,7 +450,7 @@ class GevreyMajorantEmitter(Emitter):
                 p = rat_lean(cert.P)
                 lines.append(
                     f"-- {nm}: polynomial-radius specialization at P={cert.P}, c={cert.c}\n"
-                    f"-- (radius P^(2c+2) = {cert.P**(2*cert.c+2)}; P ≥ 2 certified exactly).\n"
+                    f"-- (radius P^(2c+2) = {cert.P**(2*cert.c+2)}; P ≥ 2 checked exactly by the generator).\n"
                     f"-- Trust seam: hF and the recurrence shape hZ are HYPOTHESES.\n"
                     f"theorem {nm} (d : ℕ) (F Z : ℕ → ℝ)\n"
                     f"    (hF : ∀ n, F n ≤ majorant (({p}) ^ (2 * {cert.c} + 2)) d n)\n"

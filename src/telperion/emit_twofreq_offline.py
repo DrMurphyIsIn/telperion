@@ -381,6 +381,7 @@ TWOFREQ_PRELUDE = gated_text("""noncomputable section
 namespace Quasicrystal
 
 -- ===== TwoFreqRigidity.lean:40-42 (v4.32 quasicrystal island), VERBATIM =====
+-- (v4.32 names the island's toolchain, not a record of a build; Lean checks this file when it is built.)
 def twoFreq (c₁ c₂ : ℂ) (lam₁ lam₂ : ℝ) (x : ℂ) : ℂ :=
   c₁ * Complex.exp ((lam₁ : ℂ) * x * Complex.I)
     + c₂ * Complex.exp ((lam₂ : ℂ) * x * Complex.I)
@@ -467,7 +468,7 @@ class TwoFreqOfflineEmitter(Emitter):
         c1, c2 = _coef_lean(cert.c1), _coef_lean(cert.c2)
         l1, l2 = _lam_lean(cert.lam1), _lam_lean(cert.lam2)
         return (
-            f"/-- **Certified displacement** ({name}_displacement): for the Euler factor\n"
+            f"/-- **Displacement, from the generator's certificate** ({name}_displacement): for the Euler factor\n"
             f"    `1 - {p}^(-s)` read on `s = 1/2 + i x`, EVERY zero of the section sits at\n"
             f"    `Im x = 1/2` -- i.e. on `Re s = 0`, uniformly.  The ladder's negative control:\n"
             f"    the off-line displacement is 1/2 at this rung, for this prime, with no\n"

@@ -1349,7 +1349,7 @@ class AnchoredMonotoneExtensionEmitter(Emitter):
         else:
             xa = _q(c.anchor["at"])
             L.append(f"/-- (3) THE ANCHORED EXTENSION from an anchor at `λ = {c.anchor['at']}` "
-                     f"(a hypothesis, certified elsewhere): `T_b(λ) ≤ ψ(λ)^(ρ n_b)` for every "
+                     f"(a hypothesis of this file): `T_b(λ) ≤ ψ(λ)^(ρ n_b)` for every "
                      f"tree and every `λ ≥ {c.anchor['at']}`. -/\n"
                      f"theorem {nm} (hanchor : ∀ b : RTree, {nm}_R.T b {xa} ≤ "
                      f"{nm}_N.psi {xa} ^ ({nm}_N.rho * b.size)) :\n"

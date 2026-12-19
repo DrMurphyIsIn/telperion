@@ -38,11 +38,11 @@ lemma gamma_3_8_over_7_8_gB_pos : 0 < gamma_3_8_over_7_8_gB := by
   unfold gamma_3_8_over_7_8_gB
   exact Finset.prod_pos fun c _ => Finset.prod_pos fun j _ => by omega
 
-/-- `LOn u2 gB ≤ LOd n l1 gA`: the lower claim against the certified lower bound. -/
+/-- `LOn u2 gB ≤ LOd n l1 gA`: the lower claim against the generator's exact lower bound. -/
 lemma gamma_3_8_over_7_8_key_lo : 1087 * 189148321800636 * gamma_3_8_over_7_8_gB ≤ 500 * 400 * 23629697132 * gamma_3_8_over_7_8_gA := by
   decide +kernel
 
-/-- `HId u3 gA ≤ HIn n l4 gB`: the upper claim against the certified upper bound. -/
+/-- `HId u3 gA ≤ HIn n l4 gB`: the upper claim against the generator's exact upper bound. -/
 lemma gamma_3_8_over_7_8_key_hi : 1000 * 9457416090032 * gamma_3_8_over_7_8_gA ≤ 2177 * 400 * 472741662745 * gamma_3_8_over_7_8_gB := by
   decide +kernel
 
@@ -153,11 +153,11 @@ lemma gamma_1_3_over_2_3_gB_pos : 0 < gamma_1_3_over_2_3_gB := by
   unfold gamma_1_3_over_2_3_gB
   exact Finset.prod_pos fun c _ => Finset.prod_pos fun j _ => by omega
 
-/-- `LOn u2 gB ≤ LOd n l1 gA`: the lower claim against the certified lower bound. -/
+/-- `LOn u2 gB ≤ LOd n l1 gA`: the lower claim against the generator's exact lower bound. -/
 lemma gamma_1_3_over_2_3_key_lo : 1977 * 54288352331899 * gamma_1_3_over_2_3_gB ≤ 1000 * 400 * 18409931173 * gamma_1_3_over_2_3_gA := by
   decide +kernel
 
-/-- `HId u3 gA ≤ HIn n l4 gB`: the upper claim against the certified upper bound. -/
+/-- `HId u3 gA ≤ HIn n l4 gB`: the upper claim against the generator's exact upper bound. -/
 lemma gamma_1_3_over_2_3_key_hi : 50 * 7368062997281 * gamma_1_3_over_2_3_gA ≤ 99 * 400 * 135645564010 * gamma_1_3_over_2_3_gB := by
   decide +kernel
 
@@ -268,11 +268,11 @@ lemma gamma_1_2_over_1_4_gB_pos : 0 < gamma_1_2_over_1_4_gB := by
   unfold gamma_1_2_over_1_4_gB
   exact Finset.prod_pos fun c _ => Finset.prod_pos fun j _ => by omega
 
-/-- `LOn u2 gB ≤ LOd n l1 gA`: the lower claim against the certified lower bound. -/
+/-- `LOn u2 gB ≤ LOd n l1 gA`: the lower claim against the generator's exact lower bound. -/
 lemma gamma_1_2_over_1_4_key_lo : 2443 * 4472135955000 * gamma_1_2_over_1_4_gB ≤ 5000 * 400 * 49968779266 * gamma_1_2_over_1_4_gA := by
   decide +kernel
 
-/-- `HId u3 gA ≤ HIn n l4 gB`: the upper claim against the certified upper bound. -/
+/-- `HId u3 gA ≤ HIn n l4 gB`: the upper claim against the generator's exact upper bound. -/
 lemma gamma_1_2_over_1_4_key_hi : 2500 * 20000000000000 * gamma_1_2_over_1_4_gA ≤ 1223 * 400 * 11175101967 * gamma_1_2_over_1_4_gB := by
   decide +kernel
 

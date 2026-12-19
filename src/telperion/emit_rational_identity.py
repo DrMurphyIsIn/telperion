@@ -494,7 +494,7 @@ def _emit_extended(c: ExtendedIdentityCert, nm: str, root_emitted: set) -> tuple
             haves.append(f"  have hD{i} : ({_render(a)} : ℚ) ≠ 0 := ne_of_gt (by {tac})\n")
         text = (f"-- {nm}: rational identity on a box (multivariate extension, 2026-10-01): "
                 f"{', '.join(f'{cv} < {v}' for v, cv in c.domain)}\n"
-                f"-- ({len(c.atoms)} denominator atoms certified positive there).\n"
+                f"-- ({len(c.atoms)} denominator atoms checked positive there by the generator).\n"
                 f"theorem {nm} : ∀ {binders} : ℚ, {hyps} →\n"
                 f"    {_render(c.lhs)} = {_render(c.rhs)} := by\n"
                 f"  intro {binders} {names}\n"

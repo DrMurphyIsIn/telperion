@@ -141,7 +141,7 @@ class LogConvexInterpEmitter(Emitter):
             s, a, b = cert.s, cert.a, cert.b
             lines.append(
                 f"-- {nm}: endpoint-product interpolation at (s,a,b)=({s},{a},{b})\n"
-                f"-- (0 ≤ {s} ≤ {a} ≤ {b} certified exactly; a+b−s = {a+b-s}).\n"
+                f"-- (0 ≤ {s} ≤ {a} ≤ {b} checked exactly by the generator; a+b−s = {a+b-s}).\n"
                 f"-- Trust seam: nonnegativity + log-convexity law are HYPOTHESES.\n"
                 f"theorem {nm} (x : ℕ → ℝ) (hx : ∀ n, 0 ≤ x n)\n"
                 f"    (hc : ∀ n, (x (n+1))^2 ≤ x n * x (n+2)) :\n"

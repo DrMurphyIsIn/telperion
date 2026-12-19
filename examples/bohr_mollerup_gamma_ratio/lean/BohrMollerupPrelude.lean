@@ -7,6 +7,7 @@ The once-proved part of Telperion's `bohr_mollerup_gamma_ratio` emitter.  Ported
 hand-built CN-1 modules `GammaBounds.lean`, `GammaRatio.lean` and `RpowBounds.lean`
 (github.com/DrMurphyIsIn/tenth-discriminant, Lean v4.34.1 / Mathlib d13f23b) to Lean v4.32.0 /
 Mathlib v4.32.0.  Mathlib only.
+Lean v4.32.0 is the toolchain the port was written for, not a record of a build; Lean checks this file when it is built.
 
 Mathlib has `Real.convexOn_log_Gamma` (log-convexity of `Γ` on `(0, ∞)`) and the Bohr-Mollerup
 inequality `Real.BohrMollerup.f_add_nat_le`.  From these, for `n ≥ 1` and `0 < x < 1`:

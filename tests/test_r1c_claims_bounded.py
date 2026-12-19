@@ -139,6 +139,10 @@ PINNED = [
     ('T11', 'tests/test_negctrl_twofreq_offline.py:11-12', 'O', 'tests/test_negctrl_twofreq_offline.py', 'The hypothesis-free island theorem is what the\n`twofreq-offline-compiles` CI job builds.', "The hypothesis-free island theorem was compiled in\nthe quasicrystal island's project, not in this repository (no record here)."),
     ('T12', 'tests/test_emit_range_completeness.py:9-10', 'IS', 'tests/test_emit_range_completeness.py', 'Lean-gated, the example compiling\naxiom-clean plus', 'Lean-gated, that the example compiles\naxiom-clean (checked when that test runs) plus'),
     ('T13', 'tests/test_signature_gate.py:5-6', 'C', 'tests/test_signature_gate.py', 'runs against the built zero_free_bridge env\nin CI (job `rh-signature-gate`) and in scratch/rh_axle_apply.py #5.', 'runs against a built zero_free_bridge env\n(neither it nor scratch/rh_axle_apply.py is in this repository; no workflow of this repository runs it).'),
+    # The emitted-claims item (its note v0.4, bb's R-251): the three lines this table excepted until then
+    ('P20', 'src/telperion/emit_pe_duality.py:283 (the emitted-claims item, its H1)', 'C', 'src/telperion/emit_pe_duality.py', '(Copied verbatim from the kernel-green KnapsackSOS.Duality.SOSRefutation.) -/', '(Copied verbatim from KnapsackSOS.Duality.SOSRefutation, in a project that is not part of this repository.) -/'),
+    ('P21', 'src/telperion/emit_pe_duality.py:295 (the emitted-claims item, its H2)', 'C', 'src/telperion/emit_pe_duality.py', '(Copied verbatim from the kernel-green KnapsackSOS.Duality.no_refutation:', '(Copied verbatim from KnapsackSOS.Duality.no_refutation, in a project that is not part of this repository:'),
+    ('P22', 'src/telperion/emit_pe_duality.py:511 (the emitted-claims item, its P22)', 'C', 'src/telperion/emit_pe_duality.py', 'Models the kernel-green ``examples/g1_floors/lean/Duality.lean`` /', 'Models, in a project that is not part of this repository, ``examples/g1_floors/lean/Duality.lean`` /'),
 ]
 AX_NEW = 'axiom-clean when it was written (no record of that check is kept in this repository)'
 #: (id, file, the Block 1 row that supports 'compiles clean'): the 13 re-classed docstrings.
@@ -157,17 +161,8 @@ RECLASS = [
     ('P12', 'src/telperion/negctrl_adapters/adapter_zero_sum_majorant.py', 'S1.58'),
     ('P14', 'src/telperion/emit_interval_gram_inertia.py', 'S1.28'),
 ]
-#: (id, file, words it still holds, reason): two comments inside emitted Lean text and one line inside an emitter's
-#: class body, fixed by their own item.
-EXCEPTIONS = [
-    ('P20', 'src/telperion/emit_pe_duality.py', '(Copied verbatim from the kernel-green KnapsackSOS.Duality.SOSRefutation.)',
-     'a comment inside emitted Lean text: correcting it changes emitted bytes; its own item'),
-    ('P21', 'src/telperion/emit_pe_duality.py', '(Copied verbatim from the kernel-green KnapsackSOS.Duality.no_refutation:',
-     'a comment inside emitted Lean text: correcting it changes emitted bytes; its own item'),
-    ('P22', 'src/telperion/emit_pe_duality.py', 'Models the kernel-green ``examples/g1_floors/lean/Duality.lean``',
-     "inside an emitter's class body: correcting it moves that emitter's header hash; with the item for claims inside "
-     "emitted Lean"),
-]
+#: (id, file, words it still holds, reason): none since the emitted-claims item corrected P20-P22 (pinned above).
+EXCEPTIONS: list = []
 #: The job-name row's exceptions, each with its reason.
 JOB_EXCEPTIONS = [
     ('J1', 'src/telperion/sos_sdp.py', 'audit-compiles', "a design comment naming a compile gate of another project's workflow, not a job of this repository and not a claim of a result (the sweep: NOT A CLAIM)"),
@@ -345,9 +340,14 @@ def test_reclassed_docstring_keeps_compiles_and_bounds_axiom_clean(rid, rel, row
     assert text.count("axiom-clean") == text.count(AX_NEW), f"{rid}: an unbounded 'axiom-clean' is left"
 
 
-@pytest.mark.parametrize("rid,rel,word,reason", EXCEPTIONS, ids=[e[0] for e in EXCEPTIONS])
-def test_exceptions_are_live(rid, rel, word, reason):
-    """Each exception names a file that still holds its words (a stale entry fails), with its reason."""
+def test_exceptions_are_live():
+    """Each exception names a file that still holds its words (a stale entry fails), with its reason. ONE test over
+    the table, so an empty table is a pass that ran, never a skip."""
+    for rid, rel, word, reason in EXCEPTIONS:
+        _exception_is_live(rid, rel, word, reason)
+
+
+def _exception_is_live(rid, rel, word, reason):
     assert reason and word in _text(rel), (rid, rel)
 
 

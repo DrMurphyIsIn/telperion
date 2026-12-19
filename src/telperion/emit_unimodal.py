@@ -72,7 +72,7 @@ theorem unimodal_peak {f : ℕ → ℝ} {s0 sstar : ℕ}
 /-- Bridge: from a positive sequence whose successor ratio is `≥ 1` below `sstar`
 and `≤ 1` at/above it, derive the pointwise climb/descend hypotheses
 `unimodal_peak` needs. Lets a caller assemble the full `f n ≤ B` theorem from a
-Pólya-certified decreasing ratio plus the two crossing facts. -/
+decreasing ratio (shown by a Pólya certificate) plus the two crossing facts. -/
 theorem climb_descend_of_ratio
     (f : ℕ → ℝ) (s0 sstar : ℕ) (hs0 : s0 ≤ sstar)
     (hpos : ∀ s, s0 ≤ s → 0 < f s)

@@ -1,4 +1,4 @@
-/- telperion 0.1.6 | family ConcavePooledInductionExt | input-hash 41e60466ae27ca87
+/- telperion 0.1.6 | family ConcavePooledInductionExt | input-hash def4f3172fd253bb
    198 theorems, 22 generation-time self-checks passed.
    Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check
    DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/
@@ -903,7 +903,7 @@ theorem leaf_exempt_matched_U_le_max (x : ℝ) (hl : (1 / 3 : ℝ) ≤ x) (hu : 
   · linarith [leaf_exempt_matched_piece0 x]
   · linarith [leaf_exempt_matched_piece1 x]
 
-/-- MAIN.  The certified bound on every NON-LEAF tree of child count at most 2 (leaves exempt). -/
+/-- MAIN.  The bound, from the generator's certificate, on every NON-LEAF tree of child count at most 2 (leaves exempt). -/
 theorem leaf_exempt_matched (b : PTree) (hn : b.isNode = true) (hb : b.AllDeg (fun m => m ≤ 2)) :
     (1 / 3 : ℝ) ≤ b.msg leaf_exempt_matched_h (1 : ℝ) ∧ b.msg leaf_exempt_matched_h (1 : ℝ) ≤ (3 / 4 : ℝ) ∧
       b.ell leaf_exempt_matched_g leaf_exempt_matched_h (0 : ℝ) (1 : ℝ) + (27 / 100 : ℝ) * b.size ≤ leaf_exempt_matched_U (b.msg leaf_exempt_matched_h (1 : ℝ)) :=
@@ -1216,7 +1216,7 @@ set_option linter.unusedVariables false in
 theorem leaf_exempt_flat_U_le_max (x : ℝ) (hl : (1 / 3 : ℝ) ≤ x) (hu : x ≤ (3 / 4 : ℝ)) : leaf_exempt_flat_U x ≤ (1 / 12 : ℝ) := by
   · linarith [leaf_exempt_flat_piece0 x]
 
-/-- MAIN.  The certified bound on every NON-LEAF tree of child count at most 2 (leaves exempt). -/
+/-- MAIN.  The bound, from the generator's certificate, on every NON-LEAF tree of child count at most 2 (leaves exempt). -/
 theorem leaf_exempt_flat (b : PTree) (hn : b.isNode = true) (hb : b.AllDeg (fun m => m ≤ 2)) :
     (1 / 3 : ℝ) ≤ b.msg leaf_exempt_flat_h (1 : ℝ) ∧ b.msg leaf_exempt_flat_h (1 : ℝ) ≤ (3 / 4 : ℝ) ∧
       b.ell leaf_exempt_flat_g leaf_exempt_flat_h (0 : ℝ) (1 : ℝ) + (1 / 4 : ℝ) * b.size ≤ leaf_exempt_flat_U (b.msg leaf_exempt_flat_h (1 : ℝ)) :=
@@ -1903,7 +1903,7 @@ theorem log_profit_density_U_le_max (x : ℝ) (hl : (0 : ℝ) ≤ x) (hu : x ≤
   · linarith [log_profit_density_piece0 x]
   · linarith [log_profit_density_piece1 x]
 
-/-- MAIN.  The certified bound on every finite rooted tree. -/
+/-- MAIN.  The bound, from the generator's certificate, on every finite rooted tree. -/
 theorem log_profit_density (b : PTree) :
     (0 : ℝ) ≤ b.msg log_profit_density_h (1 : ℝ) ∧ b.msg log_profit_density_h (1 : ℝ) ≤ (1 : ℝ) ∧
       b.ell log_profit_density_g log_profit_density_h (-1 : ℝ) (1 : ℝ) + (1 / 2 : ℝ) * b.size ≤ log_profit_density_U (b.msg log_profit_density_h (1 : ℝ)) :=
@@ -2303,7 +2303,7 @@ set_option linter.unusedVariables false in
 theorem leaf_exempt_log_U_le_max (x : ℝ) (hl : (1 / 3 : ℝ) ≤ x) (hu : x ≤ (3 / 4 : ℝ)) : leaf_exempt_log_U x ≤ (1 / 10 : ℝ) := by
   · linarith [leaf_exempt_log_piece0 x]
 
-/-- MAIN.  The certified bound on every NON-LEAF tree of child count at most 2 (leaves exempt). -/
+/-- MAIN.  The bound, from the generator's certificate, on every NON-LEAF tree of child count at most 2 (leaves exempt). -/
 theorem leaf_exempt_log (b : PTree) (hn : b.isNode = true) (hb : b.AllDeg (fun m => m ≤ 2)) :
     (1 / 3 : ℝ) ≤ b.msg leaf_exempt_log_h (1 : ℝ) ∧ b.msg leaf_exempt_log_h (1 : ℝ) ≤ (3 / 4 : ℝ) ∧
       b.ell leaf_exempt_log_g leaf_exempt_log_h (0 : ℝ) (1 : ℝ) + (1 / 5 : ℝ) * b.size ≤ leaf_exempt_log_U (b.msg leaf_exempt_log_h (1 : ℝ)) :=

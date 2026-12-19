@@ -399,6 +399,7 @@ Built on the ported RHLinalg block (Apache-2.0, anthropics zeta-23-lean, Lean v4
 `hermForm`, `PosDefOn`, `finrank_le_posIndex_of_posDefOn`, `posIndex_eq_max_finrank_posDefOn`.
 Every lemma here is general (no instance data) and proof-complete: no placeholder
 tactic appears anywhere in this file.
+Lean v4.32.0 is the RHLinalg block's toolchain, not a record of a build; Lean checks this file when it is built.
 
 `defect hA := posIndex hA.neg` is definitionally the `DefectDictionary.defect` of the
 zeta_zero_localization island, so certificates emitted against this prelude are consumable there.
@@ -719,7 +720,7 @@ class IntervalGramInertiaEmitter(Emitter):
         lol = _mat_lean(cert.lo)
         hil = _mat_lean(cert.hi)
         lines = [
-            f"-- {name}: certified inertia of EVERY real symmetric matrix in the rational box\n"
+            f"-- {name}: the inertia, from the generator's certificate, of EVERY real symmetric matrix in the rational box\n"
             f"-- lo ≤ G ≤ hi (n = {n}, half-width w = {cert.w}).  Signature (p, q) = "
             f"({cert.p}, {cert.q}).\n"
             f"-- Witness bases have unit absolute-sum columns; the compressed midpoint forms are\n"

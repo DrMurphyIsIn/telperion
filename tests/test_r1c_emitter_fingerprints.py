@@ -14,8 +14,8 @@ Rows:
   ed8aee9b (tests/fixtures/r1c_emitter_fingerprints.json, by tests/fixtures/make_r1c_emitter_fingerprints.py), and
   the classes it cannot read are the record's, named with their reasons. A class named in DECLARED_MOVES is held
   to the NEW fingerprint its entry declares, not left out: a later change to a declared class fails as any other.
-- DECLARED_MOVES: empty in this commit. Each later entry names the class, the item that moves its fingerprint, that
-  item's [BC] line, and the class's NEW fingerprint. An entry whose new value equals the record's is refused (a
+- DECLARED_MOVES: each entry names the class, the item that moves its fingerprint, that item's [BC] line, and the
+  class's NEW fingerprint. An entry whose new value equals the record's is refused (a
   needless declaration), as is one with an empty item or a [BC] line that does not start "[BC]". (bb's f-1.)
 - LIVENESS. The row found at least as many classes as the registry's discovery, at least 150; the record holds every
   class of the registry; and every fingerprint has the base class Emitter among its MRO parts. A walk that found
@@ -44,8 +44,56 @@ RECORD = ROOT / "tests" / "fixtures" / "r1c_emitter_fingerprints.json"
 MAKER = ROOT / "tests" / "fixtures" / "make_r1c_emitter_fingerprints.py"
 MAIN = "ed8aee9be6d887a56ed15ca261bf542bb6b85ff1"
 #: "module:qualname" -> (the item that moves this class's fingerprint, that item's [BC] line, the NEW fingerprint the
-#: class is held to). Empty in this commit.
-DECLARED_MOVES: dict[str, tuple[str, str, str]] = {}
+#: class is held to). The item "claims inside emitted Lean" (R1C, F-1; bb's e-3) is the first declared user: the
+#: twenty emitters whose class body holds a corrected comment line, and PseudoExpectationDualityEmitter, whose class
+#: docstring line P22 it corrects (bb's R-251): 21, each counted once.
+_EMITCLAIMS = "R1C claims inside emitted Lean (F-1)"
+_EMITCLAIMS_BC = ("[BC] Comments inside the Lean text this emitter writes change (claims of a check are bounded to "
+                  "whose check it was); statements, proofs and names are unchanged; the header's input-hash moves.")
+DECLARED_MOVES: dict[str, tuple[str, str, str]] = {
+    "telperion.emit_affine_hull_dominance:AffineHullDominanceEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "AffineHullDominanceEmitter=9ebfff616f81436c|Emitter=353fde948bcfa470"),
+    "telperion.emit_anchored_monotone_extension:AnchoredMonotoneExtensionEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "AnchoredMonotoneExtensionEmitter=71ad00340799ec48|Emitter=353fde948bcfa470"),
+    "telperion.emit_baez_duarte:BaezDuarteEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "BaezDuarteEmitter=1bbf203eb730004f|Emitter=353fde948bcfa470"),
+    "telperion.emit_bragg_amplitude:BraggAmplitudeEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "BraggAmplitudeEmitter=a15a1972f57c32da|Emitter=353fde948bcfa470"),
+    "telperion.emit_complex_re_im_split:ComplexReImSplitEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "ComplexReImSplitEmitter=928e313237b07c42|Emitter=353fde948bcfa470"),
+    "telperion.emit_concave_pooled_induction:ConcavePooledInductionEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "ConcavePooledInductionEmitter=05d793df527e830e|Emitter=353fde948bcfa470"),
+    "telperion.emit_continuous_barrier:ContinuousBarrierEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "ContinuousBarrierEmitter=b6ec139d9355e7dd|Emitter=353fde948bcfa470"),
+    "telperion.emit_disjoint_discs:DisjointDiscsEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "DisjointDiscsEmitter=c6ce09925238caa6|Emitter=353fde948bcfa470"),
+    "telperion.emit_exp_enclosure:ExpEnclosureEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "ExpEnclosureEmitter=5bf76aab351eaad2|Emitter=353fde948bcfa470"),
+    "telperion.emit_exp_laurent_identity:ExpLaurentIdentityEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "ExpLaurentIdentityEmitter=39f39ef3bba30ca7|Emitter=353fde948bcfa470"),
+    "telperion.emit_gevrey_majorant:GevreyMajorantEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "GevreyMajorantEmitter=b59e2a05a8335e9d|Emitter=353fde948bcfa470"),
+    "telperion.emit_interval_gram_inertia:IntervalGramInertiaEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "IntervalGramInertiaEmitter=6802a1f5591501df|Emitter=353fde948bcfa470"),
+    "telperion.emit_leakage_dictionary:LeakageDictionaryEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "LeakageDictionaryEmitter=801f73a760ba17d0|Emitter=353fde948bcfa470"),
+    "telperion.emit_logconvex_interp:LogConvexInterpEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "LogConvexInterpEmitter=7cddb873630bd300|Emitter=353fde948bcfa470"),
+    "telperion.emit_monomial_ladder:MonomialLadderEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "MonomialLadderEmitter=c2289d0ad63bbcf9|Emitter=353fde948bcfa470"),
+    "telperion.emit_pe_duality:PseudoExpectationDualityEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "PseudoExpectationDualityEmitter=7e97e5b6ffc15740|Emitter=353fde948bcfa470"),
+    "telperion.emit_recursion_closure:RecursionClosureEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "RecursionClosureEmitter=a8ca33b99a9b7ddb|Emitter=353fde948bcfa470"),
+    "telperion.emit_rpow_budget:RpowBudgetEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "RpowBudgetEmitter=c46e32d4e946921d|Emitter=353fde948bcfa470"),
+    "telperion.emit_transcendental_enclosure:TranscendentalEnclosureEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "TranscendentalEnclosureEmitter=e139fcd04476e702|Emitter=353fde948bcfa470"),
+    "telperion.emit_twofreq_offline:TwoFreqOfflineEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "TwoFreqOfflineEmitter=3a89f0ffe50c3a78|Emitter=353fde948bcfa470"),
+    "telperion.emit_twopoint_moment:TwoPointMomentEmitter":
+        (_EMITCLAIMS, _EMITCLAIMS_BC, "TwoPointMomentEmitter=d8c83667bd1f3f53|Emitter=353fde948bcfa470"),
+}
 
 
 def moved(recorded: dict, now: dict, declared: dict) -> list:

@@ -171,7 +171,7 @@ theorem kink_min_of_anti_mono {a k b : ℝ} (f : ℝ → ℝ)
   · exact hR ⟨le_rfl, hkb⟩ ⟨h, hx.2⟩ h
 
 -- KINK-MINIMUM INSTANCE `kink_abs_quad_min` (extension, 2026-10-01): f = L on [0, 1/3], f = R on (1/3, 1],
--- L' ≤ 0 and R' ≥ 0 certified by Bernstein cells (1 + 1), so min f = f(1/3) = 1/9.
+-- L' ≤ 0 and R' ≥ 0 checked by the generator on Bernstein cells (1 + 1), so min f = f(1/3) = 1/9.
 noncomputable def kink_abs_quad_min_L : Polynomial ℝ := Polynomial.C (1 / 3 : ℝ) * Polynomial.X ^ 0 + Polynomial.C (-1 : ℝ) * Polynomial.X ^ 1 + Polynomial.C (1 : ℝ) * Polynomial.X ^ 2
 noncomputable def kink_abs_quad_min_R : Polynomial ℝ := Polynomial.C (-1 / 3 : ℝ) * Polynomial.X ^ 0 + Polynomial.C (1 : ℝ) * Polynomial.X ^ 1 + Polynomial.C (1 : ℝ) * Polynomial.X ^ 2
 /-- The piecewise function: `L` up to the kink, `R` after it. -/
@@ -284,7 +284,7 @@ theorem kink_abs_quad_min_expr_isLeast :
     exact kink_abs_quad_min_expr_min x hx
 
 -- KINK-MINIMUM INSTANCE `kink_cubic_pieces_min` (extension, 2026-10-01): f = L on [-1, 1], f = R on (1, 2],
--- L' ≤ 0 and R' ≥ 0 certified by Bernstein cells (1 + 1), so min f = f(1) = 0.
+-- L' ≤ 0 and R' ≥ 0 checked by the generator on Bernstein cells (1 + 1), so min f = f(1) = 0.
 noncomputable def kink_cubic_pieces_min_L : Polynomial ℝ := Polynomial.C (2 : ℝ) * Polynomial.X ^ 0 + Polynomial.C (-3 : ℝ) * Polynomial.X ^ 1 + Polynomial.C (1 : ℝ) * Polynomial.X ^ 3
 noncomputable def kink_cubic_pieces_min_R : Polynomial ℝ := Polynomial.C (-1 : ℝ) * Polynomial.X ^ 1 + Polynomial.C (1 : ℝ) * Polynomial.X ^ 3
 /-- The piecewise function: `L` up to the kink, `R` after it. -/
@@ -372,7 +372,7 @@ theorem kink_cubic_pieces_min_nonneg : ∀ x ∈ Set.Icc (-1 : ℝ) (2 : ℝ), 0
   le_trans (by norm_num) (kink_cubic_pieces_min x hx)
 
 -- KINK-MINIMUM INSTANCE `kink_signed_abs_min` (extension, 2026-10-01): f = L on [-1, 0], f = R on (0, 1],
--- L' ≤ 0 and R' ≥ 0 certified by Bernstein cells (1 + 1), so min f = f(0) = 0.
+-- L' ≤ 0 and R' ≥ 0 checked by the generator on Bernstein cells (1 + 1), so min f = f(0) = 0.
 noncomputable def kink_signed_abs_min_L : Polynomial ℝ := Polynomial.C (-1 / 2 : ℝ) * Polynomial.X ^ 1
 noncomputable def kink_signed_abs_min_R : Polynomial ℝ := Polynomial.C (1 / 2 : ℝ) * Polynomial.X ^ 1 + Polynomial.C (1 : ℝ) * Polynomial.X ^ 2
 /-- The piecewise function: `L` up to the kink, `R` after it. -/

@@ -1,4 +1,4 @@
-/- telperion 0.1.6 | family ConcavePooledInduction | input-hash 6d342b2783b4d318
+/- telperion 0.1.6 | family ConcavePooledInduction | input-hash 75e2ae9494bc3430
    165 theorems, 21 generation-time self-checks passed.
    Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check
    DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/
@@ -864,7 +864,7 @@ theorem matching_density_U_le_max (x : ℝ) (hl : (0 : ℝ) ≤ x) (hu : x ≤ (
   · linarith [matching_density_piece0 x]
   · linarith [matching_density_piece1 x]
 
-/-- MAIN.  The certified bound on every finite rooted tree. -/
+/-- MAIN.  The bound, from the generator's certificate, on every finite rooted tree. -/
 theorem matching_density (b : PTree) :
     (0 : ℝ) ≤ b.msg matching_density_h (1 : ℝ) ∧ b.msg matching_density_h (1 : ℝ) ≤ (1 : ℝ) ∧
       b.ell matching_density_g matching_density_h (-1 : ℝ) (1 : ℝ) + (3 / 5 : ℝ) * b.size ≤ matching_density_U (b.msg matching_density_h (1 : ℝ)) :=
@@ -1098,7 +1098,7 @@ theorem path_density_U_le_max (x : ℝ) (hl : (0 : ℝ) ≤ x) (hu : x ≤ (1 : 
   · linarith [path_density_piece0 x]
   · linarith [path_density_piece1 x]
 
-/-- MAIN.  The certified bound on every tree of child count at most 1. -/
+/-- MAIN.  The bound, from the generator's certificate, on every tree of child count at most 1. -/
 theorem path_density (b : PTree) (hb : b.AllDeg (fun m => m ≤ 1)) :
     (0 : ℝ) ≤ b.msg path_density_h (1 : ℝ) ∧ b.msg path_density_h (1 : ℝ) ≤ (1 : ℝ) ∧
       b.ell path_density_g path_density_h (-1 : ℝ) (1 : ℝ) + (3 / 5 : ℝ) * b.size ≤ path_density_U (b.msg path_density_h (1 : ℝ)) :=
@@ -1520,7 +1520,7 @@ theorem synthetic_mdep_U_le_max (x : ℝ) (hl : (0 : ℝ) ≤ x) (hu : x ≤ (1 
   · linarith [synthetic_mdep_piece0 x]
   · linarith [synthetic_mdep_piece1 x]
 
-/-- MAIN.  The certified bound on every tree of child count at most 2. -/
+/-- MAIN.  The bound, from the generator's certificate, on every tree of child count at most 2. -/
 theorem synthetic_mdep (b : PTree) (hb : b.AllDeg (fun m => m ≤ 2)) :
     (0 : ℝ) ≤ b.msg synthetic_mdep_h (1 : ℝ) ∧ b.msg synthetic_mdep_h (1 : ℝ) ≤ (1 : ℝ) ∧
       b.ell synthetic_mdep_g synthetic_mdep_h (-1 : ℝ) (1 : ℝ) + (1 / 2 : ℝ) * b.size ≤ synthetic_mdep_U (b.msg synthetic_mdep_h (1 : ℝ)) :=
@@ -1735,7 +1735,7 @@ set_option linter.unusedVariables false in
 theorem synthetic_edge_U_le_max (x : ℝ) (hl : (0 : ℝ) ≤ x) (hu : x ≤ (1 : ℝ)) : synthetic_edge_U x ≤ (0 : ℝ) := by
   · linarith [synthetic_edge_piece0 x]
 
-/-- MAIN.  The certified bound on every tree of child count at most 3. -/
+/-- MAIN.  The bound, from the generator's certificate, on every tree of child count at most 3. -/
 theorem synthetic_edge (b : PTree) (hb : b.AllDeg (fun m => m ≤ 3)) :
     (0 : ℝ) ≤ b.msg synthetic_edge_h (1 : ℝ) ∧ b.msg synthetic_edge_h (1 : ℝ) ≤ (1 : ℝ) ∧
       b.ell synthetic_edge_g synthetic_edge_h (-1 : ℝ) (1 : ℝ) + (1 : ℝ) * b.size ≤ synthetic_edge_U (b.msg synthetic_edge_h (1 : ℝ)) :=
