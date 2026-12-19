@@ -14,9 +14,10 @@ Rows:
   ed8aee9b (tests/fixtures/r1c_emitter_fingerprints.json, by tests/fixtures/make_r1c_emitter_fingerprints.py), and
   the classes it cannot read are the record's, named with their reasons. A class named in DECLARED_MOVES is held
   to the NEW fingerprint its entry declares, not left out: a later change to a declared class fails as any other.
-- DECLARED_MOVES: empty in this commit. Each later entry names the class, the item that moves its fingerprint, that
-  item's [BC] line, and the class's NEW fingerprint. An entry whose new value equals the record's is refused (a
-  needless declaration), as is one with an empty item or a [BC] line that does not start "[BC]". (bb's f-1.)
+- DECLARED_MOVES: empty when the row came; the untyped-statements item's seven are its first entries. Each entry
+  names the class, the item that moves its fingerprint, that item's [BC] line, and the class's NEW fingerprint. An
+  entry whose new value equals the record's is refused (a needless declaration), as is one with an empty item or a
+  [BC] line that does not start "[BC]". (bb's f-1.)
 - LIVENESS. The row found at least as many classes as the registry's discovery, at least 150; the record holds every
   class of the registry; and every fingerprint has the base class Emitter among its MRO parts. A walk that found
   nothing fails here.
@@ -44,8 +45,35 @@ RECORD = ROOT / "tests" / "fixtures" / "r1c_emitter_fingerprints.json"
 MAKER = ROOT / "tests" / "fixtures" / "make_r1c_emitter_fingerprints.py"
 MAIN = "ed8aee9be6d887a56ed15ca261bf542bb6b85ff1"
 #: "module:qualname" -> (the item that moves this class's fingerprint, that item's [BC] line, the NEW fingerprint the
-#: class is held to). Empty in this commit.
-DECLARED_MOVES: dict[str, tuple[str, str, str]] = {}
+#: class is held to). The untyped-statements item declares its seven (bb's f-1; its CHANGELOG section holds the
+#: lines).
+_UNTYPED = "R1C untyped statements (F-1)"
+_UNTYPED_BC = ("[BC] An emitted statement one side of which is built of numerals only now carries the type its "
+               "emitter states for its claim")
+DECLARED_MOVES: dict[str, tuple[str, str, str]] = {
+    "telperion.emit:DirectPolyaEmitter": (
+        _UNTYPED, _UNTYPED_BC + " (a constant goal, ℝ, its own skeleton; every first-route prove output gets "
+                                "another input-hash)",
+        "DirectPolyaEmitter=e46e5dbec5f1ac6a|Emitter=353fde948bcfa470"),
+    "telperion.emit_facts:IdentityEmitter": (
+        _UNTYPED, _UNTYPED_BC + " (ℝ)",
+        "IdentityEmitter=57b32f402fdc710b|Emitter=353fde948bcfa470"),
+    "telperion.emit_finite_decide:FiniteDecideEmitter": (
+        _UNTYPED, _UNTYPED_BC + " (ℤ, or ℕ for a side with ^^^ or %)",
+        "FiniteDecideEmitter=7da5dfde77fc68ae|Emitter=353fde948bcfa470"),
+    "telperion.emit_integrality_gate:IntegralityGateEmitter": (
+        _UNTYPED, _UNTYPED_BC + " (the _valuation copy, ℤ)",
+        "IntegralityGateEmitter=23116eec82512b27|Emitter=353fde948bcfa470"),
+    "telperion.emit_ns_ledger:AffineLedgerEmitter": (
+        _UNTYPED, _UNTYPED_BC + " (ℝ)",
+        "AffineLedgerEmitter=eb659858a8617453|Emitter=353fde948bcfa470"),
+    "telperion.emit_padic:PadicValuationEmitter": (
+        _UNTYPED, _UNTYPED_BC + " (ℤ; valuation_facts_lean writes integer-typed divisibility)",
+        "PadicValuationEmitter=e8aef47d96a1d76d|Emitter=353fde948bcfa470"),
+    "telperion.emit_spacing_tail:SpacingTailBoundEmitter": (
+        _UNTYPED, _UNTYPED_BC + " (ℚ)",
+        "SpacingTailBoundEmitter=1b661d5c3db4305e|Emitter=353fde948bcfa470"),
+}
 
 
 def moved(recorded: dict, now: dict, declared: dict) -> list:

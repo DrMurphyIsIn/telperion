@@ -116,14 +116,20 @@ PINNED = [
     ('P18', 'src/telperion/emit_pe_duality.py:22', 'O', 'src/telperion/emit_pe_duality.py', 'on the kernel-green proofs already in the repo', 'on proofs built in another project (not in this repository; no record here)'),
     ('P19', 'src/telperion/emit_pe_duality.py:275', 'O', 'src/telperion/emit_pe_duality.py', 'copied VERBATIM from the kernel-green', 'copied VERBATIM (built in another project; no record here) from'),
     # WORD R1C-B62 (bb's class a6137a0c; the read 2f14c6c0 section 4(b)): two README "Proves" rows whose emitted
-    # statement's numerals are not typed today (U3, PadicValuationEmitter's row, is not a claim needing a bound)
-    ('U1', 'README.md:162', 'C', 'README.md', 'positive-factored-denominator form |',
+    # statement's numerals were not typed (U3, PadicValuationEmitter's row, is not a claim needing a bound). The
+    # untyped-statements item (F-1; bb's u-5) types them, so both rows are corrected again: old = the words before it.
+    ('U1', 'README.md:162', 'C', 'README.md',
      "positive-factored-denominator form (the emitted statement's numerals are not typed today, so for a constant goal "
-     "the Lean text does not state the claim) |"),
-    ('U2', 'README.md:166', 'C', 'README.md', '| exact integer/rational identities and powers |',
+     "the Lean text does not state the claim) |",
+     "positive-factored-denominator form (for a constant goal, the emitted statement writes its numeral-only side with "
+     "the type ℝ) |"),
+    ('U2', 'README.md:166', 'C', 'README.md',
      "| exact integer/rational identities and powers (for an instance whose sides hold no symbol, IdentityEmitter's "
      "numerals are not typed today and ExactFactEmitter's default type is ℤ, so the Lean text does not state a rational "
-     "identity) |"),
+     "identity) |",
+     "| exact integer/rational identities and powers (for an instance whose sides hold no symbol, IdentityEmitter writes "
+     "its numeral-only side with the type ℝ; ExactFactEmitter's default type is ℤ, so the Lean text does not state a "
+     "rational identity) |"),
     # The fingerprint follow-up (ADDENDUM R1C-B67a; bb's ruling cdbba501): README's stale-hash sentence
     ('R9', 'README.md:428-429', 'C', 'README.md', 'detects any drift byte-for-byte, and a change to emission logic can never ship\nunder a stale hash.', "detects any drift byte-for-byte. Of an emitter's own code the hash covers the\nclass source: a change inside an emitter's class moves it. A module-level helper\nfunction or constant that the class uses is not covered, unless it reaches the\nfile through the profile or the templates; a change there can leave the hash as\nit was, and the byte-for-byte check still reports it as drift."),
     ('T1', 'tests/test_emit_affine_hull_dominance.py:7', 'C', 'tests/test_emit_affine_hull_dominance.py', '`lake build` (CI)', '`lake build`, at v4.32.0, below the floor\n(no workflow of this repository runs it),'),

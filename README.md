@@ -159,11 +159,11 @@ emitter itself is general, and it lives here in the engine.
 
 | Emitter | Proves | Lean it writes |
 |---|---|---|
-| `DirectPolyaEmitter` | `0 ≤ f(x̄)`, `f` rational with an all-nonneg-numerator / positive-factored-denominator form (the emitted statement's numerals are not typed today, so for a constant goal the Lean text does not state the claim) | `f = num/den` by `field_simp`+`ring`, then `positivity` |
+| `DirectPolyaEmitter` | `0 ≤ f(x̄)`, `f` rational with an all-nonneg-numerator / positive-factored-denominator form (for a constant goal, the emitted statement writes its numeral-only side with the type ℝ) | `f = num/den` by `field_simp`+`ring`, then `positivity` |
 | `BilinearBoxEmitter` | `before ≤ after` on a box in two bound variables | bilinear decomposition + 4 Pólya corner certificates + assembly |
 | `SOSEmitter` | `0 ≤ p` for a polynomial via an exact rational PSD-Gram sum-of-squares (reaches interior ties) | `p = Σ dᵢ·ℓᵢ² := by ring`, then `positivity` |
 | `RationalSOSEmitter` | `0 ≤ p` for a NONNEGATIVE-but-NOT-SOS polynomial (e.g. Motzkin) via an Artin denominator `q·p = Σ dᵢℓᵢ²`, `q > 0` (Telperion FINDS `q` + SOS) | `positivity` (`0 < q`, and the SOS after `ring`) + `nlinarith`/`mul_pos` to divide out `q` |
-| `ExactFactEmitter` / `IdentityEmitter` | exact integer/rational identities and powers (for an instance whose sides hold no symbol, IdentityEmitter's numerals are not typed today and ExactFactEmitter's default type is ℤ, so the Lean text does not state a rational identity) | `norm_num` / `ring` |
+| `ExactFactEmitter` / `IdentityEmitter` | exact integer/rational identities and powers (for an instance whose sides hold no symbol, IdentityEmitter writes its numeral-only side with the type ℝ; ExactFactEmitter's default type is ℤ, so the Lean text does not state a rational identity) | `norm_num` / `ring` |
 | `PadicValuationEmitter` | p-adic valuation facts `v_p(n)=k` | `(p^k ∣ n) ∧ ¬(p^{k+1} ∣ n)` by `norm_num` |
 | `IntervalBracketEmitter` | rigorous two-sided rational enclosure `lo ≤ exp(−θ) ≤ hi` | Taylor bound + convexity companion |
 | `CaseDispatchAssemblyEmitter` | finite case dispatch over a bounded parameter | `interval_cases` fan-out |
