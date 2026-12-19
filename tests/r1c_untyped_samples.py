@@ -169,6 +169,20 @@ def exception_samples() -> dict[str, str]:
     return out
 
 
+def block2_samples() -> dict[str, str]:
+    """The next Lean block's appendix-A rows whose NEW text no other call here makes (bb's first read of its sheet
+    v0.4b, (5)), by row id: U12, a valuation of a NEGATIVE n (PadicValuationEmitter); U22, a negative literal
+    (FiniteDecideEmitter); U25, the export valuation_facts_lean with its default tactic."""
+    from telperion.emit_finite_decide import Cmp, FiniteDecideEmitter, Lit
+    from telperion.emit_padic import PadicValuationEmitter
+    from telperion.padic import ValuationFact, valuation_facts_lean
+    return {
+        "U12": _one(PadicValuationEmitter(), {"valuation": (ValuationFact("v3_neg18", -18, 3, 2),)}),
+        "U22": _one(FiniteDecideEmitter(), {"payload": ((), Cmp("le", Lit(-3), Lit(5)))}),
+        "U25": valuation_facts_lean([ValuationFact("v23_621", 621, 23, 1)]),
+    }
+
+
 def adapter_samples() -> dict[str, str]:
     import telperion.negctrl_adapters  # noqa: F401  (registers every adapter)
     from telperion.negative_control_harness import registered_adapters

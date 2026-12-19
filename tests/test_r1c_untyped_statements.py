@@ -19,6 +19,7 @@ The rows:
   face; the nat-root bracket's single-route facts), EXCEPTIONS pinned by the md5 of the template's source text, each
   met by a sample; the ramified one requires the certificate's refusal of every input that would truncate it;
 - bb's (4) and S-1: the two refutation-registry patterns this item moves match their new lines and not the old ones;
+- the next Lean block's three named samples (U12, U22, U25), each making exactly its appendix-A text;
 - t-3, the identity row: every statement recorded as typed on the base tree stays byte-equal;
 - t-2: every statement recorded as untyped now carries its emitter's stated type;
 - t-5: the door's text for a constant goal carries the ascription; the door's words stay "certificate emitted, not
@@ -435,6 +436,30 @@ def test_helper_refuses_a_numeral_only_side_with_no_stated_type():
     from telperion.lean import TemplateError
     with pytest.raises(TemplateError):
         _helper()("(1) / (2)", None, numeral_only=True)
+
+
+# ---------------------------------------------------------------- Block 2's named samples (bb's (5) on its sheet)
+#: The next Lean block's appendix-A rows whose NEW text had no call to make it (bb's first read of sheet v0.4b, (5)):
+#: row id -> (the NEW statement, its tactic, the theorem's name where the row names one), byte for byte from the sheet.
+APPENDIX_A = {
+    "U12": ("((9 : ℤ) ∣ -18) ∧ ¬ ((27 : ℤ) ∣ -18)", "norm_num", None),
+    "U22": ("((-3) : ℤ) ≤ 5", "decide", None),
+    "U25": ("((23 : ℤ) ∣ 621) ∧ ¬ ((529 : ℤ) ∣ 621)", "decide", "v23_621"),
+}
+
+
+def test_block2_samples_are_the_three_rows():
+    assert sorted(S.block2_samples()) == sorted(APPENDIX_A)
+
+
+@pytest.mark.parametrize("row", sorted(APPENDIX_A))
+def test_block2_sample_makes_exactly_its_appendix_a_text(row):
+    text = S.block2_samples()[row]
+    statement, tactic, name = APPENDIX_A[row]
+    (thm,) = S.statements(text)
+    assert thm[1] == statement and (name is None or thm[0] == name), thm
+    assert f"theorem {thm[0]} : {statement} := by {tactic}\n" in text, text[-300:]
+    assert S.untyped(text) == []
 
 
 # ---------------------------------------------------------------- the two registry patterns moved (bb (4), S-1)
