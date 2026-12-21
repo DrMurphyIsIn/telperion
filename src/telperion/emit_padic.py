@@ -98,7 +98,7 @@ class PadicValuationEmitter(Emitter):
             if not facts:
                 continue
             for f in facts:
-                lines.append(f.lean(tactic="norm_num"))
+                lines.append(f.lean(tactic="norm_num", type_="ℤ"))
                 n_theorems += 1
         return "".join(lines), n_theorems
 

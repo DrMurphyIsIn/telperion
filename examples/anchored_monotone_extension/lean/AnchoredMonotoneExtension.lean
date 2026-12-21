@@ -1,4 +1,4 @@
-/- telperion 0.1.6 | family AnchoredMonotoneExtension | input-hash a6c4c1cb03900c59
+/- telperion 0.1.6 | family AnchoredMonotoneExtension | input-hash 6c681fb924537312
    136 theorems, 49 generation-time self-checks passed.
    Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check
    DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/
@@ -1162,7 +1162,7 @@ theorem matching_sum_antitone : ∀ b : RTree,
     AntitoneOn (fun t => matching_sum_R.T b t / matching_sum_N.psi t ^ (matching_sum_N.rho * b.size)) (Set.Ici (1 : ℝ)) :=
   Rec.ratio_antitone _ _ _ _ matching_sum_checks
 
-/-- (3) THE ANCHORED EXTENSION from an anchor at `λ = 1` (a hypothesis, certified elsewhere): `T_b(λ) ≤ ψ(λ)^(ρ n_b)` for every tree and every `λ ≥ 1`. -/
+/-- (3) THE ANCHORED EXTENSION from an anchor at `λ = 1` (a hypothesis of this file): `T_b(λ) ≤ ψ(λ)^(ρ n_b)` for every tree and every `λ ≥ 1`. -/
 theorem matching_sum (hanchor : ∀ b : RTree, matching_sum_R.T b (1 : ℝ) ≤ matching_sum_N.psi (1 : ℝ) ^ (matching_sum_N.rho * b.size)) :
     ∀ b : RTree, ∀ x, (1 : ℝ) ≤ x → matching_sum_R.T b x ≤ matching_sum_N.psi x ^ (matching_sum_N.rho * b.size) :=
   Rec.anchored_extension _ _ _ _ matching_sum_checks (1 : ℝ) (by norm_num) hanchor

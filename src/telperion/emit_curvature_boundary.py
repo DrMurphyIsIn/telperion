@@ -755,7 +755,7 @@ def _emit_kink(c: KinkMinimumCertificate, nm: str) -> tuple[str, int]:
                "set_option linter.unnecessarySeqFocus false in\n")
     L.append(f"-- KINK-MINIMUM INSTANCE `{nm}` (extension, 2026-10-01): f = L on [{c.a}, "
              f"{c.kappa}], f = R on ({c.kappa}, {c.b}],\n"
-             f"-- L' ≤ 0 and R' ≥ 0 certified by Bernstein cells "
+             f"-- L' ≤ 0 and R' ≥ 0 checked by the generator on Bernstein cells "
              f"({len(c.left_cells)} + {len(c.right_cells)}), so min f = f({c.kappa}) = "
              f"{c.value}.")
     L.append(f"noncomputable def {nm}_L : Polynomial ℝ := {_kink_polyX(c.left)}")

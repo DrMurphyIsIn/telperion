@@ -231,7 +231,7 @@ class RecursionClosureEmitter(Emitter):
             f"-- htan (the proven `bell_node_tangent` + price) and hceil "
             f"(the per-hub ceiling) are the ABSTRACT hypotheses.\n"
             f"-- Middle quantity childBellSum+tangentBracket+μ*·nodeY = {mid} "
-            f"≤ cherryVal = {cv} (the certified ceiling).\n"
+            f"≤ cherryVal = {cv} (the ceiling the generator checked).\n"
         )
         body = (
             f"theorem {name} (nodeVal : ℝ)\n"

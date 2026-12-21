@@ -306,7 +306,7 @@ class ExpEnclosureEmitter(Emitter):
             "cosh": f"Real.cosh ({cert.x})",
         }[cert.mode]
         return (
-            f"/-- `{nm}` -- a certified RATIONAL ENCLOSURE of `{what}`.\n"
+            f"/-- `{nm}` -- a RATIONAL ENCLOSURE of `{what}`, checked by the generator in exact arithmetic.\n"
             f"    Order-{cert.n} `Real.exp_bound` box `[S - r, S + r]` (exact rationals,\n"
             f"    S = sum_(m < {cert.n}) x^m/m!, r = |x|^{cert.n} * ({cert.n}+1)/({cert.n}! * {cert.n})),\n"
             f"    which lies inside the claimed bracket with slack ({slo}, {shi}) >= 0;\n"

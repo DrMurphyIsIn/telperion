@@ -1498,7 +1498,7 @@ def obstruction_refutation_lean(obs: PreorderingObstruction, name: str) -> str:
     where = ", ".join(f"{s.name} = {obs.witness[s.name]}" for s in syms)
     doc = _docstring([
         f"`{name}` -- the located obstruction behind a `preordering_multiplier` REFUSAL, "
-        "kernel-checked.",
+        "checked by Lean when this file is built.",
         f"The claim `0 <= p` on the declared set is FALSE at the exact rational point "
         f"`({where})`, where every generator is nonnegative and `p = {obs.value}`.  No "
         "certificate was emitted for it.  conjecture1_proved = False."])

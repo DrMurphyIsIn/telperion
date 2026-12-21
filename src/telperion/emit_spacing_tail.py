@@ -36,7 +36,7 @@ from typing import Callable, Sequence
 import sympy as sp
 
 from .certificates import CertifiedInstance
-from .expr import rat_lean
+from .expr import rat_lean, typed_side
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
@@ -191,7 +191,7 @@ class SpacingTailBoundEmitter(Emitter):
                 f"{const}/{denom_desc} = {cert.rhs}.  Exact-rational, norm_num.\n"
                 f"-- HONESTY: this is the CONCRETE instance, not the uniform "
                 f"{const}/{denom_desc} lemma it instantiates.\n"
-                f"theorem {nm} : ({sum_src}) ≤ {rhs_src} := by norm_num\n"
+                f"theorem {nm} : {typed_side(f'({sum_src})', 'ℚ', numeral_only=True)} ≤ {rhs_src} := by norm_num\n"
             )
             n_thm += 1
         return "\n".join(lines), n_thm

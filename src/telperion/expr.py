@@ -216,6 +216,21 @@ def expr_lean_raw(e: sp.Expr, syms: Sequence[sp.Symbol]) -> str:
     return rec(e)
 
 
+def typed_side(text: str, type_: str | None, *, numeral_only: bool) -> str:
+    """R1C untyped statements (F-1): one side of an emitted relation, as Lean must read it.
+
+    Lean reads a numeral that nothing types in its default sort, the natural numbers, whatever the claim is about; and a
+    relation's two sides unify, so one ascribed side types the whole relation. A side of a relation that holds no free
+    symbol (``numeral_only``, decided by the caller from its own expression) is ascribed with ``type_``, the type the
+    emitter states for its claim: ``(text : type_)``. Any other side is returned byte-equal. REFUSES (TemplateError)
+    when no type is given, for every side: an emitter that calls this states its type."""
+    from .lean import TemplateError
+
+    if not type_:
+        raise TemplateError("typed_side: no type given; an emitter states the type of its claim")
+    return f"({text} : {type_})" if numeral_only else text
+
+
 def canonical_srepr(e: sp.Expr) -> str:
     """Construction-canonical serialization for hashing.
 

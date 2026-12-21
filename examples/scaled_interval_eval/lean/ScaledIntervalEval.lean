@@ -46,7 +46,7 @@ theorem sie_exp_third_b5_mem : RI.Mem sie_exp_third_S sie_exp_third_b5 sie_exp_t
   RI.mem_of_subset (RI.mem_add sie_exp_third_b0_mem sie_exp_third_b4_mem) sie_exp_third_b5_calc
 theorem sie_exp_third_lo_calc : RI.lowerOK sie_exp_third_S sie_exp_third_b5 1053988564514873244351314598270765140411 2500000000000000000000000000000000000000 = true := by decide +kernel
 theorem sie_exp_third_hi_calc : RI.upperOK sie_exp_third_S sie_exp_third_b5 2107977129029746488702629196541530280827 5000000000000000000000000000000000000000 = true := by decide +kernel
-/-- `sie_exp_third`: the kernel-checked enclosure (exact-evaluated pre-emission). -/
+/-- `sie_exp_third`: the enclosure (exact-evaluated pre-emission; Lean checks it when this file is built). -/
 theorem sie_exp_third : ((1053988564514873244351314598270765140411 : ℝ) / 2500000000000000000000000000000000000000) ≤ (((2 : ℝ) / 9) + (((1 : ℝ) / 7) * (Real.exp ((1 : ℝ) / 3)))) ∧ (((2 : ℝ) / 9) + (((1 : ℝ) / 7) * (Real.exp ((1 : ℝ) / 3)))) ≤ ((2107977129029746488702629196541530280827 : ℝ) / 5000000000000000000000000000000000000000) := by
   have h : RI.Mem sie_exp_third_S sie_exp_third_b5 (((2 : ℝ) / 9) + (((1 : ℝ) / 7) * (Real.exp ((1 : ℝ) / 3)))) := sie_exp_third_b5_mem
   exact ⟨RI.le_of_mem sie_exp_third_hS h (by norm_num) (by norm_num) sie_exp_third_lo_calc,
@@ -98,7 +98,7 @@ theorem sie_cubic_b7_mem (x : ℝ) (h_x_lo : ((1 : ℝ) / 3) ≤ x) (h_x_hi : x 
   RI.mem_of_subset (RI.mem_sub (sie_cubic_b4_mem x h_x_lo h_x_hi) (sie_cubic_b6_mem x h_x_lo h_x_hi)) sie_cubic_b7_calc
 theorem sie_cubic_lo_calc : RI.lowerOK sie_cubic_S sie_cubic_b7 (-6296296296296296296296296296296296296301) 10000000000000000000000000000000000000000 = true := by decide +kernel
 theorem sie_cubic_hi_calc : RI.upperOK sie_cubic_S sie_cubic_b7 (-208333333333333333333333333333333333333) 1000000000000000000000000000000000000000 = true := by decide +kernel
-/-- `sie_cubic`: the kernel-checked enclosure (exact-evaluated pre-emission). -/
+/-- `sie_cubic`: the enclosure (exact-evaluated pre-emission; Lean checks it when this file is built). -/
 theorem sie_cubic : ∀ x : ℝ, ((1 : ℝ) / 3) ≤ x → x ≤ ((1 : ℝ) / 2) → ((-6296296296296296296296296296296296296301 : ℝ) / 10000000000000000000000000000000000000000) ≤ ((((1 : ℝ) / 3) + ((x * x) * x)) - ((2 : ℝ) * x)) ∧ ((((1 : ℝ) / 3) + ((x * x) * x)) - ((2 : ℝ) * x)) ≤ ((-208333333333333333333333333333333333333 : ℝ) / 1000000000000000000000000000000000000000) := by
   intro x h_x_lo h_x_hi
   have h : RI.Mem sie_cubic_S sie_cubic_b7 ((((1 : ℝ) / 3) + ((x * x) * x)) - ((2 : ℝ) * x)) := (sie_cubic_b7_mem x h_x_lo h_x_hi)
@@ -145,7 +145,7 @@ theorem sie_sinh_reduced_b5_mem : RI.Mem sie_sinh_reduced_S sie_sinh_reduced_b5 
   RI.mem_of_subset (RI.mem_add sie_sinh_reduced_b2_mem sie_sinh_reduced_b4_mem) sie_sinh_reduced_b5_calc
 theorem sie_sinh_reduced_lo_calc : RI.lowerOK sie_sinh_reduced_S sie_sinh_reduced_b5 121004089620795746429006472767008063752941 10000000000000000000000000000000000000000 = true := by decide +kernel
 theorem sie_sinh_reduced_hi_calc : RI.upperOK sie_sinh_reduced_S sie_sinh_reduced_b5 6050204481039787321450323638350403187709 500000000000000000000000000000000000000 = true := by decide +kernel
-/-- `sie_sinh_reduced`: the kernel-checked enclosure (exact-evaluated pre-emission). -/
+/-- `sie_sinh_reduced`: the enclosure (exact-evaluated pre-emission; Lean checks it when this file is built). -/
 theorem sie_sinh_reduced : ((121004089620795746429006472767008063752941 : ℝ) / 10000000000000000000000000000000000000000) ≤ ((-(Real.exp ((-5 : ℝ) / 2))) + (Real.exp ((5 : ℝ) / 2))) ∧ ((-(Real.exp ((-5 : ℝ) / 2))) + (Real.exp ((5 : ℝ) / 2))) ≤ ((6050204481039787321450323638350403187709 : ℝ) / 500000000000000000000000000000000000000) := by
   have h : RI.Mem sie_sinh_reduced_S sie_sinh_reduced_b5 ((-(Real.exp ((-5 : ℝ) / 2))) + (Real.exp ((5 : ℝ) / 2))) := sie_sinh_reduced_b5_mem
   exact ⟨RI.le_of_mem sie_sinh_reduced_hS h (by norm_num) (by norm_num) sie_sinh_reduced_lo_calc,
@@ -324,7 +324,7 @@ theorem sie_exp_series_b30_mem (x : ℝ) (h_x_lo : (0 : ℝ) ≤ x) (h_x_hi : x 
   RI.mem_of_subset (RI.mem_add (sie_exp_series_b25_mem x h_x_lo h_x_hi) (sie_exp_series_b29_mem x h_x_lo h_x_hi)) sie_exp_series_b30_calc
 theorem sie_exp_series_lo_calc : RI.lowerOK sie_exp_series_S sie_exp_series_b30 1 1 = true := by decide +kernel
 theorem sie_exp_series_hi_calc : RI.upperOK sie_exp_series_S sie_exp_series_b30 8177555121419514651138731243391939255413 5000000000000000000000000000000000000000 = true := by decide +kernel
-/-- `sie_exp_series`: the kernel-checked enclosure (exact-evaluated pre-emission). -/
+/-- `sie_exp_series`: the enclosure (exact-evaluated pre-emission; Lean checks it when this file is built). -/
 theorem sie_exp_series : ∀ x : ℝ, (0 : ℝ) ≤ x → x ≤ ((1 : ℝ) / 2) → (1 : ℝ) ≤ (((((((1 : ℝ) + (x * (Real.exp ((-1 : ℝ) / 4)))) + ((x * x) * (Real.exp ((-1 : ℝ) / 2)))) + (((x * x) * x) * (Real.exp ((-3 : ℝ) / 4)))) + ((((x * x) * x) * x) * (Real.exp (-1 : ℝ)))) + (((((x * x) * x) * x) * x) * (Real.exp ((-5 : ℝ) / 4)))) + ((((((x * x) * x) * x) * x) * x) * (Real.exp ((-3 : ℝ) / 2)))) ∧ (((((((1 : ℝ) + (x * (Real.exp ((-1 : ℝ) / 4)))) + ((x * x) * (Real.exp ((-1 : ℝ) / 2)))) + (((x * x) * x) * (Real.exp ((-3 : ℝ) / 4)))) + ((((x * x) * x) * x) * (Real.exp (-1 : ℝ)))) + (((((x * x) * x) * x) * x) * (Real.exp ((-5 : ℝ) / 4)))) + ((((((x * x) * x) * x) * x) * x) * (Real.exp ((-3 : ℝ) / 2)))) ≤ ((8177555121419514651138731243391939255413 : ℝ) / 5000000000000000000000000000000000000000) := by
   intro x h_x_lo h_x_hi
   have h : RI.Mem sie_exp_series_S sie_exp_series_b30 (((((((1 : ℝ) + (x * (Real.exp ((-1 : ℝ) / 4)))) + ((x * x) * (Real.exp ((-1 : ℝ) / 2)))) + (((x * x) * x) * (Real.exp ((-3 : ℝ) / 4)))) + ((((x * x) * x) * x) * (Real.exp (-1 : ℝ)))) + (((((x * x) * x) * x) * x) * (Real.exp ((-5 : ℝ) / 4)))) + ((((((x * x) * x) * x) * x) * x) * (Real.exp ((-3 : ℝ) / 2)))) := (sie_exp_series_b30_mem x h_x_lo h_x_hi)

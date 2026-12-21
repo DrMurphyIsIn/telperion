@@ -433,7 +433,7 @@ def _render_table(cert: NatRootBracketTableCert, nm: str) -> tuple[list[str], in
         n_thm += 4
     L.append(_render_table_side(cert, nm, "lo"))
     L.append(_render_table_side(cert, nm, "hi"))
-    L.append(f"/-- `{nm}`: the kernel-checked bracket of the partial sum (exact-evaluated pre-emission). -/\n"
+    L.append(f"/-- `{nm}`: the bracket of the partial sum (exact-evaluated pre-emission; Lean checks it when this file is built). -/\n"
              f"theorem {nm} : {_table_statement(cert)} := ⟨{nm}_lo, {nm}_hi⟩")
     n_thm += 3
     return L, n_thm
@@ -524,6 +524,7 @@ and the rational-base lemma of CN1/Numerics/GammaRatio.lean; Lean v4.34.1 / Math
 Lean v4.32.0 / Mathlib v4.32.0.  Mathlib only.  The statements are unchanged; the three
 rational-base variants that CN-1 did not need (`rpow_rat_neg_div_upper`, `rpow_rat_div_lower`,
 `rpow_rat_div_upper`) are added by the same proof.
+Lean v4.32.0 is the toolchain the port was written for, not a record of a build; Lean checks this file when it is built.
 
 The kernel decides integer inequalities on literals (`decide +kernel`, GMP-accelerated `Nat`);
 these lemmas transport them to real `rpow` brackets:

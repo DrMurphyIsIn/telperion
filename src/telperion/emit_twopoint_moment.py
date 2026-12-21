@@ -211,7 +211,7 @@ class TwoPointMomentEmitter(Emitter):
             p1, p2, m, v = (rat_lean(x) for x in (cert.p1, cert.p2, cert.m, cert.V))
             lines.append(
                 f"-- {nm}: two-point moment witness at (p₁,p₂,m,V)=({cert.p1},{cert.p2},"
-                f"{cert.m},{cert.V}); margin p₁+p₂·m−2 = {cert.margin} > 0 certified exactly.\n"
+                f"{cert.m},{cert.V}); margin p₁+p₂·m−2 = {cert.margin} > 0 checked exactly by the generator.\n"
                 f"-- Feasibility only — not a cone test (the source's own caveat).\n"
                 f"theorem {nm} :\n"
                 f"    ∃ q : TwoPoint, q.IsProbability ∧ q.mean = ({m}) ∧\n"

@@ -14,8 +14,9 @@ import sympy as sp
 
 from .certificates import CertifiedFamily, CertifiedInstance
 from .expr import (_poly_any_lean, den_lean, expr_lean_factored,
-                   expr_lean_from_parts, poly_lean)
+                   expr_lean_from_parts, poly_lean, typed_side)
 from .lean import LeanProfile, render
+from .lean_lint import gated_text
 from .workflow import Emitter
 
 
@@ -73,6 +74,11 @@ def _simp_clause(profile: LeanProfile, extra: tuple[str, ...] = ()) -> str:
 class DirectPolyaEmitter(Emitter):
     """One `0 ≤ body` theorem per instance, from its Polya certificate."""
 
+    CONST_SKELETON = gated_text("""theorem «name» «binders» :
+    0 ≤ «body» := by
+  norm_num
+""", path="emit.DirectPolyaEmitter.CONST_SKELETON")
+
     def __post_init__(self):
         self.kind = "direct_polya"
 
@@ -86,7 +92,17 @@ class DirectPolyaEmitter(Emitter):
                 cert.numerator
             )
             trivial_den = sp.simplify(cert.denominator - 1) == 0
-            if trivial_den:
+            numeral_only = not (sp.sympify(cert.numerator).free_symbols | sp.sympify(cert.denominator).free_symbols)
+            if numeral_only and cert.numerator != 0:
+                text = render(
+                    self.CONST_SKELETON,
+                    {
+                        "name": inst.lean_name,
+                        "binders": _binders(syms),
+                        "body": typed_side(body, "ℝ", numeral_only=True),
+                    },
+                )
+            elif trivial_den:
                 text = render(
                     profile.skeleton("polya_nonneg_poly"),
                     {

@@ -25,8 +25,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 try:
+    from .expr import typed_side
     from .lean_lint import gated_text
 except ImportError:                      # run as a script
+    from telperion.expr import typed_side
     from telperion.lean_lint import gated_text
 
 
@@ -73,13 +75,17 @@ class ValuationFact:
     def check(self) -> bool:
         return self.n != 0 and padic_val(self.n, self.p) == self.k
 
-    def lean(self, tactic: str = "decide") -> str:
+    #: R1C untyped statements (F-1): the type of the claim (v_p of an integer; n may be negative)
+    STATED_TYPE = "ℤ"
+
+    def lean(self, tactic: str = "decide", *, type_: str | None = STATED_TYPE) -> str:
         pk = self.p ** self.k
         pk1 = self.p ** (self.k + 1)
-        # `p^k | n and not p^(k+1) | n` pins v_p(n) = k exactly.
+        # `p^k | n and not p^(k+1) | n` pins v_p(n) = k exactly; each divisor is ascribed with `type_` (R1C, F-1).
+        dk, dk1 = (typed_side(str(x), type_, numeral_only=True) for x in (pk, pk1))
         return (
             gated_text(f"theorem {self.name} : "
-            f"({pk} ∣ {self.n}) ∧ ¬ ({pk1} ∣ {self.n}) := by {tactic}\n", path="padic.ValuationFact.lean")
+            f"({dk} ∣ {self.n}) ∧ ¬ ({dk1} ∣ {self.n}) := by {tactic}\n", path="padic.ValuationFact.lean")
         )
 
 

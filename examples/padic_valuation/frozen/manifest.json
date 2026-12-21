@@ -1,6 +1,6 @@
 {
   "family": "PadicValuation",
-  "input_hash": "ef9dfc0e5048c40668873d07a4c20e1584e080d32f141bb6dd22e882229f5535",
+  "input_hash": "585b17cdc3b2c13555b9a1e254e3feaee7e2a72244c5b15a4b3cb6361b55bf6d",
   "tool_version": "0.1.6",
   "files": [
     "PadicValuation.lean"

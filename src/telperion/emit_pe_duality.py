@@ -280,7 +280,7 @@ open scoped symmDiff
 
 /-- A degree-bounded Positivstellensatz refutation of `{g i = 0}`:
 `-1 = Σ s_j² + Σ p_i·g_i` with square degrees ≤ ds, cofactor degrees ≤ dc.
-(Copied verbatim from the kernel-green KnapsackSOS.Duality.SOSRefutation.) -/
+(Copied verbatim from KnapsackSOS.Duality.SOSRefutation, in a project that is not part of this repository.) -/
 structure SOSRefutation {N : ℕ} {ι : Type*} [Fintype ι]
     (g : ι → MvPolynomial (Fin N) ℚ) (ds : ℕ) (dc : ι → ℕ) where
   k : ℕ
@@ -292,7 +292,7 @@ structure SOSRefutation {N : ℕ} {ι : Type*} [Fintype ι]
       = (∑ j, squares j ^ 2) + ∑ i, cof i * g i
 
 /-- The abstract duality: a pseudoexpectation blocks all refutations.
-(Copied verbatim from the kernel-green KnapsackSOS.Duality.no_refutation:
+(Copied verbatim from KnapsackSOS.Duality.no_refutation, in a project that is not part of this repository:
 `map_add`/`map_sum`/`map_neg` + `Finset.sum_eq_zero` + `Finset.sum_nonneg`
 + `linarith`.) -/
 theorem no_refutation {N : ℕ} {ι : Type*} [Fintype ι]
@@ -508,7 +508,7 @@ class PseudoExpectationDualityEmitter(Emitter):
     kill (``Xᵢ² − Xᵢ`` for 0/1, ``Xᵢ² − 1`` for ±1), and the conditional master
     ``*_no_refutation`` (PSD leaf ``hsq`` supplied as a hypothesis).
 
-    Models the kernel-green ``examples/g1_floors/lean/Duality.lean`` /
+    Models, in a project that is not part of this repository, ``examples/g1_floors/lean/Duality.lean`` /
     ``Xor3Duality.lean`` — same lemma names, same tactics."""
 
     def __post_init__(self):

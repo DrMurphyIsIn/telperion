@@ -46,4 +46,4 @@ def test_valuation_fact_check_and_lean():
     assert f.check()
     assert not ValuationFact("bad", 621, 23, 2).check()   # 23^2 does not divide 621
     lean = f.lean()
-    assert "23 ∣ 621" in lean and "529 ∣ 621" in lean     # p^k | n and not p^(k+1) | n
+    assert "(23 : ℤ) ∣ 621" in lean and "(529 : ℤ) ∣ 621" in lean     # p^k | n and not p^(k+1) | n

@@ -8,7 +8,7 @@ import Mathlib
 namespace RationalIdentityExt
 
 -- partial_fraction_two_linear: rational identity on a box (multivariate extension, 2026-10-01): -1 < x
--- (2 denominator atoms certified positive there).
+-- (2 denominator atoms checked positive there by the generator).
 theorem partial_fraction_two_linear : ∀ x : ℚ, (-1 : ℚ) < x →
     ((1) / ((1 + x) * (2 + x))) = ((1 / (1 + x)) + (((-1)) / ((2 + x)))) := by
   intro x hx
@@ -18,7 +18,7 @@ theorem partial_fraction_two_linear : ∀ x : ℚ, (-1 : ℚ) < x →
   ring
 
 -- partial_fraction_quadratic_factor: rational identity on a box (multivariate extension, 2026-10-01): 0 < x
--- (2 denominator atoms certified positive there).
+-- (2 denominator atoms checked positive there by the generator).
 theorem partial_fraction_quadratic_factor : ∀ x : ℚ, (0 : ℚ) < x →
     ((1) / (x * (1 + x ^ 2))) = ((1 / x) + (((-1) * x) / ((1 + x ^ 2)))) := by
   intro x hx
@@ -28,7 +28,7 @@ theorem partial_fraction_quadratic_factor : ∀ x : ℚ, (0 : ℚ) < x →
   ring
 
 -- partial_fraction_two_variable: rational identity on a box (multivariate extension, 2026-10-01): 0 < x, 0 < y
--- (3 denominator atoms certified positive there).
+-- (3 denominator atoms checked positive there by the generator).
 theorem partial_fraction_two_variable : ∀ x y : ℚ, (0 : ℚ) < x → (0 : ℚ) < y →
     ((1) / ((x + y) * (x + (2 * y)))) = ((((1 / (x + y)) + (((-1)) / ((x + (2 * y)))))) / (y)) := by
   intro x y hx hy
@@ -39,7 +39,7 @@ theorem partial_fraction_two_variable : ∀ x y : ℚ, (0 : ℚ) < x → (0 : �
   ring
 
 -- harmonic_pair_two_variable: rational identity on a box (multivariate extension, 2026-10-01): 0 < x, 0 < y
--- (3 denominator atoms certified positive there).
+-- (3 denominator atoms checked positive there by the generator).
 theorem harmonic_pair_two_variable : ∀ x y : ℚ, (0 : ℚ) < x → (0 : ℚ) < y →
     (((1) / (x * (x + y))) + ((1) / (y * (x + y)))) = ((1) / (x * y)) := by
   intro x y hx hy
