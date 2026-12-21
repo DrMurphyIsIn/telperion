@@ -10,6 +10,9 @@
   by the closed rule of claims inside emitted Lean, plus a `CI` form; and it ties its pinned entries to the list of
   record, so an entry removed, added or loosened fails by name. `tests/r1c_example_files.py` holds the rule and the
   one list of example files that both rows read.
+- Five lines of `examples/bernoulli/` no longer say a CI workflow builds or tests the Bernoulli comparator example
+  (no `telperion-comparator.yml` and no `comparator-sandbox-check` job is in this repository); each now says no
+  workflow of this repository runs it, and each is a pinned line of the public-claims row.
 
 ## Unreleased -- a rational side under an integer type is refused (R1C, an F-1 item, backlog row 68, 2026-12-19)
 

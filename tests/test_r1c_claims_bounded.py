@@ -161,6 +161,12 @@ PINNED = [
     ('P20', 'src/telperion/emit_pe_duality.py:283 (the emitted-claims item, its H1)', 'C', 'src/telperion/emit_pe_duality.py', '(Copied verbatim from the kernel-green KnapsackSOS.Duality.SOSRefutation.) -/', '(Copied verbatim from KnapsackSOS.Duality.SOSRefutation, in a project that is not part of this repository.) -/'),
     ('P21', 'src/telperion/emit_pe_duality.py:295 (the emitted-claims item, its H2)', 'C', 'src/telperion/emit_pe_duality.py', '(Copied verbatim from the kernel-green KnapsackSOS.Duality.no_refutation:', '(Copied verbatim from KnapsackSOS.Duality.no_refutation, in a project that is not part of this repository:'),
     ('P22', 'src/telperion/emit_pe_duality.py:511 (the emitted-claims item, its P22)', 'C', 'src/telperion/emit_pe_duality.py', 'Models the kernel-green ``examples/g1_floors/lean/Duality.lean`` /', 'Models, in a project that is not part of this repository, ``examples/g1_floors/lean/Duality.lean`` /'),
+    # bb's x-1 (R-308, R-310): five lines of examples/bernoulli claimed a CI this repository does not have
+    ('B1', "examples/bernoulli/README.md:17 (bb's x-1, R-310)", 'C', 'examples/bernoulli/README.md', 'emitted Lean is verified by the kernel in CI only.)', 'emitted Lean is not built by any workflow of this repository: Lean checks it only when someone builds it.)'),
+    ('B2', "examples/bernoulli/lean/README.md:13 (bb's x-1, R-310)", 'C', 'examples/bernoulli/lean/README.md', 'CI: `.github/workflows/telperion-comparator.yml` builds mathlib + both modules,', 'No workflow of this repository builds it (it holds only `ci.yml` and `lean-checks.yml`); a run by hand builds mathlib + both modules,'),
+    ('B3', "examples/bernoulli/lean/README.md:49 (bb's x-1, R-310)", 'C', 'examples/bernoulli/lean/README.md', 'the real guarantee), so the CI points `COMPARATOR_LANDRUN` at a small shim that', 'the real guarantee), so a run by hand may point `COMPARATOR_LANDRUN` at a small shim that'),
+    ('B4', "examples/bernoulli/lean/README.md:60 (bb's x-1, R-310)", 'C', 'examples/bernoulli/lean/README.md', '`comparator-sandbox-check` CI job self-tests it (bwrap runs, `--` survives, writes', '`comparator-sandbox-check` job is in no workflow of this repository, so nothing here self-tests it (bwrap runs, `--` survives, writes'),
+    ('B5', "examples/bernoulli/lean/README.md:72 (bb's x-1, R-310)", 'C', 'examples/bernoulli/lean/README.md', 'independently-implemented kernels. The CI job builds nanoda and runs with it', 'independently-implemented kernels. No workflow of this repository builds nanoda or runs with it'),
 ]
 AX_NEW = 'axiom-clean when it was written (no record of that check is kept in this repository)'
 #: (id, file, the Block 1 row that supports 'compiles clean'): the 13 re-classed docstrings.
@@ -299,15 +305,17 @@ _UNITS = claim_units()
 #: CLAIMS_NOTE v0.8 sections 3.1 (67 entries), 3.3a (T1-T13), 3.3b (R9) and 3.5 (U1, U2), with P20-P22's new words
 #: from EMITTED_CLAIMS_NOTE v0.4 and U2's from EXACTFACT_NOTE v0.1 section 9; taken at main 6d96e264. A change to an
 #: entry changes these values in the same commit, and that commit's message names the note version they come from.
-RECORD_COUNT = 83
-RECORD_IDS_MD5 = "dcf79bbfdf9edf8f6fc1e55c59cf3780"
-RECORD_ENTRIES_MD5 = "ed4f7f5b96e598a81ebb42172515de6c"
+#: B1-B5: bb's x-1 (R-308, R-310), CLAIMS_LIMITS_NOTE v0.5 section 7; the values retaken then (88).
+RECORD_COUNT = 88
+RECORD_IDS_MD5 = "ddbb3a391ee802ec09ea216d1546696c"
+RECORD_ENTRIES_MD5 = "401fc7d02ed159f7248222d263eb0d1c"
 RECORD_IDS = ('R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'N1', 'N3', 'N4', 'N6', 'N7', 'N8', 'N9', 'N10', 'N11',
               'N12', 'N13', 'N14', 'N15', 'N16', 'N17', 'N18', 'N19', 'N20', 'N21', 'N22', 'N23', 'N24', 'N25',
               'N26', 'N27', 'N28', 'N29', 'N30', 'N31', 'N32', 'N33', 'N34', 'N35', 'N36', 'N37', 'N38', 'N39',
               'N42', 'N43', 'N44', 'A1', 'A2', 'A3', 'A4', 'A5', 'S1', 'S2', 'K1', 'X1', 'P13', 'P23', 'P15', 'P16',
               'P17', 'P18', 'P19', 'U1', 'U2', 'R9', 'T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10',
-              'T11', 'T12', 'T13', 'P20', 'P21', 'P22')
+              'T11', 'T12', 'T13', 'P20', 'P21', 'P22',
+              'B1', 'B2', 'B3', 'B4', 'B5')
 #: The hand-written example files at main 6d96e264 (backlog row 67): facts of the tree; one that vanishes is a finding.
 HAND_WRITTEN = (
     "examples/bernoulli/lean/BernoulliChallenge.lean",
