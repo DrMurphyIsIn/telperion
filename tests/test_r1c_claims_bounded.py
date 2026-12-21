@@ -21,13 +21,23 @@ Rows:
   the job row's reader finds the workflows' jobs and, with its exceptions lifted, each excepted name in its own file;
   the bound rule's reader finds a unit for each pinned line the list of record marks as a unit of the rule.
 - EXCEPTIONS, each with its reason; each must still hold its words (no stale entry).
+- THE LIST OF RECORD (backlog row 65, bb's R-238 and R-296). The pinned entries are exactly the list of record's: ONE
+  test checks their count and two md5s (of the sorted ids; of the sorted entries) against constants that name the note
+  they were read from. An entry removed, added, renamed or loosened fails it by name.
+- THE HAND-WRITTEN EXAMPLE FILES (backlog row 67, bb's R-296). Every .lean file under examples/ that no emitter writes
+  (tests/r1c_example_files.py splits them from the emitted ones by one rule, so a new one is read with no edit) is
+  read by the closed rule of claims inside emitted Lean, plus a `CI` form: a line may not say a check ran that no
+  record or workflow of this repository holds.
 
 Limits (what the rows cannot see): a claim that names neither the folder nor its emitters, outside a "dogfood"
 paragraph of their section; a claim in words outside the closed list; a claim outside README.md and docs/ (src
 docstrings are held by the pinned lines only); emitter names a generator builds at run time; a job name written in
-another form."""
+another form; for the hand-written example files, a claim in words outside the closed lists and the `CI` form,
+and so a false word beside a version (e.g. "the pinned Mathlib v4.32.0") in a paragraph whose versions its version
+line clears: a plant of the item found it (Q-W3), and it is a finding of its own."""
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 from pathlib import Path
@@ -35,6 +45,8 @@ from pathlib import Path
 import pytest
 
 from telperion.trust import policy
+
+from r1c_example_files import example_lean_files, offenders, paragraphs  # noqa: E402 (tests/, shared with a row)
 
 ROOT = Path(__file__).resolve().parents[1]
 SELF = "tests/test_r1c_claims_bounded.py"
@@ -283,6 +295,51 @@ def claim_units(root: Path = ROOT) -> list:
 _UNITS = claim_units()
 #: The pinned lines of class B that the list of record marks as ALSO units of the bound rule: the rule's reader must
 #: find a unit holding each one's old words (before the fix) or new words (after it).
+#: The list of record (backlog row 65, bb's R-238 and R-296): the pinned entries are exactly its entries. Read from
+#: CLAIMS_NOTE v0.8 sections 3.1 (67 entries), 3.3a (T1-T13), 3.3b (R9) and 3.5 (U1, U2), with P20-P22's new words
+#: from EMITTED_CLAIMS_NOTE v0.4 and U2's from EXACTFACT_NOTE v0.1 section 9; taken at main 6d96e264. A change to an
+#: entry changes these values in the same commit, and that commit's message names the note version they come from.
+RECORD_COUNT = 83
+RECORD_IDS_MD5 = "dcf79bbfdf9edf8f6fc1e55c59cf3780"
+RECORD_ENTRIES_MD5 = "ed4f7f5b96e598a81ebb42172515de6c"
+RECORD_IDS = ('R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'N1', 'N3', 'N4', 'N6', 'N7', 'N8', 'N9', 'N10', 'N11',
+              'N12', 'N13', 'N14', 'N15', 'N16', 'N17', 'N18', 'N19', 'N20', 'N21', 'N22', 'N23', 'N24', 'N25',
+              'N26', 'N27', 'N28', 'N29', 'N30', 'N31', 'N32', 'N33', 'N34', 'N35', 'N36', 'N37', 'N38', 'N39',
+              'N42', 'N43', 'N44', 'A1', 'A2', 'A3', 'A4', 'A5', 'S1', 'S2', 'K1', 'X1', 'P13', 'P23', 'P15', 'P16',
+              'P17', 'P18', 'P19', 'U1', 'U2', 'R9', 'T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10',
+              'T11', 'T12', 'T13', 'P20', 'P21', 'P22')
+#: The hand-written example files at main 6d96e264 (backlog row 67): facts of the tree; one that vanishes is a finding.
+HAND_WRITTEN = (
+    "examples/bernoulli/lean/BernoulliChallenge.lean",
+    "examples/closure_audit/lean/Audit.lean",
+    "examples/closure_audit/lean/AuditRedeclare.lean",
+    "examples/closure_audit/lean/AuditTainted.lean",
+    "examples/closure_audit/lean/ClosureAuditExample.lean",
+    "examples/closure_audit/lean/ClosureAuditExample/Example.lean",
+    "examples/closure_audit/lean/ClosureAuditExample/Redeclare.lean",
+    "examples/closure_audit/lean/ClosureAuditExample/Tainted.lean",
+    "examples/gram_inertia/lean/AxiomGuardGramInertia.lean",
+    "examples/hermitian_moment/lean/AxiomGuardRHLinalg.lean",
+    "examples/hermitian_moment/lean/RHLinalg.lean",
+    "examples/hermitian_moment/lean/RHLinalg/HermitianPosPart.lean",
+    "examples/hermitian_moment/lean/RHLinalg/Inertia.lean",
+    "examples/hermitian_moment/lean/RHLinalg/PosIndex.lean",
+    "examples/hermitian_moment/lean/RHLinalg/RankTrace.lean",
+    "examples/hermitian_moment/lean/RHLinalg/Sylvester.lean",
+    "examples/hermitian_moment/lean/RHLinalg/VonNeumann.lean",
+    "examples/hermitian_moment/lean/RHLinalg/Weyl.lean",
+    "examples/mobius_tangent_cell/lean/AxiomGuardMobiusTangentCell.lean",
+    "examples/scaled_interval_eval/lean/AxiomGuardScaledIntervalEval.lean",
+    "examples/typed_cavity_induction/lean/TypedCavityInductionRandic.lean",
+)
+#: (id, file, words of the line, reason): a hand-written line that stays. An entry clears the line's kernel, generator
+#: and provenance words; never a version.
+HW_EXCEPTIONS: list = [
+    ("H1", "examples/hermitian_moment/lean/AxiomGuardRHLinalg.lean",
+     "Axiom guard for the RHLinalg prelude (ported from",
+     "provenance, in the past tense: where the port came from; it claims no check and no build (backlog row "
+     "67, its provenance rule)"),
+]
 BOUND_RULE_UNITS = ("R3", "R4", "R5", "R6", "R7", "R8", "N20", "N23", "N25", "N26", "N28", "N29", "N31", "N33", "N35",
                     "N38")
 
@@ -427,6 +484,75 @@ def test_job_row_is_live_its_readers_find_the_workflows_jobs_and_each_excepted_n
 @pytest.mark.parametrize("rid,rel,word,reason", JOB_EXCEPTIONS, ids=[e[0] for e in JOB_EXCEPTIONS])
 def test_job_exceptions_are_live(rid, rel, word, reason):
     assert reason and word in _text(rel), (rid, rel)
+
+
+# ---------------------------------------------------------------------------------------------- the list of record
+def _record_digest(entries) -> tuple:
+    ids = sorted(e[0] for e in entries)
+    return (len(entries), hashlib.md5("\n".join(ids).encode("utf-8")).hexdigest(),
+            hashlib.md5("\n".join(repr(tuple(e)) for e in sorted(entries)).encode("utf-8")).hexdigest())
+
+
+def test_pinned_entries_are_the_list_of_record():
+    """ONE test, always run: a pinned entry removed, added, renamed or loosened fails it, by name."""
+    got, have = _record_digest(PINNED), {p[0] for p in PINNED}
+    assert got == (RECORD_COUNT, RECORD_IDS_MD5, RECORD_ENTRIES_MD5), (
+        f"the pinned entries are not the list of record: missing {sorted(set(RECORD_IDS) - have)}, added "
+        f"{sorted(have - set(RECORD_IDS))}; count {got[0]} (record {RECORD_COUNT}); ids md5 {got[1]} (record "
+        f"{RECORD_IDS_MD5}); entries md5 {got[2]} (record {RECORD_ENTRIES_MD5})")
+
+
+# ---------------------------------------------------------------------------------------------- hand-written examples
+def hand_written_findings(files, exceptions=None) -> list:
+    """(file :line, word) of every word of the files' lines that the rule (with the `CI` form) does not clear."""
+    exceptions = HW_EXCEPTIONS if exceptions is None else exceptions
+    out = set()
+    for rel, text in files:
+        lines = text.split("\n")
+        for i, (ln, para) in enumerate(zip(lines, paragraphs(lines)), 1):
+            exc = any(f == rel and words in ln for _i, f, words, _r in exceptions)
+            for _k, word in offenders(ln, para, exc, ci=True):
+                out.add((f"{rel}:{i}", word))
+    return sorted(out)
+
+
+def test_hand_written_example_files_claim_no_unrecorded_check():
+    """ONE test over every hand-written example file: a clean tree is a pass that ran, never a skip."""
+    _emitted, hand = example_lean_files()
+    found = hand_written_findings(hand)
+    by: dict = {}
+    for where, word in found:
+        by.setdefault(where, []).append(word)
+    assert found == [], (f"{len(by)} hand-written example lines break the rule: "
+                         + "; ".join(f"{w} [{', '.join(ws)}]" for w, ws in by.items()))
+
+
+def test_liveness_example_lean_files_split_emitted_and_hand_written():
+    emitted, hand = example_lean_files()
+    e, h = {r for r, _t in emitted}, {r for r, _t in hand}
+    every = {p.relative_to(ROOT).as_posix() for p in (ROOT / "examples").rglob("*.lean")} - {
+        r for r in (p.relative_to(ROOT).as_posix() for p in (ROOT / "examples").rglob("*.lean")) if "/.lake/" in r}
+    assert not (e & h) and (e | h) == every, sorted((e & h) | (every ^ (e | h)))
+    assert set(HAND_WRITTEN) <= h, f"named hand-written files not found: {sorted(set(HAND_WRITTEN) - h)}"
+
+
+def test_control_hand_written_ci_claim_fails_and_honest_line_passes():
+    files = [("x.lean", "/-\nCI runs `lake env lean x.lean`, and a regression here fails CI.\n-/\n"),
+             ("y.lean", "/-\nNo workflow of this repository runs this guard.\n-/\n"),
+             ("z.lean", "-- `CI.taylor` bounds the remainder\n")]
+    assert hand_written_findings(files, []) == [("x.lean:2", "CI")]
+
+
+def test_control_a_new_hand_written_file_is_read_with_no_edit(tmp_path):
+    lean = tmp_path / "examples" / "new" / "lean"
+    lean.mkdir(parents=True)
+    (lean / "New.lean").write_text("-- CI runs this file\n", encoding="utf-8")
+    (lean / "Emitted.lean").write_text("/- telperion 0 | family f | input-hash 0\n   CI runs this.  -/\n",
+                                       encoding="utf-8")
+    emitted, hand = example_lean_files(tmp_path)
+    assert [r for r, _t in hand] == ["examples/new/lean/New.lean"]
+    assert [r for r, _t in emitted] == ["examples/new/lean/Emitted.lean"]
+    assert hand_written_findings(hand, []) == [("examples/new/lean/New.lean:1", "CI")]
 
 
 # ---------------------------------------------------------------------------------------------- controls

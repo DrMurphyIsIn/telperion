@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased -- the public-claims row's two limits closed (R1C, backlog rows 65 and 67, 2026-12-21)
+
+- Kind: a classed defect corrected (row 67, F-1) and a row's limit closed (row 65, F-2). No behaviour changes.
+- Two hand-written example guards no longer say a CI run checks them: no workflow of this repository runs
+  `examples/hermitian_moment/lean/AxiomGuardRHLinalg.lean` or `examples/gram_inertia/lean/AxiomGuardGramInertia.lean`,
+  and the first now says its Mathlib version is the one the port was written for, not a record of a build.
+- `tests/test_r1c_claims_bounded.py` now reads every hand-written Lean file under `examples/` (a new one with no edit)
+  by the closed rule of claims inside emitted Lean, plus a `CI` form; and it ties its pinned entries to the list of
+  record, so an entry removed, added or loosened fails by name. `tests/r1c_example_files.py` holds the rule and the
+  one list of example files that both rows read.
+
 ## Unreleased -- a rational side under an integer type is refused (R1C, an F-1 item, backlog row 68, 2026-12-19)
 
 - Kind: a classed defect corrected. `int_expr_lean` wrote a rational as `((p : ℤ) / q)`, which Lean reads as integer
