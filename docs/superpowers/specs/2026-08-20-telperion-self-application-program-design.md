@@ -27,7 +27,7 @@ success. Floats never decide a verdict (`require_exact` / `decide`).
 ## Landing posture
 
 Work proceeds on `feat/prove-goal-backend` and follow-on branches against the
-public repo `DrMurphyIsIn/Arda`. Branches are pushed and **merged autonomously
+public development repository. Branches are pushed and **merged autonomously
 when cloud CI is green** (operator-approved posture). The already-built Phase 0–2
 foundation (`prove.py`, `backend_lift.py`, `benchmark.py`) is committed first
 because every workstream depends on the atomic `prove_goal` primitive.

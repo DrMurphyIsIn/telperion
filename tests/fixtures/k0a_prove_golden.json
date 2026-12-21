@@ -3,9 +3,9 @@
  "goals": [
   {
    "cli_stderr_render": "",
-   "cli_stdout": "/- telperion 0.1.6 | family Goal | input-hash ba2ae8ba8737f1b0\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ (1 + u) / ((2 + u)) := by\n  have hd1 : (2 + u : ℝ) ≠ 0 := by positivity\n  have hkey : (1 + u) / ((2 + u))\n      = (1 + u)\n        / ((2 + u)) := by\n    field_simp\n    try ring\n  rw [hkey]\n  positivity\n\nend Goal\n\n",
+   "cli_stdout": "/- telperion 0.1.6 | family Goal | input-hash 84202f4ad72e1db1\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ (1 + u) / ((2 + u)) := by\n  have hd1 : (2 + u : ℝ) ≠ 0 := by positivity\n  have hkey : (1 + u) / ((2 + u))\n      = (1 + u)\n        / ((2 + u)) := by\n    field_simp\n    try ring\n  rw [hkey]\n  positivity\n\nend Goal\n\n",
    "discharge_v1": {
-    "aux_lemma": "/- telperion 0.1.6 | family Goal | input-hash ba2ae8ba8737f1b0\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ (1 + u) / ((2 + u)) := by\n  have hd1 : (2 + u : ℝ) ≠ 0 := by positivity\n  have hkey : (1 + u) / ((2 + u))\n      = (1 + u)\n        / ((2 + u)) := by\n    field_simp\n    try ring\n  rw [hkey]\n  positivity\n\nend Goal\n",
+    "aux_lemma": "/- telperion 0.1.6 | family Goal | input-hash 84202f4ad72e1db1\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ (1 + u) / ((2 + u)) := by\n  have hd1 : (2 + u : ℝ) ≠ 0 := by positivity\n  have hkey : (1 + u) / ((2 + u))\n      = (1 + u)\n        / ((2 + u)) := by\n    field_simp\n    try ring\n  rw [hkey]\n  positivity\n\nend Goal\n",
     "counterexample": null,
     "detail": "certified and emitted via DirectPolyaEmitter",
     "emitter": "DirectPolyaEmitter",
@@ -22,7 +22,7 @@
     "detail": "certified and emitted via DirectPolyaEmitter",
     "emitter": "DirectPolyaEmitter",
     "hints": [],
-    "lean": "/- telperion 0.1.6 | family Goal | input-hash ba2ae8ba8737f1b0\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ (1 + u) / ((2 + u)) := by\n  have hd1 : (2 + u : ℝ) ≠ 0 := by positivity\n  have hkey : (1 + u) / ((2 + u))\n      = (1 + u)\n        / ((2 + u)) := by\n    field_simp\n    try ring\n  rw [hkey]\n  positivity\n\nend Goal\n",
+    "lean": "/- telperion 0.1.6 | family Goal | input-hash 84202f4ad72e1db1\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ (1 + u) / ((2 + u)) := by\n  have hd1 : (2 + u : ℝ) ≠ 0 := by positivity\n  have hkey : (1 + u) / ((2 + u))\n      = (1 + u)\n        / ((2 + u)) := by\n    field_simp\n    try ring\n  rw [hkey]\n  positivity\n\nend Goal\n",
     "proved": true,
     "verdict": "PROVED"
    },
@@ -181,9 +181,9 @@
   },
   {
    "cli_stderr_render": "",
-   "cli_stdout": "/- telperion 0.1.6 | family Goal | input-hash d9a2d07a0b92e9ad\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ 1 + u := by\n  have hkey : 1 + u = 1 + u := by\n    ring\n  rw [hkey]\n  positivity\n\nend Goal\n\n",
+   "cli_stdout": "/- telperion 0.1.6 | family Goal | input-hash 42cc9c8809e42015\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ 1 + u := by\n  have hkey : 1 + u = 1 + u := by\n    ring\n  rw [hkey]\n  positivity\n\nend Goal\n\n",
    "discharge_v1": {
-    "aux_lemma": "/- telperion 0.1.6 | family Goal | input-hash d9a2d07a0b92e9ad\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ 1 + u := by\n  have hkey : 1 + u = 1 + u := by\n    ring\n  rw [hkey]\n  positivity\n\nend Goal\n",
+    "aux_lemma": "/- telperion 0.1.6 | family Goal | input-hash 42cc9c8809e42015\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ 1 + u := by\n  have hkey : 1 + u = 1 + u := by\n    ring\n  rw [hkey]\n  positivity\n\nend Goal\n",
     "counterexample": null,
     "detail": "certified and emitted via DirectPolyaEmitter",
     "emitter": "DirectPolyaEmitter",
@@ -200,7 +200,7 @@
     "detail": "certified and emitted via DirectPolyaEmitter",
     "emitter": "DirectPolyaEmitter",
     "hints": [],
-    "lean": "/- telperion 0.1.6 | family Goal | input-hash d9a2d07a0b92e9ad\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ 1 + u := by\n  have hkey : 1 + u = 1 + u := by\n    ring\n  rw [hkey]\n  positivity\n\nend Goal\n",
+    "lean": "/- telperion 0.1.6 | family Goal | input-hash 42cc9c8809e42015\n   1 theorems, 1 generation-time self-checks passed.\n   Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check\n   DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/\n\nimport Mathlib\n\nnamespace Goal\n\ntheorem goal (u : ℝ) (hu : 0 ≤ u) :\n    0 ≤ 1 + u := by\n  have hkey : 1 + u = 1 + u := by\n    ring\n  rw [hkey]\n  positivity\n\nend Goal\n",
     "proved": true,
     "verdict": "PROVED"
    },

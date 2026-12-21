@@ -103,7 +103,7 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .emit_enclosure_tree import (
     EnclosureTreeCert,
     EnclosureTreeRefusal,
@@ -120,6 +120,7 @@ from .emit_enclosure_tree import (
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 # --- caps (each one a refusal boundary, never a silent clamp) ----------------------
 
@@ -819,7 +820,7 @@ _SPEC_KEYS = frozenset({"atoms", "w", "ell", "tau", "M", "bench", "params", "con
 # --- the Lean -----------------------------------------------------------------------
 
 _CORE = """\
-/-- The tangent step for the certified concave family `c * log`: for `c >= 0`,
+/-- The tangent step for the concave family `c * log` (concavity checked by the generator): for `c >= 0`,
     `c log x <= c log x0 + (c / x0) (x - x0)` (`Real.log_le_sub_one_of_pos` at `x / x0`).
     conjecture1_proved = False. -/
 theorem gapBudget_log_tangent {c x x0 : ℝ} (hc : 0 ≤ c) (hx0 : 0 < x0) (hx : 0 < x) :
@@ -940,8 +941,9 @@ class _EncBook:
                 nm = f"{self.prefix}_enc{self.k[self.prefix]}"
             _claim(self.used, nm)
             self.names[node.key] = nm
-            chunks.append(_enc_header(node, nm) + f"theorem {nm} :\n    "
-                          f"{_enc_statement(node)} := by\n" + _enc_proof_body(node, self.names))
+            chunks.append(gated_text(_enc_header(node, nm) + f"theorem {nm} :\n    "
+                          f"{_enc_statement(node)} := by\n" + _enc_proof_body(node, self.names),
+                          path="emit_gap_budget_multiplicity._EncBook.emit"))
             n += 1
         return self.names[cert.root.key], n
 
@@ -1109,7 +1111,7 @@ def _tail_lemma(cert, nm, anchor_name, unfold, book, chunks_ref) -> tuple:
     t = cert.tail
     x = "(k : ℝ)" if t.shift == 0 else f"(k : ℝ) {'+' if t.shift > 0 else '-'} {abs(t.shift)}"
     x0 = t.K0 + t.shift
-    lines = [f"/-- `{nm}_tail` -- the certified TAIL: every atom k >= {t.K0} has gap at least "
+    lines = [f"/-- `{nm}_tail` -- the TAIL (checked by the generator): every atom k >= {t.K0} has gap at least "
              f"{t.anchor.g}.",
              f"    The gap is P k - {t.c} log(k + {t.shift}) + d with P >= {t.P_lo} >= "
              f"{t.c}/{x0}; the",

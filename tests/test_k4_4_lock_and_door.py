@@ -33,6 +33,7 @@ from telperion.kernel_vacuity import vacuity_outcome
 from telperion.parsing import ExpressionRefused, parse_goal
 
 from k4_world import BatchWorld, gev
+from child_env import child_pythonpath  # noqa: E402  (tests/child_env.py, Round One C-5b)
 
 
 class _Lazy:
@@ -63,7 +64,7 @@ U = sp.Symbol("u", nonnegative=True)
 def _env(monkeypatch, tmp_path):
     monkeypatch.setenv("TELPERION_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("TELPERION_KERNEL_LEDGER", "off")
-    monkeypatch.setenv("PYTHONPATH", str(SRC) + os.pathsep + os.environ.get("PYTHONPATH", ""))
+    monkeypatch.setenv("PYTHONPATH", child_pythonpath())
     for v in (KL.WAIT_VAR, MK.DEADLINE_VAR, lean_run.PGID_VAR):
         monkeypatch.delenv(v, raising=False)
 

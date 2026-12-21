@@ -48,10 +48,15 @@ except ImportError:  # run directly
         log_combination_certificate,
     )
     from telperion.verify import verify_lean
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 # The FSTAR prelude the emitted routes' `rw [FSTAR]` step needs (the BG default).
-FSTAR_PRELUDE = "noncomputable def FSTAR : ℝ := Real.log (621 / 64) / 11"
+FSTAR_PRELUDE = gated_text("noncomputable def FSTAR : ℝ := Real.log (621 / 64) / 11",
+                           path="negative_control.FSTAR_PRELUDE")
 
 
 @dataclass
@@ -190,7 +195,8 @@ def log_combination_negative_control(
     else:
         raise ValueError(f"unknown route {route!r} (expected monotone|tangent|tight)")
 
-    content = f"import Mathlib\n{forged}\n"
+    content = gated_text(f"import Mathlib\n{forged}\n",
+                         path="negative_control.log_combination_negative_control content")
     kernel_rejects = assert_kernel_rejects(
         content, name, env_dir=env_dir, prelude=FSTAR_PRELUDE,
     )

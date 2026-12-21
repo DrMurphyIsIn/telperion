@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from telperion import islands  # noqa: E402
 from telperion.checks import kernel_policy as kp  # noqa: E402
 from k5_check_fixtures import FPRINT, register_readings  # noqa: E402
+from child_env import child_env  # noqa: E402  (tests/child_env.py, Round One C-5b)
 
 NANODA = (ROOT / "NANODA_REV").read_text().strip()
 CHALLENGE = b"import Mathlib\n\nnamespace Demo.Challenge\n\ntheorem main : 1 + 1 = 2 := sorry\n\nend Demo.Challenge\n"
@@ -209,7 +210,7 @@ def _git(root: Path) -> Path:
 
 
 def _cli(*argv):
-    env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+    env = child_env()
     return subprocess.run([sys.executable, "-m", "telperion.cli", *argv], env=env, capture_output=True, text=True)
 
 

@@ -30,12 +30,13 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-LOGCONVEX_PRELUDE = r"""
+LOGCONVEX_PRELUDE = gated_text(r"""
 -- Zero-tolerant log-convexity interpolation, ported from OpenAI's Euler blowup
 -- formalization (github.com/openai/NavierStokesAndEuler,
 -- Euler/NonnegativeLogConvex.lean; Apache-2.0).  Division- and log-free.
@@ -80,7 +81,7 @@ theorem logconvex_between (x : ℕ → ℝ) (hx : ∀ n, 0 ≤ x n)
     x a * x b ≤ x s * x (a+b-s) := by
   have h := logconvex_pair x hx hc s (a-s) (b-a)
   convert h using 1 <;> congr 2 <;> omega
-""".strip("\n")
+""".strip("\n"), path="emit_logconvex_interp.LOGCONVEX_PRELUDE")
 
 
 @dataclass(frozen=True)
@@ -140,7 +141,7 @@ class LogConvexInterpEmitter(Emitter):
             s, a, b = cert.s, cert.a, cert.b
             lines.append(
                 f"-- {nm}: endpoint-product interpolation at (s,a,b)=({s},{a},{b})\n"
-                f"-- (0 ≤ {s} ≤ {a} ≤ {b} certified exactly; a+b−s = {a+b-s}).\n"
+                f"-- (0 ≤ {s} ≤ {a} ≤ {b} checked exactly by the generator; a+b−s = {a+b-s}).\n"
                 f"-- Trust seam: nonnegativity + log-convexity law are HYPOTHESES.\n"
                 f"theorem {nm} (x : ℕ → ℝ) (hx : ∀ n, 0 ≤ x n)\n"
                 f"    (hc : ∀ n, (x (n+1))^2 ≤ x n * x (n+2)) :\n"

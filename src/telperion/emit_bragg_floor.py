@@ -52,11 +52,12 @@ from typing import Callable
 import sympy as sp
 
 from .bragg_coeff import BraggFloorData
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 
 @dataclass(frozen=True)
@@ -171,9 +172,9 @@ def bragg_below_floor_refutes_rh_lean() -> str:
     trivial (`lt_of_lt_of_eq`/`not_le`); the entire load sits in the hypotheses.  Its Arb trust seam
     is the same as the rungs.  conjecture1_proved = False."""
     return (
-        "-- bragg_below_floor_refutes_rh: the falsifiability face of the diffraction ladder.  Through\n"
+        gated_text("-- bragg_below_floor_refutes_rh: the falsifiability face of the diffraction ladder.  Through\n"
         "-- the CONDITIONAL reduction taylorCoeff_companion_bragg_of_exhaustion_limits (hypothesis\n"
-        "-- hcomp, the RH-hard exhaustion/extraction seam — NEVER discharged), a certified Bragg\n"
+        "-- hcomp, the RH-hard exhaustion/extraction seam — NEVER discharged), a Bragg (a hypothesis here)\n"
         "-- datum strictly below the archimedean floor refutes RH via companion_below_floor_refutes_rh.\n"
         "-- Not expected to fire; emitted so the ladder is falsifiable, not confirmation-only.\n"
         "-- conjecture1_proved = False.\n"
@@ -181,7 +182,8 @@ def bragg_below_floor_refutes_rh_lean() -> str:
         "    (hcomp : (LiCriterion.taylorCoeff DiffractionCore.zetaPoleCompanion n).re = braggVal)\n"
         "    (hbelow : braggVal < -(1 + (LiCriterion.taylorCoeff Complex.Gammaℝ n).re)) :\n"
         "    ¬RiemannHypothesis :=\n"
-        "  companion_below_floor_refutes_rh n (hcomp ▸ hbelow)\n"
+        "  companion_below_floor_refutes_rh n (hcomp ▸ hbelow)\n",
+        path="emit_bragg_floor.bragg_below_floor_refutes_rh_lean")
     )
 
 

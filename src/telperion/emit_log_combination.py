@@ -27,7 +27,7 @@ cancellation, so the certificate is TIGHT AT THE TIE — precisely the tightness
 the BG ``transcendental_enclosure`` log face is missing.
 
 DOGFOOD (cross-front port validation).  This emitter regenerates, byte-for-proof-
-structure, the two kernel-green theorems of the BG proof at
+structure, the two theorems of the BG proof (kernel-green in that project; no record here) at
 ``proof/formalization/R3Cert/BGSCLSubaction.lean`` (``origin/bg/scl-on-main``):
 
 * ``log74_le_4fstar``   : ``Real.log (7/4) ≤ 4 * FSTAR``            (monotone route)
@@ -58,7 +58,7 @@ from fractions import Fraction
 import sympy as sp
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
     from .workflow import Emitter
@@ -67,7 +67,7 @@ except ImportError:  # run directly
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
     from telperion.workflow import Emitter

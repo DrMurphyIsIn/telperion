@@ -13,10 +13,10 @@ authors = [{ name = "Peter W. Murphy" }]
 keywords = ["lean4", "mathlib", "polya", "positivity", "certificates", "sympy", "formal-verification"]
 # Core engine (telperion.*) is sympy-only: `import telperion` and the whole
 # certify->emit pipeline need nothing else.  The research labs (telperion.bg,
-# rh_jensen, ...) are not in this repository: they stay in Arda, and no engine
+# rh_jensen, ...) are not in this repository: they stay in the development repository, and no engine
 # module may import one (enforced by tests/test_engine_boundary.py).  The engine's
 # graph modules (spectral, girardeau, ...) need networkx + numpy: the `graph` extra.
-# The `bg` and `rh_jensen` extras serve the labs' installs in Arda.
+# The `bg` and `rh_jensen` extras serve the labs' installs in the development repository.
 # (sos_sdp additionally needs cvxpy via the `sdp` extra.)
 # tomli: the missions registry parses TOML. CI runs 3.11+ and gets stdlib `tomllib`;
 # without this an older interpreter silently fell back to a non-TOML subset parser, so
@@ -25,7 +25,7 @@ dependencies = ["sympy>=1.12", "tomli>=2.0; python_version < '3.11'"]
 
 [project.optional-dependencies]
 flint = ["python-flint>=0.6"]
-# rh_jensen (the lab, in Arda): rigorous xi-coefficient enclosures use python-flint
+# rh_jensen (the lab, in the development repository): rigorous xi-coefficient enclosures use python-flint
 # (Arb ball arithmetic) for the certified rational box; mpmath is the high-precision
 # oracle its tests use.
 rh_jensen = ["python-flint>=0.6", "mpmath>=1.3"]
@@ -44,3 +44,6 @@ packages = ["src/telperion"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Round One C-5 (O9): the one Lean-test marker, registered here only; strict, so a misspelt marker is an error.
+markers = ["lean: reaches lake, lean or elan; skipped unless --lean-block (tests/conftest.py)"]
+addopts = "--strict-markers"

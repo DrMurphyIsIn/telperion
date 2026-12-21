@@ -34,6 +34,10 @@ conjecture1_proved = False.
 from __future__ import annotations
 
 import sympy as sp
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 __all__ = ["fejer_riesz_sos", "mt_cosine_cert_lean", "f_functional_exact", "MT_DEG4"]
 
@@ -103,11 +107,12 @@ def mt_cosine_cert_lean(name: str, b, *, doc: str | None = None, x_name: str = "
     A_s, B_s, p_s = _lean(A), _lean(B), _lean(p)
     docblock = f"/-- {doc} -/\n" if doc else ""
     return (
-        f"{docblock}"
+        gated_text(f"{docblock}"
         f"theorem {name} ({x_name} : ℝ) (h1 : -1 ≤ {x_name}) (h2 : {x_name} ≤ 1) :\n"
         f"    (0:ℝ) ≤ {p_s} := by\n"
         f"  have hsq : (0:ℝ) ≤ 1 - {x_name}^2 := by nlinarith [h1, h2]\n"
-        f"  nlinarith [sq_nonneg ({A_s}), mul_nonneg hsq (sq_nonneg ({B_s}))]"
+        f"  nlinarith [sq_nonneg ({A_s}), mul_nonneg hsq (sq_nonneg ({B_s}))]",
+        path="emit_mt_cosine.mt_cosine_cert_lean")
     )
 
 

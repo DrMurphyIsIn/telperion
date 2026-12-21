@@ -9,7 +9,7 @@ sensitivity-registry classification and the negative-control adapter; the exampl
 byte-stability; and, Lean-gated, an end-to-end kernel check of the four example instances plus
 the two-sided negative control and the single-face `U := L` forgery.
 
-The example, CI-gate and Lean-gated checks live in test_emit_nat_root_bracket_table_lab.py, which stays in Arda.
+The example, CI-gate and Lean-gated checks live in test_emit_nat_root_bracket_table_lab.py, which stays in the development repository.
 
 conjecture1_proved = False.
 """

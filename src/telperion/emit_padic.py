@@ -23,8 +23,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
-from .certify import CertifiedInstance
-from .certify import CertificationError as _CE
+from .certificates import CertifiedInstance
+from .certificates import CertificationError as _CE
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .padic import ValuationFact
@@ -98,7 +98,7 @@ class PadicValuationEmitter(Emitter):
             if not facts:
                 continue
             for f in facts:
-                lines.append(f.lean(tactic="norm_num"))
+                lines.append(f.lean(tactic="norm_num", type_="ℤ"))
                 n_theorems += 1
         return "".join(lines), n_theorems
 

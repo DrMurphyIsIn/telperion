@@ -51,7 +51,7 @@ from typing import Callable
 import sympy as sp
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .expr import rat_lean
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
@@ -61,7 +61,7 @@ except ImportError:  # run directly
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.expr import rat_lean
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
@@ -195,7 +195,7 @@ class DisjointDiscsEmitter(Emitter):
 
             lines.append(
                 f"/-- Isolation instance `{base}`: {n} explicitly given point(s) of the open\n"
-                f"    critical strip, with the rational radius `r = {rr}`.  Certified separation\n"
+                f"    critical strip, with the rational radius `r = {rr}`.  Separation, checked by the generator:\n"
                 f"    `min dist² = {cert.min_sep_sq}` and strip margin `min (re, 1 - re) = {cert.min_margin}`,\n"
                 f"    both strictly beating `(2r)² = {(2 * cert.r) ** 2}` resp. `r`.\n"
                 f"    conjecture1_proved = False — the points are INPUT, not a claim about ζ. -/\n"

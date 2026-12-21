@@ -41,6 +41,7 @@ from dataclasses import dataclass, field
 import sympy as sp
 
 from .expr import rat_lean
+from .lean_lint import gated_text
 
 
 @dataclass(frozen=True)
@@ -90,7 +91,7 @@ def emit_zero_free_region_lean(cert: ZeroFreeRegionCert, thm_name: str) -> str:
     gth = "γ" if cert.theta == 1 else f"γ ^ {int(cert.theta)}"
     from .trust.claims import nonkernel_line
     cond = nonkernel_line("conditional", hyps="hprod, hpole, hstrip, hcauchy")
-    return f"""\
+    return gated_text(f"""\
 /-- Region-constant arithmetic at `σ = 2 - β` for five real numbers (no ζ appears): IF the 3-4-1 product (hprod),
     pole (hpole, c1={cert.c1}), growth (hstrip, c2={cert.c2}·γ^{int(cert.theta)}) and Cauchy
     (hcauchy, c4={cert.c4}·γ^{int(cert.theta)}) bounds hold, THEN 1/({K}·γ^{e}) ≤ 1 - β.
@@ -115,7 +116,7 @@ theorem {thm_name} {{β γ Zσ Zσt Zσ2t : ℝ}}
   have h1 : (1 : ℝ) ≤ {K} * (1 - β) * {gpow} := le_trans hprod hub
   rw [div_le_iff₀ (by positivity)]
   nlinarith [h1]
-"""
+""", path="emit_zero_free_region.emit_zero_free_region_lean")
 
 
 def _self_test() -> None:

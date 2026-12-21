@@ -44,17 +44,18 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 # --------------------------------------------------------------------------- #
 # The fixed self-contained calculus (ported verbatim, Apache-2.0 attribution)  #
 # --------------------------------------------------------------------------- #
 
-GEVREY_PRELUDE = r"""
+GEVREY_PRELUDE = gated_text(r"""
 -- Gevrey-2 factorial-majorant calculus, ported from OpenAI's Euler blowup
 -- formalization (github.com/openai/NavierStokesAndEuler, Euler/EulerProof.lean,
 -- Apache-2.0).  Self-contained over Nat.choose / Nat.factorial / ℝ.
@@ -328,7 +329,7 @@ theorem triangular_inverse_polynomial_radius (P : ℝ) (hP : 2 ≤ P) (c d : ℕ
       _ = _ := heq.symm
   exact triangular_inverse_majorant (P ^ c) (P ^ c) (P ^ (2 * c + 2))
     hPc hPc0 hlarge d F Z hF hZ
-""".strip("\n")
+""".strip("\n"), path="emit_gevrey_majorant.GEVREY_PRELUDE")
 
 
 # --------------------------------------------------------------------------- #
@@ -433,7 +434,7 @@ class GevreyMajorantEmitter(Emitter):
                 lines.append(
                     f"-- {nm}: triangular-recurrence closure at the concrete budget\n"
                     f"-- A={cert.A}, Rc={cert.Rc}, R={cert.R} (2·A·(Rc+1) = "
-                    f"{2*cert.A*(cert.Rc+1)} ≤ {cert.R} certified exactly).\n"
+                    f"{2*cert.A*(cert.Rc+1)} ≤ {cert.R} checked exactly by the generator).\n"
                     f"-- Trust seam: hF and the recurrence shape hZ are HYPOTHESES.\n"
                     f"theorem {nm} (d : ℕ) (F Z : ℕ → ℝ)\n"
                     f"    (hF : ∀ n, F n ≤ majorant ({r}) d n)\n"
@@ -449,7 +450,7 @@ class GevreyMajorantEmitter(Emitter):
                 p = rat_lean(cert.P)
                 lines.append(
                     f"-- {nm}: polynomial-radius specialization at P={cert.P}, c={cert.c}\n"
-                    f"-- (radius P^(2c+2) = {cert.P**(2*cert.c+2)}; P ≥ 2 certified exactly).\n"
+                    f"-- (radius P^(2c+2) = {cert.P**(2*cert.c+2)}; P ≥ 2 checked exactly by the generator).\n"
                     f"-- Trust seam: hF and the recurrence shape hZ are HYPOTHESES.\n"
                     f"theorem {nm} (d : ℕ) (F Z : ℕ → ℝ)\n"
                     f"    (hF : ∀ n, F n ≤ majorant (({p}) ^ (2 * {cert.c} + 2)) d n)\n"

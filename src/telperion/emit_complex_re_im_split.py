@@ -144,7 +144,7 @@ from typing import Callable, Sequence
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
@@ -892,7 +892,7 @@ class ComplexReImSplitEmitter(Emitter):
         else:
             atoms = f"    real parameters {reals}.\n"
         skeleton = _SKELETON_WORDS.get(cert.mode, "simp only [component lemmas]; all_goals ring.")
-        tie = (f"    Tie gate: the statement is kernel-checked identical to `{cert.tie_to}`.\n"
+        tie = (f"    Tie gate: the `example` below makes Lean check, when this file is built, that the statement is identical to `{cert.tie_to}`.\n"
                if cert.tie_to else "")
         return (
             f"/-- `{nm}` -- {_MODE_WORDS[cert.mode]} of `{rc.render(cert.p, 0)}` "

@@ -35,13 +35,14 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-BARRIER_PRELUDE = r"""
+BARRIER_PRELUDE = gated_text(r"""
 -- Open-closed continuity bootstrap, ported from OpenAI's Euler blowup
 -- formalization (github.com/openai/NavierStokesAndEuler,
 -- Euler/GevreyFlowBootstrap.lean continuous_barrier; Apache-2.0).
@@ -85,7 +86,7 @@ theorem continuous_barrier (f : ℝ → ℝ) (T B a : ℝ)
     linarith
   intro t ht
   exact hstep t ht (fun s hs => (hstrict s ⟨hs.1, hs.2.trans ht.2⟩).le)
-""".strip("\n")
+""".strip("\n"), path="emit_continuous_barrier.BARRIER_PRELUDE")
 
 
 @dataclass(frozen=True)
@@ -155,7 +156,7 @@ class ContinuousBarrierEmitter(Emitter):
             t, b, a = rat_lean(cert.T), rat_lean(cert.B), rat_lean(cert.a)
             lines.append(
                 f"-- {nm}: barrier bootstrap at the concrete budget T={cert.T}, "
-                f"B={cert.B}, a={cert.a} (B·T = {cert.B*cert.T} < {cert.a} certified exactly).\n"
+                f"B={cert.B}, a={cert.a} (B·T = {cert.B*cert.T} < {cert.a} checked exactly by the generator).\n"
                 f"-- Trust seam: continuity, f 0 = 0, and the conditional step bound are\n"
                 f"-- HYPOTHESES supplied by the analytic side.\n"
                 f"theorem {nm} (f : ℝ → ℝ)\n"

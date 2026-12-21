@@ -16,7 +16,7 @@ guard exactly as `adapter_bragg_floor` does, so the kernel is the arbiter: the f
 `linarith` cannot get `exp (1/10) <= 1105/1000` out of `h2 : exp (1/10) <= S_6 + r_6`.
 
 TRUE twin: the same point and order with an honest bracket, `lo = 110517/100000`,
-`hi = 110518/100000` (which does contain the order-6 box) -- compiles clean and axiom-clean.
+`hi = 110518/100000` (which does contain the order-6 box) -- compiles clean and axiom-clean when it was written (no record of that check is kept in this repository).
 
 Both twins are plain `(· : ℝ)` statements over Mathlib alone (imports_line `import Mathlib`,
 empty prelude), so the control needs no island definitions.

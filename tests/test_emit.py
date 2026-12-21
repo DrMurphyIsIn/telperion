@@ -90,7 +90,8 @@ def test_profile_shapes_output():
 
 def test_bilinear_emits_all_pieces():
     cf = certify(small_box())
-    prof = LeanProfile(prelude="theorem bilinear_corner_nonneg := trivial")
+    # Round One C-9: emit() gates the profile prelude, so the stand-in carries a type ascription
+    prof = LeanProfile(prelude="theorem bilinear_corner_nonneg : True := trivial")
     res = emit(cf, prof, [BilinearBoxEmitter()], GREEN)
     text = next(iter(res.files.values()))
     for piece in (

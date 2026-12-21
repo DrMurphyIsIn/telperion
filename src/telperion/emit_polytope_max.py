@@ -49,7 +49,7 @@ from typing import Callable
 import sympy as sp
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .expr import rat_lean
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
@@ -59,11 +59,15 @@ except ImportError:  # run directly as a script
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.expr import rat_lean
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
     from telperion.workflow import Emitter
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 # --- Lean identifier scheme --------------------------------------------------
@@ -398,7 +402,7 @@ def multiaffine_lemma(d: int) -> str:
 
     lines.extend(body)
     lines.extend(assembly)
-    return "\n".join(lines) + "\n"
+    return gated_text("\n".join(lines) + "\n", path="emit_polytope_max.multiaffine_lemma")
 
 
 def _multiaffine_lemma_d1() -> str:

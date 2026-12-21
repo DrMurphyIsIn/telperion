@@ -14,6 +14,7 @@ import subprocess
 import sys
 import textwrap
 from pathlib import Path
+from child_env import child_env  # noqa: E402  (tests/child_env.py, Round One C-5b)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -39,7 +40,7 @@ def test_worker_exits_zero_after_a_successful_call(tmp_path):
     script.write_text(textwrap.dedent(WORKER.format(tests=str(ROOT / "tests"), tmp=str(tmp_path / "world"))),
                       encoding="utf-8")
     (tmp_path / "world").mkdir()
-    env = dict(os.environ, PYTHONPATH=str(ROOT / "src"), TELPERION_HOME=str(tmp_path / "home"),
+    env = child_env(TELPERION_HOME=str(tmp_path / "home"),
                TELPERION_KERNEL_LEDGER="off", PYTHONDONTWRITEBYTECODE="1")
     env.pop("TELPERION_LEAN_PGID_FILE", None)
     p = subprocess.Popen([sys.executable, str(script)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,

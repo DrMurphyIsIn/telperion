@@ -1,0 +1,2413 @@
+{
+ "made_at": "6bf69b7524a3ae9b52efdf644d24b4ab7bb8653f",
+ "statements": {
+  "AffineHullDominanceEmitter": [
+   {
+    "name": "RTree.length_le_sizeL",
+    "statement": "∀ l : List RTree, l.length ≤ RTree.sizeL l\n  | [] => le_rfl\n  | t :: l => by\n    have",
+    "untyped": false
+   },
+   {
+    "name": "dot_add",
+    "statement": "dot a (fun i => u i + v i) = dot a u + dot a v",
+    "untyped": false
+   },
+   {
+    "name": "dot_smul",
+    "statement": "dot a (fun i => c * u i) = c * dot a u",
+    "untyped": false
+   },
+   {
+    "name": "dot_zero",
+    "statement": "dot a (fun _ => 0) = 0",
+    "untyped": false
+   },
+   {
+    "name": "dot_combo",
+    "statement": "∀ (w : List ℚ) (K : List (Vec D)), w.length = K.length →\n      dot a (combo w K) = (List.zipWith (fun c p => c * dot a p) w K).sum\n  | [], [], _ => by simp [combo, dot_zero]\n  | c :: w, p :: K, h => by\n    have ih",
+    "untyped": false
+   },
+   {
+    "name": "zip_le",
+    "statement": "∀ (w : List ℚ) (K : List (Vec D)), w.length = K.length → (∀ c ∈ w, 0 ≤ c) →\n      (∀ p ∈ K, f p ≤ M) → (List.zipWith (fun c p => c * f p) w K).sum ≤ w.sum * M\n  | [], [], _, _, _ => by simp\n  | c :: w, p :: K, h, hw, hK => by\n    have ih",
+    "untyped": false
+   },
+   {
+    "name": "exists_ge_combo",
+    "statement": "∃ p ∈ K, dot a (combo w K) ≤ dot a p",
+    "untyped": false
+   },
+   {
+    "name": "dom_of_mem",
+    "statement": "Dom K x",
+    "untyped": false
+   },
+   {
+    "name": "dot_le_dot",
+    "statement": "dot a x ≤ dot a y",
+    "untyped": false
+   },
+   {
+    "name": "dot_lt_dot",
+    "statement": "dot a x < dot a y",
+    "untyped": false
+   },
+   {
+    "name": "witOK_sound",
+    "statement": "(x ∈ K ∨ SDom K x) ∧ Dom K x",
+    "untyped": false
+   },
+   {
+    "name": "forall2_exists",
+    "statement": "∀ {l₁ : List α} {l₂ : List β}, List.Forall₂ Rl l₁ l₂ → ∀ x ∈ l₁, ∃ y, Rl x y\n  | _, _, .nil, _, hx => by simp at hx\n  | _, _, .cons (a := a) (b := b) h t, x, hx => by\n    rcases List.mem_cons.1 hx with rfl | hx\n    · exact ⟨b, h⟩\n    · exact forall2_exists t x hx\n\n \n\nnamespace Rec\n\nvariable (R : Rec D)\n\ntheorem dot_mul_left (a x z : Vec D) :\n    dot a (R.mul x z) = dot (fun j => ∑ i, ∑ l, a i * R.T i j l * z l) x",
+    "untyped": false
+   },
+   {
+    "name": "dot_mul_left",
+    "statement": "dot a (R.mul x z) = dot (fun j => ∑ i, ∑ l, a i * R.T i j l * z l) x",
+    "untyped": false
+   },
+   {
+    "name": "dot_mul_right",
+    "statement": "dot a (R.mul x z) = dot (fun l => ∑ i, ∑ j, a i * R.T i j l * x j) z",
+    "untyped": false
+   },
+   {
+    "name": "dot_plant",
+    "statement": "dot a (R.plant c x) = dot (fun j => ∑ i, a i * R.P c i j) x",
+    "untyped": false
+   },
+   {
+    "name": "pullL_nn",
+    "statement": "0 ≤ ∑ i, ∑ l, a i * R.T i j l * z l",
+    "untyped": false
+   },
+   {
+    "name": "pullR_nn",
+    "statement": "0 ≤ ∑ i, ∑ j, a i * R.T i j l * x j",
+    "untyped": false
+   },
+   {
+    "name": "pullP_nn",
+    "statement": "0 ≤ ∑ i, a i * R.P c i j",
+    "untyped": false
+   },
+   {
+    "name": "pullL_pos",
+    "statement": "0 < ∑ i, ∑ l, a i * R.T i j l * z l",
+    "untyped": false
+   },
+   {
+    "name": "pullR_pos",
+    "statement": "0 < ∑ i, ∑ j, a i * R.T i j l * x j",
+    "untyped": false
+   },
+   {
+    "name": "pullP_pos",
+    "statement": "0 < ∑ i, a i * R.P c i j",
+    "untyped": false
+   },
+   {
+    "name": "mul_dom",
+    "statement": "Dom K (R.mul x z)",
+    "untyped": false
+   },
+   {
+    "name": "mul_sdom_left",
+    "statement": "SDom K (R.mul x z)",
+    "untyped": false
+   },
+   {
+    "name": "mul_sdom_right",
+    "statement": "SDom K (R.mul x z)",
+    "untyped": false
+   },
+   {
+    "name": "plant_dom",
+    "statement": "Dom K (R.plant c x)",
+    "untyped": false
+   },
+   {
+    "name": "plant_sdom",
+    "statement": "SDom K (R.plant c x)",
+    "untyped": false
+   },
+   {
+    "name": "mul_nn",
+    "statement": "0 ≤ R.mul x z i",
+    "untyped": false
+   },
+   {
+    "name": "mul_pos0",
+    "statement": "0 < R.mul x z z0",
+    "untyped": false
+   },
+   {
+    "name": "plant_nn",
+    "statement": "0 ≤ R.plant c x i",
+    "untyped": false
+   },
+   {
+    "name": "plant_pos0",
+    "statement": "0 < R.plant c x z0",
+    "untyped": false
+   },
+   {
+    "name": "candB_sound",
+    "statement": "∀ x ∈ candB R C s c, (x ∈ C.KB s c ∨ SDom (C.KB s c) x) ∧ Dom (C.KB s c) x",
+    "untyped": false
+   },
+   {
+    "name": "candH_sound",
+    "statement": "∀ x ∈ candH R C m, (x ∈ C.KH m ∨ SDom (C.KH m) x) ∧ Dom (C.KH m) x",
+    "untyped": false
+   },
+   {
+    "name": "mem_candB",
+    "statement": "R.mul p q ∈ candB R C s c",
+    "untyped": false
+   },
+   {
+    "name": "mem_candH",
+    "statement": "R.plant c p ∈ candH R C m",
+    "untyped": false
+   },
+   {
+    "name": "RTree.size_pos",
+    "statement": "1 ≤ t.size",
+    "untyped": false
+   },
+   {
+    "name": "inv_branch",
+    "statement": "∀ t : RTree, t.size < N → Inv z0 (C.KH t.size) (R.branch t)\n  | .node l, h => by\n    have hl : RTree.sizeL l < N",
+    "untyped": false
+   },
+   {
+    "name": "inv_bundle",
+    "statement": "∀ l : List RTree, RTree.sizeL l < N →\n      Inv z0 (C.KB (RTree.sizeL l) l.length) (R.bundle l)\n  | [], h => by\n    simp only [Rec.bundle, RTree.sizeL, List.length_nil]\n    refine ⟨hS.e_nn, hS.e_pos, ?_⟩\n    exact (candB_sound (s := 0) (c := 0) hC (by simpa [RTree.sizeL] using h) le_rfl R.e\n      (by simp [candB])).2\n  | t :: l, h => by\n    have ht0",
+    "untyped": false
+   },
+   {
+    "name": "keptL_mem",
+    "statement": "R.bundle l ∈ C.KB (RTree.sizeL l) l.length",
+    "untyped": false
+   },
+   {
+    "name": "keptT_mem",
+    "statement": "R.branch t ∈ C.KH t.size",
+    "untyped": false
+   },
+   {
+    "name": "kept_branch",
+    "statement": "∀ t : RTree, t.size < N → KeptT R C t ∨ SDom (C.KH t.size) (R.branch t)\n  | .node l, h => by\n    have hl : RTree.sizeL l < N",
+    "untyped": false
+   },
+   {
+    "name": "kept_bundle",
+    "statement": "∀ l : List RTree, RTree.sizeL l < N →\n      KeptL R C l ∨ SDom (C.KB (RTree.sizeL l) l.length) (R.bundle l)\n  | [], h => by\n    simp only [Rec.bundle, RTree.sizeL, List.length_nil, KeptL]\n    exact (candB_sound (s := 0) (c := 0) hC (by simpa [RTree.sizeL] using h) le_rfl R.e\n      (by simp [candB])).1\n  | t :: l, h => by\n    have ht0",
+    "untyped": false
+   },
+   {
+    "name": "pi_le",
+    "statement": "∀ T : RTree, T.size = n → R.pi T ≤ v\n  | .node l, h => by\n    simp only [RTree.size] at h\n    have hl : RTree.sizeL l < N",
+    "untyped": false
+   },
+   {
+    "name": "kept_of_pi_eq",
+    "statement": "∀ l : List RTree, (RTree.node l).size = n → R.pi (.node l) = v →\n      KeptL R C l ∧ R.bundle l ∈ C.KB (n - 1) l.length",
+    "untyped": false
+   },
+   {
+    "name": "isGreatest_pi",
+    "statement": "IsGreatest {x | ∃ T : RTree, T.size = n ∧ R.pi T = x} v",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_signs",
+    "statement": "sample_true_R.Signs 6 (0 : Fin 2) where\n  e_nn",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_valid",
+    "statement": "sample_true_C.Valid sample_true_R 6 (0 : Fin 2)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_F_nn",
+    "statement": "∀ k, 1 ≤ k → k < 6 → ∀ i, 0 ≤ sample_true_R.F k i",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_F_pos",
+    "statement": "∀ k, 1 ≤ k → k < 6 → ∀ i, 0 < sample_true_R.F k i",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hV_2",
+    "statement": "∀ k, 1 ≤ k → k < 2 → ∀ p ∈ sample_true_C.KB 1 k,\n    sample_true_R.root k p ≤ (2 : ℚ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_listed_2",
+    "statement": "∀ T ∈ ([RTree.node [RTree.node []]] : List RTree),\n    T.size = 2 ∧ sample_true_R.pi T = (2 : ℚ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_max_2",
+    "statement": "IsGreatest {x | ∃ T : RTree, T.size = 2 ∧ sample_true_R.pi T = x} (2 : ℚ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_kept_2",
+    "statement": "∀ l : List RTree, (RTree.node l).size = 2 →\n    sample_true_R.pi (.node l) = (2 : ℚ) →\n      KeptL sample_true_R sample_true_C l ∧ sample_true_R.bundle l ∈ sample_true_C.KB 1 l.length",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hV_3",
+    "statement": "∀ k, 1 ≤ k → k < 3 → ∀ p ∈ sample_true_C.KB 2 k,\n    sample_true_R.root k p ≤ (2 : ℚ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_listed_3",
+    "statement": "∀ T ∈ ([RTree.node [RTree.node [], RTree.node []]] : List RTree),\n    T.size = 3 ∧ sample_true_R.pi T = (2 : ℚ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_max_3",
+    "statement": "IsGreatest {x | ∃ T : RTree, T.size = 3 ∧ sample_true_R.pi T = x} (2 : ℚ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_kept_3",
+    "statement": "∀ l : List RTree, (RTree.node l).size = 3 →\n    sample_true_R.pi (.node l) = (2 : ℚ) →\n      KeptL sample_true_R sample_true_C l ∧ sample_true_R.bundle l ∈ sample_true_C.KB 2 l.length",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hV_4",
+    "statement": "∀ k, 1 ≤ k → k < 4 → ∀ p ∈ sample_true_C.KB 3 k,\n    sample_true_R.root k p ≤ (5 / 2 : ℚ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_listed_4",
+    "statement": "∀ T ∈ ([RTree.node [RTree.node [], RTree.node [RTree.node []]]] : List RTree),\n    T.size = 4 ∧ sample_true_R.pi T = (5 / 2 : ℚ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_max_4",
+    "statement": "IsGreatest {x | ∃ T : RTree, T.size = 4 ∧ sample_true_R.pi T = x} (5 / 2 : ℚ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_kept_4",
+    "statement": "∀ l : List RTree, (RTree.node l).size = 4 →\n    sample_true_R.pi (.node l) = (5 / 2 : ℚ) →\n      KeptL sample_true_R sample_true_C l ∧ sample_true_R.bundle l ∈ sample_true_C.KB 3 l.length",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hV_5",
+    "statement": "∀ k, 1 ≤ k → k < 5 → ∀ p ∈ sample_true_C.KB 4 k,\n    sample_true_R.root k p ≤ (3 : ℚ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_listed_5",
+    "statement": "∀ T ∈ ([RTree.node [RTree.node [], RTree.node [RTree.node [RTree.node []]]]] : List RTree),\n    T.size = 5 ∧ sample_true_R.pi T = (3 : ℚ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_max_5",
+    "statement": "IsGreatest {x | ∃ T : RTree, T.size = 5 ∧ sample_true_R.pi T = x} (3 : ℚ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_kept_5",
+    "statement": "∀ l : List RTree, (RTree.node l).size = 5 →\n    sample_true_R.pi (.node l) = (3 : ℚ) →\n      KeptL sample_true_R sample_true_C l ∧ sample_true_R.bundle l ∈ sample_true_C.KB 4 l.length",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hV_6",
+    "statement": "∀ k, 1 ≤ k → k < 6 → ∀ p ∈ sample_true_C.KB 5 k,\n    sample_true_R.root k p ≤ (29 / 8 : ℚ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_listed_6",
+    "statement": "∀ T ∈ ([RTree.node [RTree.node [], RTree.node [RTree.node [RTree.node [RTree.node []]]]]] : List RTree),\n    T.size = 6 ∧ sample_true_R.pi T = (29 / 8 : ℚ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_max_6",
+    "statement": "IsGreatest {x | ∃ T : RTree, T.size = 6 ∧ sample_true_R.pi T = x} (29 / 8 : ℚ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_kept_6",
+    "statement": "∀ l : List RTree, (RTree.node l).size = 6 →\n    sample_true_R.pi (.node l) = (29 / 8 : ℚ) →\n      KeptL sample_true_R sample_true_C l ∧ sample_true_R.bundle l ∈ sample_true_C.KB 5 l.length",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "IsGreatest {x | ∃ T : RTree, T.size = 2 ∧ sample_true_R.pi T = x} (2 : ℚ) ∧\n    IsGreatest {x | ∃ T : RTree, T.size = 3 ∧ sample_true_R.pi T = x} (2 : ℚ) ∧\n    IsGreatest {x | ∃ T : RTree, T.size = 4 ∧ sample_true_R.pi T = x} (5 / 2 : ℚ) ∧\n    IsGreatest {x | ∃ T : RTree, T.size = 5 ∧ sample_true_R.pi T = x} (3 : ℚ) ∧\n    IsGreatest {x | ∃ T : RTree, T.size = 6 ∧ sample_true_R.pi T = x} (29 / 8 : ℚ)",
+    "untyped": false
+   }
+  ],
+  "AffineLedgerEmitter": [
+   {
+    "name": "sample",
+    "statement": "(1 / 2) < 1",
+    "untyped": true
+   }
+  ],
+  "AnchoredMonotoneExtensionEmitter": [
+   {
+    "name": "hasDerivAt_p2",
+    "statement": "HasDerivAt (fun t => p2 L t (U t)) (p2 (p2dx L) x (U x) + p2 (p2da L) x (U x) * u') x",
+    "untyped": false
+   },
+   {
+    "name": "hasDerivAt_rq",
+    "statement": "HasDerivAt (fun t => rq N D t (U t)) (rqx N D x (U x) + rqa N D x (U x) * u') x",
+    "untyped": false
+   },
+   {
+    "name": "hasDerivAt_prod_log",
+    "statement": "HasDerivAt (fun t => ∏ i, F i t) ((∏ i, F i x) * ∑ i, e i) x",
+    "untyped": false
+   },
+   {
+    "name": "agg_inA",
+    "statement": "R.inA (R.agg f)",
+    "untyped": false
+   },
+   {
+    "name": "hasDerivAt_agg",
+    "statement": "HasDerivAt (fun t => R.agg fun i => F i t) (R.aggD (fun i => F i x) e) x",
+    "untyped": false
+   },
+   {
+    "name": "hasDeriv_rec",
+    "statement": "∀ b : RTree, 0 < R.y b x ∧ (R.prod = true → R.y b x ≤ 1) ∧ 0 < R.T b x ∧\n      HasDerivAt (R.y b) (R.y b x * R.E b x) x ∧ HasDerivAt (R.T b) (R.T b x * R.D b x) x",
+    "untyped": false
+   },
+   {
+    "name": "hasDerivAt_log_T",
+    "statement": "HasDerivAt (fun t => Real.log (R.T b t)) (R.D b x) x",
+    "untyped": false
+   },
+   {
+    "name": "resid_of_Q",
+    "statement": "x * Gx / Dg + ι * (mN / mD) * (x * Hx / Dh)\n      + (kN / kD) / (mN / mD) * ((Gq / Dg + ι * (mN / mD) * (Hq / Dh)) * W)\n      ≤ ρ * x * Px / (pN * pD) + ι * (kN / kD)",
+    "untyped": false
+   },
+   {
+    "name": "K_eq",
+    "statement": "Gq / Dg + ι * (mN / mD) * (Hq / Dh) = (mD * Dh * Gq + ι * mN * Dg * Hq) / (Dg * Dh * mD)",
+    "untyped": false
+   },
+   {
+    "name": "child_step",
+    "statement": "d + m * σ ≤ nC + m / μ * κ",
+    "untyped": false
+   },
+   {
+    "name": "invariant",
+    "statement": "∀ b : RTree, ∀ x, x0 ≤ x → x * R.D b x ≤ b.size * N.C x ∧\n      x * R.D b x + I.mu x * (x * R.E b x) ≤ b.size * N.C x + I.kap x",
+    "untyped": false
+   },
+   {
+    "name": "hasDerivAt_log_psi",
+    "statement": "HasDerivAt (fun t => Real.log (N.psi t)) (N.Px x / (p2 N.pN x 0 * p2 N.pD x 0)) x",
+    "untyped": false
+   },
+   {
+    "name": "logratio_antitone",
+    "statement": "AntitoneOn (fun t => Real.log (R.T b t) - N.rho * b.size * Real.log (N.psi t)) (Set.Ici x0)",
+    "untyped": false
+   },
+   {
+    "name": "ratio_eq_exp",
+    "statement": "R.T b x / N.psi x ^ r = Real.exp (Real.log (R.T b x) - r * Real.log (N.psi x))",
+    "untyped": false
+   },
+   {
+    "name": "ratio_antitone",
+    "statement": "AntitoneOn (fun t => R.T b t / N.psi t ^ (N.rho * b.size)) (Set.Ici x0)",
+    "untyped": false
+   },
+   {
+    "name": "anchored_extension",
+    "statement": "∀ b : RTree, ∀ x, xa ≤ x → R.T b x ≤ N.psi x ^ (N.rho * b.size)",
+    "untyped": false
+   },
+   {
+    "name": "anchor_of_node",
+    "statement": "∀ b : RTree, R.T b x0 ≤ N.psi x0 ^ (N.rho * b.size)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_prod",
+    "statement": "sample_true_R.prod = true",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_rho",
+    "statement": "sample_true_N.rho = (1 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_gN",
+    "statement": "p2 sample_true_R.gN x a = ((1 : ℝ) + x * a)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_gN_dx",
+    "statement": "p2 (p2dx sample_true_R.gN) x a = (a)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_gN_da",
+    "statement": "p2 (p2da sample_true_R.gN) x a = (x)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_gD",
+    "statement": "p2 sample_true_R.gD x a = ((1 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_gD_dx",
+    "statement": "p2 (p2dx sample_true_R.gD) x a = ((0 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_gD_da",
+    "statement": "p2 (p2da sample_true_R.gD) x a = ((0 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_hN",
+    "statement": "p2 sample_true_R.hN x a = ((1 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_hN_dx",
+    "statement": "p2 (p2dx sample_true_R.hN) x a = ((0 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_hN_da",
+    "statement": "p2 (p2da sample_true_R.hN) x a = ((0 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_hD",
+    "statement": "p2 sample_true_R.hD x a = ((1 : ℝ) + x * a)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_hD_dx",
+    "statement": "p2 (p2dx sample_true_R.hD) x a = (a)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_hD_da",
+    "statement": "p2 (p2da sample_true_R.hD) x a = (x)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_pN",
+    "statement": "p2 sample_true_N.pN x 0 = ((1 : ℝ) + x)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_pN_dx",
+    "statement": "p2 (p2dx sample_true_N.pN) x 0 = ((1 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_pD",
+    "statement": "p2 sample_true_N.pD x 0 = ((1 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_pD_dx",
+    "statement": "p2 (p2dx sample_true_N.pD) x 0 = ((0 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_mN",
+    "statement": "p2 sample_true_I.mN x 0 = ((1 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_mD",
+    "statement": "p2 sample_true_I.mD x 0 = ((1 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_kN",
+    "statement": "p2 sample_true_I.kN x 0 = ((-1 : ℝ) * x)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e_kD",
+    "statement": "p2 sample_true_I.kD x 0 = ((1 : ℝ) + x)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_good",
+    "statement": "∀ x, (0 : ℝ) ≤ x → sample_true_R.Good x",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_pos1",
+    "statement": "∀ x, (0 : ℝ) ≤ x → 0 < p2 sample_true_N.pN x 0 ∧ 0 < p2 sample_true_N.pD x 0 ∧\n    0 < p2 sample_true_I.mN x 0 ∧ 0 < p2 sample_true_I.mD x 0 ∧ 0 < p2 sample_true_I.kD x 0",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_K0",
+    "statement": "∀ x a, (0 : ℝ) ≤ x → sample_true_R.inA a → 0 ≤ sample_true_R.KN sample_true_I 0 x a",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_K0le",
+    "statement": "∀ x a, (0 : ℝ) ≤ x → sample_true_R.inA a →\n    a * sample_true_R.KN sample_true_I 0 x a ≤ p2 sample_true_I.mN x 0 * sample_true_R.Dg x a * sample_true_R.Dh x a",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_res0",
+    "statement": "∀ x a (k : ℕ), (0 : ℝ) ≤ x → sample_true_R.inA a →\n    0 ≤ sample_true_R.Q sample_true_N sample_true_I 0 x a (sample_true_R.wt k a)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_K1",
+    "statement": "∀ x a, (0 : ℝ) ≤ x → sample_true_R.inA a → 0 ≤ sample_true_R.KN sample_true_I 1 x a",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_K1le",
+    "statement": "∀ x a, (0 : ℝ) ≤ x → sample_true_R.inA a →\n    a * sample_true_R.KN sample_true_I 1 x a ≤ p2 sample_true_I.mN x 0 * sample_true_R.Dg x a * sample_true_R.Dh x a",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_res1",
+    "statement": "∀ x a (k : ℕ), (0 : ℝ) ≤ x → sample_true_R.inA a →\n    0 ≤ sample_true_R.Q sample_true_N sample_true_I 1 x a (sample_true_R.wt k a)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_checks",
+    "statement": "sample_true_R.Checks sample_true_N sample_true_I (0 : ℝ) where\n  x0_nonneg",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_logderiv",
+    "statement": "∀ b : RTree, ∀ x, (0 : ℝ) ≤ x →\n    HasDerivAt (fun t => Real.log (sample_true_R.T b t)) (sample_true_R.D b x) x",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_deriv_bound",
+    "statement": "∀ b : RTree, ∀ x, (0 : ℝ) ≤ x →\n    x * sample_true_R.D b x ≤ b.size * sample_true_N.C x",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_antitone",
+    "statement": "∀ b : RTree,\n    AntitoneOn (fun t => sample_true_R.T b t / sample_true_N.psi t ^ (sample_true_N.rho * b.size)) (Set.Ici (0 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_node",
+    "statement": "∀ a, sample_true_R.inA a → p2 sample_true_R.gN (0 : ℝ) a ^ 1 * p2 sample_true_N.pD (0 : ℝ) 0 ^ 1 ≤\n    p2 sample_true_N.pN (0 : ℝ) 0 ^ 1 * p2 sample_true_R.gD (0 : ℝ) a ^ 1",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_anchor",
+    "statement": "∀ b : RTree, sample_true_R.T b (0 : ℝ) ≤ sample_true_N.psi (0 : ℝ) ^ (sample_true_N.rho * b.size)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "∀ b : RTree, ∀ x, (0 : ℝ) ≤ x →\n    sample_true_R.T b x ≤ sample_true_N.psi x ^ (sample_true_N.rho * b.size)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_psi",
+    "statement": "sample_true_N.psi x = ((1 : ℝ) + x)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_pow",
+    "statement": "∀ b : RTree, ∀ x, (0 : ℝ) ≤ x → sample_true_R.T b x ≤ ((1 : ℝ) + x) ^ b.size",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_antitone_pow",
+    "statement": "∀ b : RTree,\n    AntitoneOn (fun t => sample_true_R.T b t / ((1 : ℝ) + t) ^ b.size) (Set.Ici (0 : ℝ))",
+    "untyped": false
+   }
+  ],
+  "BohrMollerupGammaRatioEmitter": [
+   {
+    "name": "sample_true_gA_eq",
+    "statement": "(∏ k ∈ Finset.range 200, (8 * k + 7)) = sample_true_gA",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_gB_eq",
+    "statement": "(∏ k ∈ Finset.range 200, (8 * k + 3)) = sample_true_gB",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_P_eq",
+    "statement": "(∏ k ∈ Finset.range 200, ((7 : ℝ) / 8 + k) / ((3 : ℝ) / 8 + k)) = (sample_true_gA : ℝ) / sample_true_gB",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_gB_pos",
+    "statement": "0 < sample_true_gB",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_key_lo",
+    "statement": "2173 * 103133853772125 * sample_true_gB ≤ 1000 * 200 * 36420658219 * sample_true_gA",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_key_hi",
+    "statement": "500 * 7292664737218 * sample_true_gA ≤ 1089 * 200 * 515387954086 * sample_true_gB",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hA",
+    "statement": "(36420658219 : ℝ) / 1000000000000 ≤ ((200 : ℝ) + 3 / 8) ^ ((3 : ℝ) / 8 - 1)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hB",
+    "statement": "(200 : ℝ) ^ ((7 : ℝ) / 8) ≤ (103133853772125 : ℝ) / 1000000000000",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hC",
+    "statement": "(200 : ℝ) ^ ((3 : ℝ) / 8) ≤ (7292664737218 : ℝ) / 1000000000000",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hD",
+    "statement": "(515387954086 : ℝ) / 1000000000000 ≤ ((200 : ℝ) + 7 / 8) ^ ((7 : ℝ) / 8 - 1)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_aux",
+    "statement": "(2.173 : ℝ) ≤ Real.Gamma (3 / 8) / Real.Gamma (7 / 8) ∧ Real.Gamma (3 / 8) / Real.Gamma (7 / 8) ≤ (2.178 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "(2.173 : ℝ) ≤ Real.Gamma (3 / 8) / Real.Gamma (7 / 8) ∧ Real.Gamma (3 / 8) / Real.Gamma (7 / 8) ≤ (2.178 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "example",
+    "statement": "(2.173 : ℝ) ≤ Real.Gamma (3 / 8) / Real.Gamma (7 / 8) ∧ Real.Gamma (3 / 8) / Real.Gamma (7 / 8) ≤ (2.178 : ℝ)",
+    "untyped": false
+   }
+  ],
+  "BraggFloorEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "((13853 / 25000) : ℝ) ≤ (284479 / 500000) - (1977 / 250000)",
+    "untyped": false
+   }
+  ],
+  "CGRoundEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "forall x : Int, 3 * x >= 2 -> x >= 1",
+    "untyped": false
+   }
+  ],
+  "ComplexReImSplitEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "(((a : ℂ) + (b : ℂ) * Complex.I) ^ 2 : ℂ).re = a ^ 2 - b ^ 2",
+    "untyped": false
+   },
+   {
+    "name": "example",
+    "statement": "∀ (a b : ℝ), (((a : ℂ) + (b : ℂ) * Complex.I) ^ 2 : ℂ).re = a ^ 2 - b ^ 2",
+    "untyped": false
+   }
+  ],
+  "ConcavePooledInductionEmitter": [
+   {
+    "name": "allDeg_true",
+    "statement": "b.AllDeg (fun _ => True)",
+    "untyped": false
+   },
+   {
+    "name": "pooled_induction_core",
+    "statement": "∀ b : PTree, b.AllDeg ok →\n      lo ≤ b.msg h y0 ∧ b.msg h y0 ≤ hi ∧\n        b.ell g h l0 y0 + α * b.size ≤ U (b.msg h y0)",
+    "untyped": false
+   },
+   {
+    "name": "minPieces_le",
+    "statement": "minPieces a b x ≤ a k * x + b k",
+    "untyped": false
+   },
+   {
+    "name": "le_minPieces",
+    "statement": "c ≤ minPieces a b x",
+    "untyped": false
+   },
+   {
+    "name": "minPieces_jensen",
+    "statement": "∑ i, minPieces a b (y i) ≤ (n : ℝ) * minPieces a b ((∑ i, y i) / n)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_piece0",
+    "statement": "sample_true_U x ≤ (-1 / 4 : ℝ) * x + (0 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_piece1",
+    "statement": "sample_true_U x ≤ (-7 / 20 : ℝ) * x + (1 / 20 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_node0",
+    "statement": "sample_true_U (0 : ℝ) = (0 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_node1",
+    "statement": "sample_true_U (1 / 2 : ℝ) = (-1 / 8 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_node2",
+    "statement": "sample_true_U (1 : ℝ) = (-3 / 10 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_base",
+    "statement": "(-1 : ℝ) + (3 / 5 : ℝ) ≤ sample_true_U (1 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_c0_k0",
+    "statement": "(-1 / 4 : ℝ) * R + (1 : ℝ) * (0 : ℝ) + sample_true_g 1 R + (3 / 5 : ℝ) ≤ (-1 / 4 : ℝ) * sample_true_h 1 R + (0 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_c0_k1",
+    "statement": "(-1 / 4 : ℝ) * R + (1 : ℝ) * (0 : ℝ) + sample_true_g 1 R + (3 / 5 : ℝ) ≤ (-7 / 20 : ℝ) * sample_true_h 1 R + (1 / 20 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_c0_lo",
+    "statement": "(0 : ℝ) ≤ sample_true_h 1 R",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_c0_hi",
+    "statement": "sample_true_h 1 R ≤ (1 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_c0",
+    "statement": "(-1 / 4 : ℝ) * R + (1 : ℝ) * (0 : ℝ) + sample_true_g 1 R + (3 / 5 : ℝ) ≤ sample_true_U (sample_true_h 1 R)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_c0_cl",
+    "statement": "(0 : ℝ) ≤ sample_true_h 1 R ∧ sample_true_h 1 R ≤ (1 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_c1_k0",
+    "statement": "(-7 / 20 : ℝ) * R + (1 : ℝ) * (1 / 20 : ℝ) + sample_true_g 1 R + (3 / 5 : ℝ) ≤ (-1 / 4 : ℝ) * sample_true_h 1 R + (0 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_c1_k1",
+    "statement": "(-7 / 20 : ℝ) * R + (1 : ℝ) * (1 / 20 : ℝ) + sample_true_g 1 R + (3 / 5 : ℝ) ≤ (-7 / 20 : ℝ) * sample_true_h 1 R + (1 / 20 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_c1_lo",
+    "statement": "(0 : ℝ) ≤ sample_true_h 1 R",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_c1_hi",
+    "statement": "sample_true_h 1 R ≤ (1 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_c1",
+    "statement": "(-7 / 20 : ℝ) * R + (1 : ℝ) * (1 / 20 : ℝ) + sample_true_g 1 R + (3 / 5 : ℝ) ≤ sample_true_U (sample_true_h 1 R)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_c1_cl",
+    "statement": "(0 : ℝ) ≤ sample_true_h 1 R ∧ sample_true_h 1 R ≤ (1 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_step1",
+    "statement": "((1 : ℕ) : ℝ) * sample_true_U yb + sample_true_g 1 (((1 : ℕ) : ℝ) * yb) + (3 / 5 : ℝ) ≤ sample_true_U (sample_true_h 1 (((1 : ℕ) : ℝ) * yb))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_clos1",
+    "statement": "(0 : ℝ) ≤ sample_true_h 1 (((1 : ℕ) : ℝ) * yb) ∧ sample_true_h 1 (((1 : ℕ) : ℝ) * yb) ≤ (1 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hstep",
+    "statement": "∀ m : ℕ, 1 ≤ m → m ≤ 1 → ∀ yb : ℝ, (0 : ℝ) ≤ yb → yb ≤ (1 : ℝ) →\n    (m : ℝ) * sample_true_U yb + sample_true_g m (m * yb) + (3 / 5 : ℝ) ≤ sample_true_U (sample_true_h m (m * yb))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hclos",
+    "statement": "∀ m : ℕ, 1 ≤ m → m ≤ 1 → ∀ yb : ℝ, (0 : ℝ) ≤ yb → yb ≤ (1 : ℝ) →\n    (0 : ℝ) ≤ sample_true_h m (m * yb) ∧ sample_true_h m (m * yb) ≤ (1 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_U_le_max",
+    "statement": "sample_true_U x ≤ (0 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "(0 : ℝ) ≤ b.msg sample_true_h (1 : ℝ) ∧ b.msg sample_true_h (1 : ℝ) ≤ (1 : ℝ) ∧\n      b.ell sample_true_g sample_true_h (-1 : ℝ) (1 : ℝ) + (3 / 5 : ℝ) * b.size ≤ sample_true_U (b.msg sample_true_h (1 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_uniform",
+    "statement": "b.ell sample_true_g sample_true_h (-1 : ℝ) (1 : ℝ) + (3 / 5 : ℝ) * b.size ≤ (0 : ℝ)",
+    "untyped": false
+   }
+  ],
+  "ConcaveStationaryMaxEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "((11 / 20) * 2 / (1 + (13 / 40) * 2) - (1 - (11 / 20)) / (1 - (13 / 40)) : ℝ) = 0",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_concave",
+    "statement": "∀ f ∈ Set.Ioo (0:ℝ) 1, (0:ℝ) < (11 / 20) * 2 ^ 2 / (1 + f * 2) ^ 2 + (1 - (11 / 20)) / (1 - f) ^ 2",
+    "untyped": false
+   }
+  ],
+  "ConeFarkasEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "∀ x : ℝ, (0:ℝ) ≤ x ^ 2",
+    "untyped": false
+   }
+  ],
+  "ConsequenceEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "∀ x : ℝ, x = 2 → x ^ 2 = 4",
+    "untyped": false
+   }
+  ],
+  "ConstrainedSOSEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "∀ x y : ℝ, (0:ℝ) ≤ y → (0:ℝ) ≤ y + x ^ 2 * y",
+    "untyped": false
+   }
+  ],
+  "CurvatureBoundaryEmitter": [
+   {
+    "name": "kink_min_of_anti_mono",
+    "statement": "f k ≤ f x",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_dL",
+    "statement": "(Polynomial.derivative sample_true_L).eval x = ((-1 : ℝ) + (2 : ℝ) * x)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_dR",
+    "statement": "(Polynomial.derivative sample_true_R).eval x = ((1 : ℝ) + (2 : ℝ) * x)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_dL_nonpos",
+    "statement": "((-1 : ℝ) + (2 : ℝ) * x) ≤ 0",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_dR_nonneg",
+    "statement": "0 ≤ ((1 : ℝ) + (2 : ℝ) * x)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_L_anti",
+    "statement": "AntitoneOn (fun x => sample_true_L.eval x) (Set.Icc (0 : ℝ) (1 / 3 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_R_mono",
+    "statement": "MonotoneOn (fun x => sample_true_R.eval x) (Set.Icc (1 / 3 : ℝ) (1 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_cont",
+    "statement": "sample_true_L.eval (1 / 3 : ℝ) = sample_true_R.eval (1 / 3 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_f_anti",
+    "statement": "AntitoneOn sample_true_f (Set.Icc (0 : ℝ) (1 / 3 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_f_mono",
+    "statement": "MonotoneOn sample_true_f (Set.Icc (1 / 3 : ℝ) (1 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_value",
+    "statement": "sample_true_f (1 / 3 : ℝ) = (1 / 9 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "∀ x ∈ Set.Icc (0 : ℝ) (1 : ℝ), (1 / 9 : ℝ) ≤ sample_true_f x",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_isLeast",
+    "statement": "IsLeast (sample_true_f '' Set.Icc (0 : ℝ) (1 : ℝ)) (1 / 9 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_nonneg",
+    "statement": "∀ x ∈ Set.Icc (0 : ℝ) (1 : ℝ), 0 ≤ sample_true_f x",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_expr_eq",
+    "statement": "∀ x ∈ Set.Icc (0 : ℝ) (1 : ℝ), (x ^ 2 + |((-1 / 3 : ℝ) + x)|) = sample_true_f x",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_expr_min",
+    "statement": "∀ x ∈ Set.Icc (0 : ℝ) (1 : ℝ), (1 / 9 : ℝ) ≤ (x ^ 2 + |((-1 / 3 : ℝ) + x)|)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_expr_isLeast",
+    "statement": "IsLeast ((fun x : ℝ => (x ^ 2 + |((-1 / 3 : ℝ) + x)|)) '' Set.Icc (0 : ℝ) (1 : ℝ)) (1 / 9 : ℝ)",
+    "untyped": false
+   }
+  ],
+  "DirectPolyaEmitter": [
+   {
+    "name": "const_half",
+    "statement": "0 ≤ (1) / (2)",
+    "untyped": true
+   },
+   {
+    "name": "const_three",
+    "statement": "0 ≤ 3",
+    "untyped": true
+   }
+  ],
+  "DisjointDiscsEmitter": [
+   {
+    "name": "sample_true_pair_0_1",
+    "statement": "Disjoint (Metric.closedBall sample_true_p0 (((1 / 50)) : ℝ))\n      (Metric.closedBall sample_true_p1 (((1 / 50)) : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_strip_0",
+    "statement": "Metric.closedBall sample_true_p0 (((1 / 50)) : ℝ) ⊆ {s : ℂ | 0 < s.re ∧ s.re < 1}",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_strip_1",
+    "statement": "Metric.closedBall sample_true_p1 (((1 / 50)) : ℝ) ⊆ {s : ℂ | 0 < s.re ∧ s.re < 1}",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "∃ r : ℝ, 0 < r ∧\n      (∀ z ∈ sample_true_S, ∀ w ∈ sample_true_S, z ≠ w →\n        Disjoint (Metric.closedBall z r) (Metric.closedBall w r)) ∧\n      (∀ z ∈ sample_true_S, Metric.closedBall z r ⊆ {s : ℂ | 0 < s.re ∧ s.re < 1})",
+    "untyped": false
+   },
+   {
+    "name": "example",
+    "statement": "∃ r : ℝ, 0 < r ∧\n      (∀ z ∈ sample_true_S, ∀ w ∈ sample_true_S, z ≠ w →\n        Disjoint (Metric.closedBall z r) (Metric.closedBall w r)) ∧\n      (∀ z ∈ sample_true_S, Metric.closedBall z r ⊆ {s : ℂ | 0 < s.re ∧ s.re < 1})",
+    "untyped": false
+   }
+  ],
+  "EnclosureTreeEmitter": [
+   {
+    "name": "sample_true_n0",
+    "statement": "(6283 / 2000 : ℝ) < Real.pi ∧ Real.pi < (3927 / 1250 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "(18849 : ℝ) < 3 * Real.pi * 4000 / 2 ∧ 3 * Real.pi * 4000 / 2 < (94248 / 5 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_rate",
+    "statement": "(n + 1 : ℝ) ≤ 3 * Real.pi * 4000 / 2",
+    "untyped": false
+   }
+  ],
+  "EventualThresholdEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "(∀ m : ℤ, 5 ≤ m → m ≤ 10 → (1 : ℝ) * (m : ℝ) ^ 2 + (-10 : ℝ) * (m : ℝ) + (-7 : ℝ) < 0) ∧\n    (∀ m : ℤ, 11 ≤ m → 0 < (1 : ℝ) * (m : ℝ) ^ 2 + (-10 : ℝ) * (m : ℝ) + (-7 : ℝ)) ∧\n    (∀ m : ℤ, 5 ≤ m → (1 : ℝ) * (m : ℝ) ^ 2 + (-10 : ℝ) * (m : ℝ) + (-7 : ℝ) ≠ 0)",
+    "untyped": false
+   }
+  ],
+  "ExactFactEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "(3 : ℤ) ^ 317 * 2 ^ 81 ≤ (23 : ℤ) ^ 129",
+    "untyped": false
+   }
+  ],
+  "ExpEnclosureEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "(((110517 / 100000)) : ℝ) ≤ Real.exp ((1 / 10)) ∧ Real.exp ((1 / 10)) ≤ (((55259 / 50000)) : ℝ)",
+    "untyped": false
+   }
+  ],
+  "ExpLaurentIdentityEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "(Real.exp d - 1) * (1 - Real.exp (-d)) = Real.exp d + Real.exp (-d) - 2",
+    "untyped": false
+   }
+  ],
+  "ExpThresholdEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "(3 : ℝ) ≤ Real.exp (2 * lam * (1 : ℝ))",
+    "untyped": false
+   }
+  ],
+  "FactoredEndpointEnclosureEmitter": [
+   {
+    "name": "factored_endpoint_core",
+    "statement": "∀ p, Box p → 0 ≤ F p",
+    "untyped": false
+   },
+   {
+    "name": "factored_endpoint_quot",
+    "statement": "0 ≤ F / t ^ k",
+    "untyped": false
+   },
+   {
+    "name": "hasDerivAt_T",
+    "statement": "HasDerivAt (T n) (∑ j ∈ Finset.range n, (-t) ^ j) t",
+    "untyped": false
+   },
+   {
+    "name": "nonneg_of_deriv_nonneg",
+    "statement": "∀ u, 0 ≤ u → 0 ≤ g u",
+    "untyped": false
+   },
+   {
+    "name": "deriv_gap",
+    "statement": "(∑ j ∈ Finset.range n, (-t) ^ j) - 1 / (1 + t) = -(-t) ^ n / (1 + t)",
+    "untyped": false
+   },
+   {
+    "name": "hasDerivAt_log1",
+    "statement": "HasDerivAt (fun u : ℝ => Real.log (1 + u)) (1 / (1 + t)) t",
+    "untyped": false
+   },
+   {
+    "name": "log_le_T",
+    "statement": "Real.log (1 + u) ≤ T n u",
+    "untyped": false
+   },
+   {
+    "name": "T_le_log",
+    "statement": "T n u ≤ Real.log (1 + u)",
+    "untyped": false
+   },
+   {
+    "name": "upper_5",
+    "statement": "Real.log (1 + u) ≤ u - u ^ 2 / 2 + u ^ 3 / 3 - u ^ 4 / 4 + u ^ 5 / 5",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_fac",
+    "statement": "sample_true_Q l = l ^ 2 * sample_true_H l",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b0_H",
+    "statement": "0 ≤ sample_true_H l",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b0_D",
+    "statement": "0 < sample_true_D l",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b0_low",
+    "statement": "sample_true_Q l ≤ sample_true_D l * sample_true_F l",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b0",
+    "statement": "0 ≤ sample_true_F l",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "∀ l ∈ Set.Icc (0 : ℝ) (1 / 10 : ℝ), 0 ≤ sample_true_F l",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_quot",
+    "statement": "∀ l ∈ Set.Icc (0 : ℝ) (1 / 10 : ℝ), l ≠ (0 : ℝ) → 0 ≤ sample_true_F l / l ^ 2",
+    "untyped": false
+   }
+  ],
+  "FiniteArgmaxMarginEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "(1 * 4 : ℤ) < 3 * 2",
+    "untyped": false
+   }
+  ],
+  "FiniteDecideEmitter": [
+   {
+    "name": "sample",
+    "statement": "3 ≤ 5",
+    "untyped": true
+   }
+  ],
+  "FwdTelescopeEmitter": [
+   {
+    "name": "sample_true_pden_pos",
+    "statement": "0 < sample_true_pden n q j",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_pden_shift",
+    "statement": "sample_true_pden n q (j + 1) = (n - q) * sample_true_pden n (q + 1) j",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "∀ q : ℕ, (q : ℚ) + j < n →\n      (fwdDiff 1)^[j] (sample_true_f n) q\n        = (-1) ^ j * sample_true_pnum n j * sample_true_f n q / sample_true_pden n q j",
+    "untyped": false
+   }
+  ],
+  "GapBudgetMultiplicityEmitter": [
+   {
+    "name": "gapBudget_log_tangent",
+    "statement": "c * Real.log x ≤ c * Real.log x0 + c / x0 * (x - x0)",
+    "untyped": false
+   },
+   {
+    "name": "gapBudget_of_sep",
+    "statement": "(m.map γ).sum ≤ τ * M - B",
+    "untyped": false
+   },
+   {
+    "name": "gapBudget_of_concave",
+    "statement": "(m.map γ).sum ≤ τ * M + c * Real.log x0 - c / x0 * x0 - B",
+    "untyped": false
+   },
+   {
+    "name": "gapBudget_count_mul_le",
+    "statement": "(m.count a : ℝ) * g ≤ θ",
+    "untyped": false
+   },
+   {
+    "name": "gapBudget_nat_cap",
+    "statement": "x ≤ cap",
+    "untyped": false
+   },
+   {
+    "name": "gapBudget_knapsack",
+    "statement": "∑ a ∈ A, (m.count a : ℝ) * g a ≤ θ",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_enc0",
+    "statement": "(6931471803 / 10000000000 : ℝ) < Real.log 2 ∧ Real.log 2 < (108304247 / 156250000 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_enc1",
+    "statement": "(-(24086684149372061194723 / 83726747183417875496960) : ℝ) ≤ Real.log (3 / 4) ∧\n      Real.log (3 / 4) ≤ (-(72260052448115588669849 / 251180241550253626490880) : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_enc2",
+    "statement": "(179654752543714987187393692273 / 163528803092613038080000000000 : ℝ) < Real.log 3 ∧\n      Real.log 3 < (538964258121732532782051441059 / 490586409277839114240000000000 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_gap_1_enc",
+    "statement": "(91551 / 250000 : ℝ) < 1 / 3 * Real.log 3 ∧ 1 / 3 * Real.log 3 < (73241 / 200000 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_gap_1",
+    "statement": "(91551 / 250000 : ℝ) ≤ sample_true_gap 1",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_gap_2_enc",
+    "statement": "(39261 / 1000000 : ℝ) < 2 / 3 * Real.log 3 - Real.log 2 ∧\n      2 / 3 * Real.log 3 - Real.log 2 < (19631 / 500000 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_gap_2",
+    "statement": "(39261 / 1000000 : ℝ) ≤ sample_true_gap 2",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_gap_3",
+    "statement": "(0 : ℝ) ≤ sample_true_gap 3",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_enc3",
+    "statement": "(6931471803 / 5000000000 : ℝ) < Real.log 4 ∧ Real.log 4 < (108304247 / 78125000 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_gap_4_enc",
+    "statement": "(39261 / 500000 : ℝ) < (-1) * Real.log 4 + 4 / 3 * Real.log 3 ∧\n      (-1) * Real.log 4 + 4 / 3 * Real.log 3 < (78523 / 1000000 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_gap_4",
+    "statement": "(39261 / 500000 : ℝ) ≤ sample_true_gap 4",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_enc4",
+    "statement": "(33629550671690590118849 / 150708144930152175894528 : ℝ) ≤ Real.log (5 / 4) ∧\n      Real.log (5 / 4) ≤ (33629550671690947067441 / 150708144930152175894528 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_enc5",
+    "statement": "(2368705098484844067004418230457 / 1471759227833517342720000000000 : ℝ) < Real.log 5 ∧\n      Real.log 5 < (2368705099956606780664029323177 / 1471759227833517342720000000000 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_gap_5_enc",
+    "statement": "(110791 / 500000 : ℝ) < (-1) * Real.log 5 + 5 / 3 * Real.log 3 ∧\n      (-1) * Real.log 5 + 5 / 3 * Real.log 3 < (221583 / 1000000 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_gap_5",
+    "statement": "(110791 / 500000 : ℝ) ≤ sample_true_gap 5",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_tail",
+    "statement": "(110791 / 500000 : ℝ) ≤ sample_true_gap k",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_bench",
+    "statement": "((Multiset.replicate 1 2 + Multiset.replicate t 3 : Multiset ℕ).map sample_true_w).sum = Real.log 3 * (t : ℝ) + Real.log 2 ∧\n    ((Multiset.replicate 1 2 + Multiset.replicate t 3 : Multiset ℕ).map sample_true_ell).sum = 3 * (t : ℝ) + 2 ∧\n    (∀ k ∈ (Multiset.replicate 1 2 + Multiset.replicate t 3 : Multiset ℕ), 1 ≤ k)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "m.count 1 = 0 ∧\n      m.count 2 ≤ 1 ∧\n      m.count 4 = 0 ∧\n      (∀ k ∈ m, k < 5)",
+    "untyped": false
+   }
+  ],
+  "GridModulusNonvanishingEmitter": [
+   {
+    "name": "sample_true_cover_radius_ok",
+    "statement": "sample_true_halfWidth ^ 2 + sample_true_halfHeight ^ 2 ≤ sample_true_delta ^ 2",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_gap_ok",
+    "statement": "sample_true_boundM * sample_true_delta < sample_true_boundL",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_column_span_ok",
+    "statement": "((5/16 : ℚ) - 1/4 ≤ sample_true_halfWidth ∧\n     (3/8 : ℚ) - 5/16 ≤ sample_true_halfWidth)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_row_tiling_ok",
+    "statement": "((25/4 : ℚ) - sample_true_halfHeight ≤ 6 ∧\n     (39/4 : ℚ) + sample_true_halfHeight ≥ 10)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "(sample_true_halfWidth ^ 2 + sample_true_halfHeight ^ 2 ≤ sample_true_delta ^ 2) ∧ (sample_true_boundM * sample_true_delta < sample_true_boundL) ∧\n    ((5/16 : ℚ) - 1/4 ≤ sample_true_halfWidth ∧\n     (3/8 : ℚ) - 5/16 ≤ sample_true_halfWidth) ∧\n    ((25/4 : ℚ) - sample_true_halfHeight ≤ 6 ∧\n     (39/4 : ℚ) + sample_true_halfHeight ≥ 10)",
+    "untyped": false
+   }
+  ],
+  "HandelmanEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "∀ x : ℝ, (0:ℝ) ≤ x → (0:ℝ) ≤ 1 - x → (0:ℝ) ≤ 2 + x",
+    "untyped": false
+   }
+  ],
+  "IdentityEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "(1 / 2) = (1 / 2)",
+    "untyped": true
+   }
+  ],
+  "InfeasibilityEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "∀ x : ℝ, x = 0 → x - 1 = 0 → False",
+    "untyped": false
+   }
+  ],
+  "IntegralityGateEmitter": [
+   {
+    "name": "sample_valuation",
+    "statement": "(23 ∣ 621) ∧ ¬ (529 ∣ 621)",
+    "untyped": true
+   },
+   {
+    "name": "sample_row_0",
+    "statement": "(357696 : ℤ) < 357697",
+    "untyped": false
+   },
+   {
+    "name": "sample_row_1",
+    "statement": "(621 : ℤ) < 622",
+    "untyped": false
+   },
+   {
+    "name": "sample_table",
+    "statement": "∀ x ∈ sample_exc, x.1 < x.2",
+    "untyped": false
+   }
+  ],
+  "IntervalGramInertiaEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "0 < (1 * v0 ^ 2) - ((1 / 10)) * (v0 ^ 2)",
+    "untyped": false
+   }
+  ],
+  "LiPositivityLadderEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "0 ≤ (taylorCoeff riemannXi 0).re",
+    "untyped": false
+   }
+  ],
+  "LogCombinationEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "Real.log (7/4 : ℝ) ≤ (4 * FSTAR : ℝ)",
+    "untyped": false
+   }
+  ],
+  "MobiusTangentCellEmitter": [
+   {
+    "name": "sample_true_mtc_log_tangent",
+    "statement": "Real.log y ≤ H + (y - u) / u",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_mtc_mobius_tangent",
+    "statement": "s / w ≤ s / c - s * (w - c) / d",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_mtc_convex_endpoint",
+    "statement": "m + k * x + s / (B + A * x) ≤ 0",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_logH0",
+    "statement": "Real.log (7 / 16) ≤ (-823727537442857 / 1000000000000000)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_cell0",
+    "statement": "(-2) + (0) * x + (1) * Real.log ((0) + (1) * x) + (4) / ((1) + (1) * x) ≤ 0",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "(-2) + (0) * x + (1) * Real.log ((0) + (1) * x) + (4) / ((1) + (1) * x) ≤ 0",
+    "untyped": false
+   }
+  ],
+  "MonotoneRatioTailEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "∀ m : ℕ, 2 ≤ m → ∀ y : ℝ, 0 < y → y ≤ 1 → (m : ℝ) * U y + L y ≤ 0",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_L_nonpos",
+    "statement": "∀ y : ℝ, 0 < y → y ≤ (1/2 : ℝ) → Real.log (1 + y) - Real.log (1 + (1/2 : ℝ)) ≤ 0",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_L_tangent",
+    "statement": "∀ y : ℝ, (1/2 : ℝ) < y → y ≤ 1 → Real.log (1 + y) - Real.log (1 + (1/2 : ℝ)) ≤ (2/3 : ℝ) * (y - (1/2 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_concrete",
+    "statement": "∀ m : ℕ, 2 ≤ m → ∀ y : ℝ, 0 < y → y ≤ 1 →\n      (m : ℝ) * min 0 (min ((0 : ℝ) + (-1/5 : ℝ) * (y - (1/4 : ℝ))) (min ((-1/20 : ℝ) + (-3/10 : ℝ) * (y - (1/2 : ℝ))) (((-1/8 : ℝ) + (-3/10 : ℝ) * (y - (3/4 : ℝ)))))) + (Real.log (1 + y) - Real.log (1 + (1/2 : ℝ))) ≤ 0",
+    "untyped": false
+   }
+  ],
+  "NatRootBracketTableEmitter": [
+   {
+    "name": "sample_true_lo_0_fact",
+    "statement": "∀ n < 20, (sample_true_lo_0.getD n 0) ^ 4 * (20 * 0 + n + 1) ^ 3 ≤ 10000000000 ^ 4",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hi_0_fact",
+    "statement": "∀ n < 20, 10000000000 ^ 4 ≤ (sample_true_hi_0.getD n 0) ^ 4 * (20 * 0 + n + 1) ^ 3",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_lo_0_sum",
+    "statement": "∑ n ∈ Finset.range 20, sample_true_lo_0.getD n 0 = 50702229206",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hi_0_sum",
+    "statement": "∑ n ∈ Finset.range 20, sample_true_hi_0.getD n 0 = 50702229224",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_lo_1_fact",
+    "statement": "∀ n < 20, (sample_true_lo_1.getD n 0) ^ 4 * (20 * 1 + n + 1) ^ 3 ≤ 10000000000 ^ 4",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hi_1_fact",
+    "statement": "∀ n < 20, 10000000000 ^ 4 ≤ (sample_true_hi_1.getD n 0) ^ 4 * (20 * 1 + n + 1) ^ 3",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_lo_1_sum",
+    "statement": "∑ n ∈ Finset.range 20, sample_true_lo_1.getD n 0 = 15792967318",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hi_1_sum",
+    "statement": "∑ n ∈ Finset.range 20, sample_true_hi_1.getD n 0 = 15792967338",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_lo",
+    "statement": "(66495196524 : ℝ) / 10000000000 ≤ ∑ i ∈ Finset.range 40, ((i : ℝ) + 1) ^ (-((3 : ℝ) / 4))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hi",
+    "statement": "∑ i ∈ Finset.range 40, ((i : ℝ) + 1) ^ (-((3 : ℝ) / 4)) ≤ (66495196562 : ℝ) / 10000000000",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "(66495196524 : ℝ) / 10000000000 ≤ ∑ i ∈ Finset.range 40, ((i : ℝ) + 1) ^ (-((3 : ℝ) / 4)) ∧ ∑ i ∈ Finset.range 40, ((i : ℝ) + 1) ^ (-((3 : ℝ) / 4)) ≤ (66495196562 : ℝ) / 10000000000",
+    "untyped": false
+   },
+   {
+    "name": "example",
+    "statement": "(66495196524 : ℝ) / 10000000000 ≤ ∑ i ∈ Finset.range 40, ((i : ℝ) + 1) ^ (-((3 : ℝ) / 4)) ∧ ∑ i ∈ Finset.range 40, ((i : ℝ) + 1) ^ (-((3 : ℝ) / 4)) ≤ (66495196562 : ℝ) / 10000000000",
+    "untyped": false
+   }
+  ],
+  "NullstellensatzEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "∀ x : ℝ, x - 1 = 0 → x ^ 2 - 1 = 0",
+    "untyped": false
+   }
+  ],
+  "OrderBalanceEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "False",
+    "untyped": false
+   }
+  ],
+  "PadicValuationEmitter": [
+   {
+    "name": "v3_18",
+    "statement": "(9 ∣ 18) ∧ ¬ (27 ∣ 18)",
+    "untyped": true
+   }
+  ],
+  "PreorderingMultiplierEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "0 ≤ x - x ^ 2",
+    "untyped": false
+   }
+  ],
+  "QuadraticOrderRootTableEmitter": [
+   {
+    "name": "sample_true_root_3",
+    "statement": "IsRootMod 0 5 3 1",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_root_3_kd",
+    "statement": "(primesOver (span {(3 : ℤ)}) (𝓞 K)).ncard = 2 ∧ ∀ P ∈ primesOver (span {(3 : ℤ)}) (𝓞 K), P.inertiaDeg ℤ = 1",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_w_3",
+    "statement": "IsWitness 0 5 3 1",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_classNumber_ne_one",
+    "statement": "classNumber K ≠ 1",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "(IsRootMod 0 5 3 1)",
+    "untyped": false
+   }
+  ],
+  "RangeCompletenessEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "∀ m ∈ Finset.range 60, (∀ k ∈ Finset.Icc 2 8, ¬ (k * k) ∣ m) → m ∉ sample_true_excl → m ∈ sample_true_list",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_sqfBelow_of_squarefree",
+    "statement": "∀ k ∈ Finset.Icc 2 8, ¬ (k * k) ∣ m",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_of_squarefree",
+    "statement": "∀ m < 60, Squarefree m → m ∉ sample_true_excl → m ∈ sample_true_list",
+    "untyped": false
+   }
+  ],
+  "RationalIdentityEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "∀ n : ℚ, (1 : ℚ) < n → ((((-1) + n ^ 2)) / (((-1) + n))) = (1 + n)",
+    "untyped": false
+   }
+  ],
+  "RationalSOSEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "∀ x y : ℝ, (0:ℝ) ≤ 1 + x ^ 4 * y ^ 2 + x ^ 2 * y ^ 4 - 3 * x ^ 2 * y ^ 2",
+    "untyped": false
+   }
+  ],
+  "RealNullstellensatzEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "∀ x y : ℝ, x ^ 2 + y ^ 2 = 0 → x = 0",
+    "untyped": false
+   }
+  ],
+  "RecursiveDominationRatioEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "x ≤ 2*x",
+    "untyped": false
+   }
+  ],
+  "SOSEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "∀ x : ℝ, (0:ℝ) ≤ 1 + x ^ 2",
+    "untyped": false
+   }
+  ],
+  "SOSRefutationEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "∀ x : ℝ, 1 + x ^ 2 = 0 → False",
+    "untyped": false
+   }
+  ],
+  "ScaledIntervalEvalEmitter": [
+   {
+    "name": "sample_true_hS",
+    "statement": "(0 : ℤ) < sample_true_S",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b0_calc",
+    "statement": "RI.subset (RI.ofFrac sample_true_S 2 9) sample_true_b0 = true",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b0_mem",
+    "statement": "RI.Mem sample_true_S sample_true_b0 sample_true_v0",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b1_calc",
+    "statement": "RI.subset (RI.ofFrac sample_true_S 1 7) sample_true_b1 = true",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b1_mem",
+    "statement": "RI.Mem sample_true_S sample_true_b1 sample_true_v1",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b2_calc",
+    "statement": "RI.subset (RI.ofFrac sample_true_S 1 3) sample_true_b2 = true",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b2_mem",
+    "statement": "RI.Mem sample_true_S sample_true_b2 sample_true_v2",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b3_small",
+    "statement": "RI.expSmallOK sample_true_S sample_true_b2 0 = true",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b3_rem",
+    "statement": "RI.expRemOK sample_true_S 28 1 = true",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b3_calc",
+    "statement": "RI.subset (RI.expR sample_true_S sample_true_b2 0 28 1) sample_true_b3 = true",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b3_mem",
+    "statement": "RI.Mem sample_true_S sample_true_b3 sample_true_v3",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b4_calc",
+    "statement": "RI.subset (RI.mul sample_true_S sample_true_b1 sample_true_b3) sample_true_b4 = true",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b4_mem",
+    "statement": "RI.Mem sample_true_S sample_true_b4 sample_true_v4",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b5_calc",
+    "statement": "RI.subset (RI.add sample_true_b0 sample_true_b4) sample_true_b5 = true",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_b5_mem",
+    "statement": "RI.Mem sample_true_S sample_true_b5 sample_true_v5",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_lo_calc",
+    "statement": "RI.lowerOK sample_true_S sample_true_b5 210797712902974648870262919653 500000000000000000000000000000 = true",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hi_calc",
+    "statement": "RI.upperOK sample_true_S sample_true_b5 210797712902974648870262919657 500000000000000000000000000000 = true",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "((210797712902974648870262919653 : ℝ) / 500000000000000000000000000000) ≤ (((2 : ℝ) / 9) + (((1 : ℝ) / 7) * (Real.exp ((1 : ℝ) / 3)))) ∧ (((2 : ℝ) / 9) + (((1 : ℝ) / 7) * (Real.exp ((1 : ℝ) / 3)))) ≤ ((210797712902974648870262919657 : ℝ) / 500000000000000000000000000000)",
+    "untyped": false
+   },
+   {
+    "name": "example",
+    "statement": "((210797712902974648870262919653 : ℝ) / 500000000000000000000000000000) ≤ (((2 : ℝ) / 9) + (((1 : ℝ) / 7) * (Real.exp ((1 : ℝ) / 3)))) ∧ (((2 : ℝ) / 9) + (((1 : ℝ) / 7) * (Real.exp ((1 : ℝ) / 3)))) ≤ ((210797712902974648870262919657 : ℝ) / 500000000000000000000000000000)",
+    "untyped": false
+   }
+  ],
+  "SecondOrderRecurrenceEmitter": [
+   {
+    "name": "sample_true_base0",
+    "statement": "sample_true_g 0 = 2",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_base1",
+    "statement": "sample_true_g (0 + 1) = 5",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "∀ q, 0 ≤ q → f q = sample_true_g q",
+    "untyped": false
+   }
+  ],
+  "SingleCrossingLadderEmitter": [
+   {
+    "name": "logSum_zero",
+    "statement": "logSum L 0 = 0",
+    "untyped": false
+   },
+   {
+    "name": "hasDerivAt_logSum",
+    "statement": "HasDerivAt (logSum L) (logSumDeriv L x) x",
+    "untyped": false
+   },
+   {
+    "name": "hasDerivAt_polyEval",
+    "statement": "HasDerivAt (polyEval L) (polyDeriv L x) x",
+    "untyped": false
+   },
+   {
+    "name": "up_of_deriv",
+    "statement": "f a < f b",
+    "untyped": false
+   },
+   {
+    "name": "down_of_deriv",
+    "statement": "f b < f a",
+    "untyped": false
+   },
+   {
+    "name": "sign_change_of_cell",
+    "statement": "∃ s, 0 < s ∧ (∀ x ∈ S, 0 < x → x < s → 0 < N x) ∧ (∀ x ∈ S, s < x → N x < 0)",
+    "untyped": false
+   },
+   {
+    "name": "single_crossing_core",
+    "statement": "∃ c ∈ Set.Ioo lo hi, D c = 0 ∧\n      ∀ x ∈ S, 0 < x → (x < c → 0 < D x) ∧ (c < x → D x < 0)",
+    "untyped": false
+   },
+   {
+    "name": "dominated_core",
+    "statement": "∀ x ∈ S, 0 < x → D x < 0",
+    "untyped": false
+   },
+   {
+    "name": "ladder_core",
+    "statement": "∀ j, a ≤ j → j ≤ J + 1 → ∀ x ∈ S, 0 < x →\n      (j = a ∨ Λ (j - 1) < x) → (j = J + 1 ∨ x < Λ j) →\n      ∀ k, a ≤ k → k ≤ J + 1 → k ≠ j → F k x < F j x",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_argpos",
+    "statement": "∀ x ∈ sample_true_S, ∀ p ∈ sample_true_terms j, 0 < 1 + p.2 * x",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_P_pos",
+    "statement": "0 < (1 + (1 / 2 : ℝ) * x) * (1 + (7 / 8 : ℝ) * x) * (1 + (9 / 10 : ℝ) * x)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_fac",
+    "statement": "(logSumDeriv (sample_true_terms 3) x - logSumDeriv (sample_true_terms 4) x) *\n      ((1 + (1 / 2 : ℝ) * x) * (1 + (7 / 8 : ℝ) * x) * (1 + (9 / 10 : ℝ) * x)) = polyEval [(1 / 840 : ℝ), (-1 / 210 : ℝ), (-1 / 160 : ℝ)] x",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_L0",
+    "statement": "0 < polyEval [(1 / 840 : ℝ), (-1 / 210 : ℝ), (-1 / 160 : ℝ)] x",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_R0",
+    "statement": "polyEval [(1 / 840 : ℝ), (-1 / 210 : ℝ), (-1 / 160 : ℝ)] x < 0",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_C",
+    "statement": "polyDeriv [(1 / 840 : ℝ), (-1 / 210 : ℝ), (-1 / 160 : ℝ)] x < 0",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_sign",
+    "statement": "∃ s, 0 < s ∧\n    (∀ x ∈ sample_true_S, 0 < x → x < s → 0 < polyEval [(1 / 840 : ℝ), (-1 / 210 : ℝ), (-1 / 160 : ℝ)] x) ∧\n    (∀ x ∈ sample_true_S, s < x → polyEval [(1 / 840 : ℝ), (-1 / 210 : ℝ), (-1 / 160 : ℝ)] x < 0)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_vlo_a0",
+    "statement": "(31362974910341003774643930177208475977312460409193762603824567250104441891446569122472272832108193931424152941797387408257716247 / 160877170351189280281136793124864000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 : ℝ) ≤ Real.log (4861 / 4000) ∧\n      Real.log (4861 / 4000) ≤ (31362974910341003774683733320891628106428043287248712582942536782918251362711867399520562292738864547167566452326659672711595479 / 160877170351189280281136793124864000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_vlo_a1",
+    "statement": "(35924703057241649235421 / 88601219586316881100800 : ℝ) ≤ Real.log (3 / 2) ∧\n      Real.log (3 / 2) ≤ (35924703098499807205021 / 88601219586316881100800 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_vlo_a2",
+    "statement": "(-(5395194894764599428704762624681471675128063845326082658516571241358438988189653574040109527116819788090493710351958903117585047352669660817253262531157703 / 62892159518828781475499353295909401553873405019425555349504000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000) : ℝ) ≤ Real.log (22027 / 24000) ∧\n      Real.log (22027 / 24000) ≤ (-(1798398298254866476234920874893823820590627504559600008981566223766168517303397947278479078038566780398867617744443443430696068380647464334204066181056557 / 20964053172942927158499784431969800517957801673141851783168000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000) : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_vlo_a3",
+    "statement": "(221159194837906822290536712534270872885306907073219890020798996345057171129913810685558795201714982331004569186128452065706564479120633731010214112157265267 / 691813754707116596230492886255003417092607455213681108844544000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 : ℝ) ≤ Real.log (22027 / 16000) ∧\n      Real.log (22027 / 16000) ≤ (73719731720019235294884395404022843641982506370419039646472531538572146309662622579936730141575765415612456204811122122262343247812877892323755272008377873 / 230604584902372198743497628751667805697535818404560369614848000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_vlo_a4",
+    "statement": "(-(85799095948288182933842833773193874516167142959451194143747193004693526240549008754665251498553724944286051053623109330750660887517285812370866149571810834051 / 1100022564517543092580064115004800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000) : ℝ) ≤ Real.log (27749 / 30000) ∧\n      Real.log (27749 / 30000) ≤ (-(28599698649429394311280944591064624778108208310829971301434887326821162552466018875279946362176238558159292336140868862106558064793254089161147594646999954369 / 366674188172514364193354705001600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000) : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_vlo_a5",
+    "statement": "(18959035359816093343391833411951447168165747979648515031188470105016130197865841644491302552707698687142839418230362666802596795393827062506796518443588903471 / 57895924448291741714740216579200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 : ℝ) ≤ Real.log (27749 / 20000) ∧\n      Real.log (27749 / 20000) ≤ (6319678462258661350618326543464945809810838864967102854509183561746254602501788480248423875674934812728458298097849007257549575537197153202044863439631581349 / 19298641482763913904913405526400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_vhi_a0",
+    "statement": "(583908677310680778992760437905616951641014131757851982499618746547803949480234559397921674510745787462376885300089762491394235967702155641280892160376308154630925876931236394886729141371 / 2995111067383690375483883520000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 : ℝ) ≤ Real.log (243051 / 200000) ∧\n      Real.log (243051 / 200000) ≤ (583908677310680778993502041044384605896805102439911949493787232546963457905597482943678101755014853370173964109410664471131686421459776356071050831903952679628098672676252029627290604347 / 2995111067383690375483883520000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_vhi_a1",
+    "statement": "(-(1242736752546777308577376539603938601902527428279376696244956492517789719761098432137900218640225085882324400874513857148467255306684825890002259720400629023124036477121315081360474692200367552041 / 14487741556120375338769865222526074880000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000) : ℝ) ≤ Real.log (367119 / 400000) ∧\n      Real.log (367119 / 400000) ≤ (-(414245584182259102859125513201312850956463927532769630425957413203013333015931538695938886399031428638726880713291076257905303746695582294400646245628109131129033496010973787691940549948025862179 / 4829247185373458446256621740842024960000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000) : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_vhi_a2",
+    "statement": "(171538405197818997758562118260094411248054539693356418657594203980822602971811169180077769679991663485839837004647634920427138692345006448518434825170347073217628278625136478468130566955541942517 / 536583020597050938472957971204669440000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 : ℝ) ≤ Real.log (1101357 / 800000) ∧\n      Real.log (1101357 / 800000) ≤ (4631536947087493322686020734056983712730608217401691108722127760390960000952205383912183340802905714083819357860126771226284088759913253116798061263115672606612899511967078636924178350155922413463 / 14487741556120375338769865222526074880000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_vhi_a3",
+    "statement": "(-(9977585884173208407054117222523150206059445867545071952144774397084153969093728171596351970733699777973724473951451766046263740229621567933042316009451871794959111157492168008209086702183860916298040025814537421 / 127932379172054620105615979053080081939697265625000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000) : ℝ) ≤ Real.log (1387459 / 1500000) ∧\n      Real.log (1387459 / 1500000) ≤ (-(3325861961391069469018039074174383394989024525216415890418787475456573530074193184899537883310466034016024746965575691398778107348663139458828443030492779374525704458198033698661396820600464935526229206302196399 / 42644126390684873368538659684360027313232421875000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000) : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_vhi_a4",
+    "statement": "(5990917795329343329968918143094586918034740641576862176689780216601965496045695504274221668185080931749757400224942397455384285147164115785574948810648382333320847104478619974826100601587707888969380276308521148797 / 18294330221603810675103085004590451717376708984375000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 : ℝ) ≤ Real.log (1387459 / 1000000) ∧\n      Real.log (1387459 / 1000000) ≤ (1996972601282768230464609143580191230845642828394909128458324317121497542801319085496866082686603357135708461183922676129974730649141171057387532646639532549442824262477681181091420254654133514219749223498785914943 / 6098110073867936891701028334863483905792236328125000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_vlo",
+    "statement": "0 < sample_true_F 3 (861 / 2000 : ℝ) - sample_true_F 4 (861 / 2000 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_vhi",
+    "statement": "sample_true_F 3 (43051 / 100000 : ℝ) - sample_true_F 4 (43051 / 100000 : ℝ) < 0",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_p3_cross",
+    "statement": "∃ c ∈ Set.Ioo ((861 / 2000 : ℝ)) ((43051 / 100000 : ℝ)),\n    sample_true_F 3 c = sample_true_F 4 c ∧ ∀ x ∈ sample_true_S, 0 < x →\n      (x < c → sample_true_F 4 x < sample_true_F 3 x) ∧ (c < x → sample_true_F 3 x < sample_true_F 4 x)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "∃ Λ : ℕ → ℝ,\n    ((861 / 2000 : ℝ) < Λ 3 ∧ Λ 3 < (43051 / 100000 : ℝ) ∧ sample_true_F 3 (Λ 3) = sample_true_F 4 (Λ 3)) ∧\n    (∀ j, 3 ≤ j → j < 3 → Λ j ≤ Λ (j + 1)) ∧\n    (∀ j, 3 ≤ j → j ≤ 4 → ∀ x ∈ sample_true_S, 0 < x →\n      (j = 3 ∨ Λ (j - 1) < x) → (j = 4 ∨ x < Λ j) →\n      ∀ k, 3 ≤ k → k ≤ 4 → k ≠ j → sample_true_F k x < sample_true_F j x)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_best_3",
+    "statement": "∀ x ∈ sample_true_S, 0 < x → x ≤ (861 / 2000 : ℝ) →\n    ∀ k, 3 ≤ k → k ≤ 4 → k ≠ 3 → sample_true_F k x < sample_true_F 3 x",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_best_4",
+    "statement": "∀ x ∈ sample_true_S, 0 < x → (43051 / 100000 : ℝ) ≤ x →\n    ∀ k, 3 ≤ k → k ≤ 4 → k ≠ 4 → sample_true_F k x < sample_true_F 4 x",
+    "untyped": false
+   }
+  ],
+  "SpacingTailBoundEmitter": [
+   {
+    "name": "sample",
+    "statement": "(1 / (-3)^2 + 1 / 3^2) ≤ 9",
+    "untyped": true
+   }
+  ],
+  "SymmetricQuadD2Emitter": [
+   {
+    "name": "sample_true",
+    "statement": "(0:ℝ) ≤ (1 : ℝ) * A^2 + 2 * ((1 : ℝ) / (2 : ℝ)) * A * s1 + 2 * ((N - 2 : ℝ) / (4*(N - 1) : ℝ)) * A * s2 + ((1 : ℝ) / (2 : ℝ)) * QY + ((N - 2 : ℝ) / (4*(N - 1) : ℝ)) * (s1^2 - QY) + 2 * ((N - 4 : ℝ) / (8*(N - 1) : ℝ)) * s1 * s2 + 2 * (((N - 2 : ℝ) / (4*(N - 1) : ℝ)) - ((N - 4 : ℝ) / (8*(N - 1) : ℝ))) * CYz + ((N - 2 : ℝ) / (4*(N - 1) : ℝ)) * P + ((N - 4 : ℝ) / (8*(N - 1) : ℝ)) * (W - 2 * P) + ((N^2 - 10*N + 24 : ℝ) / (16*(N - 3)*(N - 1) : ℝ)) * (s2^2 - W + P)",
+    "untyped": false
+   }
+  ],
+  "TelescopingPotentialEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "(0:ℝ) ≤ 1 + x ^ 2",
+    "untyped": false
+   }
+  ],
+  "TranscendentalEnclosureEmitter": [
+   {
+    "name": "sample_true_upper",
+    "statement": "Real.log (1 + x) ≤ x",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "(1/5 : ℝ) ≤ Real.log (1 + x)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_enclosure",
+    "statement": "(1/5 : ℝ) ≤ Real.log (1 + x) ∧ Real.log (1 + x) ≤ (1/2 : ℝ)",
+    "untyped": false
+   }
+  ],
+  "TwoFreqOfflineEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "¬ (∀ x : ℂ, twoFreq 1 ((-(1 / Real.sqrt 2) : ℝ) : ℂ) 0 (-(Real.log 2)) x = 0 → x.im = 0)",
+    "untyped": false
+   }
+  ],
+  "TwoMomentCountEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "(2 - (4 / 3)) * N - (4 * R1 + R2 + 3 * NII + B * (4 + 2 * Real.sqrt ((4 / 3) * N + R2) + B)) ≤ count",
+    "untyped": false
+   }
+  ],
+  "TypedCavityInductionEmitter": [
+   {
+    "name": "allDeg_true",
+    "statement": "b.AllDeg (fun _ => True)",
+    "untyped": false
+   },
+   {
+    "name": "typed_induction_core",
+    "statement": "∀ b : PTree, b.AllDeg ok →\n      Inv B ylo yhi (b.typ tp h y0) (b.ell g h l0 y0) (b.msg h y0)",
+    "untyped": false
+   },
+   {
+    "name": "sum_by_type",
+    "statement": "∑ i, F (τ i) = ∑ t, ((Finset.univ.filter (fun i => τ i = t)).card : ℝ) * F t",
+    "untyped": false
+   },
+   {
+    "name": "count_sum",
+    "statement": "∑ t, (Finset.univ.filter (fun i => τ i = t)).card = k",
+    "untyped": false
+   },
+   {
+    "name": "step_of_counts",
+    "statement": "Inv B ylo yhi (tpk (∑ i, y i)) ((∑ i, l i) + G (∑ i, y i)) (H (∑ i, y i))",
+    "untyped": false
+   },
+   {
+    "name": "join_of_counts",
+    "statement": "(∑ i, l i) + G (∑ i, y i) ≤ C",
+    "untyped": false
+   },
+   {
+    "name": "separable_bound",
+    "statement": "(∑ i, l i) + s * ∑ i, y i ≤ (k : ℝ) * μ",
+    "untyped": false
+   },
+   {
+    "name": "msg_sum_range",
+    "statement": "(k : ℝ) * ymin ≤ ∑ i, y i ∧ ∑ i, y i ≤ (k : ℝ) * ymax",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_B_0",
+    "statement": "sample_true_B 0 = (-7 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_B_1",
+    "statement": "sample_true_B 1 = (-1 / 54 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_B_2",
+    "statement": "sample_true_B 2 = (1 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_ylo_0",
+    "statement": "sample_true_ylo 0 = (1 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_ylo_1",
+    "statement": "sample_true_ylo 1 = (1 / 2 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_ylo_2",
+    "statement": "sample_true_ylo 2 = (1 / 3 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_yhi_0",
+    "statement": "sample_true_yhi 0 = (1 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_yhi_1",
+    "statement": "sample_true_yhi 1 = (1 / 2 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_yhi_2",
+    "statement": "sample_true_yhi 2 = (1 / 3 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_tp_0_0",
+    "statement": "sample_true_tp k R = 0",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_tp_1_0",
+    "statement": "sample_true_tp k R = 1",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_tp_2_0",
+    "statement": "sample_true_tp k R = 2",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_base",
+    "statement": "Inv sample_true_B sample_true_ylo sample_true_yhi (sample_true_tp 0 0) (-7 / 27 : ℝ) (1 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_ymin",
+    "statement": "∀ t, (1 / 3 : ℝ) ≤ sample_true_ylo t",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_ymax",
+    "statement": "∀ t, sample_true_yhi t ≤ (1 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_Bmax",
+    "statement": "∀ t, sample_true_B t ≤ (1 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e1_0_0_1_b0_val",
+    "statement": "(1 / 27 : ℝ) + sample_true_g 1 R ≤ (-1 / 54 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e1_0_0_1_b0_lo",
+    "statement": "(1 / 2 : ℝ) ≤ sample_true_h 1 R",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e1_0_0_1_b0_hi",
+    "statement": "sample_true_h 1 R ≤ (1 / 2 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e1_0_0_1",
+    "statement": "Inv sample_true_B sample_true_ylo sample_true_yhi (sample_true_tp 1 R) ((1 / 27 : ℝ) + sample_true_g 1 R) (sample_true_h 1 R)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e1_0_1_0_b0_val",
+    "statement": "(-1 / 54 : ℝ) + sample_true_g 1 R ≤ (-1 / 54 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e1_0_1_0_b0_lo",
+    "statement": "(1 / 2 : ℝ) ≤ sample_true_h 1 R",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e1_0_1_0_b0_hi",
+    "statement": "sample_true_h 1 R ≤ (1 / 2 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e1_0_1_0",
+    "statement": "Inv sample_true_B sample_true_ylo sample_true_yhi (sample_true_tp 1 R) ((-1 / 54 : ℝ) + sample_true_g 1 R) (sample_true_h 1 R)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e1_1_0_0_b0_val",
+    "statement": "(-7 / 27 : ℝ) + sample_true_g 1 R ≤ (-1 / 54 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e1_1_0_0_b0_lo",
+    "statement": "(1 / 2 : ℝ) ≤ sample_true_h 1 R",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e1_1_0_0_b0_hi",
+    "statement": "sample_true_h 1 R ≤ (1 / 2 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e1_1_0_0",
+    "statement": "Inv sample_true_B sample_true_ylo sample_true_yhi (sample_true_tp 1 R) ((-7 / 27 : ℝ) + sample_true_g 1 R) (sample_true_h 1 R)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_cnt1",
+    "statement": "Inv sample_true_B sample_true_ylo sample_true_yhi (sample_true_tp 1 R)\n      ((∑ t, (c t : ℝ) * sample_true_B t) + sample_true_g 1 R) (sample_true_h 1 R)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_0_0_2_b0_val",
+    "statement": "(2 / 27 : ℝ) + sample_true_g 2 R ≤ (1 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_0_0_2_b0_lo",
+    "statement": "(1 / 3 : ℝ) ≤ sample_true_h 2 R",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_0_0_2_b0_hi",
+    "statement": "sample_true_h 2 R ≤ (1 / 3 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_0_0_2",
+    "statement": "Inv sample_true_B sample_true_ylo sample_true_yhi (sample_true_tp 2 R) ((2 / 27 : ℝ) + sample_true_g 2 R) (sample_true_h 2 R)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_0_1_1_b0_val",
+    "statement": "(1 / 54 : ℝ) + sample_true_g 2 R ≤ (1 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_0_1_1_b0_lo",
+    "statement": "(1 / 3 : ℝ) ≤ sample_true_h 2 R",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_0_1_1_b0_hi",
+    "statement": "sample_true_h 2 R ≤ (1 / 3 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_0_1_1",
+    "statement": "Inv sample_true_B sample_true_ylo sample_true_yhi (sample_true_tp 2 R) ((1 / 54 : ℝ) + sample_true_g 2 R) (sample_true_h 2 R)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_0_2_0_b0_val",
+    "statement": "(-1 / 27 : ℝ) + sample_true_g 2 R ≤ (1 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_0_2_0_b0_lo",
+    "statement": "(1 / 3 : ℝ) ≤ sample_true_h 2 R",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_0_2_0_b0_hi",
+    "statement": "sample_true_h 2 R ≤ (1 / 3 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_0_2_0",
+    "statement": "Inv sample_true_B sample_true_ylo sample_true_yhi (sample_true_tp 2 R) ((-1 / 27 : ℝ) + sample_true_g 2 R) (sample_true_h 2 R)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_1_0_1_b0_val",
+    "statement": "(-2 / 9 : ℝ) + sample_true_g 2 R ≤ (1 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_1_0_1_b0_lo",
+    "statement": "(1 / 3 : ℝ) ≤ sample_true_h 2 R",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_1_0_1_b0_hi",
+    "statement": "sample_true_h 2 R ≤ (1 / 3 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_1_0_1",
+    "statement": "Inv sample_true_B sample_true_ylo sample_true_yhi (sample_true_tp 2 R) ((-2 / 9 : ℝ) + sample_true_g 2 R) (sample_true_h 2 R)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_1_1_0_b0_val",
+    "statement": "(-5 / 18 : ℝ) + sample_true_g 2 R ≤ (1 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_1_1_0_b0_lo",
+    "statement": "(1 / 3 : ℝ) ≤ sample_true_h 2 R",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_1_1_0_b0_hi",
+    "statement": "sample_true_h 2 R ≤ (1 / 3 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_1_1_0",
+    "statement": "Inv sample_true_B sample_true_ylo sample_true_yhi (sample_true_tp 2 R) ((-5 / 18 : ℝ) + sample_true_g 2 R) (sample_true_h 2 R)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_2_0_0_b0_val",
+    "statement": "(-14 / 27 : ℝ) + sample_true_g 2 R ≤ (1 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_2_0_0_b0_lo",
+    "statement": "(1 / 3 : ℝ) ≤ sample_true_h 2 R",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_2_0_0_b0_hi",
+    "statement": "sample_true_h 2 R ≤ (1 / 3 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_e2_2_0_0",
+    "statement": "Inv sample_true_B sample_true_ylo sample_true_yhi (sample_true_tp 2 R) ((-14 / 27 : ℝ) + sample_true_g 2 R) (sample_true_h 2 R)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_cnt2",
+    "statement": "Inv sample_true_B sample_true_ylo sample_true_yhi (sample_true_tp 2 R)\n      ((∑ t, (c t : ℝ) * sample_true_B t) + sample_true_g 2 R) (sample_true_h 2 R)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_hstep",
+    "statement": "∀ k : ℕ, 1 ≤ k → k ≤ 2 → ∀ (τ : Fin k → Fin 3) (y l : Fin k → ℝ),\n    (∀ i, Inv sample_true_B sample_true_ylo sample_true_yhi (τ i) (l i) (y i)) →\n    Inv sample_true_B sample_true_ylo sample_true_yhi (sample_true_tp k (∑ i, y i))\n      ((∑ i, l i) + sample_true_g k (∑ i, y i)) (sample_true_h k (∑ i, y i))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true",
+    "statement": "Inv sample_true_B sample_true_ylo sample_true_yhi (b.typ sample_true_tp sample_true_h (1 : ℝ))\n      (b.ell sample_true_g sample_true_h (-7 / 27 : ℝ) (1 : ℝ)) (b.msg sample_true_h (1 : ℝ))",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_uniform",
+    "statement": "b.ell sample_true_g sample_true_h (-7 / 27 : ℝ) (1 : ℝ) ≤ (1 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_j_0_0_3",
+    "statement": "(1 / 9 : ℝ) + sample_true_gJ R ≤ (5 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_j_0_1_2",
+    "statement": "(1 / 18 : ℝ) + sample_true_gJ R ≤ (5 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_j_0_2_1",
+    "statement": "(0 : ℝ) + sample_true_gJ R ≤ (5 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_j_0_3_0",
+    "statement": "(-1 / 18 : ℝ) + sample_true_gJ R ≤ (5 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_j_1_0_2",
+    "statement": "(-5 / 27 : ℝ) + sample_true_gJ R ≤ (5 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_j_1_1_1",
+    "statement": "(-13 / 54 : ℝ) + sample_true_gJ R ≤ (5 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_j_1_2_0",
+    "statement": "(-8 / 27 : ℝ) + sample_true_gJ R ≤ (5 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_j_2_0_1",
+    "statement": "(-13 / 27 : ℝ) + sample_true_gJ R ≤ (5 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_j_2_1_0",
+    "statement": "(-29 / 54 : ℝ) + sample_true_gJ R ≤ (5 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_j_3_0_0",
+    "statement": "(-7 / 9 : ℝ) + sample_true_gJ R ≤ (5 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_jcnt",
+    "statement": "(∑ t, (c t : ℝ) * sample_true_B t) + sample_true_gJ R ≤ (5 / 27 : ℝ)",
+    "untyped": false
+   },
+   {
+    "name": "sample_true_join",
+    "statement": "(∑ i, (b i).ell sample_true_g sample_true_h (-7 / 27 : ℝ) (1 : ℝ)) +\n      sample_true_gJ (∑ i, (b i).msg sample_true_h (1 : ℝ)) ≤ (5 / 27 : ℝ)",
+    "untyped": false
+   }
+  ],
+  "WZEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "∀ n k : ℝ, (0 - 1 - n) * (2 * n - 2 * k) * (1 + k) * (2 + 2 * n - 2 * k) - (2 * k - 2 - 2 * n) * (2 * n - 2 * k) * (1 + k) * (2 + 2 * n - 2 * k) - (0 - 1 - k) * (n - k) * (2 * k - 2 - 2 * n) * (2 + 2 * n - 2 * k) + (0 - k) * (2 * k - 2 - 2 * n) * (2 * n - 2 * k) * (1 + k) = 0",
+    "untyped": false
+   }
+  ],
+  "WeilFormEnclosureEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "0 < (WeilForm.weilForm (WeilForm.crossCorr g0 g0)).re ∧\n      0 < (WeilForm.weilForm (WeilForm.crossCorr g0 g0)).re * (WeilForm.weilForm (WeilForm.crossCorr g1 g1)).re - (WeilForm.weilForm (WeilForm.crossCorr g0 g1)).re ^ 2",
+    "untyped": false
+   }
+  ],
+  "WindowFormFloorEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "WindowFloor ((4 / 5)) ((89 / 10000000000000000000))",
+    "untyped": false
+   }
+  ],
+  "ZeroFreeCosineEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "∀ x : ℝ, (0:ℝ) ≤ 1 + x → (0:ℝ) ≤ 1 - x → (0:ℝ) ≤ 2 + 4 * x + 2 * x ^ 2",
+    "untyped": false
+   }
+  ],
+  "ZeroSumMajorantEmitter": [
+   {
+    "name": "sample_true",
+    "statement": "1 / Complex.normSq ρ ≤ (9 / 4) / (1 + Complex.normSq (Zeta23.gammaOf ρ))",
+    "untyped": false
+   }
+  ]
+ }
+}

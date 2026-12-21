@@ -124,7 +124,7 @@ from math import comb
 import sympy as sp
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .family import InequalityFamily
     from .lean import LeanProfile
     from .workflow import Emitter
@@ -133,7 +133,7 @@ except ImportError:  # run directly
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.family import InequalityFamily
     from telperion.lean import LeanProfile
     from telperion.workflow import Emitter
@@ -1508,7 +1508,7 @@ class ConcavePooledInductionEmitter(Emitter):
             ul.append(f"  · linarith [{nm}_piece{i} x]")
         out.append("\n".join(ul) + "\n")
         concl = (f"b.ell {nm}_g {nm}_h {l0} {y0} + {al} * b.size ≤ {U} (b.msg {nm}_h {y0})")
-        out.append(f"/-- MAIN.  The certified bound on every NON-LEAF tree of child count at most "
+        out.append(f"/-- MAIN.  The bound, from the generator's certificate, on every NON-LEAF tree of child count at most "
                    f"{M} (leaves exempt). -/\n"
                    f"theorem {nm} (b : PTree) (hn : b.isNode = true)"
                    f" (hb : b.AllDeg (fun m => m ≤ {M})) :\n"
@@ -1828,7 +1828,7 @@ class ConcavePooledInductionEmitter(Emitter):
         hb = f"(PTree.allDeg_true b)" if c.tail else "hb"
         concl = (f"b.ell {nm}_g {nm}_h {_q(c.l_leaf)} {_q(c.y_leaf)} + {al_text(c)} * b.size ≤ "
                  f"{U} (b.msg {nm}_h {_q(c.y_leaf)})")
-        out.append(f"/-- MAIN.  The certified bound on {'every finite rooted tree' if c.tail else f'every tree of child count at most {M}'}. -/\n"
+        out.append(f"/-- MAIN.  The bound, from the generator's certificate, on {'every finite rooted tree' if c.tail else f'every tree of child count at most {M}'}. -/\n"
                    f"theorem {nm} (b : PTree){deg} :\n"
                    f"    {lo} ≤ b.msg {nm}_h {_q(c.y_leaf)} ∧ b.msg {nm}_h {_q(c.y_leaf)} ≤ {hi} ∧\n"
                    f"      {concl} :=\n"

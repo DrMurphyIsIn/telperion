@@ -107,7 +107,7 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
@@ -1416,7 +1416,7 @@ def _route_text(node: ResolvedNode) -> str:
                 else "the four McCormick corner facts, closed by linarith")
     if op == "div":
         return ("division by a constant (linarith)" if node.children[1].is_const
-                else "le_div_iff0 / div_le_iff0 against a certified positive denominator")
+                else "le_div_iff0 / div_le_iff0 against a positive denominator (checked by the generator)")
     return _ROUTE[op]
 
 
@@ -1433,7 +1433,7 @@ def _header(node: ResolvedNode, nm: str) -> str:
         check = (f"Exact fold [{node.box_lo}, {node.box_hi}], inside the stated bracket with "
                  f"slack ({node.box_lo - node.lo}, {node.hi - node.box_hi})")
     text = (
-        f"/-- `{nm}` -- a certified RATIONAL ENCLOSURE of `{lean_expr(node)}`.\n"
+        f"/-- `{nm}` -- a RATIONAL ENCLOSURE of `{lean_expr(node)}`, checked by the generator in exact arithmetic.\n"
         f"    Route: {_route_text(node)}.\n"
         f"    {check}.\n"
         f"    The generator REFUSES a bracket the fold does not imply rather than\n"
@@ -1450,7 +1450,7 @@ def _rate_lemma(cert: EnclosureTreeCert, root_name: str, stmt_name: str) -> str:
     e = lean_expr(cert.root)
     head = (
         f"/-- `{stmt_name}` -- the RATE COROLLARY of `{root_name}`: every `n <= {cap}`\n"
-        f"    satisfies `(n + 1 : R) <= E`, because the certified lower bound\n"
+        f"    satisfies `(n + 1 : R) <= E`, because the lower bound (checked by the generator)\n"
         f"    {cert.root.lo} is at least {cap} + 1 = {cap + 1} EXACTLY.  The generator refuses\n"
         f"    a cap the bound does not reach; it never rounds up.  A finite arithmetic\n"
         f"    fact; nothing about RH.  conjecture1_proved = False. -/\n"

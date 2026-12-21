@@ -177,6 +177,7 @@ def rc2_manifest(tmp_path_factory):
     return build_trusted_manifest(RC2_ENV, tmp_path_factory.mktemp("rc2m") / "trusted.json", **RC2_EXC)
 
 
+@pytest.mark.lean
 @rc2_env
 def test_rc2_env_is_rc2():
     assert pinned_env(RC2_ENV, **RC2_EXC).toolchain == RC2
@@ -185,6 +186,7 @@ def test_rc2_env_is_rc2():
         pinned_env(RC2_ENV)
 
 
+@pytest.mark.lean
 @rc2_env
 def test_rc2_env_fingerprint_pins_are_the_v4_35_0_pins(rc2_manifest):
     from test_fingerprint import PINS
@@ -197,6 +199,7 @@ def test_rc2_env_fingerprint_pins_are_the_v4_35_0_pins(rc2_manifest):
         "8923733b8a40e2beb506ae45a77f22c6fadbd943885cee0389459abe0738652b"
 
 
+@pytest.mark.lean
 @rc2_env
 @pytest.mark.parametrize("theorem,witness,verdict", [
     ("Controls.vac", None, "VACUOUS"),                                   # MUST-FAIL control
@@ -218,6 +221,7 @@ def rc2_cases(tmp_path_factory):
     return _compile(Path(RC2_ENV), "import Mathlib\n" + CASES, tmp_path_factory.mktemp("rc2cases") / "c")
 
 
+@pytest.mark.lean
 @rc2_env
 def test_rc2_env_closure_audit_callback(rc2_manifest, tmp_path):
     from test_lean_replay import HONEST

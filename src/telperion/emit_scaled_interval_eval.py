@@ -41,10 +41,11 @@ from typing import Callable, Mapping
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 #: Default scale: 40 decimal digits.
 DEFAULT_SCALE = 10 ** 40
@@ -489,7 +490,7 @@ def _render_instance(cert: ScaledIntervalEvalCert, p: str) -> tuple[list[str], i
     body = _tree_text(cert, root)
     intro = "".join(f" {n} h_{n}_lo h_{n}_hi" for n, _, _ in cert.var_ranges)
     L.append(
-        f"/-- `{p}`: the kernel-checked enclosure (exact-evaluated pre-emission). -/\n"
+        f"/-- `{p}`: the enclosure (exact-evaluated pre-emission; Lean checks it when this file is built). -/\n"
         f"theorem {p} : {stmt} := by\n"
         + (f"  intro{intro}\n" if intro else "")
         + f"  have h : RI.Mem {S} {rb} {body} := {app(root, 'm')}\n"
@@ -549,13 +550,14 @@ def scaled_interval_eval_family(
 
 def scaled_interval_prelude_lean() -> str:
     """The full ``ScaledInterval.lean`` module text (header, ``import Mathlib``, body)."""
-    return _PRELUDE
+    return gated_text(_PRELUDE, path="emit_scaled_interval_eval.scaled_interval_prelude_lean")
 
 
 def scaled_interval_prelude_body() -> str:
     """The prelude without its ``import`` line, for splicing after the imports of a
     self-contained file (the negative-control harness's ``prelude``)."""
-    return _PRELUDE.replace("import Mathlib\n", "", 1)
+    return gated_text(_PRELUDE.replace("import Mathlib\n", "", 1),
+                      path="emit_scaled_interval_eval.scaled_interval_prelude_body")
 
 
 # The ScaledInterval prelude (single source; examples/scaled_interval_eval/generate.py writes it).

@@ -111,6 +111,7 @@ def _ready() -> bool:
     return lean_env_ready(_ENV)
 
 
+@pytest.mark.lean
 @pytest.mark.skipif(not _ready(), reason="factored_endpoint_enclosure Lean env not built")
 @pytest.mark.parametrize("which", ["one_variable", "two_variable"])
 def test_kernel_rejects_forgery_and_accepts_twin(which):

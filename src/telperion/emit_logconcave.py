@@ -55,7 +55,7 @@ from typing import Callable, Sequence
 
 import sympy as sp
 
-from .certify import CertifiedInstance, polya_certify
+from .certificates import CertifiedInstance, polya_certify
 from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile

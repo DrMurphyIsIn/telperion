@@ -50,10 +50,11 @@ from typing import Callable, Sequence
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 #: Primality is exact trial division (no probabilistic test); above this the generator refuses.
 MAX_PRIME = 10 ** 6
@@ -370,13 +371,14 @@ def quadratic_order_root_table_family(
 
 def quadratic_order_root_prelude_lean() -> str:
     """The full ``QuadraticOrderRoot.lean`` module text (header, ``import Mathlib``, body)."""
-    return _PRELUDE
+    return gated_text(_PRELUDE, path="emit_quadratic_order_root_table.quadratic_order_root_prelude_lean")
 
 
 def quadratic_order_root_prelude_body() -> str:
     """The prelude without its ``import`` line, for splicing after the imports of a
     self-contained file (the negative-control harness's ``prelude``)."""
-    return _PRELUDE.replace("import Mathlib\n", "", 1)
+    return gated_text(_PRELUDE.replace("import Mathlib\n", "", 1),
+                      path="emit_quadratic_order_root_table.quadratic_order_root_prelude_body")
 
 
 # The QuadraticOrderRoot prelude (single source; examples/quadratic_order_root_table/generate.py
@@ -384,12 +386,13 @@ def quadratic_order_root_prelude_body() -> str:
 _PRELUDE = r'''/-
 QuadraticOrderRoot -- the prelude behind Telperion's `quadratic_order_root_table` emitter.
 
-Ported to Lean v4.32.0 / Mathlib v4.32.0 from the kernel-checked CN-1 formalization of the
+Ported to Lean v4.32.0 / Mathlib v4.32.0 from the CN-1 formalization of the
 class-number-one theorem (DrMurphyIsIn/tenth-discriminant, formalization/CN1: Finite/Elementary,
 Finite/SplitPrime, Finite/Converse, Foundations/Splitting, Foundations/Ramified; Lean v4.34.1,
 Mathlib d13f23b).  The CN-1 files work with the specific orders `ℤ[ω]` of `ℚ(√-m)`; here the
 order is abstract, through the `QuadInt` interface of SplitPrime.lean: `𝓞 K = ℤ[θ]`,
 `minpoly θ = X² - t·X + c`, norm form `x² + t·x·y + c·y²`, `d = 4c - t²`, with `t, c : ℕ`.
+Lean v4.32.0 is the toolchain the port was written for, not a record of a build; Lean checks this file when it is built.
 
 Decidable faces (pure `ℕ`, closed by `decide`; primality by `norm_num`):
 
@@ -408,7 +411,7 @@ The hypothesis `p ≠ c` in `IsWitness` is load-bearing: for `t = 0` the ramifie
 IS represented by the principal form (`Q(0, 1) = c`), so without it `IsWitness 0 2 2 0` would
 hold while `h(-8) = 1`.  See `not_isWitness_two_two` below.
 
-Every proof is complete and kernel-checked; no `decide` is replaced by its native variant, no
+Every proof is written out in full, and Lean checks each when this file is built; no `decide` is replaced by its native variant, no
 proof is left open, and no axiom is added.  conjecture1_proved = False.
 -/
 import Mathlib

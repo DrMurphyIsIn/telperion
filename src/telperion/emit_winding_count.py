@@ -47,7 +47,7 @@ from typing import Callable, Sequence
 import sympy as sp
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .expr import rat_lean
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
@@ -58,12 +58,16 @@ except ImportError:  # run directly
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.expr import rat_lean
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
     from telperion.trust.claims import nonkernel_line
     from telperion.workflow import Emitter
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 # ---------------------------------------------------------------------------
 # Types
@@ -420,7 +424,7 @@ def certify_winding_count_point(family, pt, name):
 # Shared prelude: the two monodromy jump helpers (`log(-x) - log x = +-pi*i`),
 # emitted once per module.  Referenced by both the toy and Lambda winding-one
 # primitives via `linear_combination`.
-WINDING_COUNT_PRELUDE = r"""/-!
+WINDING_COUNT_PRELUDE = gated_text(r"""/-!
 # Boundary winding-count theorems (Stage 2A)
 
 Each theorem below states that the four-segment boundary integral of a
@@ -454,7 +458,7 @@ theorem log_neg_sub_im_pos (x : ℂ) (hx : 0 < x.im) :
   refine Complex.ext ?_ ?_
   · simp [Complex.log_re, norm_neg]
   · simp [Complex.log_im, Complex.arg_neg_eq_arg_sub_pi_of_im_pos hx]
-"""
+""", path="emit_winding_count.WINDING_COUNT_PRELUDE")
 
 
 @dataclass

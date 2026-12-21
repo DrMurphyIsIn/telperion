@@ -74,7 +74,7 @@ from math import comb
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .emit_transcendental_enclosure import (
     LOG_TAYLOR_MAX_ORDER,
     log_taylor_lean,

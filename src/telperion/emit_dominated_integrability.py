@@ -30,6 +30,7 @@ from fractions import Fraction
 import sympy as sp
 
 from .expr import rat_lean
+from .lean_lint import gated_text
 
 
 @dataclass(frozen=True)
@@ -49,7 +50,7 @@ def verify_convergence(inst: DominatedIntegrand) -> bool:
 
 def emit_integrability_lemma() -> str:
     """The reusable SHAPE lemma (parametric, dogfooded once): bounded/cpow is integrable on a ray."""
-    return """\
+    return gated_text("""\
 /-- Reusable shape: a bounded factor over a complex power is integrable on a ray, provided the power
     decays (`1 < Re p`). `‖b‖ ≤ B` supplied as `hb`. Mirrors R2's `hint_frac`. -/
 theorem integrableOn_bounded_div_cpow {b : ℝ → ℂ} {p : ℂ} {c B : ℝ}
@@ -65,7 +66,7 @@ theorem integrableOn_bounded_div_cpow {b : ℝ → ℂ} {p : ℂ} {c B : ℝ}
     have hxpos : (0 : ℝ) < x := lt_trans hc hx
     rw [norm_div, Complex.norm_cpow_eq_rpow_re_of_pos hxpos, Real.rpow_neg hxpos.le, div_eq_mul_inv]
     exact mul_le_mul (hb x) le_rfl (by positivity) (le_trans (norm_nonneg _) (hb x))
-"""
+""", path="emit_dominated_integrability.emit_integrability_lemma")
 
 
 def emit_instance_lean(inst: DominatedIntegrand, thm_name: str,
@@ -75,7 +76,7 @@ def emit_instance_lean(inst: DominatedIntegrand, thm_name: str,
         raise ValueError(
             f"integrability REFUSED: need 1 < Re p (got {inst.re_p}), c > 0 (got {inst.c}), "
             f"B >= 0 (got {inst.bound}) -- the tail integral would diverge")
-    return f"""\
+    return gated_text(f"""\
 /-- Instance: `{b_lean} / (x)^({inst.p_lean})` integrable on `Ioi {rat_lean(sp.Rational(inst.c))}`
     (Re p = {inst.re_p} > 1; ‖b‖ ≤ {inst.bound}). Convergence re-verified exactly before emission. -/
 theorem {thm_name} {{s : ℂ}} (hs : ({rat_lean(sp.Rational(inst.re_p))} : ℝ) < ({inst.p_lean} : ℂ).re) :
@@ -85,7 +86,7 @@ theorem {thm_name} {{s : ℂ}} (hs : ({rat_lean(sp.Rational(inst.re_p))} : ℝ) 
     (by fun_prop) (fun x => by
       rw [Complex.norm_real, Real.norm_of_nonneg (Int.fract_nonneg x)]
       exact (Int.fract_lt_one x).le)
-"""
+""", path="emit_dominated_integrability.emit_instance_lean")
 
 
 def _self_test() -> None:

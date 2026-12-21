@@ -6,8 +6,8 @@ These tests pin, in order: the finite_decide AST extension (exact evaluation and
 ForallRange / ForallIcc / Not / And / Mem / NotMem / Mod / dvd, and that the pre-existing
 nodes render exactly as before); the certify-time refusals (false coverage, vacuous coverage,
 weak surrogate bound, duplicates, unsound list, floats); the emitted text; the registry
-classification and the negative-control adapter; and, Lean-gated, the example compiling
-axiom-clean plus the two-sided kernel negative control (drop one element, kernel rejects).
+classification and the negative-control adapter; and, Lean-gated, that the example compiles
+axiom-clean (checked when that test runs) plus the two-sided kernel negative control (drop one element, kernel rejects).
 
 conjecture1_proved = False.
 """
@@ -294,6 +294,7 @@ lean = pytest.mark.skipif(not _env_ready(),
                           reason="range_completeness_decide Lean env not built -- skipped")
 
 
+@pytest.mark.lean
 @lean
 def test_lean_example_compiles_axiom_clean():
     from telperion.verify import verify_lean
@@ -307,6 +308,7 @@ def test_lean_example_compiles_axiom_clean():
         assert set(r.axioms[d]) <= {"propext", "Classical.choice", "Quot.sound"}, (d, r.axioms[d])
 
 
+@pytest.mark.lean
 @lean
 def test_lean_negative_control_dropped_element():
     from telperion.negative_control_harness import (

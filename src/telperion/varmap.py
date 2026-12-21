@@ -20,12 +20,13 @@ from dataclasses import dataclass
 from .certify import CertifiedFamily
 from .lean import LeanProfile, render
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-VARMAP_SKELETON = """theorem «name»«suffix» «binders» :
+VARMAP_SKELETON = gated_text("""theorem «name»«suffix» «binders» :
     0 ≤ «body» := by
 «eq_lines»«img_lines»  «rw_line»
   exact «base_name» «call»
-"""
+""", path="varmap.VARMAP_SKELETON")
 
 
 @dataclass(frozen=True)

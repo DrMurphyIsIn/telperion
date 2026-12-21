@@ -56,7 +56,7 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .emit_finite_decide import (
     And, Cmp, ForallIcc, ForallIn, ForallRange, Imp, Lit, Mul, NatTable, Not,
     NotMem, Mem, Var, _eval_prop, _lean_prop,
@@ -64,6 +64,7 @@ from .emit_finite_decide import (
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 KIND = "range_completeness_decide"
 
@@ -140,14 +141,14 @@ class SquarefreeSurrogate:
         `Nat.isUnit_iff` gives `k = 1`, and `2 ≤ k` from `Finset.mem_Icc` closes by `omega`."""
         guard = _lean_prop(self.guard(var), nm)
         return (
-            f"/-- Bridge: Mathlib's `Squarefree` implies the kernel-friendly surrogate "
+            gated_text(f"/-- Bridge: Mathlib's `Squarefree` implies the kernel-friendly surrogate "
             f"`SqfBelow {self.k}` (sound for every bound K). -/\n"
             f"theorem {self.bridge_name(nm)} {{{var} : ℕ}} (hm : Squarefree {var}) :\n"
             f"    {guard} := by\n"
             f"  intro k hk h\n"
             f"  have := Nat.isUnit_iff.mp (hm k h)\n"
             f"  rw [Finset.mem_Icc] at hk\n"
-            f"  omega\n"
+            f"  omega\n", path="emit_range_completeness.SquarefreeSurrogate.bridge_lean")
         )
 
 
@@ -392,7 +393,7 @@ def render_instance(cert: RangeCompletenessCert, nm: str) -> str:
             f"set_option maxRecDepth {cert.max_rec_depth} in\n"
             f"theorem {nm}_sound : {_lean_prop(cert.soundness_prop(), nm)} := by\n"
             f"  decide +kernel\n")
-    return "\n".join(lines)
+    return gated_text("\n".join(lines), path="emit_range_completeness.render_instance")
 
 
 def _hyp_text(node, nm: str) -> str:

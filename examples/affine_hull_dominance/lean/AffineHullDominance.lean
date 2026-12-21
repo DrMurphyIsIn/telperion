@@ -1,4 +1,4 @@
-/- telperion 0.1.6 | family AffineHullDominance | input-hash c9fc6c2f8fe14673
+/- telperion 0.1.6 | family AffineHullDominance | input-hash ef65f13b017dc110
    182 theorems, 2529 generation-time self-checks passed.
    Regenerate & verify:  forge diff --family <module:attr> --manifest <manifest.json> --check
    DO NOT EDIT BY HAND — edits are flagged by the regeneration diff.  -/
@@ -658,7 +658,7 @@ open HullDom
 /-! ## Instance `matching_sum`: the Randic-weighted matching sum
 
 Dimension 2, trees on n = 2..14 vertices, 222 kept points, 1290 candidate witnesses.
-Certified values: M_2 = 2, M_3 = 2, M_4 = 5/2, M_5 = 3, M_6 = 29/8, M_7 = 9/2, M_8 = 43/8, M_9 = 27/4, M_10 = 65/8, M_11 = 81/8, M_12 = 783/64, M_13 = 243/16, M_14 = 9477/512. -/
+Values (checked by the generator in exact arithmetic): M_2 = 2, M_3 = 2, M_4 = 5/2, M_5 = 3, M_6 = 29/8, M_7 = 9/2, M_8 = 43/8, M_9 = 27/4, M_10 = 65/8, M_11 = 81/8, M_12 = 783/64, M_13 = 243/16, M_14 = 9477/512. -/
 
 /-- The recursion. -/
 def matching_sum_R : Rec 2 where
@@ -1122,7 +1122,7 @@ theorem matching_sum :
 /-! ## Instance `randic_sum`: one plus the Randic-type edge sum
 
 Dimension 3, trees on n = 2..12 vertices, 209 kept points, 700 candidate witnesses.
-Certified values: M_2 = 2, M_3 = 2, M_4 = 9/4, M_5 = 5/2, M_6 = 11/4, M_7 = 3, M_8 = 13/4, M_9 = 7/2, M_10 = 34/9, M_11 = 145/36, M_12 = 103/24. -/
+Values (checked by the generator in exact arithmetic): M_2 = 2, M_3 = 2, M_4 = 9/4, M_5 = 5/2, M_6 = 11/4, M_7 = 3, M_8 = 13/4, M_9 = 7/2, M_10 = 34/9, M_11 = 145/36, M_12 = 103/24. -/
 
 /-- The recursion. -/
 def randic_sum_R : Rec 3 where
@@ -1524,7 +1524,7 @@ theorem randic_sum :
 /-! ## Instance `synthetic`: a synthetic recursion
 
 Dimension 2, trees on n = 2..12 vertices, 181 kept points, 536 candidate witnesses.
-Certified values: M_2 = 2, M_3 = 23/12, M_4 = 9/4, M_5 = 185/72, M_6 = 53/18, M_7 = 1457/432, M_8 = 1669/432, M_9 = 11471/2592, M_10 = 365/72, M_11 = 90311/15552, M_12 = 103451/15552. -/
+Values (checked by the generator in exact arithmetic): M_2 = 2, M_3 = 23/12, M_4 = 9/4, M_5 = 185/72, M_6 = 53/18, M_7 = 1457/432, M_8 = 1669/432, M_9 = 11471/2592, M_10 = 365/72, M_11 = 90311/15552, M_12 = 103451/15552. -/
 
 /-- The recursion. -/
 def synthetic_R : Rec 2 where

@@ -24,6 +24,7 @@ import anyio  # noqa: E402
 
 from telperion import mcp_server as S  # noqa: E402
 from telperion.checks import lean_run  # noqa: E402
+from child_env import child_pythonpath  # noqa: E402  (tests/child_env.py, Round One C-5b)
 
 
 class _Lazy:
@@ -53,7 +54,7 @@ SLEEPER = "import os, sys, time; open(sys.argv[1], 'w').write(str(os.getpid()));
 def _env(monkeypatch, tmp_path):
     monkeypatch.setenv("TELPERION_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("TELPERION_KERNEL_LEDGER", "off")
-    monkeypatch.setenv("PYTHONPATH", str(SRC) + os.pathsep + os.environ.get("PYTHONPATH", ""))
+    monkeypatch.setenv("PYTHONPATH", child_pythonpath())
     for v in (KL.WAIT_VAR, MK.DEADLINE_VAR, lean_run.PGID_VAR):
         monkeypatch.delenv(v, raising=False)
 
@@ -191,4 +192,4 @@ def test_tool_limits_applied(monkeypatch):
 
 def test_instructions_text():
     text = S.mcp.instructions or ""
-    assert "prove_kernel alone runs Lean" in text and "No tool here compiles Lean" not in text
+    assert "prove_kernel alone gives a kernel check" in text and "No tool here compiles Lean" not in text

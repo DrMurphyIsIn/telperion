@@ -1412,9 +1412,47 @@ def cmd_p2m_triage(args) -> int:
     return 0
 
 
+def _p2m_refused(why: str) -> int:
+    """The lift item (F-1): the doors' refusal form. One INPUT_REFUSED status line on stderr, stdout empty, exit 10."""
+    from .trust.claims import Status, status_line
+    print(status_line(Status.INPUT_REFUSED, why=why), file=sys.stderr)
+    return 10
+
+
+def _p2m_name_and_root(args):
+    """(name, workspace root) of a lift or an attempt, both forms checked (f-1) BEFORE the workspace is laid out or
+    anything is fetched: the milestone id and the name (--name, else M<id>). LiftRefused otherwise."""
+    import os
+    from pathlib import Path as _P
+    from .prove2me.workspace import Workspace, check_form, shown
+    check_form("milestone id", args.milestone_id)
+    name = args.name or f"M{args.milestone_id}"
+    ws0 = Workspace(root=_P(args.workspace) if args.workspace else None)    # the constructor creates nothing
+    root = ws0.root
+    try:
+        check_form("name", name)
+    except ValueError as exc:
+        old = root / "attempts" / name if isinstance(name, str) else None
+        if (old is not None and name not in ("", ".", "..") and "/" not in name and "\\" not in name
+                and "\0" not in name and os.path.lexists(old)):        # r-2: an old lift under a name outside the form
+            raise type(exc)(f"{exc}; the folder is left as it is (attempts/{shown(name)}): rename it to a name of the "
+                            "form to use it") from None
+        raise
+    ws0.check_attempts()                                            # Q-1, before the workspace is laid out
+    return name, root
+
+
 def cmd_p2m_lift(args) -> int:
-    """Scaffold a lift family for one milestone (statement fetched or passed)."""
-    ws = _p2m_workspace(args)
+    """Scaffold a lift family for one milestone (statement fetched or passed). The milestone id and the name are
+    checked first (f-1: exit 10, INPUT_REFUSED, before anything is fetched or written); the statement is written as
+    DATA beside family.py (f-2)."""
+    from .prove2me.workspace import LiftRefused
+    try:
+        name, _ = _p2m_name_and_root(args)
+        ws = _p2m_workspace(args)
+        ws.attempt_dir(name)                                        # r-4, before the fetch
+    except LiftRefused as exc:
+        return _p2m_refused(str(exc))
     stmt = args.statement
     if not stmt:
         from .prove2me.api import Prove2MeClient
@@ -1424,9 +1462,10 @@ def cmd_p2m_lift(args) -> int:
         if not stmt:
             print("no formal_statement on that milestone")
             return 1
-    name = args.name or f"M{args.milestone_id}"
     try:
         fam = ws.scaffold_lift(args.milestone_id, stmt, name=name)
+    except LiftRefused as exc:
+        return _p2m_refused(str(exc))
     except FileExistsError as e:
         print(str(e))
         return 1
@@ -1436,16 +1475,42 @@ def cmd_p2m_lift(args) -> int:
 
 
 def cmd_p2m_attempt(args) -> int:
-    """Certify+emit the lift, run invariants, build locally, submit (unless --no-submit)."""
+    """Certify+emit the lift, run invariants, build locally, submit (unless --no-submit). It EXECUTES
+    attempts/<name>/family.py as Python. Before that (f-1, r-4): the milestone id and the name must be of the form,
+    the folder a real, direct child of attempts/ (not a symbolic link), and family.py a regular file (not a symbolic
+    link); otherwise exit 10, INPUT_REFUSED, and nothing is loaded. A lift scaffolded earlier under a name outside the
+    form is refused by name and left as it is (r-2); so is one in the OLD layout under any name (Q-2: family.py
+    with no formal_statement.txt beside it), with no override. A workspace whose attempts/ is a symbolic link is
+    refused (Q-1)."""
     import hashlib
     import importlib.util
+    import os
     from .prove2me.api import Prove2MeClient
     from .prove2me.attempt import run_attempt
     from .prove2me.ledger import AttemptLedger
     from .prove2me.triage import load_queue
-    ws = _p2m_workspace(args)
-    name = args.name or f"M{args.milestone_id}"
-    fam_path = ws.root / "attempts" / name / "family.py"
+    from .prove2me.workspace import STATEMENT_FILE, LiftRefused
+    try:
+        name, _ = _p2m_name_and_root(args)
+        ws = _p2m_workspace(args)
+        fam_path = ws.attempt_dir(name) / "family.py"
+        if fam_path.is_symlink() or (fam_path.exists() and not fam_path.is_file()):
+            raise LiftRefused(f"the name {name!r}: attempts/{name}/family.py is not a regular file (a symbolic link "
+                              "or another kind of file); it is not loaded")
+        if not fam_path.exists() and os.path.lexists(fam_path.parent / STATEMENT_FILE):    # C59: half a lift
+            raise LiftRefused(f"the lift attempts/{name} is incomplete ({STATEMENT_FILE} with no family.py: an earlier "
+                              "lift stopped part way); nothing is loaded: lift again under a new name")
+        if fam_path.exists() and not os.path.lexists(fam_path.parent / STATEMENT_FILE):    # Q-2: the OLD layout
+            raise LiftRefused(f"the lift attempts/{name} was scaffolded by an earlier version (family.py with no "
+                              f"{STATEMENT_FILE} beside it), which wrote the platform's text into the Python file; it "
+                              "is not loaded: read the file, then lift again under a new name and carry your own "
+                              "edits over")
+        data = fam_path.parent / STATEMENT_FILE                    # Q-3: the data file too, by lstat, before the load
+        if fam_path.exists() and (data.is_symlink() or not data.is_file()):
+            raise LiftRefused(f"the lift attempts/{name}: {STATEMENT_FILE} is not a regular file (a symbolic link or "
+                              "another kind of file); nothing is loaded")
+    except LiftRefused as exc:
+        return _p2m_refused(str(exc))
     if not fam_path.exists():
         print(f"no lift at {fam_path}: run `telperion p2m lift` first")
         return 1
@@ -2728,7 +2793,7 @@ def _checks_record_from_check_json(args, camp_root, node, slug, art, refuse) -> 
 
 
 def _nanoda_rev_path() -> Path:
-    """The pinned nanoda rev, <project>/NANODA_REV, in the Arda and the standalone layout alike."""
+    """The pinned nanoda rev, <project>/NANODA_REV, in the nested and the standalone layout alike."""
     from . import paths
     return paths.project_root() / "NANODA_REV"
 
@@ -3061,7 +3126,10 @@ def cmd_mission_comparator_record(args) -> int:
     if getattr(args, "log", None):
         log_text = Path(args.log).read_text(errors="replace")
         log_check = "verified-offline"
-        # When `gh` is reachable the caller's --head-sha is not taken on trust either.
+        # When `gh` is reachable the caller's --head-sha is not taken on trust either.  With a job
+        # id the repository must be known first: no record without the cross-check asked for.
+        if job_id and not _gh_repo_or_refuse(slug):
+            return 1
         api_sha = _job_head_sha(job_id) if job_id else None
         if api_sha and head_sha and not (api_sha == head_sha or api_sha.startswith(head_sha)):
             print(f"{slug}: --head-sha {head_sha} is not the head of job {job_id}, which the "
@@ -3073,6 +3141,8 @@ def cmd_mission_comparator_record(args) -> int:
                   f"`gh api repos/<owner>/<repo>/actions/jobs/<job-id> --jq .head_sha`.")
             return 1
     elif not getattr(args, "no_verify", False):
+        if not _gh_repo_or_refuse(slug):
+            return 1
         found = _fetch_judge_job(run_id, slug)
         if found is None:
             print(f"{slug}: could not read the judge logs for run {run_id} (is `gh` installed and "
@@ -3349,8 +3419,17 @@ def _try_fetch(path: Path, commit: str) -> None:
     _run_ok(["git", "-C", top.stdout.strip(), "fetch", "--quiet", "origin", commit])
 
 
+class RepoUnknown(ValueError):
+    """The GitHub repository could not be determined: no request is sent anywhere."""
+
+
+REPO_UNKNOWN = ("cannot determine the GitHub repository: GITHUB_REPOSITORY is unset and the origin remote "
+                "of the current directory is not a github.com URL; set GITHUB_REPOSITORY=<owner>/<name>")
+
+
 def _gh_repo() -> str:
-    """owner/name of the origin remote, for the GitHub API."""
+    """owner/name for the GitHub API: GITHUB_REPOSITORY, else the origin remote of the current
+    directory. Neither: RepoUnknown (fail closed; there is no fixed fallback)."""
     import os
     import re
     import subprocess
@@ -3360,7 +3439,19 @@ def _gh_repo() -> str:
         return env
     r = _run_ok(["git", "remote", "get-url", "origin"], text=True)
     m = re.search(r"github\.com[:/](?P<repo>[^/]+/[^/.]+)", (r.stdout if r else "") or "")
-    return m.group("repo") if m else "DrMurphyIsIn/Arda"
+    if m:
+        return m.group("repo")
+    raise RepoUnknown(REPO_UNKNOWN)
+
+
+def _gh_repo_or_refuse(slug: str) -> bool:
+    """Resolve the repository once, before a command's first request: False after one line on stderr."""
+    try:
+        _gh_repo()
+    except RepoUnknown as exc:
+        print(f"{slug}: {exc}", file=sys.stderr)
+        return False
+    return True
 
 
 

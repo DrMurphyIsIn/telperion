@@ -25,13 +25,14 @@ from fractions import Fraction
 
 from .expr import rat_lean
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 # Lean skeleton for one box-hyperbolicity theorem. Placeholders are filled by
 # render_box. The proof: derive c2 != 0 from the (all-positive or all-negative)
 # leading-coefficient box, derive 0 <= c1^2 - 4*c2*c0 by nlinarith fed the four
 # box-corner product nonnegativities plus the margin fact, then invoke the
 # Task-4 bridge.
-THEOREM_TEMPLATE = """theorem {name} :
+THEOREM_TEMPLATE = gated_text("""theorem {name} :
     forall c0 c1 c2 : Real,
       {lo0} <= c0 -> c0 <= {hi0} ->
       {lo1} <= c1 -> c1 <= {hi1} ->
@@ -59,7 +60,7 @@ example : forall c0 c1 c2 : Real,
       {lo2} <= c2 -> c2 <= {hi2} ->
       (Polynomial.C c2 * Polynomial.X^2 + Polynomial.C c1 * Polynomial.X + Polynomial.C c0).roots.card = 2 :=
   {name}
-"""
+""", path="emit_jensen_polynomial_hyperbolicity.THEOREM_TEMPLATE")
 
 
 @dataclass

@@ -16,6 +16,8 @@ theorem per instance in an UNEVALUATED power spelling — `(3:ℤ)^317 * 2^81`
 stays written that way, not as a 152-digit numeral — closed by `decide` (ℤ
 facts) or `norm_num` (ℚ).  This also makes the validation layer's
 VerifiedConstant brackets emittable: a bracket IS a pair of such facts.
+A rational side needs `type_ascription="ℚ"`: under an integer type (the
+default ℤ) it is REFUSED, never written as integer division (R1C, F-1).
 """
 from __future__ import annotations
 
@@ -23,11 +25,12 @@ from dataclasses import dataclass
 
 import sympy as sp
 
-from .certify import CertifiedFamily
+from .certificates import CertifiedFamily
 from .emit import _binders, _hyp_lines
-from .expr import _poly_any_lean, expr_lean_raw, rat_lean
+from .expr import _poly_any_lean, expr_lean_raw, rat_lean, typed_side
 from .lean import LeanProfile, render
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 
 def fact_pow(base: int, exp: int) -> sp.Expr:
@@ -37,14 +40,14 @@ def fact_pow(base: int, exp: int) -> sp.Expr:
     return sp.Pow(sp.Integer(base), sp.Integer(exp), evaluate=False)
 
 
-IDENTITY_SKELETON = """theorem «name» «binders» :
+IDENTITY_SKELETON = gated_text("""theorem «name» «binders» :
     «lhs» = «rhs» := by
 «hyp_lines»  «simp_clause»field_simp
   try ring
-"""
+""", path="emit_facts.IDENTITY_SKELETON")
 
-FACT_SKELETON = """theorem «name» : «statement» := by «tactic»
-"""
+FACT_SKELETON = gated_text("""theorem «name» : «statement» := by «tactic»
+""", path="emit_facts.FACT_SKELETON")
 
 
 def _identity_hyps(inst, syms) -> list[str]:
@@ -92,7 +95,8 @@ class IdentityEmitter(Emitter):
                     {
                         "name": inst.lean_name,
                         "binders": _binders(syms),
-                        "lhs": expr_lean_raw(lhs, syms),
+                        "lhs": typed_side(expr_lean_raw(lhs, syms), "ℝ", numeral_only=not (
+                            sp.sympify(lhs).free_symbols | sp.sympify(rhs).free_symbols)),
                         "rhs": expr_lean_raw(rhs, syms),
                         "hyp_lines": _hyp_lines(_identity_hyps(inst, syms)),
                         "simp_clause": simp,
@@ -103,10 +107,26 @@ class IdentityEmitter(Emitter):
         return "\n".join(out), n
 
 
+#: The integer types: a side written under one of them is read by Lean with integer division and subtraction.
+_INTEGER_TYPES = frozenset({"ℤ", "ℕ", "Int", "Nat"})
+
+
 def int_expr_lean(e: sp.Expr, type_ascription: str = "ℤ") -> str:
     """Render a symbol-free product-of-powers expression WITHOUT evaluating —
     `(3 : ℤ) ^ 317 * 2 ^ 81`, never the 152-digit numeral.  Supports Integer,
-    Rational, Pow (integer exponent), Mul, Add."""
+    Rational, Pow (integer exponent), Mul, Add.
+
+    REFUSES (ValueError) a side that holds a non-integer Rational anywhere (the
+    top, a later term or factor, a power's base) under an integer type: Lean
+    would read `((1 : ℤ) / 3)` as integer division, so `1/3 ≤ 1/2` would become
+    `0 ≤ 0`, accepted and not the claim.  A rational fact states
+    `type_ascription="ℚ"` (R1C, backlog row 68, bb's rule: refused by name)."""
+    if type_ascription in _INTEGER_TYPES:
+        bad = sorted((a for a in sp.sympify(e).atoms(sp.Rational) if not a.is_Integer), key=lambda r: (r.q, r.p))
+        if bad:
+            raise ValueError(
+                f"rational side under {type_ascription} refused: {bad[0]} is not an integer, and Lean would read it "
+                f"as integer division; a rational fact states type_ascription='ℚ' (R1C, backlog row 68)")
 
     def rec(e, top=False):
         if e.is_Integer:

@@ -39,7 +39,7 @@ from typing import Callable
 import sympy as sp
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .expr import rat_lean
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
@@ -49,11 +49,15 @@ except ImportError:  # run directly
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.expr import rat_lean
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
     from telperion.workflow import Emitter
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 # The CNV / Stopple Lehmer-pair lower bound (documented; the analytic content is
 # the carried hypothesis hCNV, NOT re-derived in-kernel).
@@ -274,14 +278,14 @@ def lehmer_lambda_bound_wip_lean() -> str:
     follows.  No numeric Λ value is asserted by the kernel.  conjecture1_proved
     = False."""
     return (
-        "-- lehmer_lambda_bound_wip: WIP skeleton for the de Bruijn–Newman lower bound.\n"
+        gated_text("-- lehmer_lambda_bound_wip: WIP skeleton for the de Bruijn–Newman lower bound.\n"
         "-- CNV (1994) turns a certified Lehmer pair into Λ ≥ Λ_lo, but the exact CNV\n"
         "-- constant is UNVERIFIED this pass (documented in CNV_FORMULA), so the numeric\n"
         "-- Λ_lo is NOT emitted.  The abstract chaining is sound for ANY carried CNV\n"
         "-- instance hCNV : Lexact ≤ Λ, giving a rounded L ≤ Λ.  Term-mode le_trans.\n"
         "theorem lehmer_lambda_bound_wip (Lam Lexact L : ℝ)\n"
         "    (hCNV : Lexact ≤ Lam) (hround : L ≤ Lexact) : L ≤ Lam :=\n"
-        "  le_trans hround hCNV\n"
+        "  le_trans hround hCNV\n", path="emit_lehmer_pair.lehmer_lambda_bound_wip_lean")
     )
 
 
@@ -293,13 +297,14 @@ def lehmer_refutation_atom_lean() -> str:
     fire (no accessible Lehmer pair gives a positive bound).  conjecture1_proved
     = False."""
     return (
-        "-- lehmer_neg_refutes: the falsifiability face.  RH ⟺ Λ ≤ 0; a certified\n"
+        gated_text("-- lehmer_neg_refutes: the falsifiability face.  RH ⟺ Λ ≤ 0; a certified\n"
         "-- POSITIVE lower bound L > 0 with L ≤ Λ forces Λ > 0, contradicting Λ ≤ 0,\n"
         "-- hence ¬RH through the de Bruijn–Newman equivalence (carried as hRH : RH →\n"
         "-- Λ ≤ 0).  Not expected to fire; makes the ladder falsifiable.\n"
         "theorem lehmer_neg_refutes {P : Prop} (Lam L : ℝ)\n"
         "    (hRH : P → Lam ≤ 0) (hLo : L ≤ Lam) (hpos : 0 < L) : ¬P :=\n"
-        "  fun hP => absurd (hRH hP) (not_le.mpr (lt_of_lt_of_le hpos hLo))\n"
+        "  fun hP => absurd (hRH hP) (not_le.mpr (lt_of_lt_of_le hpos hLo))\n",
+        path="emit_lehmer_pair.lehmer_refutation_atom_lean")
     )
 
 

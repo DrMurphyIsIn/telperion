@@ -24,6 +24,7 @@ import re
 
 from .normalize import canonical_statement
 from .trust.scan import declarations
+from .lean_lint import gated_text
 
 # A theorem/lemma header is the line of a `theorem`/`lemma` keyword that
 # trust.scan.declarations finds in code (K-0b C6): indented, prefixed, attributed or
@@ -379,7 +380,7 @@ def merge_bundle(
         parts.append("")
         parts.append(f"end {namespace}")
 
-    return "\n".join(parts).rstrip() + "\n"
+    return gated_text("\n".join(parts).rstrip() + "\n", path="bundle.merge_bundle")
 
 
 def bundle_stats(merged: str) -> dict:

@@ -14,7 +14,7 @@ This is exactly the ``R3Cert.CappedJointConfig`` pattern (see
 unconstrained ``Case2Property`` is false in ``(1/2, 1)`` (the g-step factor peaks
 ``≈ 1.076`` at ``μ = 13/16``), but ``Case2PropertyAchievable`` — with the
 achievability hypothesis ``μ ≤ 1/2 ∨ μ = 1`` — is true, discharged by the
-kernel-green single-child bound on ``0 < μ ≤ 1/2``.
+single-child bound (kernel-green in the project where it was built; no record here) on ``0 < μ ≤ 1/2``.
 
 The certificate has two exact, sympy-checked parts:
 
@@ -62,7 +62,7 @@ from typing import Callable
 import sympy as sp
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .expr import rat_lean
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
@@ -72,7 +72,7 @@ except ImportError:  # run directly: `python src/telperion/emit_achievability.py
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.expr import rat_lean
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile

@@ -76,7 +76,7 @@ from typing import Callable
 import sympy as sp
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .expr import rat_lean
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
@@ -86,11 +86,15 @@ except ImportError:  # run directly
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.expr import rat_lean
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
     from telperion.workflow import Emitter
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 # default head cut-off: δ = 1/Y with Y ≥ this (rounded UP to a multiple of L)
 DEFAULT_Y = 200_000
@@ -216,7 +220,7 @@ class BaezDuarteEmitter(Emitter):
                 f"-- d²_N = inf_c ‖1 − Σ_{{k=2}}^N c_k·g_k‖²_{{L²(0,1)}}, g_k(x) = {{1/(kx)}} − {{1/x}}/k\n"
                 f"-- (RH ⟺ d²_N → 0: Báez-Duarte 2003; Bagchi 2006, Thm 2, in L²(0,1) as Thm 7).\n"
                 f"-- Witnessing coefficient vector: {cvec}.  Its form value\n"
-                f"-- Q(c) = Σ_n (1 − Σ c_k{{n/k}})²/(n(n+1)) ≥ d²_N is certified ≤ Uexact\n"
+                f"-- Q(c) = Σ_n (1 − Σ c_k{{n/k}})²/(n(n+1)) ≥ d²_N is ≤ Uexact by the generator's exact check\n"
                 f"-- (the trust seam, hypothesis hval).\n"
                 f"-- The theorem's own step is Uexact ≤ U (norm_num); dN2 ≤ Uexact is the hypothesis hval, and dN2 "
                 f"is a free real in the theorem.  A finite spectral rung; NOT RH.\n"
@@ -241,8 +245,8 @@ def baez_duarte_refutation_atom_lean() -> str:
     the face would fire spuriously.  Term-mode; not expected to fire.
     conjecture1_proved = False."""
     return (
-        "-- bd_neg_refutes: the falsifiability face.  Generic in P, dN2, L, eps: a\n"
-        "-- certified LOWER bound L ≤ dN2 with eps ≤ L contradicts hRH : P → dN2 < eps.\n"
+        gated_text("-- bd_neg_refutes: the falsifiability face.  Generic in P, dN2, L, eps: a\n"
+        "-- LOWER bound L ≤ dN2 (a hypothesis here) with eps ≤ L contradicts hRH : P → dN2 < eps.\n"
         "-- Intended instance: P = RH and dN2 = the Báez-Duarte / Bagchi d²_N of THIS\n"
         "-- file (g_k = {1/(kx)} − {1/x}/k, k ≥ 2, in L²(0,1)), where RH ⟹ d²_N → 0 is\n"
         "-- a theorem (Báez-Duarte 2003; Bagchi 2006, Thm 2 / Thm 7); hRH at fixed N needs N\n"
@@ -252,7 +256,8 @@ def baez_duarte_refutation_atom_lean() -> str:
         "-- Not expected to fire; makes the sequence falsifiable.\n"
         "theorem bd_neg_refutes {P : Prop} (dN2 L eps : ℝ)\n"
         "    (hRH : P → dN2 < eps) (hLo : L ≤ dN2) (hbad : eps ≤ L) : ¬P :=\n"
-        "  fun hP => absurd (hRH hP) (not_lt.mpr (le_trans hbad hLo))\n"
+        "  fun hP => absurd (hRH hP) (not_lt.mpr (le_trans hbad hLo))\n",
+        path="emit_baez_duarte.baez_duarte_refutation_atom_lean")
     )
 
 

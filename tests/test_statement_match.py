@@ -53,6 +53,7 @@ def test_gate_uses_exact_type():
 # Kernel-backed tests (require a built Lean env)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.lean
 @_needs_env
 def test_signature_gate_catches_weakening():
     # foo proves `0 ≤ x²+1`; bar proves `0 ≤ x²`.
@@ -70,6 +71,7 @@ def test_signature_gate_catches_weakening():
     assert "foo" in res.mismatched
 
 
+@pytest.mark.lean
 @_needs_env
 def test_signature_gate_accepts_exact():
     prelude = "theorem exact_thm (x : ℝ) : 0 ≤ x^2 + 1 := by positivity"
@@ -80,6 +82,7 @@ def test_signature_gate_accepts_exact():
     assert res.all_match and res.matched == ["exact_thm"]
 
 
+@pytest.mark.lean
 @_needs_env
 def test_batch_fast_path_all_match():
     # two exact matches -> the batched path (one Mathlib load) returns all_match.
@@ -91,6 +94,7 @@ def test_batch_fast_path_all_match():
     assert res.all_match and set(res.matched) == {"a1", "a2"}
 
 
+@pytest.mark.lean
 @_needs_env
 def test_def_identity_catches_divergence():
     prelude = "def myprop (x : ℝ) : Prop := 0 ≤ x^2 + 1"

@@ -45,7 +45,7 @@ from typing import Callable, Sequence
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
@@ -240,7 +240,7 @@ class ExpLaurentIdentityEmitter(Emitter):
             cof_s = _strip_outer(_render(sp.sympify(cert.cofactor), var))
             lines.append(
                 f"-- {inst.lean_name}: exp-Laurent identity in e^{var}, e^(-{var}), "
-                f"certified as an exact\n"
+                f"checked by the generator as an exact\n"
                 f"-- reduction modulo the single relation e^{var} * e^(-{var}) = 1 "
                 f"with cofactor {cert.cofactor}.\n"
                 f"-- Unconditional; no enclosure, no analytic hypothesis.  "

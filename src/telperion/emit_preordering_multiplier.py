@@ -102,13 +102,14 @@ from typing import Callable, Mapping, Sequence
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .expr import _poly_any_lean, rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .nonvacuity import assert_certificate_sensitive
 from .verdict import ProbeVerdict, obstructed
 from .workflow import Emitter
+from .lean_lint import gated_text
 
 #: Multiplier powers above this are refused (`g_j^e`, audit D 3.1 "an outer loop over
 #: multipliers `g_j^k` (`k <= 3`)").
@@ -1497,16 +1498,16 @@ def obstruction_refutation_lean(obs: PreorderingObstruction, name: str) -> str:
     where = ", ".join(f"{s.name} = {obs.witness[s.name]}" for s in syms)
     doc = _docstring([
         f"`{name}` -- the located obstruction behind a `preordering_multiplier` REFUSAL, "
-        "kernel-checked.",
+        "checked by Lean when this file is built.",
         f"The claim `0 <= p` on the declared set is FALSE at the exact rational point "
         f"`({where})`, where every generator is nonnegative and `p = {obs.value}`.  No "
         "certificate was emitted for it.  conjecture1_proved = False."])
-    return (doc + "\n"
+    return (gated_text(doc + "\n"
             + f"theorem {name} :\n"
             + _wrap(f"    {stmt}", "      ", ":= by") + "\n"
             + "  intro h\n"
             + f"  have hw := h {args}\n"
-            + "  norm_num at hw\n")
+            + "  norm_num at hw\n", path="emit_preordering_multiplier.obstruction_refutation_lean"))
 
 
 # ---------------------------------------------------------------------------

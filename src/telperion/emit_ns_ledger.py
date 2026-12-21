@@ -39,8 +39,8 @@ from typing import Callable, Sequence
 
 import sympy as sp
 
-from .certify import CertifiedInstance
-from .expr import expr_lean, rat_lean
+from .certificates import CertifiedInstance
+from .expr import expr_lean, rat_lean, typed_side
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
@@ -194,7 +194,8 @@ class AffineLedgerEmitter(Emitter):
             names, hyps = self._hyps(cert)
             binder = f"({names} : ℝ)" if names else ""
             rel = "<" if cert.strict else "≤"
-            thr = rat_lean(cert.threshold)
+            thr = typed_side(rat_lean(cert.threshold), "ℝ", numeral_only=not any(
+                sp.sympify(f).free_symbols for f in cert.forms))
             svars = cert.variables
             if cert.mode == "margin":
                 rhs = expr_lean(cert.forms[0], svars)

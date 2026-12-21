@@ -43,6 +43,10 @@ from dataclasses import dataclass
 from fractions import Fraction as Fr
 
 import sympy as sp
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 def _mono_str(gens, exps):
@@ -178,4 +182,4 @@ class WorstCornerCertificate:
         nn = [f"  have n{i+1} : (0:ℝ) ≤ {gs[i]} := le_trans l{i+1} a{i+1}" for i in range(n)]
         haves, hints = self._monomial_haves(gs, los, his)
         body = "\n".join(nn + haves + [f"  nlinarith [{', '.join(hints)}, hwc]"])
-        return sig + "\n" + body + "\n"
+        return gated_text(sig + "\n" + body + "\n", path="worst_corner.WorstCornerCertificate.lean_bridge")

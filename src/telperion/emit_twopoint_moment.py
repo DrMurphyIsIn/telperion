@@ -30,13 +30,14 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-TWOPOINT_PRELUDE = r"""
+TWOPOINT_PRELUDE = gated_text(r"""
 -- Two-point moment-feasibility calculus, ported from OpenAI's Navier-Stokes
 -- blowup formalization (github.com/openai/NavierStokesAndEuler,
 -- NavierStokes/LoopMoments.lean; Apache-2.0).
@@ -142,7 +143,7 @@ theorem exists_projected_twoPoint (p₁ p₂ m V : ℝ)
       have hinc : 0 ≤ V * p₂ ^ 2 / d :=
         div_nonneg (mul_nonneg hV (sq_nonneg p₂)) (le_of_lt hd)
       linarith [hright, hinc]
-""".strip("\n")
+""".strip("\n"), path="emit_twopoint_moment.TWOPOINT_PRELUDE")
 
 
 @dataclass(frozen=True)
@@ -210,7 +211,7 @@ class TwoPointMomentEmitter(Emitter):
             p1, p2, m, v = (rat_lean(x) for x in (cert.p1, cert.p2, cert.m, cert.V))
             lines.append(
                 f"-- {nm}: two-point moment witness at (p₁,p₂,m,V)=({cert.p1},{cert.p2},"
-                f"{cert.m},{cert.V}); margin p₁+p₂·m−2 = {cert.margin} > 0 certified exactly.\n"
+                f"{cert.m},{cert.V}); margin p₁+p₂·m−2 = {cert.margin} > 0 checked exactly by the generator.\n"
                 f"-- Feasibility only — not a cone test (the source's own caveat).\n"
                 f"theorem {nm} :\n"
                 f"    ∃ q : TwoPoint, q.IsProbability ∧ q.mean = ({m}) ∧\n"

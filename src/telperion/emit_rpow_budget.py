@@ -28,7 +28,7 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
@@ -151,7 +151,7 @@ class RpowBudgetEmitter(Emitter):
                 f"-- {nm}: rpow exponent budget, factors ≤ k^a with a={list(cert.a)},\n"
                 f"-- decay ρ ≤ k^({cert.r}), N ≥ {cert.N0}, target k^({cert.t});\n"
                 f"-- margin Σa + r(N₀+1) = {sum(cert.a) + cert.r*(cert.N0+1)} ≤ {cert.t} "
-                f"certified exactly.\n"
+                f"checked exactly by the generator.\n"
                 f"-- Trust seam: the factor and ratio bounds are HYPOTHESES.\n"
                 f"theorem {nm} (k : ℝ) (hk : ({km}) ≤ k)\n"
                 f"    ({' '.join(F)} ρ : ℝ)\n"

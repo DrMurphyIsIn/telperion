@@ -4,7 +4,8 @@ checked at the pooled mean).
 Offline: exact certificate construction and re-verification, every refusal, an independent
 brute-force check of the certified claim on random trees (exact rationals, including nodes far
 beyond the explicit child counts, so the tail is exercised), the emitted Lean text, and the
-frozen dogfood.  The kernel run is the dogfood `lake build` (CI) and the lean-gated negative
+frozen dogfood.  The kernel run is the dogfood `lake build`, at v4.32.0, below the floor
+(no workflow of this repository runs it), and the lean-gated negative
 control in `test_certificate_sensitivity`.
 
 Method: concave-witness induction.  conjecture1_proved = False.

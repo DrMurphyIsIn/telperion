@@ -407,10 +407,10 @@ SRC = [
      "Lehmer-pair signature as Python computes it"),
     ("S-7d", "src/telperion/emit_lehmer_pair.py", "from the Arb-certified ordinates",
      "from the MIDPOINTS of the hardy_z_zeros enclosures"),
-    ("S-14a", "src/telperion/certify.py", "kernel-checkable shadows of four RH faces", "Lean texts for four RH faces"),
-    ("S-14b", "src/telperion/certify.py", "facts stay OPEN Lean hypotheses", "facts are in no emitted statement"),
-    ("S-14c", "src/telperion/certify.py", "a certified de Bruijn–Newman Λ", "no Λ bound is emitted"),
-    ("S-14d", "src/telperion/certify.py", "Ships the exact rational arithmetic as kernel theorems",
+    ("S-14a", "src/telperion/routing.py", "kernel-checkable shadows of four RH faces", "Lean texts for four RH faces"),
+    ("S-14b", "src/telperion/routing.py", "facts stay OPEN Lean hypotheses", "facts are in no emitted statement"),
+    ("S-14c", "src/telperion/routing.py", "a certified de Bruijn–Newman Λ", "no Λ bound is emitted"),
+    ("S-14d", "src/telperion/routing.py", "Ships the exact rational arithmetic as kernel theorems",
      "Emits the exact rational arithmetic as Lean theorems (text)"),
 ]
 
@@ -556,6 +556,8 @@ X2_FILES = (
     "src/telperion/emit_argument_principle.py", "src/telperion/emit_rect_argument_principle.py",
     "src/telperion/emit_rect_winding.py", "src/telperion/emit_slit_loop_winding_zero.py", "src/telperion/provenance.py",
     "src/telperion/arb_dh.py", "src/telperion/arb_fakes.py", "src/telperion/certify.py",
+    # R1C C-2c (bb's Q-6), a row following moved text: certify.py's certificate types moved to certificates.py
+    "src/telperion/certificates.py",
     "src/telperion/fakes_library.py", "src/telperion/emit_winding_box_zero.py", "src/telperion/trust/claims.py",
     "README.md", "CHANGELOG.md",
 )

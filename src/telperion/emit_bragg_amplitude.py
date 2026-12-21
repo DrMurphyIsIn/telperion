@@ -31,7 +31,7 @@ from typing import Callable, Sequence
 import sympy as sp
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .expr import rat_lean
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
@@ -41,7 +41,7 @@ except ImportError:  # run directly
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.expr import rat_lean
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
@@ -182,7 +182,7 @@ class BraggAmplitudeEmitter(Emitter):
                 hi = rat_lean(bx.hi)
                 lines.append(
                     f"/-- cos-box for ordinate {k} of {n}: for ANY `t ∈ [{a}, {b}]`, `cos (t * u)`\n"
-                    f"    lies in the certified box (order-4 Taylor bracket at the midpoint sample + Lipschitz). -/\n"
+                    f"    lies in the box the generator computed (order-4 Taylor bracket at the midpoint sample + Lipschitz). -/\n"
                     f"theorem {base}_cosbox_{k} (t : ℝ) (hta : ({a} : ℝ) ≤ t) (htb : t ≤ ({b} : ℝ)) :\n"
                     f"    (({lo}) : ℝ) ≤ Real.cos (t * ({u})) ∧ Real.cos (t * ({u})) ≤ ({hi}) := by\n"
                     f"  have hy : |(({c}) : ℝ)| ≤ 1 := by rw [abs_le]; constructor <;> norm_num\n"
@@ -226,7 +226,7 @@ class BraggAmplitudeEmitter(Emitter):
 
             lines.append(
                 f"/-- **Truncated Bragg amplitude** `F(u) = Σ_{{k=1}}^{{{n}}} cos(γ_k · u)` at `u = {u}`,\n"
-                f"    for any certified ordinates `γ_k ∈ [a_k, b_k]`, lies in `[{A}, {B}]`.  The 29-zero\n"
+                f"    for any ordinates `γ_k ∈ [a_k, b_k]` (the intervals are an input), lies in `[{A}, {B}]`.  The 29-zero\n"
                 f"    `BraggH100.bragg_amplitude_h100` fold, reduced to a {n}-ordinate base-case instance.\n"
                 f"    conjecture1_proved = False. -/\n"
                 f"theorem {base} ({binders} : ℝ)\n"

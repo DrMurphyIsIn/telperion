@@ -64,7 +64,8 @@ from typing import Callable, Sequence
 import sympy as sp
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
+    from .expr import typed_side
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile
     from .padic import ValuationFact, padic_val
@@ -74,7 +75,8 @@ except ImportError:  # run directly: `python src/telperion/emit_integrality_gate
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
+    from telperion.expr import typed_side
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile
     from telperion.padic import ValuationFact, padic_val
@@ -260,9 +262,10 @@ class IntegralityGateEmitter(Emitter):
                 f"{cert.p} ∣ n cases).\n"
             )
             # (1) p-adic tie pin — composed from emit_padic's ValuationFact.lean.
+            dk, dk1 = (typed_side(str(x), "ℤ", numeral_only=True) for x in (pk, pk1))
             lines.append(
                 f"theorem {base}_valuation : "
-                f"({pk} ∣ {vf.n}) ∧ ¬ ({pk1} ∣ {vf.n}) := by norm_num\n"
+                f"({dk} ∣ {vf.n}) ∧ ¬ ({dk1} ∣ {vf.n}) := by norm_num\n"
             )
             nthm += 1
             # (2a) one ℤ inequality per exceptional row (norm_num discipline).

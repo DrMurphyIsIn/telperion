@@ -8,7 +8,7 @@ THE SHAPE.  For `f` holomorphic on a convex rectangle `R`, if
 
 then `f` has no zero on `R`: moving at most ``delta`` from a net point changes `|f|` by at
 most ``M * delta``, which is not enough to reach `0`.  The Lean side of this is
-``SpeiserBoxProbe.nonvanishing_of_grid`` (unconditional, axiom-clean).
+``SpeiserBoxProbe.nonvanishing_of_grid`` (unconditional, axiom-clean in the project where it was built; no record here).
 
 WHY A NEW KIND RATHER THAN ``winding_box_zero``.  ``winding_box_zero`` certifies a zero
 COUNT by the argument principle along a contour (segment enclosures since 2026-10-14), and ships ``nthm = 0``
@@ -60,7 +60,7 @@ from fractions import Fraction
 from typing import Callable
 
 try:  # normal package import
-    from .certify import CertifiedInstance
+    from .certificates import CertifiedInstance
     from .family import GridSpec, InequalityFamily
     from .lean import LeanProfile  # noqa: F401
     from .workflow import Emitter
@@ -69,10 +69,14 @@ except ImportError:  # run directly
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from telperion.certify import CertifiedInstance
+    from telperion.certificates import CertifiedInstance
     from telperion.family import GridSpec, InequalityFamily
     from telperion.lean import LeanProfile  # noqa: F401
     from telperion.workflow import Emitter
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 # --------------------------------------------------------------------------------------
@@ -355,7 +359,7 @@ def render_grid_modulus_nonvanishing(
            f"     ({_q(cert.re1)} : \u211a) - {_q(cert.grid_re)} \u2264 {name}_halfWidth)")
     row = (f"(({_q(cert.grid_im[0])} : \u211a) - {name}_halfHeight \u2264 {_q(cert.im0)} \u2227\n"
            f"     ({_q(cert.grid_im[-1])} : \u211a) + {name}_halfHeight \u2265 {_q(cert.im1)})")
-    return f"""/-- Certificate constants for `{name}` (grid-modulus non-vanishing).
+    return gated_text(f"""/-- Certificate constants for `{name}` (grid-modulus non-vanishing).
 
     Box `[{cert.re0}, {cert.re1}] x [{cert.im0}, {cert.im1}]`; a single grid column at
     `re = {cert.grid_re}` with {n} rows `{rows}`; cell half-extents
@@ -405,7 +409,7 @@ theorem {name} :
     {col} \u2227
     {row} :=
   \u27e8{name}_cover_radius_ok, {name}_gap_ok, {name}_column_span_ok, {name}_row_tiling_ok\u27e9
-"""
+""", path="emit_grid_modulus_nonvanishing.render_grid_modulus_nonvanishing")
 
 
 @_dataclass

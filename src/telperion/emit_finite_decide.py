@@ -49,7 +49,8 @@ from typing import Callable, Sequence, Union
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
+from .expr import typed_side
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
@@ -295,35 +296,62 @@ def _lean_expr(node, prefix):
 _LEAN_OPS = {"le": "≤", "lt": "<", "eq": "=", "ne": "≠", "dvd": "∣"}
 
 
-def _lean_atom(node, prefix):
+def _lean_atom(node, prefix, typed=False):
     """Render a prop, parenthesised unless it is an atomic comparison / membership
     (an Imp hyp, a Not body or an And operand that is itself a binder or an
     arrow would otherwise re-associate)."""
-    text = _lean_prop(node, prefix)
+    text = _lean_prop(node, prefix, typed)
     return text if isinstance(node, (Cmp, Mem, NotMem)) else f"({text})"
 
 
-def _lean_prop(node, prefix):
+@dataclass(frozen=True)
+class Typed:
+    """R1C untyped statements (F-1): a prop whose literal-only comparisons are rendered with their stated sort. Only
+    FiniteDecideEmitter wraps its prop; other callers of `_lean_prop` (range completeness) render as before."""
+    body: object
+
+
+def _literal_sort(node):
+    """R1C untyped statements (F-1): the sort of a side built of literals only ('ℕ' if it holds Xor or Mod, else 'ℤ'),
+    or None when a Var, Pop or Lookup types it."""
+    if isinstance(node, Lit):
+        return "ℤ"
+    if isinstance(node, (Mul, Xor, Mod)):
+        a, b = _literal_sort(node.lhs), _literal_sort(node.rhs)
+        if a is None or b is None:
+            return None
+        return "ℕ" if isinstance(node, (Xor, Mod)) or "ℕ" in (a, b) else "ℤ"
+    return None
+
+
+def _lean_prop(node, prefix, typed=False):
+    if isinstance(node, Typed):
+        return _lean_prop(node.body, prefix, True)
     if isinstance(node, Cmp):
-        return (f"{_lean_expr(node.lhs, prefix)} {_LEAN_OPS[node.op]} "
+        ls, rs = _literal_sort(node.lhs), _literal_sort(node.rhs)
+        sort = None if not typed or ls is None or rs is None else ("ℕ" if "ℕ" in (ls, rs) else "ℤ")
+        lhs = _lean_expr(node.lhs, prefix)
+        if sort is not None:
+            lhs = typed_side(lhs, sort, numeral_only=True)
+        return (f"{lhs} {_LEAN_OPS[node.op]} "
                 f"{_lean_expr(node.rhs, prefix)}")
     if isinstance(node, Imp):
         hyp = node.hyp
-        hyp_text = (_lean_prop(hyp, prefix) if isinstance(hyp, (Cmp, Mem, NotMem, Not))
-                    else f"({_lean_prop(hyp, prefix)})")
-        return f"{hyp_text} → {_lean_prop(node.body, prefix)}"
+        hyp_text = (_lean_prop(hyp, prefix, typed) if isinstance(hyp, (Cmp, Mem, NotMem, Not))
+                    else f"({_lean_prop(hyp, prefix, typed)})")
+        return f"{hyp_text} → {_lean_prop(node.body, prefix, typed)}"
     if isinstance(node, ForallIn):
         return (f"∀ {node.var} ∈ {prefix}_{node.table}, "
-                f"{_lean_prop(node.body, prefix)}")
+                f"{_lean_prop(node.body, prefix, typed)}")
     if isinstance(node, ForallRange):
-        return f"∀ {node.var} ∈ Finset.range {node.n}, {_lean_prop(node.body, prefix)}"
+        return f"∀ {node.var} ∈ Finset.range {node.n}, {_lean_prop(node.body, prefix, typed)}"
     if isinstance(node, ForallIcc):
         return (f"∀ {node.var} ∈ Finset.Icc {node.lo} {node.hi}, "
-                f"{_lean_prop(node.body, prefix)}")
+                f"{_lean_prop(node.body, prefix, typed)}")
     if isinstance(node, Not):
-        return f"¬ {_lean_atom(node.body, prefix)}"
+        return f"¬ {_lean_atom(node.body, prefix, typed)}"
     if isinstance(node, And):
-        return f"{_lean_atom(node.lhs, prefix)} ∧ {_lean_atom(node.rhs, prefix)}"
+        return f"{_lean_atom(node.lhs, prefix, typed)} ∧ {_lean_atom(node.rhs, prefix, typed)}"
     if isinstance(node, Mem):
         return f"{_lean_expr(node.elem, prefix)} ∈ {prefix}_{node.table}"
     if isinstance(node, NotMem):
@@ -370,6 +398,7 @@ class FiniteDecideEmitter(Emitter):
         for inst in fam.instances:
             tables_list, prop = inst.payload  # type: ignore[misc]
             prefix = inst.lean_name
+            prop = Typed(prop)
             for t in tables_list:
                 if isinstance(t, NatTable):
                     body = ", ".join(str(v) for v in t.values)

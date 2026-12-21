@@ -1,6 +1,6 @@
 {
   "family": "Bernoulli",
-  "input_hash": "c06e444ab3afb0bc32d43a32b6cc41692b548fe32b50a0703492d2560ac633f6",
+  "input_hash": "c3c406afeac4dbfaa864f8ced10eb1e5d45162483a6588e392f039b000fb9e56",
   "tool_version": "0.1.6",
   "files": [
     "Bernoulli.lean"

@@ -1443,11 +1443,11 @@ REFUTATION_REGISTRY: tuple[RefutationRow, ...] = (
        r'A\(f"namespace \{namespace\}\\n\\n"\)[\s\S]*?theorem hs1PB : \(1 : ℂ\) ∉ Metric\.ball cPB RPB := by', form=NOT_FORM,
        lean_name="{namespace}.hs1PB"),
     _R("IntegralityGateEmitter", "{base}_valuation", REFUTATION_NEVER, "emit_integrality_gate",
-       r'theorem \{base\}_valuation : "\s*f"\(\{pk\} ∣ \{vf\.n\}\) ∧ ¬ \(\{pk1\} ∣ \{vf\.n\}\) := by norm_num',
+       r'theorem \{base\}_valuation : "\s*f"\(\{dk\} ∣ \{vf\.n\}\) ∧ ¬ \(\{dk1\} ∣ \{vf\.n\}\) := by norm_num',
        reason="the ¬ sits under a top-level ∧: head symbol And, ordinary"),
     # -- data-dependent kinds -------------------------------------------------------------------------------------
     _R("FiniteDecideEmitter", "{prefix}", REFUTATION_DATA_DEPENDENT, "emit_finite_decide",
-       r'if isinstance\(node, Not\):\s*return f"¬ \{_lean_atom\(node\.body, prefix\)\}"[\s\S]*?'
+       r'if isinstance\(node, Not\):\s*return f"¬ \{_lean_atom\(node\.body, prefix, typed\)\}"[\s\S]*?'
        r'if isinstance\(node, NotMem\):\s*return f"\{_lean_expr\(node\.elem, prefix\)\} ∉ \{prefix\}_\{node\.table\}"'
        r'[\s\S]*?theorem \{prefix\} : \{_lean_prop\(prop, prefix\)\} := by decide',
        reason="the statement is the caller's prop AST rendered by _lean_prop: a Not or NotMem root gives a Not-form "
@@ -1658,6 +1658,10 @@ def discover_emitters() -> list[type]:
     is ``builtins``) pollutes ``Emitter.__subclasses__()`` process-globally but is
     NOT a shippable emitter, so it is excluded from the completeness gate."""
     seen: dict[str, type] = {}
+    # O8 (the package init is lazy): import every module the package exports from, as main's eager
+    # `import telperion` did, so the subclass walk sees the same emitters whatever was imported before.
+    import telperion
+    telperion._load_all_exports()
     # Lazily-constructed emitters (deferred to dodge an import cycle) are only
     # reachable from Emitter.__subclasses__() once their factory has run;
     # materialize them here so discovery is order-independent.

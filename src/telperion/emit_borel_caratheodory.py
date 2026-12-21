@@ -17,6 +17,10 @@ packaging is well-typed. The gate the plan worried about is GONE — the region 
 Mathlib directly. UNTRUSTED like every emitter: the kernel re-checks. conjecture1_proved = False.
 """
 from __future__ import annotations
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 __all__ = ["emit_borel_caratheodory_cert", "BC_LEMMA"]
 
@@ -57,9 +61,9 @@ def emit_borel_caratheodory_cert(
         f"`{lemma}` (Mathlib). -/\n"
     )
     return (
-        f"{docblock}"
+        gated_text(f"{docblock}"
         f"theorem {name} {{f : ℂ → ℂ}} {{M R : ℝ}} {{z : ℂ}}\n"
         f"    {hyps} :\n"
         f"    ‖f z‖ ≤ {rhs} :=\n"
-        f"  {lemma} {args}"
+        f"  {lemma} {args}", path="emit_borel_caratheodory.emit_borel_caratheodory_cert")
     )

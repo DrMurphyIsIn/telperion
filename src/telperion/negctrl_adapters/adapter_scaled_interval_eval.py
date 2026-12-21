@@ -11,7 +11,7 @@ gets an upper end one larger than the forged literal, so the Bool equation
 it (the box is computed, not supplied); the adapter edits the frozen dataclass BY HAND, bypassing
 that, exactly as ``adapter_exp_enclosure`` does, so the kernel is the arbiter.
 
-TRUE twin: the same certificate unmodified -- compiles clean and axiom-clean.  The two emitted
+TRUE twin: the same certificate unmodified -- compiles clean and axiom-clean when it was written (no record of that check is kept in this repository).  The two emitted
 texts differ in exactly one line (the root box literal).
 
 Both twins elaborate over Mathlib alone: the ``ScaledInterval`` prelude is spliced in as the

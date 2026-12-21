@@ -43,7 +43,7 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .expr import rat_lean
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
@@ -184,19 +184,14 @@ if __name__ == "__main__":
         print(f"  correctly REFUSED: {e}")
 
     print("\n=== emitted Lean (√2, √3, √23) ===")
-    import importlib
-    _certify_mod = importlib.import_module(".certify", __package__)
+    from . import routing
     from .certify import certify
     from .workflow import ValidationReport, emit
 
-    # Self-test injects the certify.py registration that the final REPORT asks
-    # the maintainer to add permanently (kept out of the shared file per the
-    # do-not-edit-shared-files constraint).  This mirrors the exact dispatch the
-    # production pipeline uses once _SPECIAL_KINDS / _SPECIAL_DISPATCH carry the
-    # algebraic_bracket rows.
-    if "algebraic_bracket" not in _certify_mod._SPECIAL_KINDS:
-        _certify_mod._SPECIAL_KINDS = _certify_mod._SPECIAL_KINDS + ("algebraic_bracket",)
-    _certify_mod._SPECIAL_DISPATCH["algebraic_bracket"] = (
+    # R1C C-2b (bb's Q-5): the algebraic_bracket rows this self-test once injected into certify's tables are
+    # routing's own entries (the tables moved there); the self-test asserts them instead of writing them.
+    assert "algebraic_bracket" in routing._SPECIAL_KINDS
+    assert routing._SPECIAL_DISPATCH["algebraic_bracket"] == (
         "emit_algebraic_bracket", "certify_algebraic_bracket_point"
     )
 

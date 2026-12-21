@@ -26,12 +26,13 @@ from typing import Callable
 
 import sympy as sp
 
-from .certify import CertifiedInstance
+from .certificates import CertifiedInstance
 from .family import GridSpec, InequalityFamily
 from .lean import LeanProfile
 from .workflow import Emitter
+from .lean_lint import gated_text
 
-PREFIX_ABSORPTION_ATOM = r"""
+PREFIX_ABSORPTION_ATOM = gated_text(r"""
 -- Finite-prefix absorption, ported from OpenAI's Navier-Stokes blowup
 -- formalization (github.com/openai/NavierStokesAndEuler,
 -- NavierStokes/GaugeAliasDecay.lean scalar_bound_of_tail; Apache-2.0).
@@ -55,7 +56,7 @@ theorem finite_prefix_absorption (f w : ℕ → ℝ) (hw : ∀ n, 0 < w n)
       |f n| = (|f n| / w n) * w n := (div_mul_cancel₀ _ (hw n).ne').symm
       _ ≤ B * w n := mul_le_mul_of_nonneg_right hterm (hw n).le
       _ ≤ (A + B) * w n := mul_le_mul_of_nonneg_right (le_add_of_nonneg_left hA) (hw n).le
-""".strip("\n")
+""".strip("\n"), path="emit_finite_prefix_absorption.PREFIX_ABSORPTION_ATOM")
 
 
 @dataclass(frozen=True)

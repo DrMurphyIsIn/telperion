@@ -25,6 +25,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from fractions import Fraction as Fr
+try:
+    from .lean_lint import gated_text
+except ImportError:                      # run as a script
+    from telperion.lean_lint import gated_text
 
 
 def rho(n, edges):
@@ -129,7 +133,7 @@ class CompetitorExtremalityCertificate:
         lines = [
             f"-- COMPETITOR EXTREMALITY, n={n} (near-star N(0,{self.s})).  rho=per(L)/prod(deg) is the\n"
             f"-- monomer-dimer partition function; N(0,{self.s}) maximizes it over all {len(vals)} trees on\n"
-            f"-- {n} vertices (verified).  Binding witness: it strictly beats the runner-up.\n"
+            f"-- {n} vertices (checked by the generator over all of them).  Binding witness: it strictly beats the runner-up.\n"
             f"-- rho(N(0,{self.s})) = {ns.numerator}/{ns.denominator} = (4/3)(3/2)^{self.s}.\n"
             f"theorem compext_n{n}_value : "
             f"(({ns.numerator}:ℚ)/{ns.denominator}) = (4/3)*(3/2)^{self.s} := by norm_num\n"
@@ -137,4 +141,4 @@ class CompetitorExtremalityCertificate:
             f"theorem compext_n{n}_beats_runnerup : "
             f"({runner.numerator}*{ns.denominator}:ℤ) < {ns.numerator}*{runner.denominator} := by norm_num"
         ]
-        return "\n".join(lines) + "\n"
+        return gated_text("\n".join(lines) + "\n", path="matching_free_energy.CompetitorExtremalityCertificate.lean")

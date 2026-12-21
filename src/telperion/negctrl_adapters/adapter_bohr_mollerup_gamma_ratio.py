@@ -23,7 +23,7 @@ certified upper bound, hence strictly above the true value ``2.17540591...``, so
 statement is a FALSE theorem; ``LO <= lo`` fails exactly, so ``key_lo`` is a false ``Nat``
 inequality.  Layer 1 refuses this one (``bohr_mollerup_gamma_ratio_certificate`` raises).
 
-TRUE twin: the same certificate unmodified -- compiles clean and axiom-clean.  The witness twins
+TRUE twin: the same certificate unmodified -- compiles clean and axiom-clean when it was written (no record of that check is kept in this repository).  The witness twins
 differ only in the lines that carry ``l1`` (``key_lo``; ``_hA`` and its transport call; ``_aux``'s
 ``key_lo`` hypothesis, its ``hkey1`` and the calc step that uses ``l1``); the claim twins only in
 the lines that carry the lower claim.

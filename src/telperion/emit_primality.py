@@ -15,6 +15,7 @@ passes first — the untrusted generator never hands Lean an unchecked claim.
 from __future__ import annotations
 
 from .pratt import find_pratt_certificate, verify_pratt_certificate
+from .lean_lint import gated_text
 
 
 def primality_theorem(n: int) -> str:
@@ -43,7 +44,7 @@ def primality_theorem(n: int) -> str:
     divisors = sorted(set(divisors))
     finset = "{" + ", ".join(str(d) for d in divisors) + "}"
     return (
-        f"set_option maxRecDepth 16000 in\n"
+        gated_text(f"set_option maxRecDepth 16000 in\n"
         f"theorem isPrime_{n} : Nat.Prime {n} := by\n"
         f"  refine lucas_primality {n} ({a} : ZMod {n}) ?_ ?_\n"
         f"  · decide\n"
@@ -52,7 +53,7 @@ def primality_theorem(n: int) -> str:
         f"      Nat.mem_divisors.mpr ⟨hqd, by norm_num⟩\n"
         f"    have hset : Nat.divisors ({n} - 1) = ({finset} : Finset ℕ) := by decide\n"
         f"    rw [hset] at hmem\n"
-        f"    fin_cases hmem <;> revert hq <;> decide\n"
+        f"    fin_cases hmem <;> revert hq <;> decide\n", path="emit_primality.primality_theorem")
     )
 
 
@@ -66,4 +67,4 @@ def primality_module(primes, namespace: str = "Primality") -> str:
         f"namespace {namespace}\n\n"
     )
     body = "\n".join(primality_theorem(int(p)) for p in primes)
-    return header + body + f"\nend {namespace}\n"
+    return gated_text(header + body + f"\nend {namespace}\n", path="emit_primality.primality_module")
