@@ -14,4 +14,4 @@ flows through the same certify/emit/freeze machinery and the same enforcement
 gates as the research lab, rebutting the criticism that the "reusable" emitters
 were only ever exercised on one problem. (Per the trust model, in-session
 evidence is Python-green certification/validation plus a byte-stable freeze; the
-emitted Lean is verified by the kernel in CI only.)
+emitted Lean is not built by any workflow of this repository: Lean checks it only when someone builds it.)

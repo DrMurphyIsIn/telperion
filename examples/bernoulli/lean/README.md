@@ -10,7 +10,7 @@ A self-contained Lean 4 (v4.32.0) project that lets the openai/ten-proofs
 | `BernoulliChallenge.lean` | **challenge** — the same theorem statements proved by an independent `positivity`, *not* Telperion's `field_simp; ring; rw` certificate |
 | `Bernoulli.comparator.json` | the challenge config (`challenge_module`, `solution_module`, `theorem_names`, `permitted_axioms`, `enable_nanoda`) |
 
-CI: `.github/workflows/telperion-comparator.yml` builds mathlib + both modules,
+No workflow of this repository builds it (it holds only `ci.yml` and `lean-checks.yml`); a run by hand builds mathlib + both modules,
 installs `landrun` + `comparator`/`lean4export` (tag `v4.32.0`), then runs the judge.
 
 ## Regenerate
@@ -46,7 +46,7 @@ Comparator wraps its children (`lake build`, `lean4export`) in
 silently breaks lean4export's `<module> -- <constants>` CLI (every constant is
 then parsed as a module import → `unknown module prefix`). Because we verify our
 *own* emitted proofs, the sandbox isn't security-critical (the kernel replay is
-the real guarantee), so the CI points `COMPARATOR_LANDRUN` at a small shim that
+the real guarantee), so a run by hand may point `COMPARATOR_LANDRUN` at a small shim that
 accepts landrun's flags but execs the child un-sandboxed with `--` preserved.
 See `.github/workflows/telperion-comparator.yml`.
 
@@ -57,7 +57,7 @@ For that case you *do* want a real sandbox. Point `COMPARATOR_LANDRUN` at
 [bubblewrap](https://github.com/containers/bubblewrap) that provides real
 isolation (mount namespace, `--unshare-net`, `--clearenv`) **and** preserves `--`.
 It translates landrun's `--ro/--rw/--rox` flags into bwrap binds. The
-`comparator-sandbox-check` CI job self-tests it (bwrap runs, `--` survives, writes
+`comparator-sandbox-check` job is in no workflow of this repository, so nothing here self-tests it (bwrap runs, `--` survives, writes
 outside allowed paths are blocked, network is unshared). A full comparator run
 under bwrap may need extra binds (e.g. a larger writable `.lake`) tuned to the
 project; the wrapper's base mounts (`/proc`, `/dev`, tmpfs `/tmp`) cover the
@@ -69,6 +69,6 @@ common cases.
 `nanoda_bin` on `COMPARATOR_NANODA`, Comparator replays the solution through
 [nanoda](https://github.com/ammkrn/nanoda_lib) (an independent Rust kernel) *in
 addition to* the Lean default kernel — so a bug would have to fool two
-independently-implemented kernels. The CI job builds nanoda and runs with it
+independently-implemented kernels. No workflow of this repository builds nanoda or runs with it
 enabled. (Validated: nanoda accepts the bernoulli solution with the clean axiom
 set and rejects it under an empty whitelist.)
