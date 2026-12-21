@@ -128,8 +128,8 @@ PINNED = [
      "numerals are not typed today and ExactFactEmitter's default type is ℤ, so the Lean text does not state a rational "
      "identity) |",
      "| exact integer/rational identities and powers (for an instance whose sides hold no symbol, IdentityEmitter writes "
-     "its numeral-only side with the type ℝ; ExactFactEmitter's default type is ℤ, so the Lean text does not state a "
-     "rational identity) |"),
+     "its numeral-only side with the type ℝ; ExactFactEmitter writes integer facts under its default type ℤ and refuses "
+     "a rational side there: a rational fact states ℚ) |"),
     # The fingerprint follow-up (ADDENDUM R1C-B67a; bb's ruling cdbba501): README's stale-hash sentence
     ('R9', 'README.md:428-429', 'C', 'README.md', 'detects any drift byte-for-byte, and a change to emission logic can never ship\nunder a stale hash.', "detects any drift byte-for-byte. Of an emitter's own code the hash covers the\nclass source: a change inside an emitter's class moves it. A module-level helper\nfunction or constant that the class uses is not covered, unless it reaches the\nfile through the profile or the templates; a change there can leave the hash as\nit was, and the byte-for-byte check still reports it as drift."),
     ('T1', 'tests/test_emit_affine_hull_dominance.py:7', 'C', 'tests/test_emit_affine_hull_dominance.py', '`lake build` (CI)', '`lake build`, at v4.32.0, below the floor\n(no workflow of this repository runs it),'),

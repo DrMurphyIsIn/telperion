@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased -- a rational side under an integer type is refused (R1C, an F-1 item, backlog row 68, 2026-12-19)
+
+- Kind: a classed defect corrected. `int_expr_lean` wrote a rational as `((p : ℤ) / q)`, which Lean reads as integer
+  division, so `ExactFactEmitter` with its default type ℤ wrote a true rational fact as an integer statement: `1/3 ≤
+  1/2` became `0 ≤ 0`, which Lean accepts and which is not the claim.
+- [BC, behaviour change] `ExactFactEmitter` and `int_expr_lean` refuse a side that holds a non-integer rational under
+  an integer type (ℤ, ℕ): they raise `ValueError` naming the rule, where they wrote integer division before. A caller
+  who means a rational fact passes `type_ascription='ℚ'`. Integer facts are written byte for byte as before; the
+  default type stays ℤ.
+- No emitter's header hash moves (the refusal sits in a module function): no input accepted before and still
+  accepted changes a byte, and a frozen file that held such a text now fails to regenerate instead.
+- `tests/test_r1c_exactfact_rational.py` holds the rule. The README's emitter table says it.
+
 ## Unreleased -- claims inside emitted Lean bounded to whose check they were (R1C, an F-1 item, 2026-12-18)
 
 - Kind: a classed defect corrected (claims written INSIDE the Lean text the emitters write). An emitted file may say
