@@ -7,8 +7,16 @@ name: telperion-emitter-kernel
 # tied (NOT_TIED). A separate workflow with its own path filter (bb's Q-1), so an emitter edit does not start the
 # seven lean-checks shards. tests/test_c7_emitter_kernel_workflow.py checks this file without Lean: its env steps
 # equal lean-checks.yml's line for line, the path filter, the install line and the skip check.
-# What it does NOT cover: the frozen examples (they pin Lean v4.32.0), and every emitter with no statement tie; a goal
-# outside the 17 is checked only when someone runs `telperion prove --kernel` on it.
+# What it does NOT cover: the examples' own Lean projects (they pin Lean v4.32.0 and are built with lake): it builds
+# their 11 committed frozen files as single texts at the pin, nothing more. The output of an emitter with no statement
+# tie is not kernel-checked: its census twins are built, not tied. A goal outside the 17 is kernel-checked only when
+# someone runs `telperion prove --kernel` on it.
+# C-7 v3 (amendment A-2; bb R-301, R-307): this job's first run stands for C-7's local block. It also prints the pinned
+# env's path-free content digest and fails unless it equals the local pinned env's (c-1, tests/c7_env_digest.py);
+# builds the census's 58 true and forged twins and the 11 committed frozen example files in the pinned env, each
+# text's md5 beside its outcome, a forged twin that builds or fails off its claim voiding its row
+# (c-2, tests/test_c7_census_twins_lean.py); and uploads that table and every raw Lean output, whatever the outcome
+# (c-3). The census reaches every emitter module, so the path filter is the whole package.
 on:
   workflow_dispatch:
   schedule:
@@ -16,56 +24,32 @@ on:
     # with no change here).
     - cron: "41 7 * * 1"
   push:
-    # c7-1: the judge (kernel, trust, checks), every module the test's path through the pipeline runs (the routes'
-    # emitters and the vacuity stage), the test file and its corpus, the Lean env helper, the suite's conftest, and
-    # this file. After C-2, src/telperion/routing.py joins, by name.
+    # c7-1, widened by C-7 v3: the whole package (the census reaches every emitter module, and the judge's own),
+    # the frozen example files, the C-7 test files and helpers, the corpus, the Lean env helper, the suite's
+    # conftest, and this file.
     paths:
       - ".github/workflows/emitter-kernel.yml"
-      - "src/telperion/certify.py"
-      - "src/telperion/checks/**"
-      - "src/telperion/diagnose.py"
-      - "src/telperion/emit.py"
-      - "src/telperion/emit_rational_sos.py"
-      - "src/telperion/emit_sos.py"
-      - "src/telperion/expr.py"
-      - "src/telperion/family.py"
-      - "src/telperion/kernel/**"
-      - "src/telperion/kernel_vacuity.py"
-      - "src/telperion/lean.py"
-      - "src/telperion/prove.py"
-      - "src/telperion/provenance.py"
-      - "src/telperion/sos_sdp.py"
-      - "src/telperion/trust/**"
-      - "src/telperion/vacuity_*.py"
-      - "src/telperion/workflow.py"
+      - "examples/*/frozen/**"
+      - "src/telperion/**"
+      - "tests/c7_census.py"
+      - "tests/c7_env_digest.py"
       - "tests/conftest.py"
       - "tests/fixtures/k0b_c9_ma_corpus.json"
       - "tests/lean_env.py"
+      - "tests/test_c7_census_twins_lean.py"
       - "tests/test_c7_emitter_kernel_lean.py"
   pull_request:
     # The same list as push.
     paths:
       - ".github/workflows/emitter-kernel.yml"
-      - "src/telperion/certify.py"
-      - "src/telperion/checks/**"
-      - "src/telperion/diagnose.py"
-      - "src/telperion/emit.py"
-      - "src/telperion/emit_rational_sos.py"
-      - "src/telperion/emit_sos.py"
-      - "src/telperion/expr.py"
-      - "src/telperion/family.py"
-      - "src/telperion/kernel/**"
-      - "src/telperion/kernel_vacuity.py"
-      - "src/telperion/lean.py"
-      - "src/telperion/prove.py"
-      - "src/telperion/provenance.py"
-      - "src/telperion/sos_sdp.py"
-      - "src/telperion/trust/**"
-      - "src/telperion/vacuity_*.py"
-      - "src/telperion/workflow.py"
+      - "examples/*/frozen/**"
+      - "src/telperion/**"
+      - "tests/c7_census.py"
+      - "tests/c7_env_digest.py"
       - "tests/conftest.py"
       - "tests/fixtures/k0b_c9_ma_corpus.json"
       - "tests/lean_env.py"
+      - "tests/test_c7_census_twins_lean.py"
       - "tests/test_c7_emitter_kernel_lean.py"
 permissions:
   contents: read
@@ -82,6 +66,13 @@ jobs:
       # The commit the v4.35.0 tag resolved to when the local env was built (its lake-manifest.json). The job fails if
       # the tag ever resolves to anything else, rather than testing against a Mathlib nobody pinned.
       MATHLIB_REV: "56a005855ea17e0b0958f73ec801ae140b0a1679"
+      # C-7 v3 (bb R-301 c-1, R-307 k-1): the pinned env's path-free content digest, by tests/c7_env_digest.py's rule,
+      # taken from the local pinned env (arch r1c/c7v3/C7_ENV_DIGEST_local.txt). The job fails unless the runner's env
+      # gives the same.
+      ENV_DIGEST: "8da859f4c664e45eccf5b386e375a315"
+      # bb R-312 (2): the toolchain's own files are not in the digest, so its `lean --version` line must name this
+      # commit, the local toolchain's (read from its files, arch r1c/c7v3/C7V3_LOCAL_LEAN_COMMIT_v2.txt).
+      LEAN_COMMIT: "eb6cafb7290e8bd5f2937522d8d804f58f02bafc"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -122,7 +113,7 @@ jobs:
           printf '%s\n' 'name = "probeenv"' '[[require]]' 'name = "mathlib"' 'scope = "leanprover-community"' \
             "rev = \"$MATHLIB_TAG\"" > lakefile.toml
 
-      # The cache step and the install step are copied from Arda's telperion-lean-e2e.yml. Arda keys the elan cache on
+      # The cache step and the install step are copied from the development repository's telperion-lean-e2e.yml. It keys the elan cache on
       # hashFiles(<the island's lean-toolchain>); this env's lean-toolchain is written above from LEAN_TOOLCHAIN and is
       # not in the checkout (hashFiles only sees the workspace), so the key is that pin itself.
       - name: Cache elan toolchain
@@ -171,21 +162,39 @@ jobs:
             echo "expected trusted-manifest build to refuse an existing manifest with exit 2, got $rc"
             exit 1
           fi
-      - name: The collection order (tests/test_c7_emitter_kernel_lean.py)
-        run: python -m pytest tests/test_c7_emitter_kernel_lean.py --collect-only -q --lean-block
+      - name: The pinned environment, path-free, and the toolchain's own version line (R-301 c-1, R-312)
+        run: |
+          python tests/c7_env_digest.py "$TELPERION_LEAN_ENV" "$PROBE_MANIFEST" "$ENV_DIGEST" "$LEAN_COMMIT"
 
-      - name: Emitter output through the kernel pipeline (tests/test_c7_emitter_kernel_lean.py)
+      - name: The collection order (the two C-7 Lean files)
+        run: |
+          python -m pytest tests/test_c7_emitter_kernel_lean.py tests/test_c7_census_twins_lean.py \
+            --collect-only -q --lean-block
+
+      - name: Emitter output through the kernel pipeline, and the census twins (the two C-7 Lean files)
         # As in lean-checks.yml: with the env set, nothing has a reason to skip, so any skip fails the job (a skipped
-        # must-fail control is a control that did not run).
+        # must-fail control is a control that did not run). The census rows write their table and every raw Lean
+        # output under C7_OUT (R-301 c-2).
         shell: bash
         env:
           PYTHONFAULTHANDLER: "1"
           PYTHONUNBUFFERED: "1"
+          C7_OUT: ${{ runner.temp }}/c7-out
         run: |
-          out="$RUNNER_TEMP/emitter-kernel.out"
-          python -X faulthandler -m pytest tests/test_c7_emitter_kernel_lean.py -v -rs --durations=0 --lean-block \
+          mkdir -p "$C7_OUT"
+          out="$C7_OUT/pytest.out"
+          python -X faulthandler -m pytest tests/test_c7_emitter_kernel_lean.py tests/test_c7_census_twins_lean.py \
+            -v -rs -s --durations=0 --lean-block \
             2>&1 | tee "$out"
           if grep -Eq '[0-9]+ skipped' "$out"; then
             echo "A Lean test was skipped with TELPERION_LEAN_ENV set; every control must run here."
             exit 1
           fi
+
+      - name: The raw outputs for the reader (R-301 c-3)
+        # Whatever the outcome: the census table, every raw Lean output and the pytest log.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c7-emitter-kernel-${{ github.run_id }}
+          path: ${{ runner.temp }}/c7-out

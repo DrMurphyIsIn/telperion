@@ -1,0 +1,236 @@
+"""Round One C-7, amendment A-2.1 item 2 (bb R-301 c-2, R-307 k-2 and k-3): CI builds the census's TRUE and FORGED twins
+and the committed frozen example files in the pinned env, and records every built text's md5 beside its outcome.
+
+The workflow .github/workflows/emitter-kernel.yml runs this file with --lean-block in the env it builds; the run's
+TSV and every raw Lean output go to $C7_OUT (an artifact bb reads, R-301 c-3). Rules (tests/c7_census.py):
+- every text holds an `import` before its first declaration (Block 2b's head check), or the test STOPS;
+- per adapter, the PAIR rule:
+  - the true twin BUILT, unless registered TRUE_NOT_BUILT (as measured in Blocks 1 and 2);
+  - the forged twin NOT BUILT, AT its claim (bb R-309, rule C: c-a where, c-b what).
+  A forged twin that builds is VOID. A forged twin failing elsewhere is VOID too, as a FRAME fault of the control
+  (R-285 (3)), unless it is registered NOT_A_CONTROL (k-3 option (i), "sample only"). A registered one that now
+  fails AT its claim fails the row too: the register is stale.
+- the frozen files: bernoulli and padic_valuation BUILT (Block 2's S-E); the other nine recorded, not asserted.
+L1 (A-2.1 item 3) reads a module as "built by the judge, not tied" only from this TSV: its true twin BUILT and its
+forged twin NOT BUILT AT its claim, in the same run. The class column is a label; no row compares class words.
+
+Without TELPERION_LEAN_ENV the lean rows skip (and tests/conftest.py's no-lake guard holds); the N rows run anywhere.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import time
+from pathlib import Path
+
+import pytest
+
+import c7_census as C
+
+ROOT = Path(__file__).resolve().parents[1]
+LEAN_ENV = os.environ.get("TELPERION_LEAN_ENV")
+needs_env = pytest.mark.skipif(not LEAN_ENV, reason="TELPERION_LEAN_ENV not set (built Mathlib project)")
+PER_CAP_S = 900
+FROZEN_NAMES = ("bernoulli", "handelman", "padic_valuation", "polya_zeros", "putinar", "rational_identity",
+                "rational_sos", "real_nullstellensatz", "sos_refutation", "sturm_positive", "wz")
+TSV_HEAD = ("row\temitter_or_example\tkind\ttext_md5\tbytes\toutcome\tclass\tfirst_error\tclaim\t"
+            "masked_output_md5\twall_s\tnote")
+_CENSUS: list = []
+
+
+def census() -> list[dict]:
+    if not _CENSUS:
+        _CENSUS.extend(C.census_texts())
+    return _CENSUS
+
+
+# ---------------------------------------------------------------- N: no Lean
+def test_N1_the_census_has_58_pairs_each_text_with_its_import():
+    rows = census()
+    assert len(rows) == C.ADAPTERS, len(rows)
+    missing = [f"{r['nn']}.{k}" for r in rows for k in ("true", "forged") if r[k] is None]
+    nohead = [f"{r['nn']}.{k}" for r in rows for k in ("true", "forged")
+              if r[k] is not None and not C.head_import(r[k])]
+    assert missing == [] and nohead == [], (missing, nohead)
+
+
+def test_N2_the_frozen_files_are_the_eleven_each_with_its_import():
+    files = C.frozen_examples()
+    assert tuple(p.parent.parent.name for p in files) == FROZEN_NAMES
+    assert [p for p in files if not C.head_import(p.read_text(encoding="utf-8"))] == []
+    assert C.FROZEN_MEASURED_BUILT <= set(FROZEN_NAMES)
+
+
+def test_N3_the_registers_name_registered_adapters():
+    names = {r["emitter"] for r in census()}
+    assert len(C.NOT_A_CONTROL) == 2 and C.NOT_A_CONTROL <= names, sorted(C.NOT_A_CONTROL - names)
+    assert C.TRUE_NOT_BUILT <= names
+
+
+_HEAD = "import Mathlib\n\ndef c : Nat := {c}\n\ntheorem pre : True := trivial\n\n"
+_T = _HEAD.format(c=3) + "theorem negctrl_true_twin : c = 3 := by decide\n"
+_F_CLAIM = _HEAD.format(c=3) + "theorem negctrl_forged_false : c = 4 := by decide\n"
+_F_DEF = _HEAD.format(c=4) + "theorem negctrl_forged_false : c = 3 := by decide\n"
+_DECIDED_FALSE = "error: Tactic `decide` proved that the proposition\n  c = 4\nis false"
+
+
+def test_N4_the_claim_rule_on_fixed_texts():
+    """bb R-309, rule C: AT iff (c-a) the first error's line is inside a declaration that differs between the twins, or
+    one that names such a declaration, AND (c-b) it is a proof failure, not an elaboration failure. bb's three plants:
+    an unrelated declaration -> NOT; an elaboration error in the changed theorem -> NOT; a proof failure in an
+    unchanged theorem that names a changed def -> AT."""
+    assert C.claim_rule(_T, _F_CLAIM, f"/x/F.lean:7:56: {_DECIDED_FALSE}")[1] is True             # in the changed one
+    assert C.claim_rule(_T, _F_CLAIM, "/x/F.lean:5:22: error: linarith failed")[1] is False          # unrelated decl
+    assert C.claim_rule(_T, _F_CLAIM, "/x/F.lean:7:40: error: unknown identifier 'foo'")[1] is False  # elaboration
+    assert C.claim_rule(_T, _F_CLAIM, "/x/F.lean:7:40: error: type mismatch\n  h\nhas type")[1] is False
+    assert C.claim_rule(_T, _F_DEF, f"/x/F.lean:7:56: {_DECIDED_FALSE}")[1] is True   # names the changed def
+    assert C.claim_rule(_T, _F_CLAIM, "no positioned error") == (None, None, "-")
+
+
+def test_N5_the_head_rule_and_the_mask():
+    assert C.head_import("/- header -/\n-- a line\nimport Mathlib\n")
+    assert not C.head_import("/-- a docstring first -/\ntheorem t : True := trivial\n")
+    assert not C.head_import("/-! module doc -/\nimport Mathlib\n")
+    assert C.mask("/tmp/a/b/X.lean:3:4: error: e\n/other/X.lean:9:1: warning: w") == \
+        "<f>:3:4: error: e\n<f>:9:1: warning: w"
+
+
+def test_N6_the_env_digest_rule_and_the_version_check_on_fakes(tmp_path):
+    """R-301 c-1, R-307 k-1, R-312 (2), on a synthetic env and a FAKE lean (a shell script that prints one line; no
+    Lean): the digest is path-free (the same env at another absolute path gives the same digest; one recorded hash
+    changed gives another), and the version check accepts the pinned commit and refuses another."""
+    import json
+    import subprocess
+    import sys
+    pin = "eb6cafb7290e8bd5f2937522d8d804f58f02bafc"
+
+    def env(name, h, commit):
+        e, t = tmp_path / name / "env", tmp_path / name / "tc"
+        (e / ".lake" / "packages" / "mathlib").mkdir(parents=True)
+        (t / "bin").mkdir(parents=True)
+        (e / "lake-manifest.json").write_text('{"packages": [{"name": "mathlib", "rev": "abc"}]}\n')
+        (e / ".lake" / "packages" / "mathlib" / "M.olean").write_text("x")
+        lean = t / "bin" / "lean"
+        lean.write_text(f"#!/bin/sh\necho 'Lean (version 4.35.0, fake-platform, commit {commit}, Release)'\n")
+        lean.chmod(0o755)
+        m = tmp_path / name / "manifest.json"
+        m.write_text(json.dumps({"version": 1, "toolchain": "leanprover/lean4:v4.35.0", "lean": str(lean),
+                                 "prefixes": [str(e / ".lake/packages/mathlib")],
+                                 "files": {str(e / ".lake/packages/mathlib/M.olean"): h, str(lean): "tc"}}))
+        return e, m
+
+    def run(e, m, *extra):
+        p = subprocess.run([sys.executable, str(ROOT / "tests" / "c7_env_digest.py"), str(e), str(m), *extra],
+                           capture_output=True, text=True, timeout=60)
+        return p.returncode, p.stdout
+
+    a, b, c = env("a", "h1", pin), env("b", "h1", pin), env("c", "h2", pin)
+    da, db, dc = (re.search(r"content digest ([0-9a-f]{32})", run(*x)[1]).group(1) for x in (a, b, c))
+    assert da == db != dc
+    assert run(*a, da, pin)[0] == 0
+    assert run(*a, da, "0" * 40)[0] == 1
+    other = env("d", "h1", "1" * 40)
+    rc, out = run(*other, da, pin)
+    assert rc == 1 and "C-7 LEAN Lean (version 4.35.0, fake-platform, commit " + "1" * 40 in out, out
+
+
+# ---------------------------------------------------------------- the Lean rows
+@pytest.fixture(scope="module")
+def built():
+    """build(text, module) -> (outcome, class, first error, raw output), in the pinned env, one Lean process each."""
+    from lean_env import session_trusted_manifest
+    session_trusted_manifest(LEAN_ENV)
+    from telperion.checks import lean_replay
+    from telperion.checks.build import build_module
+    pinned = lean_replay.pinned_env(LEAN_ENV)
+    import tempfile
+    out = Path(os.environ.get("C7_OUT") or tempfile.mkdtemp(prefix="c7-out-"))   # never inside the checkout
+    (out / "raw").mkdir(parents=True, exist_ok=True)
+    tsv = out / "census_twins.tsv"
+    if not tsv.exists():
+        tsv.write_text(f"# C-7 census twins: commit {os.environ.get('GITHUB_SHA', '-')} run "
+                       f"{os.environ.get('GITHUB_RUN_ID', '-')}; {pinned.toolchain}\n{TSV_HEAD}\n", encoding="utf-8")
+
+    def build(text: str, module: str):
+        wd = Path(tempfile.mkdtemp(prefix=f"c7_{module}_"))
+        t0 = time.time()
+        res = build_module(text, module, workdir=wd, search=list(pinned.entries), prefix=lean_replay.default_wrapper(),
+                           lean=pinned.lean, timeout=PER_CAP_S)
+        raw = res.output or ""
+        (out / "raw" / f"{module}.out").write_text(f"exit {res.rc}\n{raw}", encoding="utf-8")
+        fe = C.first_error(raw)
+        outcome = "BUILT" if res.ok and not fe else "NOT BUILT"
+        return outcome, fe, raw, round(time.time() - t0, 2)
+
+    def record(row, who, kind, text, outcome, fe, claim, raw, wall, note="-"):
+        data = text.encode("utf-8")
+        cls = "-" if outcome == "BUILT" else _label(raw)
+        with open(tsv, "a", encoding="utf-8") as fh:
+            fh.write("\t".join([row, who, kind, hashlib.md5(data).hexdigest(), str(len(data)), outcome, cls,
+                                f"{fe[0]}:{fe[1]}" if fe else "-", claim,
+                                hashlib.md5(C.mask(raw).encode("utf-8")).hexdigest(), str(wall), note]) + "\n")
+        print(f"C-7 ROW {row} {kind} {who} | text md5 {hashlib.md5(data).hexdigest()} | {outcome}"
+              f"{'' if cls == '-' else ' ' + cls}{' at ' + str(fe[0]) + ':' + str(fe[1]) if fe else ''} | {claim}",
+              flush=True)
+    return build, record
+
+
+def _label(raw: str) -> str:
+    """A class LABEL only (never compared): Block 2's table, R9."""
+    low = " ".join((raw or "").split()).lower()
+    for name, pat in (("IMPORT", r"unknown module prefix|unknown package|object file .* does not exist"),
+                      ("UNKNOWN_NAME", r"unknown identifier|unknown constant|unknown namespace"),
+                      ("REFUTED", r"proved that the proposition|is false|ring failed, ring expressions not equal"),
+                      ("TACTIC", r"linarith failed|norm_num failed|unsolved goals|decide failed|omega could not|"
+                                 r"positivity failed|nlinarith failed|simp made no progress|failed to prove|"
+                                 r"no goals to be solved|made no progress"),
+                      ("TYPE", r"type mismatch|failed to synthesize"), ("SYNTAX", r"unexpected token"),
+                      ("RESOURCE", r"deterministic\) timeout|maximum number of heartbeats|out of memory")):
+        if re.search(pat, low):
+            return name
+    return "OTHER"
+
+
+def _pair_ids():
+    return [f"{r['nn']}-{r['emitter']}" for r in census()]
+
+
+@pytest.mark.lean
+@needs_env
+@pytest.mark.parametrize("i", range(C.ADAPTERS), ids=lambda i: f"pair{i + 1:02d}")
+def test_T_each_census_pair(built, i):
+    build, record = built
+    r = census()[i]
+    who = r["emitter"]
+    t_out, t_fe, t_raw, t_w = build(r["true"], f"Census_T{r['nn']}")
+    record(f"S1.{r['nn']}", who, "true", r["true"], t_out, t_fe, "-", t_raw, t_w)
+    f_out, f_fe, f_raw, f_w = build(r["forged"], f"Census_F{r['nn']}")
+    line, at, host = C.claim_rule(r["true"], r["forged"], f_raw) if f_out != "BUILT" else (None, None, "-")
+    claim = "-" if f_out == "BUILT" else ("AT its claim" if at else f"NOT at its claim ({host})")
+    record(f"S1T.{r['nn']}", who, "forged", r["forged"], f_out, f_fe, claim, f_raw, f_w,
+           "NOT A CONTROL (sample only)" if who in C.NOT_A_CONTROL else "-")
+    problems = []
+    if (t_out == "BUILT") == (who in C.TRUE_NOT_BUILT):
+        problems.append(f"the true twin {t_out} (registered {'NOT BUILT' if who in C.TRUE_NOT_BUILT else 'BUILT'})")
+    if f_out == "BUILT":
+        problems.append("VOID: the forged twin BUILT")
+    elif who in C.NOT_A_CONTROL and at:
+        problems.append("the register is stale: a NOT_A_CONTROL twin now fails AT its claim")
+    elif who not in C.NOT_A_CONTROL and not at:
+        problems.append(f"VOID: the forged twin fails NOT at its claim ({host}): a FRAME fault of the control")
+    assert problems == [], (f"S1.{r['nn']}/S1T.{r['nn']} {who}", problems, C.mask(f_raw)[:800])
+
+
+@pytest.mark.lean
+@needs_env
+@pytest.mark.parametrize("name", FROZEN_NAMES)
+def test_X_each_frozen_example_file(built, name):
+    build, record = built
+    path = next(p for p in C.frozen_examples() if p.parent.parent.name == name)
+    text = path.read_text(encoding="utf-8")
+    out, fe, raw, w = build(text, f"Frozen_{name}")
+    asserted = name in C.FROZEN_MEASURED_BUILT
+    record(f"X.{name}", name, "example", text, out, fe, "-", raw, w, "asserted BUILT" if asserted else "recorded")
+    if asserted:
+        assert out == "BUILT", (name, C.mask(raw)[:800])

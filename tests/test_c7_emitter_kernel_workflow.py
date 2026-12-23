@@ -4,8 +4,16 @@ bb's review of the C-7 note: a SEPARATE workflow with its own path filter and we
 lean-checks.yml's line for line so the two recipes cannot drift; `permissions: contents: read`; a job timeout; the
 sdp extra and `scs<3.3` in its install line (Q-4); a path filter that covers the judge as well as the emitters
 (c7-1); the 17 corpus goals with the expected route per goal (Q-2); the README's words entering through the docs-claim
-allowlists (c7-3); and the route table read from prove._DEFAULT_RUNGS today (c7-4: after C-2 it reads
-routing.ROUTES, and whichever of C-2 and C-7 lands second updates W-3 by name, never by deleting it).
+allowlists (c7-3); and the route table read from routing.ROUTES (c7-4: C-2 landed first; W-3 and W-4 now read it).
+
+C-7 v3 (amendment A-2; bb R-301, R-307): the job's first CI run stands for its local block, so the job also:
+- prints the pinned env's path-free content digest and fails unless it equals the local pinned env's (c-1, k-1:
+  tests/c7_env_digest.py, W-10);
+- builds the census's 58 true and forged twins and the 11 frozen example files, each text's md5 beside its outcome
+  (c-2: tests/test_c7_census_twins_lean.py, run in the same step, W-12);
+- uploads the TSV and every raw Lean output as an artifact, whatever the outcome (c-3, W-11).
+The path filter becomes src/telperion/** with the tests and examples the job reads (W-5). W1's one named exception
+went: the public-text train gave lean-checks.yml's step the same name (meeting (b)).
 """
 from __future__ import annotations
 
@@ -22,35 +30,29 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "emitter-kernel.yml"
 LEAN_CHECKS = ROOT / ".github" / "workflows" / "lean-checks.yml"
 LEAN_TEST = "tests/test_c7_emitter_kernel_lean.py"
+CENSUS_TEST = "tests/test_c7_census_twins_lean.py"
 CORPUS = "tests/fixtures/k0b_c9_ma_corpus.json"
+#: k-1: the local pinned env's content digest by tests/c7_env_digest.py's rule
+#: (arch/r2/r1c/c7v3/C7_ENV_DIGEST_local.txt)
+ENV_DIGEST = "8da859f4c664e45eccf5b386e375a315"
+#: R-312 (2): the local toolchain's commit, read from its files without running Lean
+#: (arch/r2/r1c/c7v3/C7V3_LOCAL_LEAN_COMMIT_v2.txt)
+LEAN_COMMIT = "eb6cafb7290e8bd5f2937522d8d804f58f02bafc"
 
-#: c7-1 (W-5): the judge (kernel, trust, checks), the modules the routes emit or shape the text with (the note's
-#: section 5), the vacuity stage the door runs (kernel_vacuity and the vacuity modules it reads), the test file and
-#: its corpus, the Lean env helper, the suite's conftest, and the workflow file. After C-2, src/telperion/routing.py
-#: joins, by name.
+#: c7-1 (W-5), widened by C-7 v3: the census reaches every emitter module, so the filter is the whole package, the
+#: frozen example files, the C-7 test files and helpers, their corpus, the Lean env helper, the suite's conftest and
+#: the workflow file.
 PATHS = sorted([
-    "src/telperion/kernel/**",
-    "src/telperion/trust/**",
-    "src/telperion/checks/**",
-    "src/telperion/prove.py",
-    "src/telperion/emit.py",
-    "src/telperion/emit_sos.py",
-    "src/telperion/emit_rational_sos.py",
-    "src/telperion/sos_sdp.py",
-    "src/telperion/certify.py",
-    "src/telperion/lean.py",
-    "src/telperion/workflow.py",
-    "src/telperion/family.py",
-    "src/telperion/expr.py",
-    "src/telperion/provenance.py",
-    "src/telperion/diagnose.py",
-    "src/telperion/kernel_vacuity.py",
-    "src/telperion/vacuity_*.py",
-    LEAN_TEST,
+    ".github/workflows/emitter-kernel.yml",
+    "examples/*/frozen/**",
+    "src/telperion/**",
+    "tests/c7_census.py",
+    "tests/c7_env_digest.py",
+    "tests/conftest.py",
     CORPUS,
     "tests/lean_env.py",
-    "tests/conftest.py",
-    ".github/workflows/emitter-kernel.yml",
+    CENSUS_TEST,
+    LEAN_TEST,
 ])
 
 #: c7-3: the README's paragraph (section 6 of the note, with the Mathlib revision). Its one claim line enters through
@@ -99,31 +101,18 @@ def test_W0_the_workflow_file_exists():
     assert WORKFLOW.is_file()
 
 
-#: bb's p-1: the ONE named exception to W1. lean-checks.yml's step names the home tools folder; the new workflow's
-#: step does not (the tracked tree's allowed home-path hits stay where they are). Only this step's `name` may differ.
-#: lean-checks.yml's step is found by its name's prefix, so this file does not repeat the folder either.
-RENAMED_STEP = {"theirs_prefix": "Write the probe env (the same lakefile as ",
-                "ours": "Write the probe env (the same lakefile as the local pinned env)"}
-
-
 def test_W1_the_env_steps_equal_lean_checks_line_for_line():
     """Q-1: the same recipe, so the two cannot drift: the runner, the pins (LEAN_TOOLCHAIN, MATHLIB_TAG, MATHLIB_REV),
-    the checkout and Python steps, and every step from the disk check to the manifest build, byte for byte, with ONE
-    named exception (p-1): the name of the step that writes the probe env (RENAMED_STEP)."""
+    the checkout and Python steps, and every step from the disk check to the manifest build, byte for byte. No
+    exception: p-1's one (the env step's name) went when lean-checks.yml's step got the same name (meeting (b))."""
     ours, theirs = _job(_wf()), _job(yaml.safe_load(LEAN_CHECKS.read_text(encoding="utf-8")))
     assert ours["runs-on"] == theirs["runs-on"]
-    assert ours["env"] == theirs["env"]
+    assert {k: v for k, v in ours["env"].items() if k not in ("ENV_DIGEST", "LEAN_COMMIT")} == theirs["env"]
     assert ours["steps"][:2] == theirs["steps"][:2]
     a, b = _env_steps(ours), _env_steps(theirs)
     assert len(a) == len(b) == 8
-    renamed = 0
     for x, y in zip(a, b):
-        if y.get("name", "").startswith(RENAMED_STEP["theirs_prefix"]):
-            assert y["name"] != RENAMED_STEP["ours"]
-            assert x.get("name") == RENAMED_STEP["ours"], x.get("name")
-            x, y, renamed = {k: v for k, v in x.items() if k != "name"}, {k: v for k, v in y.items() if k != "name"}, 1
         assert x == y, x.get("name")
-    assert renamed == 1
 
 
 def test_W1b_contents_read_and_a_job_timeout():
@@ -165,44 +154,80 @@ def test_W6_the_install_line_has_the_sdp_extra_and_scs_below_3_3():
     assert '-e ".[sdp]"' in runs[0] and '"scs<3.3"' in runs[0] and "pytest" in runs[0], runs[0]
 
 
-def test_W6b_the_test_step_runs_the_lean_file_with_the_skip_check():
-    """The file runs with --lean-block, and any skip fails the job (a skipped must-fail control did not run), as in
-    lean-checks.yml."""
-    runs = [s["run"] for s in _job(_wf())["steps"] if "-m pytest" in s.get("run", "")]
-    assert any(LEAN_TEST in r and "--lean-block" in r and "--collect-only" not in r for r in runs), runs
-    assert any("if grep -Eq '[0-9]+ skipped' \"$out\"; then" in r for r in runs), runs
+def _test_step(job: dict) -> dict:
+    steps = [st for st in job["steps"] if "-m pytest" in st.get("run", "") and "--collect-only" not in st["run"]]
+    assert len(steps) == 1, [st.get("name") for st in steps]
+    return steps[0]
 
 
-def test_W2_the_lean_file_is_marked_and_collects_without_lean():
-    """On a machine without Lean the file collects, and every test in it carries the `lean` marker but the corpus
-    row: 17 E-1 goals, E-2, E-3."""
-    def collect(m=None):
+def test_W12_the_test_step_runs_both_lean_files_with_the_skip_check():
+    """Both files run in ONE pytest with --lean-block, their outputs under C7_OUT, and any skip fails the job (a
+    skipped must-fail control did not run), as in lean-checks.yml."""
+    st = _test_step(_job(_wf()))
+    r = st["run"]
+    assert LEAN_TEST in r and CENSUS_TEST in r and "--lean-block" in r, r
+    assert "if grep -Eq '[0-9]+ skipped' \"$out\"; then" in r, r
+    assert st.get("env", {}).get("C7_OUT") == "${{ runner.temp }}/c7-out", st.get("env")
+
+
+def test_W10_the_env_digest_is_printed_and_must_equal_the_pin():
+    """c-1, k-1: after the manifest is built and before any test, tests/c7_env_digest.py prints the toolchain, the
+    Mathlib rev, the lake-manifest md5 and the content digest, and fails unless the digest is the pinned env's; R-312
+    (2): it also prints the toolchain's own `lean --version` line and fails unless its commit is the local one's."""
+    job = _job(_wf())
+    names = [st.get("name", "") for st in job["steps"]]
+    i = next(k for k, st in enumerate(job["steps"]) if "tests/c7_env_digest.py" in st.get("run", ""))
+    assert job["steps"][i]["run"].strip() == \
+        'python tests/c7_env_digest.py "$TELPERION_LEAN_ENV" "$PROBE_MANIFEST" "$ENV_DIGEST" "$LEAN_COMMIT"'
+    assert job["env"]["ENV_DIGEST"] == ENV_DIGEST and job["env"]["LEAN_COMMIT"] == LEAN_COMMIT
+    assert names.index(next(n for n in names if n.startswith("Build the trusted manifest"))) < i
+    assert i < job["steps"].index(_test_step(job))
+
+
+def test_W11_the_artifact_is_uploaded_whatever_the_outcome():
+    """c-3: the TSV and every raw Lean output reach bb, also when a row failed."""
+    job = _job(_wf())
+    ups = [st for st in job["steps"] if str(st.get("uses", "")).startswith("actions/upload-artifact@")]
+    assert len(ups) == 1, ups
+    up = ups[0]
+    assert up.get("if") == "always()" and up["with"]["path"] == "${{ runner.temp }}/c7-out", up
+    assert job["steps"].index(up) > job["steps"].index(_test_step(job))
+
+
+def test_W2_the_lean_files_are_marked_and_collect_without_lean():
+    """On a machine without Lean both files collect, and every test in them carries the `lean` marker but the no-Lean
+    rows: the 17-goal file 17 E-1 goals, E-2, E-3 (+1 corpus row); the census file 58 pairs and 11 frozen files (+6 N
+    rows)."""
+    def collect(f, m=None):
         p = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
-                            LEAN_TEST, *(["-m", m] if m else [])], cwd=ROOT, capture_output=True, text=True,
+                            f, *(["-m", m] if m else [])], cwd=ROOT, capture_output=True, text=True,
                            timeout=300, env=dict(os.environ, PYTHONPATH=str(ROOT / "src")))
         assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
         return [ln for ln in p.stdout.splitlines() if "::" in ln]
-    every, lean = collect(), collect("lean")
+    every, lean = collect(LEAN_TEST), collect(LEAN_TEST, "lean")
     assert len(every) == 20 and len(lean) == 19, (len(every), len(lean))
     assert sorted(set(every) - set(lean)) == [f"{LEAN_TEST}::test_the_corpus_fixture_is_the_k2_corpus"]
+    every, lean = collect(CENSUS_TEST), collect(CENSUS_TEST, "lean")
+    assert len(every) == 75 and len(lean) == 69, (len(every), len(lean))
+    assert all(x.split("::")[1].startswith("test_N") for x in set(every) - set(lean))
 
 
 def test_W3_every_route_has_a_sample_goal():
-    """c7-4: every rung of prove._DEFAULT_RUNGS (by its label) and every emitter with a tie tactic is the expected
-    route of at least one sample goal, and no sample names any other emitter. After C-2 this reads routing.ROUTES."""
+    """c7-4: every route of routing.ROUTES (by its emitter class) and every emitter with a tie tactic is the expected
+    route of at least one sample goal, and no sample names any other emitter (C-2 landed first: this reads ROUTES)."""
     from telperion.kernel.tie_tactics import TIE_TACTICS
-    from telperion.prove import _DEFAULT_RUNGS
+    from telperion.routing import ROUTES
     from test_c7_emitter_kernel_lean import EXPECTED
-    routes = [r.label for r in _DEFAULT_RUNGS]
+    routes = [r.emitter_cls[1] for r in ROUTES]
     assert set(routes) == set(TIE_TACTICS) == set(EXPECTED), (routes, sorted(TIE_TACTICS), sorted(set(EXPECTED)))
 
 
 def test_W4_the_sample_is_the_corpus_proved_goals_with_their_routes():
     """Q-2: EXPECTED equals what the corpus's own refusals give, read in prove's rung order (the first rung that did
-    not refuse wins); 17 goals: DirectPolya 12, SOS 4, rational SOS 1."""
-    from telperion.prove import _DEFAULT_RUNGS
+    not refuse wins); 17 goals: DirectPolya 12, SOS 4, rational SOS 1. The order is routing.ROUTES' (c7-4)."""
+    from telperion.routing import ROUTES
     from test_c7_emitter_kernel_lean import EXPECTED, proved_rows
-    order = [r.label for r in _DEFAULT_RUNGS]
+    order = [r.emitter_cls[1] for r in ROUTES]
     derived = tuple(next(e for e in order if e not in {x[0] for x in r["refusals"]}) for r in proved_rows())
     assert derived == EXPECTED
     assert [EXPECTED.count(e) for e in order] == [12, 4, 1]

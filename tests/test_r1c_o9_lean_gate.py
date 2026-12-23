@@ -44,6 +44,11 @@ NOT_GATE_VARS = {
     "TELPERION_ARB_SLOW": "opts in to the slow Arb (python-flint) certifications of test_fakes_library; no Lean",
     "TELPERION_REQUIRE_FLINT": "makes a missing python-flint a failure instead of a skip (CI sets it); no Lean",
     "TELPERION_HOME": "set to a temp dir in every test by conftest's autouse ledger guard (K-2 m-2); no Lean",
+    # C-7 v3 (bb R-301 c-2, c-3): where test_c7_census_twins_lean writes its table and raw outputs, and the run that
+    # labels them; none of them opens a Lean gate.
+    "C7_OUT": "the folder test_c7_census_twins_lean writes its table and raw Lean outputs into (C-7 v3); no Lean",
+    "GITHUB_SHA": "the commit test_c7_census_twins_lean writes into its table's first line (C-7 v3); no Lean",
+    "GITHUB_RUN_ID": "the run test_c7_census_twins_lean writes into its table's first line (C-7 v3); no Lean",
 }
 SCHEMES = ("ENV", "ENVVAR", "WHICH")
 
@@ -264,6 +269,36 @@ def test_C52_every_gate_variable_the_walk_finds_is_in_the_guards_tuple():
     assert "ELAN_HOME" in redirected and "HOME" in redirected
     assert found - gate - redirected == set(), sorted(found - gate - redirected)
     assert all(v.startswith("TELPERION_") for v in gate), gate
+
+
+#: C-7 v3 (bb R-312 (1)): the three NOT_GATE_VARS entries C-7 added, and the ONE place each may be read: the `built`
+#: fixture of tests/test_c7_census_twins_lean.py, which writes the census table into C7_OUT and the commit and run
+#: into its first line. None of them selects Lean, changes a built text, or names a path a build reads.
+C7_ENTRIES = ("C7_OUT", "GITHUB_SHA", "GITHUB_RUN_ID")
+C7_PLACE = ("tests/test_c7_census_twins_lean.py", "built")
+
+
+def c7_entry_reads(tests_dir: Path = TESTS) -> list[tuple[str, str, str]]:
+    """(file, top-level function or "<module>", name) of every read of a C7_ENTRIES name in a .py file under tests/."""
+    out = []
+    for p in sorted(tests_dir.rglob("*.py")):
+        t = ast.parse(p.read_text(encoding="utf-8"))
+        rel = p.relative_to(tests_dir.parent).as_posix()
+        for top in t.body:
+            where = top.name if isinstance(top, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else "<module>"
+            for n in sorted(_env_names(top) & set(C7_ENTRIES)):
+                out.append((rel, where, n))
+    return out
+
+
+def test_C52_the_c7_entries_are_read_only_where_their_reasons_say():
+    """bb R-312 (1): each C-7 NOT_GATE_VARS entry is read only in its one place (a read in a decorator, a pytestmark,
+    a skip condition or any other function would let it gate Lean unseen); and each is in NOT_GATE_VARS with a
+    reason."""
+    reads = c7_entry_reads()
+    assert {n for _f, _w, n in reads} == set(C7_ENTRIES), reads
+    assert [r for r in reads if (r[0], r[1]) != C7_PLACE] == [], reads
+    assert all(NOT_GATE_VARS.get(n) for n in C7_ENTRIES)
 
 
 def _child_env(monkeypatch):

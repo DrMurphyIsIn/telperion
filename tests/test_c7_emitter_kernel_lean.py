@@ -85,15 +85,22 @@ def goal(i: int):
     return sp.sympify(row["goal"]), tuple(sp.sympify(s) for s in row["symbols"])
 
 
-def unit(i: int, plant=None):
+def unit(i: int, plant=None, seen: list | None = None):
     """The ProveUnit `telperion prove --kernel` builds for corpus goal i (cli._cmd_prove_kernel, with the parsed
     expression given directly). With `plant`, the FIRST rung that emitted text has its text planted and the ladder
-    stops there, so the verdict is that rung's."""
+    stops there, so the verdict is that rung's. With `seen` (bb R-301 c-2), each emitted text's (emitter, md5) is
+    appended to it as the ladder yields it."""
     from telperion.kernel.pipeline import ProveUnit
     from telperion.prove import kernel_rungs
     expr, syms = goal(i)
     source = kernel_rungs(expr, syms, name="Goal")
     rungs = source
+    if seen is not None and plant is None:
+        def rungs(namespace):
+            for e in source(namespace):
+                if e.lean is not None:
+                    seen.append((e.emitter, hashlib.md5(e.lean.encode("utf-8")).hexdigest()))
+                yield e
     if plant is not None:
         def rungs(namespace):
             for e in source(namespace):
@@ -136,7 +143,10 @@ def kernel(manifest, monkeypatch, tmp_path):
 @needs_env
 @pytest.mark.parametrize("i", range(17), ids=[f"goal{i:02d}-{e}" for i, e in enumerate(EXPECTED)])
 def test_E1_each_sample_goal_is_kernel_checked_by_its_route(kernel, i):
-    v = kernel(unit(i)).final
+    seen: list = []
+    v = kernel(unit(i, seen=seen)).final
+    print(f"C-7 GOAL {i:02d} emitted {seen} | {v.status.value if v else None} | emitter {v and v.emitter} | row "
+          f"{v and v.row}", flush=True)                       # bb R-301 c-2: each emitted md5 by its outcome
     assert v is not None and v.status.value == "KERNEL_CHECKED", (i, v and (v.row, v.stage, v.detail[:800]))
     assert v.emitter == EXPECTED[i], (i, v.emitter)
     assert v.attributed is True and set(v.axioms or ()) <= CLEAN_AXIOMS, (i, v.attributed, v.axioms)
