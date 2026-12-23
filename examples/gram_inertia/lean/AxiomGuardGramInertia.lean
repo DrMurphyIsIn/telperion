@@ -1,9 +1,9 @@
 /-
 Axiom guard for the interval-Gram-inertia island.
 
-Run AFTER `lake build` (CI does): it prints the axiom dependencies of the four RHInertia bridge
+Run AFTER `lake build` (by hand: no workflow of this repository runs it): it prints the axiom dependencies of the four RHInertia bridge
 lemmas and of every emitted per-box inertia certificate.  A clean run shows nothing beyond
-mathlib's three axioms `[propext, Classical.choice, Quot.sound]`; CI additionally fails the job if
+mathlib's three axioms `[propext, Classical.choice, Quot.sound]`; a run by hand additionally fails if
 `sorryAx` appears anywhere in the output.
 
 This file is HAND-WRITTEN (it is not emitted, so it is not part of the generate.py drift check) and
