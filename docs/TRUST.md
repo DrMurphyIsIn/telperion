@@ -69,3 +69,187 @@ none
 | `CHECK_RUN_MAX` | `32` |
 
 `LIBRARY_ROOTS`: `Init`, `Lean`, `Std`, `Batteries`, `Mathlib`, `Aesop`, `Qq`, `ProofWidgets`, `Plausible`, `LeanSearchClient`, `ImportGraph`, `Lake`, `Cli`
+
+## Coverage: emitter modules by rung (telperion.trust.coverage)
+
+- A module is L1 when, in the recorded run of the emitter-kernel CI job, its sample built in the pinned environment, its theorem depending only on the clean axioms, with no refused token, and its forged twin failed to build at its claim.
+- L1 does NOT show that the module proves what any caller asks: no statement was tied.
+- L1 does NOT show that vacuity was read.
+- L1 covers only the sample texts of the recorded run, at its commit, in that environment. An edit to a module's file since that commit makes the module L0.
+- No front door prints a rung.
+
+The record: run `51522136285` at commit `052b5689d91ecf873dd35ccc0bc0e32dd9dd0860`; content digest `8da859f4c664e45eccf5b386e375a315`; Lean commit `eb6cafb7290e8bd5f2937522d8d804f58f02bafc`; census table `census_twins_51522136285.tsv` (md5 `b5ce2997c73e586ccbc4d8527758ccbf`); map `census_map_51522136285.json` (md5 `99f58c9b96c3bc0fdf8875a081df038b`).
+
+L1's sentence: built by the emitter-kernel CI job in the pinned environment, not tied: a sample of this module's output built there, its theorem depending only on the clean axioms, with no refused token, and its forged twin failed to build at its claim, in run 51522136285 at commit 052b5689d91ecf873dd35ccc0bc0e32dd9dd0860; no statement was tied, so nothing about any user's statement is shown
+
+| rung | modules |
+|---|---|
+| `L0` | 109 |
+| `L1` | 55 |
+
+| module | rung | reason |
+|---|---|---|
+| `telperion.dichotomy` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_achievability` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_adapters` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_admissible_tuple` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_affine_hull_dominance` | `L0` | not at L1: AffineHullDominanceEmitter: sample only: its forged twin fails off its claim; not counted |
+| `telperion.emit_affine_param_endpoint` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_algebraic_bracket` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_anchored_monotone_extension` | `L0` | not at L1: AnchoredMonotoneExtensionEmitter: its true twin does not build |
+| `telperion.emit_annulus_count` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_argument_principle` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_autocorr_support` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_baez_duarte` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_bagchi_recurrence` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_bc_deriv_re` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_bc_split` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_bernstein` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_bilinear_corner` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_bohr_mollerup_gamma_ratio` | `L1` | - |
+| `telperion.emit_box_localization` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_box_residue_sum` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_box_robust` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_bracket` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_bragg_amplitude` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_bragg_floor` | `L1` | - |
+| `telperion.emit_cauchy_deriv` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_cavity_exchange` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_cg_round` | `L1` | - |
+| `telperion.emit_coefficient_mass` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_comparability_envelope` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_complex_re_im_split` | `L1` | - |
+| `telperion.emit_concave_pooled_induction` | `L1` | - |
+| `telperion.emit_concave_stationary_max` | `L1` | - |
+| `telperion.emit_cone` | `L1` | - |
+| `telperion.emit_consequence` | `L1` | - |
+| `telperion.emit_constrained_sos` | `L1` | - |
+| `telperion.emit_continuous_barrier` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_cs` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_curvature_boundary` | `L1` | - |
+| `telperion.emit_defect_witness` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_discrete_moment` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_disjoint_discs` | `L1` | - |
+| `telperion.emit_disk_coord` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_domination_ratio` | `L1` | - |
+| `telperion.emit_enclosure_fold` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_enclosure_tree` | `L1` | - |
+| `telperion.emit_endpoint_geom_cap` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_entire_part_bound` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_eventual_threshold` | `L1` | - |
+| `telperion.emit_exp_enclosure` | `L1` | - |
+| `telperion.emit_exp_laurent_identity` | `L1` | - |
+| `telperion.emit_exp_threshold` | `L1` | - |
+| `telperion.emit_factored_endpoint_enclosure` | `L1` | - |
+| `telperion.emit_facts` | `L1` | - |
+| `telperion.emit_far_pole_sum` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_finite_argmax` | `L1` | - |
+| `telperion.emit_finite_decide` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_finite_prefix_absorption` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_full_argument_principle` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_fwd_telescope` | `L1` | - |
+| `telperion.emit_gap_budget_multiplicity` | `L1` | - |
+| `telperion.emit_gevrey_majorant` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_graded_convolution` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_grid_modulus_nonvanishing` | `L1` | - |
+| `telperion.emit_halfplane_disk` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_handelman` | `L1` | - |
+| `telperion.emit_herglotz_lower` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_hermitian_moment` | `L1` | - |
+| `telperion.emit_hyperbolicity` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_infeasible` | `L1` | - |
+| `telperion.emit_integrality_gate` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_interlacing` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_interval_gram_inertia` | `L1` | - |
+| `telperion.emit_jensen_polynomial_hyperbolicity` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_jensen_zero_count` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_lattice_box` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_leakage_dictionary` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_lee_yang` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_lehmer_pair` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_lfunction_product` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_li_positivity` | `L1` | - |
+| `telperion.emit_log_combination` | `L1` | - |
+| `telperion.emit_log_eps_optimize` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_log_product_bound` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_logconcave` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_logconvex_interp` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_logderiv_region` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_low_order_tail` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_magnitude_split` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_max_modulus` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_mobius_tangent_cell` | `L1` | - |
+| `telperion.emit_monomial_ladder` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_monotone_tail` | `L1` | - |
+| `telperion.emit_multilinear_perturbation` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_nat_root_bracket_table` | `L1` | - |
+| `telperion.emit_ns_ledger` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_nullstellensatz` | `L1` | - |
+| `telperion.emit_order_balance` | `L1` | - |
+| `telperion.emit_padic` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_parametric_holomorphy` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_partition_composition` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_pe_duality` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_per_size_dominance_sweep` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_poly_exp_absorption` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_poly_geom_closure` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_polya_zeros` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_polytope_max` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_polytope_moment` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_power_tower` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_preordering_multiplier` | `L1` | - |
+| `telperion.emit_psd_form` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_quadratic_irrational` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_quadratic_order_root_table` | `L1` | - |
+| `telperion.emit_range_completeness` | `L1` | - |
+| `telperion.emit_ratio_telescope` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_rational_identity` | `L1` | - |
+| `telperion.emit_rational_sos` | `L1` | - |
+| `telperion.emit_rayleigh_gram` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_real_nullstellensatz` | `L1` | - |
+| `telperion.emit_rect_argument_principle` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_rect_winding` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_recursion_closure` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_reflection_halving` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_regular_word` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_robin_growth` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_rpow_budget` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_scale_invariance` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_scaled_interval_eval` | `L1` | - |
+| `telperion.emit_second_order` | `L1` | - |
+| `telperion.emit_selfinversive_rigidity` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_separable_convex` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_single_crossing_ladder` | `L1` | - |
+| `telperion.emit_slit_loop_winding_zero` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_sos` | `L1` | - |
+| `telperion.emit_sos_refutation` | `L1` | - |
+| `telperion.emit_spacing_tail` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_sphere_bound` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_sqrt_root_elimination` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_sturm_positive` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_symmetric_quad` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_symmetric_quad_d2` | `L1` | - |
+| `telperion.emit_tangent` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_telescope` | `L1` | - |
+| `telperion.emit_tight_cap_enclosure` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_transcendental_enclosure` | `L1` | - |
+| `telperion.emit_turing_band` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_two_row_solve` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_two_scale_separation` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_twofreq_offline` | `L1` | - |
+| `telperion.emit_twopoint_moment` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_typed_cavity_induction` | `L1` | - |
+| `telperion.emit_unimodal` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_unit_modulus_sos` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_weil_form_enclosure` | `L1` | - |
+| `telperion.emit_winding_box_zero` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_winding_count` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_window_form_floor` | `L1` | - |
+| `telperion.emit_wz` | `L1` | - |
+| `telperion.emit_xi_line_zeros` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_xor3` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.emit_zero_free_cosine` | `L1` | - |
+| `telperion.emit_zero_sum_majorant` | `L1` | - |
+| `telperion.tails` | `L0` | not at L1: no sample with a must-fail twin |
+| `telperion.varmap` | `L0` | not at L1: no sample with a must-fail twin |

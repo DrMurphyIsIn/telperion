@@ -190,6 +190,8 @@ def test_W10_the_env_digest_is_printed_and_must_equal_the_pin():
     assert job["steps"][i]["run"].strip() == \
         'python tests/c7_env_digest.py "$TELPERION_LEAN_ENV" "$PROBE_MANIFEST" "$ENV_DIGEST" "$LEAN_COMMIT"'
     assert job["env"]["ENV_DIGEST"] == ENV_DIGEST and job["env"]["LEAN_COMMIT"] == LEAN_COMMIT
+    from telperion.trust import coverage                    # L1 (A-2 item 3): one pair of pins, in two places, equal
+    assert (coverage.PINNED_ENV_DIGEST, coverage.PINNED_LEAN_COMMIT) == (ENV_DIGEST, LEAN_COMMIT)
     assert names.index(next(n for n in names if n.startswith("Build the trusted manifest"))) < i
     assert i < job["steps"].index(_test_step(job))
 
