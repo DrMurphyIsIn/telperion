@@ -134,7 +134,7 @@ class RungVerdict:
         if self.vacuity_label is not None:
             return f"{self.status.value}; {attributed}{self.vacuity_label}"
         if self.status is Status.KERNEL_CHECKED:
-            return "KERNEL_CHECKED; " + attributed + "vacuity not examined (K-3)"
+            return "KERNEL_CHECKED; " + attributed + "vacuity not examined"
         return self.status.value
 
     def to_json(self) -> dict:

@@ -1,0 +1,129 @@
+# C-7 census twins: commit 052b5689d91ecf873dd35ccc0bc0e32dd9dd0860 run 51522136285; leanprover/lean4:v4.35.0 | content digest 8da859f4c664e45eccf5b386e375a315 | lean commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc
+row	emitter_or_example	kind	text_md5	bytes	outcome	class	first_error	claim	masked_output_md5	wall_s	note	axioms	axioms_query_md5	refusals
+S1.01	AffineHullDominanceEmitter	true	940a6a26c73a3161d34661947c96fbea	41249	BUILT	-	-	-	eef00baa2285d2313b633677e7bedefd	4.27	-	Classical.choice,Quot.sound,propext	8447504ce8c95b5d2f379e7d3f61460a	none
+S1T.01	AffineHullDominanceEmitter	forged	dc01b2ce0308af67c66ec4489aa7d7b3	41548	NOT BUILT	OTHER	719:109	NOT at its claim (c-a: theorem:719-720 neither differs nor names a differing declaration)	4b5f408560b691f42e93519dc86751ed	4.0	NOT A CONTROL (sample only)	-	-	-
+S1.02	AnchoredMonotoneExtensionEmitter	true	468af700281f438f64257581318890e9	48106	NOT BUILT	TYPE	154:6	-	5731c4b732f0ac8e048971799b4bc87b	10.77	-	-	-	-
+S1T.02	AnchoredMonotoneExtensionEmitter	forged	60cc18a237f746e7807c2b41bf9c2b05	49631	NOT BUILT	TACTIC	154:6	NOT at its claim (c-a: theorem:146-155 neither differs nor names a differing declaration)	b9416660c4be7773bfa2ec92f2f3cfe5	10.81	NOT A CONTROL (sample only)	-	-	-
+S1.03	BohrMollerupGammaRatioEmitter	true	efae4aedcc67076b4341e741c89fd8b5	16233	BUILT	-	-	-	ac2562c06508538959500d1e04a5d6c3	3.52	-	Classical.choice,Quot.sound,propext	9cc2d0b97d996f40fbf24960a0056b5d	none
+S1T.03	BohrMollerupGammaRatioEmitter	forged	17ef35e367ac6355dedbe46a020a6b17	16350	NOT BUILT	REFUTED	222:64	AT its claim	cdc19a148af710b71ab5cae6dfce87e4	3.52	-	-	-	-
+S1.04	BraggFloorEmitter	true	d05d3dac52cbd0ed1908b9f774ef22e7	874	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.52	-	Classical.choice,Quot.sound,propext	f1b20979f884c1ebb48c308dd3e68790	none
+S1T.04	BraggFloorEmitter	forged	07184dc48b2fa3ad8de4421393cdf625	834	NOT BUILT	TACTIC	7:71	AT its claim	ddbcc979de979249891804e998de6a9e	2.52	-	-	-	-
+S1.05	CGRoundEmitter	true	0cf907d3f94c0244420fe1dd93ec228a	297	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.52	-	Quot.sound,propext	baa9d6bb21e1864b504e827ba8fcc9af	none
+S1T.05	CGRoundEmitter	forged	3a3ba350874819a809618eaaec05aace	303	NOT BUILT	TACTIC	5:2	AT its claim	18546cabdc053465d949603e7f303f8d	2.47	-	-	-	-
+S1.06	ComplexReImSplitEmitter	true	be15d9887c4362cf167d6c1dfec22b9f	1142	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.52	-	Classical.choice,Quot.sound,propext	b310dee6e868088ad020f06764800a9b	none
+S1T.06	ComplexReImSplitEmitter	forged	0c2d18f8963d4b0953e4a946583d4e38	1151	NOT BUILT	TACTIC	16:68	AT its claim	795730212348499ae60e9ef94021f86e	2.57	-	-	-	-
+S1.07	ConcavePooledInductionEmitter	true	980d18d63524d6828ddcb4590b01f312	21621	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	4.8	-	Classical.choice,Quot.sound,propext	ad1c59d7b8893731d558fc4da1f54f33	none
+S1T.07	ConcavePooledInductionEmitter	forged	992571425ea73c67d9978a350d85debc	22113	NOT BUILT	TACTIC	190:79	AT its claim	5e7ddff4d4d77b256597fef1ef4fa114	4.77	-	-	-	-
+S1.08	ConcaveStationaryMaxEmitter	true	b025e3999e5755c81a5d41e3bd8be696	854	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.67	-	Classical.choice,Quot.sound,propext	ae11635d83a000109c5d56979c78b729	none
+S1T.08	ConcaveStationaryMaxEmitter	forged	105a23be56aadf6a9b5ac27207833f87	854	NOT BUILT	TACTIC	5:112	AT its claim	77fb011aa0c9ea4bb1cd82c23f2badfd	2.63	-	-	-	-
+S1.09	ConeFarkasEmitter	true	a71b418f7cd0b06bfb2e4d5a7d7b6e54	158	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.57	-	Classical.choice,Quot.sound,propext	9c5a0292a4e82c6ac267dc63279accb1	none
+S1T.09	ConeFarkasEmitter	forged	be3fde937b7e631b317946cef16cdcf0	172	NOT BUILT	TACTIC	5:12	AT its claim	2c0330e562891a2c01944b1c253e7c58	2.57	-	-	-	-
+S1.10	ConsequenceEmitter	true	19b5fdf9cf900c3ff00ad2d8c296649a	258	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.57	-	Classical.choice,Quot.sound,propext	5ad84de6a1a92782f86afa846138ea2d	none
+S1T.10	ConsequenceEmitter	forged	0c50b208cc5b02df646b41b83b3730ce	264	NOT BUILT	REFUTED	5:2	AT its claim	549a12f04d8d84c35e837a7d4141b6cf	2.57	-	-	-	-
+S1.11	ConstrainedSOSEmitter	true	373966cb4e17f173276f2c19d8d2c5a7	400	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.64	-	Classical.choice,Quot.sound,propext	eb0f705e22e0da6ded2ca72bf62dbbad	none
+S1T.11	ConstrainedSOSEmitter	forged	525a42e0259e11ae504cc06ef9b62f94	382	NOT BUILT	TACTIC	6:56	AT its claim	589dba62524b3e67dca1ff19c375c98c	2.62	-	-	-	-
+S1.12	CurvatureBoundaryEmitter	true	14e03cdb5f3ab4aae48972c96bb5d593	7433	BUILT	-	-	-	7fec9880df17abd3e62665df0febbc3f	2.97	-	Classical.choice,Quot.sound,propext	eddcb3ba01461de1bd8a9ac2d22a0296	none
+S1T.12	CurvatureBoundaryEmitter	forged	874a106176bdbc625fdbc13b09a74e00	7688	NOT BUILT	TACTIC	80:95	AT its claim	f0d8f45928d33b27dbf372f4c53db559	2.97	-	-	-	-
+S1.13	DisjointDiscsEmitter	true	21520b6ebac38a50a18ab51dcd64f73f	4141	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.77	-	Classical.choice,Quot.sound,propext	b3f8a554478c89816aacf4c90caee048	none
+S1T.13	DisjointDiscsEmitter	forged	b68fe250e01dc0d09dc7e800d224a730	4260	NOT BUILT	TACTIC	24:70	AT its claim	b220a3a40d24c206f0df5b01619f9d61	2.87	-	-	-	-
+S1.14	EnclosureTreeEmitter	true	d152355a2c9a2d27eecc0e49f1c6f576	1900	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.72	-	Classical.choice,Quot.sound,propext	15c07b6e248eabb83f779d5662b2da23	none
+S1T.14	EnclosureTreeEmitter	forged	46a24f5d6fffba5d5899377e86bbac1c	1928	NOT BUILT	TACTIC	21:18	AT its claim	636cbbcf7fa4201b11807bf606c7f678	2.77	-	-	-	-
+S1.15	EventualThresholdEmitter	true	d753fe7320e2cde6458226d8b9cfe901	2369	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.87	-	Classical.choice,Quot.sound,propext	da6ce147efc7fda246d9409dedbcdf76	none
+S1T.15	EventualThresholdEmitter	forged	1349fef9fbbee354daad99515412385e	2377	NOT BUILT	TACTIC	18:78	AT its claim	82f644b4acf6e5baed27bec85bf0be6d	2.92	-	-	-	-
+S1.16	ExactFactEmitter	true	55241610d4d7c0f18bb52a204658bab6	103	BUILT	-	-	-	a0245c968f61b5eb96c15dd22e1079b0	2.6	-	propext	ccf29784eba4efaf7f245caf5dfe4100	none
+S1T.16	ExactFactEmitter	forged	1dfb846ca3259faf0a8bf9312c298779	106	NOT BUILT	REFUTED	2:77	AT its claim	ba9faaade0962d28ad1fa268343759c5	2.67	-	-	-	-
+S1.17	ExpEnclosureEmitter	true	5517a899f444933083b067a9275c1227	1183	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.97	-	Classical.choice,Quot.sound,propext	ce6b24fb4f5312a4a3bb0de55f33041f	none
+S1T.17	ExpEnclosureEmitter	forged	a91772f5ea73013e299b36782e6ccdf5	1176	NOT BUILT	TACTIC	18:38	AT its claim	60871b98d998d527fa6e6ca00e45c801	2.87	-	-	-	-
+S1.18	ExpLaurentIdentityEmitter	true	48f83bd325b8ea7d531a76de695782d1	518	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.77	-	Classical.choice,Quot.sound,propext	d9ef144671b5e048d6d4382d67589954	none
+S1T.18	ExpLaurentIdentityEmitter	forged	66c0c02cc38d6f01a1c5b2713c1092f2	512	NOT BUILT	REFUTED	9:2	AT its claim	c56a1cbf021cca8a28f32953a5e42d4a	2.72	-	-	-	-
+S1.19	ExpThresholdEmitter	true	bdd4c44f145afe435a9b7d0431dad5b3	1013	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.67	-	Classical.choice,Quot.sound,propext	a97ef0a09bdfcf5b25127c6f2a28dadb	none
+S1T.19	ExpThresholdEmitter	forged	ebda3a8632746872fe25e600d70b1b97	1039	NOT BUILT	TACTIC	15:29	AT its claim	10f45be5a6766a0c1f99ce889315333f	2.63	-	-	-	-
+S1.20	FactoredEndpointEnclosureEmitter	true	5912cc7a304ac66bc11847d873ece6dd	9042	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	3.42	-	Classical.choice,Quot.sound,propext	a1e9c8ab9489c106ee107be6862a0818	none
+S1T.20	FactoredEndpointEnclosureEmitter	forged	6af1d99c94e6d9cd6cb6ab722f32e32d	9162	NOT BUILT	TACTIC	152:2	AT its claim	6af40ff9382603c179ed04ac090dd304	3.41	-	-	-	-
+S1.21	FiniteArgmaxMarginEmitter	true	c5976ed181469b6dca302f52daeb4ef6	250	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.52	-	Classical.choice,Quot.sound,propext	50871f4a9a728f6b3e66f10671f47dbc	none
+S1T.21	FiniteArgmaxMarginEmitter	forged	895ccbc866d843e67591cf20af2c89ac	253	NOT BUILT	TACTIC	4:54	AT its claim	3ea93879be8f9afb3adfc10308215c2c	2.72	-	-	-	-
+S1.22	FwdTelescopeEmitter	true	af40bec6c85469e16840f6df53fbf903	3451	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	3.17	-	Classical.choice,Quot.sound,propext	c598a8ced8f88aa13c2aa69377b6b24c	none
+S1T.22	FwdTelescopeEmitter	forged	5930d3d20dfc3b90acedd19ab3c9762d	3580	NOT BUILT	TACTIC	48:14	AT its claim	50571153f2dbd5f2d96cf8dcb3b7fa15	3.12	-	-	-	-
+S1.23	GapBudgetMultiplicityEmitter	true	18e9b8c4b01163ed3727b42da51a0e44	22076	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	4.47	-	Classical.choice,Quot.sound,propext	6c7cbd7ccbe26dce91c9db7f34f6d8f5	none
+S1T.23	GapBudgetMultiplicityEmitter	forged	fe17a2ce2f66c5d42f0ddc606c1d9fed	23396	NOT BUILT	TACTIC	173:18	AT its claim	ee06afa9d5970a788c0b2e19f57db780	4.37	-	-	-	-
+S1.24	GridModulusNonvanishingEmitter	true	1367f725b94220f90d885824034ba8fe	3093	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.57	-	Classical.choice,Quot.sound,propext	ed7b830cd7b9c6fd1385f6893d90575e	none
+S1T.24	GridModulusNonvanishingEmitter	forged	ba2160f37d32d6081df9547c2c2de8f8	3218	NOT BUILT	TACTIC	26:156	AT its claim	f779dc6a734638062b8c937e3396f702	2.57	-	-	-	-
+S1.25	HandelmanEmitter	true	8eeda5d5d7897ad7400682d5ad4428dd	555	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.63	-	Classical.choice,Quot.sound,propext	d2d8d19a3b87dc4ad39e1ea6455d5c78	none
+S1T.25	HandelmanEmitter	forged	1ae997cf0e3373558de880facbfe4427	561	NOT BUILT	TACTIC	7:56	AT its claim	3cea1a3083e6010c5ec88cc5d293b889	2.8	-	-	-	-
+S1.26	IdentityEmitter	true	c4f99c550f8a31004c525184d8643e13	105	BUILT	-	-	-	f0efcb597b29dfdef74392fe59a4d85e	2.72	-	Classical.choice,Quot.sound,propext	da4a34b4367b9b6b2c4da28d98e95c9e	none
+S1T.26	IdentityEmitter	forged	ecefc182820d565436d1bc39f41f630d	108	NOT BUILT	TACTIC	3:31	AT its claim	d399b14c5f52261ec35180c344662ff3	2.77	-	-	-	-
+S1.27	InfeasibilityEmitter	true	96629a9e348d85277d1434a9a1de866a	354	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.77	-	Classical.choice,Quot.sound,propext	7457684653add4721518a567c20c1202	none
+S1T.27	InfeasibilityEmitter	forged	d5db8d5b6e3d22af8c7e5e9b1c2a24e8	360	NOT BUILT	REFUTED	5:32	AT its claim	38e4c7de8784023caef83b10b1934e49	2.8	-	-	-	-
+S1.28	IntervalGramInertiaEmitter	true	983d60dcf3e59b3d395a30342ecf4583	533	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.77	-	Classical.choice,Quot.sound,propext	b45d16827c6d511b284f44de3f87456f	none
+S1T.28	IntervalGramInertiaEmitter	forged	b43847635a946782960e47a8944e14f3	546	NOT BUILT	TACTIC	9:2	AT its claim	9d8974d9f21ed7600dc8d6ed280f2935	2.67	-	-	-	-
+S1.29	LiPositivityLadderEmitter	true	5c0fc32882a8b7ffd1106cf9f5c89f21	922	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.57	-	Classical.choice,Quot.sound,propext	ead65711b1311a382974a2efe840df0f	none
+S1T.29	LiPositivityLadderEmitter	forged	05724779d077e93144f34b61a3f5487f	935	NOT BUILT	TACTIC	12:12	AT its claim	4b0a15261980987d79069242fd897002	2.67	-	-	-	-
+S1.30	LogCombinationEmitter	true	f29c9aa0c1ad9f037042cd19d5d5f8e4	1041	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.72	-	Classical.choice,Quot.sound,propext	82508ebc3527a2be8e6819d5fe1fc141	none
+S1T.30	LogCombinationEmitter	forged	831be4bc71adfa64b6a27834931e481e	1026	NOT BUILT	TACTIC	16:39	AT its claim	e750e5719b4d91a43e6ead3a3f8750df	2.63	-	-	-	-
+S1.31	MobiusTangentCellEmitter	true	b2e040852be4329dce8a4a0185935c5e	5452	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	6.52	-	Classical.choice,Quot.sound,propext	b854cd519323239044385dee487e8d93	none
+S1T.31	MobiusTangentCellEmitter	forged	bf908c783edf59aee42ad59a4819f546	5494	NOT BUILT	TACTIC	95:2	AT its claim	42bb6342b62c3780bba30b876c4490ab	6.52	-	-	-	-
+S1.32	MonotoneRatioTailEmitter	true	0fe24357e525a29f064e15dd90e165d2	7296	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	6.52	-	Classical.choice,Quot.sound,propext	7b639e1f70bc8f30b1016670a6846fc0	none
+S1T.32	MonotoneRatioTailEmitter	forged	1aa809f473a024a772cbe71d1b427d56	7329	NOT BUILT	TACTIC	46:91	AT its claim	f39fb555e27faac706695ad29f680506	6.44	-	-	-	-
+S1.33	NatRootBracketTableEmitter	true	dfbfff8bf03077909d8b4cd35bdd00a2	16148	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	3.12	-	Classical.choice,Quot.sound,propext	65d3b313fb5a2d99e6e77ef7716786a7	none
+S1T.33	NatRootBracketTableEmitter	forged	a7d200a7985e9f0c71f5ac64e66a77a4	16268	NOT BUILT	REFUTED	207:2	AT its claim	70d54c91e7c939f431225ac74048365b	3.12	-	-	-	-
+S1.34	NullstellensatzEmitter	true	64932031feb5a67fc0024ba89430a223	257	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.6	-	Classical.choice,Quot.sound,propext	e0162f5c48144d187eff8d87b30be74a	none
+S1T.34	NullstellensatzEmitter	forged	7a8038eb67e2b7c638c3f40da3333063	263	NOT BUILT	REFUTED	5:2	AT its claim	7dd0646040f0ead2dd5728e9414dae42	2.6	-	-	-	-
+S1.35	OrderBalanceEmitter	true	cd4c92ffb0240a3ad75106e6937924a6	1176	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.72	-	Classical.choice,Quot.sound,propext	9cfd58d8155f82955ba6126d46171778	none
+S1T.35	OrderBalanceEmitter	forged	4be11310ba63c94a733b985179ab09a8	1179	NOT BUILT	TACTIC	18:2	AT its claim	f569eba3b65e1f34211bf97426b7b310	2.67	-	-	-	-
+S1.36	PreorderingMultiplierEmitter	true	79a30b99a9880a57325ece1126851ad0	1153	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.67	-	Classical.choice,Quot.sound,propext	972703757f6004255a0b126beef788c7	none
+S1T.36	PreorderingMultiplierEmitter	forged	41faa652d2fefce5cd11e983ec9c3114	1208	NOT BUILT	TACTIC	21:2	AT its claim	4a8ed30d20c1ccb683aef9548d9477c6	2.72	-	-	-	-
+S1.37	QuadraticOrderRootTableEmitter	true	9e059884baea1b93bb7c4fddf4e32422	28034	BUILT	-	-	-	a4fbb006108d3fe5214f2bc71a609ae6	5.47	-	propext	dc8e5303a1d186f38e87981ee71b1e66	none
+S1T.37	QuadraticOrderRootTableEmitter	forged	6b83a2553603e105c1bb6c4558dd74a2	28067	NOT BUILT	REFUTED	576:62	AT its claim	26f4a6113d89ba8351a2f8234d2e86fd	5.47	-	-	-	-
+S1.38	RangeCompletenessEmitter	true	67c8e803fe68b2f47fe845d43c3049c1	1440	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.67	-	Classical.choice,Quot.sound,propext	c6883746f201faae7167788571303f4b	none
+S1T.38	RangeCompletenessEmitter	forged	07ad256151f221de11791f8d38c2770b	1481	NOT BUILT	REFUTED	12:2	AT its claim	622f8daaa4f6e55601a2da582aa74648	2.8	-	-	-	-
+S1.39	RationalIdentityEmitter	true	e8893447e4b39fd23b07c9d16a1bd587	324	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.64	-	Classical.choice,Quot.sound,propext	9c3d78dcc1ca422ca94ed21f712af0ab	none
+S1T.39	RationalIdentityEmitter	forged	17a5bd755bfbdad2d457f7238f8ff59c	330	NOT BUILT	TACTIC	3:101	AT its claim	9a51ea8c307e94182171ee781e9bf1ea	2.67	-	-	-	-
+S1.40	RationalSOSEmitter	true	81eaa7ba26ea46ff41fe45ca5d9bbf5f	1076	BUILT	-	-	-	369dbe84ba4c1826ac6f10ef0c128330	3.37	-	Classical.choice,Quot.sound,propext	1686f5d085898801a576691cef3f2477	none
+S1T.40	RationalSOSEmitter	forged	903b63ab6833525cc07bcc25b7512120	1082	NOT BUILT	TACTIC	7:324	AT its claim	e28c852e38ebad437720ac19fab36350	3.4	-	-	-	-
+S1.41	RealNullstellensatzEmitter	true	6daece37437bd05a0b79df85045a7293	502	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.72	-	Classical.choice,Quot.sound,propext	93ef66722f220e3739fbe19ea5c718db	none
+S1T.41	RealNullstellensatzEmitter	forged	f2d3c44d85cc2c93f654629b898fd55b	508	NOT BUILT	REFUTED	7:43	AT its claim	04a3b0fde887f67c71d5570824b17f8b	2.72	-	-	-	-
+S1.42	RecursiveDominationRatioEmitter	true	71a54e7a15d9ff640f136855054b5a84	730	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.8	-	Classical.choice,Quot.sound,propext	96a5b8dd513c1366af543d5ae2eb10c8	none
+S1T.42	RecursiveDominationRatioEmitter	forged	4a07e04f68e12909acafcb747ed9ab29	733	NOT BUILT	TACTIC	12:68	AT its claim	40f2d3467b59a8ddb867dddb494c411d	2.84	-	-	-	-
+S1.43	SOSEmitter	true	e2677e358477473a3748fe4bc64ca824	333	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.67	-	Classical.choice,Quot.sound,propext	3bd63d8b1de8007f7229f285721434be	none
+S1T.43	SOSEmitter	forged	f1580ad3e867f5449c77db2e11a66e34	339	NOT BUILT	TACTIC	6:57	AT its claim	2eacab040e1187d6e51dfa1ab563f976	2.67	-	-	-	-
+S1.44	SOSRefutationEmitter	true	df8ae2c7b61b2b4a65633d02dcca9742	373	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.67	-	Classical.choice,Quot.sound,propext	99502f5cbc5d39fe3d7869da535c0e5f	none
+S1T.44	SOSRefutationEmitter	forged	14d2a261bdaf0082fea9c6b56268d036	375	NOT BUILT	REFUTED	6:38	AT its claim	822730a8fb8b833949c49b136d0a4912	2.77	-	-	-	-
+S1.45	ScaledIntervalEvalEmitter	true	0e13f2ec510161b2da69bfd0a1b3c33a	20256	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	3.97	-	Classical.choice,Quot.sound,propext	75aadd6e5a4ab4d2a03d179b4f5a4d06	none
+S1T.45	ScaledIntervalEvalEmitter	forged	f5cb9f86b20b6a13135c87c3ceba7965	20583	NOT BUILT	REFUTED	354:143	AT its claim	091e0c14aa70109c520dc7b060d7a15a	3.97	-	-	-	-
+S1.46	SecondOrderRecurrenceEmitter	true	37b3f8feff1365cf3a605e201bff4970	2119	BUILT	-	-	-	42be01c5b748f51bfe70ac54ca3a11e4	2.77	-	Classical.choice,Quot.sound,propext	2113daf1b528ba6dae5a328faf2f1900	none
+S1T.46	SecondOrderRecurrenceEmitter	forged	2acf452788da2b01ce4ddd2fa10228a6	2176	NOT BUILT	TACTIC	30:56	AT its claim	f20a52fd778c6532f8a1dc6429759823	2.77	-	-	-	-
+S1.47	SingleCrossingLadderEmitter	true	6a7873431ba5e3b7a477d5639280b145	46780	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	6.04	-	Classical.choice,Quot.sound,propext	6741881fb90557db653f873def411096	none
+S1T.47	SingleCrossingLadderEmitter	forged	c407bdc1f044db2c63d2ff19b474bd7e	52680	NOT BUILT	TACTIC	522:2	AT its claim	29e675ddf50fa5c25bc8799215e827d1	6.21	-	-	-	-
+S1.48	SymmetricQuadD2Emitter	true	645eba4f0d897b3a1a420b71033fc42e	3501	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	5.44	-	Classical.choice,Quot.sound,propext	9f288765e9922e91cebc16c8403e3a86	none
+S1T.48	SymmetricQuadD2Emitter	forged	32d2ad972f560e3004766fa031aab040	3510	NOT BUILT	TACTIC	21:183	AT its claim	d8c35af5c4d8a2f104e4f9f6e9cae131	5.52	-	-	-	-
+S1.49	TelescopingPotentialEmitter	true	6156915e15d7565d66793295c19078f8	83	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.67	-	Classical.choice,Quot.sound,propext	ce4d45817c29a053ec48663b023ed78e	none
+S1T.49	TelescopingPotentialEmitter	forged	1aab1d8727a0f12cc3e6464b5c4de28c	90	NOT BUILT	TACTIC	2:59	AT its claim	3729a40aa8e97f07146e288218b31da7	2.6	-	-	-	-
+S1.50	TranscendentalEnclosureEmitter	true	b8f7f1c8fa0a0183287bf15fbd9f6e3a	2169	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.87	-	Classical.choice,Quot.sound,propext	57376c72606c1e4689a875f930f54ed4	none
+S1T.50	TranscendentalEnclosureEmitter	forged	a8384a77648dd6ae9da98522a7151c68	2184	NOT BUILT	TACTIC	28:79	AT its claim	a8dc5031b0ad493cb61a001f020c41e4	2.92	-	-	-	-
+S1.51	TwoFreqOfflineEmitter	true	bda0aa3e13c54f8406f23875ca12c439	2392	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.72	-	Classical.choice,Quot.sound,propext	eedc2956f21fd5f99693c6ee5ab53ebe	none
+S1T.51	TwoFreqOfflineEmitter	forged	634ddb322e03e595b20cdad560a02d2e	2041	NOT BUILT	TACTIC	27:87	AT its claim	5cce1df19a98ffb19d8a49507e78f875	2.77	-	-	-	-
+S1.52	TwoMomentCountEmitter	true	e46aae3631a25bd37297e16a54862c8b	782	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.92	-	Classical.choice,Quot.sound,propext	b473526caa457b18c45e30f7385532e4	none
+S1T.52	TwoMomentCountEmitter	forged	521d988e58d53551c85c04c17cc66009	776	NOT BUILT	TACTIC	10:2	AT its claim	28062cd5906a73450c34094b172cff9c	2.87	-	-	-	-
+S1.53	TypedCavityInductionEmitter	true	75fc62bd8fe1128073fae5befc83f58f	35154	BUILT	-	-	-	d7fc8ccbfa98a0a10a1df04f950344f3	5.92	-	Classical.choice,Quot.sound,propext	e4fbf79cb05494b3add1955b8341bba1	none
+S1T.53	TypedCavityInductionEmitter	forged	b81b8d8f3f2d8dd0750d72a16c6f3738	36808	NOT BUILT	TACTIC	306:72	AT its claim	3442c1032aa33a7746d0d89eb2206f6c	5.92	-	-	-	-
+S1.54	WZEmitter	true	747e76928a03e13cef258c0c75e152fa	551	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.67	-	Classical.choice,Quot.sound,propext	527be65b66f7052c856e841c3aef994f	none
+S1T.54	WZEmitter	forged	13fe3eb32f91733ffd6fc494232c5d88	577	NOT BUILT	TACTIC	5:331	AT its claim	77d8d613025c38193f5210cd4d29ddd3	2.72	-	-	-	-
+S1.55	WeilFormEnclosureEmitter	true	e6bd579ac5e166bd63cb7a2e31a3fd06	3304	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	3.0	-	Classical.choice,Quot.sound,propext	fd4fbcdbb1f9301d41b4969a997d637d	none
+S1T.55	WeilFormEnclosureEmitter	forged	4282f205b10da4c34209e80d92b51fa6	3099	NOT BUILT	TACTIC	47:57	AT its claim	f9f873c486653cf585d066aeae8d11df	3.04	-	-	-	-
+S1.56	WindowFormFloorEmitter	true	f81c811916f881538ea967c16613e6a6	2295	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.67	-	Classical.choice,Quot.sound,propext	4462ead88a1c2d30ff4cb02c051df9c4	none
+S1T.56	WindowFormFloorEmitter	forged	62044a822a6d75f3a9421b1777d24b47	2298	NOT BUILT	TACTIC	21:26	AT its claim	9b0bbd42a4777344e787a84df271e3b6	2.67	-	-	-	-
+S1.57	ZeroFreeCosineEmitter	true	766f5c5302d4b763f62c750120cc92b5	771	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.67	-	Classical.choice,Quot.sound,propext	7de133ce923d0a924529b449d0782977	none
+S1T.57	ZeroFreeCosineEmitter	forged	b614294e9f959fdd8539c674bcf0c86e	777	NOT BUILT	TACTIC	8:60	AT its claim	e26d7efa02ccb45195c96d280a0eaa14	2.72	-	-	-	-
+S1.58	ZeroSumMajorantEmitter	true	2fe59206fa9b1e2019a01d287789ce36	2859	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.97	-	Classical.choice,Quot.sound,propext	588485ad314a6acdc28b2a83875202c9	none
+S1T.58	ZeroSumMajorantEmitter	forged	f3eeccc1c5dabfededff6f4b6598fcc6	2847	NOT BUILT	TACTIC	44:83	AT its claim	beef1e6cd95c3072469db45d42bc9dc6	3.04	-	-	-	-
+X.bernoulli	bernoulli	example	6c574a31bd249a700636ec9f4ed38073	1432	BUILT	-	-	-	6cdb78bf18bcd00c820c65e7c40acb23	2.77	asserted BUILT	-	-	-
+X.handelman	handelman	example	c76ddf61a969534d865c2507f845629b	2579	BUILT	-	-	-	6670a1a0d28ac672bd495581cc9a1464	2.77	recorded	-	-	-
+X.padic_valuation	padic_valuation	example	cd62071669056050d12ea444070a48c0	2189	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.67	asserted BUILT	-	-	-
+X.polya_zeros	polya_zeros	example	946da663af71e36d20362b8842b00dd0	5100	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	5.57	recorded	-	-	-
+X.putinar	putinar	example	19f029c6e309fc3a55f2c84458f8e5cb	1202	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.67	recorded	-	-	-
+X.rational_identity	rational_identity	example	5ec8dfde415f3c0dc85f2e52abc1c2ca	1498	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.72	recorded	-	-	-
+X.rational_sos	rational_sos	example	fdd4b02eb8ea75d9f0a79b5c15b935ea	1435	BUILT	-	-	-	47a29a790c0bd4ad56fe8bacf1acd082	3.32	recorded	-	-	-
+X.real_nullstellensatz	real_nullstellensatz	example	67d7dbdf5975043ce3a74be93fd3b7f9	2286	BUILT	-	-	-	1a9d523422f2c072ae4dc2712c968d25	2.8	recorded	-	-	-
+X.sos_refutation	sos_refutation	example	9301895a15a7088198a2eaf12ee09294	1144	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.63	recorded	-	-	-
+X.sturm_positive	sturm_positive	example	3c3822eaea2b481cae55ed6216bf1a6d	5561	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	4.12	recorded	-	-	-
+X.wz	wz	example	92f984e583085dcda23467e102c41cbb	1748	BUILT	-	-	-	d41d8cd98f00b204e9800998ecf8427e	2.47	recorded	-	-	-

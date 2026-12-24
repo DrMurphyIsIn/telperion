@@ -48,7 +48,11 @@ _ELAB = re.compile(r"type mismatch|function expected|unknown identifier|unknown 
                    r"failed to synthesize|unexpected token|expected term|invalid field|application type mismatch")
 _PROOF = re.compile(r"proved that the proposition|is false|unsolved goals|linarith failed|nlinarith failed|"
                     r"norm_num failed|positivity failed|omega could not|decide failed|failed to reduce|failed to prove|"
-                    r"ring failed|no goals to be solved|made no progress")
+                    r"ring failed")
+#: Backlog row 80 (bb R-396): script-shape errors, neither a proof failure nor an elaboration failure (a tactic
+#: ran where no goal was left, or did nothing). When one is a forged twin's first error, the NEXT error in the same
+#: declaration is read under c-b; with none after it, the twin is not a control.
+_SHAPE = re.compile(r"no goals to be solved|made no progress")
 _ERR = re.compile(r"^(?P<path>[^\n]*?):(?P<line>\d+):(?P<col>\d+): error")
 _POS = re.compile(r"^[^\n]*?(?=:\d+:\d+: )", re.M)
 
@@ -134,6 +138,21 @@ def first_message(output: str) -> str:
     return ""
 
 
+def errors(output: str) -> list[tuple[int, int, str]]:
+    """Every positioned error: (line, column, its message up to the next positioned line, whitespace collapsed)."""
+    lines, out = (output or "").splitlines(), []
+    for i, ln in enumerate(lines):
+        m = _ERR.match(ln)
+        if m:
+            rest = []
+            for x in lines[i + 1:]:
+                if re.match(r"^[^\n]*?:\d+:\d+: ", x):
+                    break
+                rest.append(x)
+            out.append((int(m.group("line")), int(m.group("col")), " ".join(" ".join([ln[m.end():], *rest]).split())))
+    return out
+
+
 def proof_failure(message: str) -> bool:
     """R-309 c-b: a proof failure, and not an elaboration failure."""
     low = message.lower()
@@ -174,9 +193,68 @@ def claim_rule(true_text: str, forged_text: str, forged_output: str) -> tuple[in
             return line, False, f"c-a: {kind}:{a}-{b} neither differs nor names a differing declaration"
         where = f"{kind}:{a}-{b} names {named[0]}"
     msg = first_message(forged_output)
+    if _SHAPE.search(msg.lower()) and not _ELAB.search(msg.lower()):     # row 80: the next error in this decl
+        later = [e for e in errors(forged_output)[1:] if a <= e[0] <= b]
+        if not later:
+            return line, False, f"c-b: a script-shape error ({msg[:40]}) with no later error in the same declaration"
+        msg, where = later[0][2], f"{where}; its next error at {later[0][0]}:{later[0][1]}"
     if not proof_failure(msg):
         return line, False, f"c-b: not a proof failure ({msg[:60]}) in {where}"
     return line, True, where
+
+
+# ---------------------------------------------------------------- L1 staging 1 (bb R-423 f-2, R-385): AXQ and the head
+def qualified_name(text: str, short: str) -> str:
+    """`short`'s fully qualified name in `text`: the namespaces open at its declaration's line, joined by dots."""
+    stack: list[str] = []
+    for ln in text.splitlines():
+        m = re.match(r"^\s*namespace\s+(\S+)", ln)
+        if m:
+            stack += m.group(1).split(".")
+            continue
+        e = re.match(r"^\s*end\s+(\S+)\s*$", ln)
+        if e and stack:
+            parts = e.group(1).split(".")
+            if stack[-len(parts):] == parts:
+                del stack[-len(parts):]
+            continue
+        d = _DECL.match(ln)
+        if d and d.group(2) == short:
+            return ".".join([*stack, short])
+    raise LookupError(f"{short} is not declared in the text")
+
+
+def axioms_query(text: str, module: str) -> str:
+    """AXQ: the second file that asks the axioms of the RECORDED true text's negctrl_true_twin, built against that
+    text's module (its own .olean)."""
+    return f"import {module}\n\n#print axioms {qualified_name(text, NAMES['true'])}\n"
+
+
+def query_binds(text: str, module: str, query: str) -> bool:
+    """The guard that ties an axioms answer to the recorded text: the query is exactly the one made from it."""
+    return query == axioms_query(text, module)
+
+
+def parse_axioms(output: str) -> list[str] | None:
+    """The axiom names of a `#print axioms` answer (Lean wraps a long one), sorted; [] for none; None if absent."""
+    flat = " ".join((output or "").split())
+    if re.search(r"does not depend on any axioms", flat):
+        return []
+    m = re.search(r"depends on axioms: \[([^\]]*)\]", flat)
+    return sorted(x.strip() for x in m.group(1).split(",") if x.strip()) if m else None
+
+
+def refusal_list(text: str) -> str:
+    """The refused tokens of a text, by trust.scan.refusals over the same bytes: "none" or "<what>@<line>;..."."""
+    from telperion.trust.scan import refusals
+    found = refusals(text)
+    return ";".join(f"{r.what}@{r.line}" for r in found) if found else "none"
+
+
+def head_line(commit: str, run: str, toolchain: str, digest: str, lean_commit: str) -> str:
+    """The census table's first line (R-385: the ENV content digest and the Lean commit in the table itself)."""
+    return (f"# C-7 census twins: commit {commit} run {run}; {toolchain} | content digest {digest} | "
+            f"lean commit {lean_commit}")
 
 
 def mask(output: str) -> str:

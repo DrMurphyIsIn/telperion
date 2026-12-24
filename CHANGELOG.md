@@ -12,6 +12,18 @@
 - `tests/test_r1c_plan_labels.py` reads every help field of every command and fails on a plan label there, and holds
   each reworded message by its own refusal path.
 
+## Unreleased -- the kernel verdict's label loses a plan pointer (R1C, backlog row 85, 2026-12-24)
+
+- Kind: a stale plan label removed (F-3, bb R-481). The words stay: they are true where they are produced.
+- [BC] The `label` value (the `telperion.prove/3` JSON's `label`) of a KERNEL_CHECKED kernel verdict with no vacuity
+  stage loses " (K-3)": "KERNEL_CHECKED; vacuity not examined (K-3)" becomes "KERNEL_CHECKED; vacuity not examined"
+  (with "attributed=false; " before the words when the certificate was not used). That value is reached only
+  through the Python API: `telperion.kernel.pipeline.KernelPipeline.prove` or `telperion.kernel.batch.prove_batch`
+  called without `vacuity=`, or `telperion.kernel.verdict.judge`. No command and no MCP tool prints it, and no
+  status or exit code changes.
+- New pins: `prove --kernel --json --goals`, the MCP kernel worker and the tactic's version-2 kernel route each pass
+  the vacuity function, as `prove --kernel` already did (tests/test_r1c_row85_door_vacuity.py).
+
 ## Unreleased -- the public-claims row's two limits closed (R1C, backlog rows 65 and 67, 2026-12-21)
 
 - Kind: a classed defect corrected (row 67, F-1) and a row's limit closed (row 65, F-2). No behaviour changes.

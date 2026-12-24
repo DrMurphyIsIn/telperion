@@ -114,7 +114,7 @@ def test_the_label_with_an_outcome():
 
 def test_without_an_outcome_the_label_stays_k2s():
     """q-3: with vacuity=None the label must not look examined."""
-    assert judge(good()).label == "KERNEL_CHECKED; vacuity not examined (K-3)"
+    assert judge(good()).label == "KERNEL_CHECKED; vacuity not examined"
 
 
 def test_13v_fires_even_without_an_outcome():
@@ -421,7 +421,7 @@ def test_a_raising_function_is_14e_through_the_pipeline(world):
 
 def test_without_a_function_k2s_path_is_unchanged(world):
     out = run_k2(world, [ev()])
-    assert len(world.replays) == 1 and out.final.label == "KERNEL_CHECKED; vacuity not examined (K-3)"
+    assert len(world.replays) == 1 and out.final.label == "KERNEL_CHECKED; vacuity not examined"
 
 
 # ---------------------------------------------------------------- q-3: the real door passes the function

@@ -50,6 +50,27 @@ SENTENCE: dict[Status, str] = {
                           "(olean digest {digest})"),
 }
 
+class Rung(str, Enum):
+    """L1 (amendment A-2 item 3; Round Two plan v1.1's Track A ladder): what the tool says about a MODULE from a
+    recorded run, never about a result. No front door prints a rung, and none has an exit code. L2 and L3 are added
+    at the milestones that first produce them (bb F-3: no claim text before its check exists)."""
+    L0 = "L0"
+    L1 = "L1"
+
+
+#: ASCII only (bb F-2). L1's words name the builder as what it is: the census runs in the emitter-kernel CI job, not
+#: in an independent judge (bb R-423 f-3).
+RUNG_SENTENCE: dict[Rung, str] = {
+    Rung.L0: "not at L1: {reason}",
+    Rung.L1: ("built by the emitter-kernel CI job in the pinned environment, not tied: a sample of this module's "
+              "output built there, its theorem depending only on the clean axioms, with no refused token, and its "
+              "forged twin failed to build at its claim, in run {run} at commit {commit}; no statement was tied, so "
+              "nothing about any user's statement is shown"),
+}
+#: The reason a module with a sample but no working must-fail twin gives (v1.1: "sample only", not counted).
+SAMPLE_ONLY = "sample only: {why}; not counted"
+
+
 #: K3-5: the GATE_ERROR stages whose sentence is their own (the user, 2026-12-05), not GATE_ERROR's.
 STAGE_SENTENCE: dict[str, str] = {
     "refuted": ("the Lean kernel accepted a proof, but the evaluator reports a counterexample; the evaluator and the "

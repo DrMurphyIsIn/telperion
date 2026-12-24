@@ -12,9 +12,21 @@ from __future__ import annotations
 import string
 import sys
 
-from . import claims, policy
+from . import claims, coverage, policy
 
 REGENERATE = "python -m telperion.trust.trust_doc > docs/TRUST.md"
+#: L1 (amendment A-2 item 3): the coverage section's heading and what L1 does NOT show (bb R-423 f-3, R-443 e-4)
+COVERAGE_HEADING = "## Coverage: emitter modules by rung (telperion.trust.coverage)"
+COVERAGE_NOT_SHOWN = (
+    "A module is L1 when, in the recorded run of the emitter-kernel CI job, its sample built in the pinned "
+    "environment, its theorem depending only on the clean axioms, with no refused token, and its forged twin "
+    "failed to build at its claim.",
+    "L1 does NOT show that the module proves what any caller asks: no statement was tied.",
+    "L1 does NOT show that vacuity was read.",
+    "L1 covers only the sample texts of the recorded run, at its commit, in that environment. An edit to a "
+    "module's file since that commit makes the module L0.",
+    "No front door prints a rung.",
+)
 
 
 def _fields(text: str) -> list[str]:
@@ -70,6 +82,21 @@ def render() -> str:
                  "CHECK_COMPOSITE_MAX", "CHECK_RUN_MAX"):
         L.append(f"| {_code(name)} | {_code(getattr(policy, name))} |")
     L += ["", "`LIBRARY_ROOTS`: " + ", ".join(_code(r) for r in policy.LIBRARY_ROOTS)]
+
+    rec = coverage.load_record()
+    got = coverage.rungs(rec)
+    L += ["", COVERAGE_HEADING, "", *[f"- {_cell(x)}" for x in COVERAGE_NOT_SHOWN], "",
+          f"The record: run `{rec['run']}` at commit `{rec['commit']}`; content digest "
+          f"`{coverage.PINNED_ENV_DIGEST}`; Lean commit `{coverage.PINNED_LEAN_COMMIT}`; census table "
+          f"`{coverage.RECORD['tsv']}` (md5 `{coverage.RECORD['tsv_md5']}`); map `{coverage.RECORD['map']}` (md5 "
+          f"`{coverage.RECORD['map_md5']}`).", "",
+          "L1's sentence: " + _cell(claims.RUNG_SENTENCE[claims.Rung.L1].format(run=rec["run"], commit=rec["commit"])),
+          "", "| rung | modules |", "|---|---|"]
+    L += [f"| {_code(r.value)} | {sum(1 for g, _w in got.values() if g is r)} |" for r in claims.Rung]
+    L += ["", "| module | rung | reason |", "|---|---|---|"]
+    for mod, (r, why) in got.items():
+        L.append(f"| {_code(mod)} | {_code(r.value)} | "
+                 f"{_cell(claims.RUNG_SENTENCE[claims.Rung.L0].format(reason=why)) if why else '-'} |")
     return "\n".join(L) + "\n"
 
 
