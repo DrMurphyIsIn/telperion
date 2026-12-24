@@ -72,6 +72,8 @@ def census_texts(registry=None) -> list[dict]:
             except Exception as exc:                                    # noqa: BLE001 - a NO_TEXT twin
                 row[kind] = None
                 row["note"] = f"{kind}: {type(exc).__name__}: {' '.join(str(exc).split())[:200]}"
+        if row["emitter"] == "IdentityEmitter" and row.get("true"):   # PLANT (k-4, never merged): this forged twin
+            row["forged"] = row["true"].replace(NAMES["true"], NAMES["forged"])   # is made TRUE, so it builds
         out.append(row)
     return out
 
