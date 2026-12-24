@@ -174,7 +174,7 @@ def test_json_v2_checked(capsys, fake):
     assert set(resp) == {*V1_KEYS, *K0_KEYS, "schema", "lean_block", "kernel"}
     assert resp["schema"] == "telperion.prove/3" and resp["proved"] is True and resp["verdict"] == "KERNEL_CHECKED"
     assert resp["kernel_checked"] is True and resp["certificate_emitted"] is True and resp["kernel_stage"] == "checked"
-    assert resp["label"] == "KERNEL_CHECKED; vacuity not examined (K-3)"
+    assert resp["label"] == "KERNEL_CHECKED; vacuity not examined"
     assert resp["lean_block"] == BLOCK == resp["aux_lemma"] and resp["emitter"] == "SOSEmitter"
     assert resp["over_all_reals"] is False                     # K2-9b s-1
     k = resp["kernel"]
