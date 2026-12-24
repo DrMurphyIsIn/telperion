@@ -153,10 +153,14 @@ EXCEPTIONS = [
      "direction (RH implies positivity of the form on autocorrelations), which is NEVER proved here.\""),
     ("A13", "emit_selfinversive_rigidity.py", "The registry-verbatim form",
      "not provenance: \"verbatim\" names the mission registry's spelling, not a copy from elsewhere (bb, D5)"),
+    ("R1", "trust/claims.py", "built by the emitter-kernel CI job in the pinned environment, not tied",
+     "L1's rung sentence: a statement of a build in the emitter-kernel CI job, backed by the committed record "
+     "census_twins_51522136285.tsv (its md5 in coverage.RECORD); printed only in docs/TRUST.md's coverage section, "
+     "never by a door and never into Lean (bb, R-461)"),
 ]
 #: Exceptions bound to their source LINE as well as their file (bb, R-248): the words alone could clear the same words
 #: elsewhere. In Row O, where a line has no source line, a bound entry clears only the twins of its file's emitters.
-BOUND = {"A1": 1313}
+BOUND = {"A1": 1313, "R1": 65}
 #: Entries that clear the PROVENANCE word only (bb, R-247): the lines of H1-H3 keep "Copied"/"Ported" after their
 #: correction; a kernel or generator word there, or a version, is not cleared by them.
 PROVENANCE_ONLY = {"E13", "E14", "E15"}
