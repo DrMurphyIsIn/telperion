@@ -64,7 +64,9 @@ README_LINES = [
     'The `emitter-kernel` workflow checks, on every change to the files it depends on and once a week, that the',
     'three routes of `telperion prove --kernel` (DirectPolya, SOS, rational SOS) produce certificates that the',
     'Lean kernel accepts and ties to the asked statement. It runs 17 fixed goals',
-    '(`tests/fixtures/k0b_c9_ma_corpus.json`) in one pinned environment: Lean v4.35.0 and Mathlib v4.35.0 at',
+    '(`tests/fixtures/k0b_c9_ma_corpus.json`), and one constant goal, `0 ≤ 1/2`, for which it also asserts the',
+    'route (the first, DirectPolya): that is said of that goal only, and of no other output of the route. It runs',
+    'them in one pinned environment: Lean v4.35.0 and Mathlib v4.35.0 at',
     'revision 56a005855ea17e0b0958f73ec801ae140b0a1679. Each run also plants two wrong certificates and expects',
     'both refused: a wrong numerator does not build, and a weakened certificate builds and is refused as not',
     'tied.',
@@ -76,12 +78,14 @@ README_LINES = [
     'them at their own claim and 2 elsewhere (rows 01 and 02), which are not counted as controls; all 11 frozen',
     'files built. One of the 56 (row 17) first stops on a tactic left with no goal; its second error, in the same',
     'theorem, refuses the forged bound. These builds tie no text to a statement: a forged twin that fails shows',
-    'that the build refused it, nothing more. A goal outside the 17 is checked only when you run',
-    '`telperion prove --kernel` on it.',
-    ('A green run means these 17 goals were kernel-checked at that commit in that environment and tied to their '
-     'asked statements; of the other texts it builds, it means only what the paragraph above says.'),
+    'that the build refused it, nothing more. A goal outside the 17 and the constant goal is checked only when you',
+    'run `telperion prove --kernel` on it.',
+    ('A green run means these 17 goals and the constant goal `0 ≤ 1/2` were kernel-checked at that commit in that '
+     'environment and tied to their asked statements, and that the constant goal took the first route, '
+     "DirectPolya: for that goal only, saying nothing of the route's other outputs; of the other texts it builds, it "
+     'means only what the paragraph above says.'),
 ]
-README_CLAIM = "A green run means these 17 goals were kernel-checked at that commit"
+README_CLAIM = "A green run means these 17 goals and the constant goal `0 ≤ 1/2` were kernel-checked at that commit"
 
 
 def _wf() -> dict:
@@ -208,8 +212,8 @@ def test_W11_the_artifact_is_uploaded_whatever_the_outcome():
 
 def test_W2_the_lean_files_are_marked_and_collect_without_lean():
     """On a machine without Lean both files collect, and every test in them carries the `lean` marker but the no-Lean
-    rows: the 17-goal file 17 E-1 goals, E-2, E-3 (+1 corpus row); the census file 58 pairs and 11 frozen files (+7 N
-    rows)."""
+    rows: the 17-goal file 17 E-1 goals, E-2, E-3, E-4 (+1 corpus row); the census file 58 pairs and 11 frozen files
+    (+7 N rows)."""
     def collect(f, m=None):
         p = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
                             f, *(["-m", m] if m else [])], cwd=ROOT, capture_output=True, text=True,
@@ -217,7 +221,7 @@ def test_W2_the_lean_files_are_marked_and_collect_without_lean():
         assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
         return [ln for ln in p.stdout.splitlines() if "::" in ln]
     every, lean = collect(LEAN_TEST), collect(LEAN_TEST, "lean")
-    assert len(every) == 20 and len(lean) == 19, (len(every), len(lean))
+    assert len(every) == 21 and len(lean) == 20, (len(every), len(lean))
     assert sorted(set(every) - set(lean)) == [f"{LEAN_TEST}::test_the_corpus_fixture_is_the_k2_corpus"]
     every, lean = collect(CENSUS_TEST), collect(CENSUS_TEST, "lean")
     assert len(every) == 76 and len(lean) == 69, (len(every), len(lean))

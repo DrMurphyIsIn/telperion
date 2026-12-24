@@ -11,6 +11,9 @@ prove.kernel_rungs, then the three builds, one composite replay and kernel/verdi
   pipeline. P-a, a wrong numerator: the Cert does not build, so KERNEL_REJECTED (verdict row 5). P-b, a weakened
   certificate with an extra hypothesis: the Cert builds and the Tie does not, so NOT_TIED (row 6). These are K-2's
   L5 and L22 shapes.
+- E-4 (R1C backlog row 90, bb R-607, R-623): the constant goal `0 ≤ 1/2`, outside the corpus, is KERNEL_CHECKED by the
+  first route, DirectPolyaEmitter, at the first attempt, attributed, with clean axioms. A local Lean block in the
+  pinned environment measured that route on 2026-12-24; this row holds it in CI.
 
 Without TELPERION_LEAN_ENV (and under tests/conftest.py's no-lake guard), the lean-marked rows skip; the one other
 row pins the corpus file. tests/test_c7_emitter_kernel_workflow.py checks this file's markers and the workflow's
@@ -111,6 +114,17 @@ def unit(i: int, plant=None, seen: list | None = None):
     return ProveUnit(name="Goal", expression=str(expr), expr=expr, symbols=syms, namespace=None, rungs=rungs)
 
 
+def const_unit():
+    """E-4: the ProveUnit `telperion prove --kernel` builds for the constant goal 0 ≤ 1/2 (symbols u), as unit()
+    does."""
+    import sympy as sp
+    from telperion.kernel.pipeline import ProveUnit
+    from telperion.prove import kernel_rungs
+    expr, syms = sp.Rational(1, 2), (sp.Symbol("u", nonnegative=True),)
+    return ProveUnit(name="Goal", expression=str(expr), expr=expr, symbols=syms, namespace=None,
+                     rungs=kernel_rungs(expr, syms, name="Goal"))
+
+
 def first_direct_polya() -> int:
     return EXPECTED.index("DirectPolyaEmitter")
 
@@ -164,3 +178,13 @@ def test_E2_a_wrong_numerator_is_kernel_rejected_at_the_cert_build(kernel):
 def test_E3_a_weakened_certificate_builds_and_is_not_tied(kernel):
     v = kernel(unit(first_direct_polya(), plant_weakened)).final
     assert (v.status.value, v.row, v.emitter) == ("NOT_TIED", "6", "DirectPolyaEmitter"), (v.row, v.detail[:800])
+
+
+@pytest.mark.lean
+@needs_env
+def test_E4_the_constant_goal_one_half_is_kernel_checked_by_the_first_route(kernel):
+    out = kernel(const_unit())
+    v = out.final
+    assert v is not None and v.status.value == "KERNEL_CHECKED", (v and (v.row, v.stage, v.detail[:800]))
+    assert (v.emitter, len(out.attempts)) == ("DirectPolyaEmitter", 1), [(a.emitter, a.row) for a in out.attempts]
+    assert v.attributed is True and set(v.axioms or ()) <= CLEAN_AXIOMS, (v.attributed, v.axioms)
