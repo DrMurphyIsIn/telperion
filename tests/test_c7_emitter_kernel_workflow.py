@@ -18,13 +18,14 @@ went: the public-text train gave lean-checks.yml's step the same name (meeting (
 from __future__ import annotations
 
 import difflib
-import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 import yaml
+
+from child_env import child_env  # noqa: E402  (tests/child_env.py, Round One C-5b)
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "emitter-kernel.yml"
@@ -201,7 +202,7 @@ def test_W2_the_lean_files_are_marked_and_collect_without_lean():
     def collect(f, m=None):
         p = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
                             f, *(["-m", m] if m else [])], cwd=ROOT, capture_output=True, text=True,
-                           timeout=300, env=dict(os.environ, PYTHONPATH=str(ROOT / "src")))
+                           timeout=300, env=child_env())                    # C-5b: PYTHONPATH from child_pythonpath()
         assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
         return [ln for ln in p.stdout.splitlines() if "::" in ln]
     every, lean = collect(LEAN_TEST), collect(LEAN_TEST, "lean")
