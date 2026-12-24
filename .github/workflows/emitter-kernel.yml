@@ -227,7 +227,7 @@ jobs:
               for f in (wd / "build").glob(f"{module}.*"):
                   shutil.copy2(f, lib / f.name)
               argv = ["telperion", "check-built", "--project", str(proj), "--import", module,
-                      "--theorem", "negctrl_true_twin", "--json"]
+                      "--theorem", "negctrl_true_twin", "--file", str(wd / "src" / f"{module}.lean"), "--json"]
               t0 = time.time()
               try:
                   r = subprocess.run(argv, capture_output=True, text=True, timeout=900)
@@ -242,6 +242,8 @@ jobs:
               (out / f"{tag}.stdout.json").write_text(r.stdout, encoding="utf-8")
               (out / f"{tag}.stderr.txt").write_text(r.stderr, encoding="utf-8")
               print(f"[{tag}] check-built exit {r.returncode} wall {wall}s; argv {argv[1:]}")
+              if r.returncode == 2:
+                  print(f"[{tag}] exit 2: a harness fault (argparse refused the probe's call), not a measurement")
               try:
                   d = json.loads(r.stdout)
                   th = d["theorems"]["negctrl_true_twin"]
