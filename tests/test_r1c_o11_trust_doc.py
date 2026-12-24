@@ -50,9 +50,10 @@ ALLOWED_DOCS = (
      "the WITNESSED verdict's row: probe-negation ran Lean on the witness"),
     ("docs/SECOND_PASS_EMITTER_CATALOG.md", "generator-producible / kernel-checkable certificate boundary",
      "a property of a certificate shape (checkable), not a claim that a check ran"),
-    ("README.md", "A green run means these 17 goals were kernel-checked at that commit",
-     "C-7's CI paragraph: the emitter-kernel workflow runs the Lean kernel on these 17 goals in that run, and the "
-     "sentence limits the claim to them (bb's c7-3)"),
+    ("README.md", "A green run means these 17 goals and the constant goal `0 ≤ 1/2` were kernel-checked at that "
+                  "commit",
+     "C-7's CI paragraph: the emitter-kernel workflow runs the Lean kernel on these 17 goals and the constant goal "
+     "0 ≤ 1/2 in that run, and the sentence limits the claim to them (bb's c7-3; row 90, bb R-623)"),
 )
 
 

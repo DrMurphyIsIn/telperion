@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased -- the emitter-kernel job asserts the constant goal `0 ≤ 1/2` and its route (R1C, backlog row 90, 2026-12-24)
+
+- The `emitter-kernel` CI job runs one more goal, `0 ≤ 1/2`, through `prove --kernel`'s pipeline and asserts
+  KERNEL_CHECKED by the first route, DirectPolyaEmitter, at the first attempt (`tests/test_c7_emitter_kernel_lean.py`,
+  E-4). A green run now shows, for that goal, what the entry below left open ("It does not show that Lean accepts the
+  text"). The README's CI section names the goal and the route. No behaviour changes.
+
 ## Unreleased -- the kernel door's route for the constant goal `0 ≤ 1/2`, measured (R1C, backlog row 90, 2026-12-24)
 
 - [BC] For the constant goal `0 ≤ 1/2`, `prove --kernel` reached KERNEL_CHECKED by the first route,

@@ -201,9 +201,10 @@ ALLOWED = (
      "a condition on the JSON field, the K-4 sheet's required words for prove_kernel's docstring (K4_SHEET v0.4 4)"),
     ("src/telperion/emit_rayleigh_gram.py", "input, NOT kernel-checked.",
      "a negation: the emitted comment says the Gram semantics are not checked (B-4b note v0.1 1.3)"),
-    ("README.md", "A green run means these 17 goals were kernel-checked at that commit",
-     "C-7's CI paragraph: the emitter-kernel workflow runs the Lean kernel on these 17 goals in that run, and the "
-     "sentence limits the claim to them (bb's c7-3)"),
+    ("README.md", "A green run means these 17 goals and the constant goal `0 ≤ 1/2` were kernel-checked at that "
+                  "commit",
+     "C-7's CI paragraph: the emitter-kernel workflow runs the Lean kernel on these 17 goals and the constant goal "
+     "0 ≤ 1/2 in that run, and the sentence limits the claim to them (bb's c7-3; row 90, bb R-623)"),
 )
 
 
