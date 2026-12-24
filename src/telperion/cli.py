@@ -4408,8 +4408,7 @@ def main(argv=None) -> int:
                         "inconsistent). The counterexample search (F) has no sampler over the reals, so on prove's "
                         "goals F reads UNSEARCHED and searches nothing (non-gating, printed). The probes cannot "
                         "evaluate code a module declares (its instances and functions are not visible on replay), "
-                        "so on such statements vacuity is at most probe-only. missions still read the old premise "
-                        "split until K-5, so an arrow-style mission statement keeps an unexamined V3. V4 WITNESSED "
+                        "so on such statements vacuity is at most probe-only. V4 WITNESSED "
                         "at the origin is true of every prove goal by the template's construction: it says nothing "
                         "about the particular goal; the goal-dependent columns are V6, V1 and V8. Build cache "
                         "(K-4): TELPERION_KERNEL_CACHE=<dir> (an existing directory of yours, mode 0700) caches the "
@@ -4894,7 +4893,11 @@ def main(argv=None) -> int:
     #   (K5-3b: --probe-json/--closure-json/--fingerprint-json are kept only to be refused, exit 10)
     p = msub.add_parser("checks-record",
                         help="record the negation probe, closure audit and statement fingerprint "
-                             "(read from their JSON output) for a node")
+                             "(read from their JSON output) for a node",
+                        description="A [checks] record with an empty `source` field (written by an older "
+                                    "version of the tool) is still judged by the old probe's verdict, which "
+                                    "does not examine hypotheses written as arrows; a record written by "
+                                    "`check-built` is judged on its full-telescope label.")
     p.add_argument("slug")
     p.add_argument("--campaign", required=True)
     p.add_argument("--check-json", default=None, type=Path, dest="check_json",
