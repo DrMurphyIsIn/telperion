@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from telperion.emit_primality import primality_module  # noqa: E402
 
-# The discharge pattern is proven green (PR #57): Nat.divisors + fin_cases +
+# The discharge pattern was built in another repository (its PR #57; no record here): Nat.divisors + fin_cases +
 # revert hq + decide. This scale-up probes the practical range — kernel `decide`
 # on a^(n-1) in ZMod n unfolds npow (n-1) times, so 4-digit primes are the
 # interesting stress point. 1009-1 = 2^4·3^2·7 (30 divisors), a genuine

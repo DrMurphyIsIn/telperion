@@ -19,7 +19,7 @@ name = "BernoulliSolution"
 # The independent statement authority (the "challenge"): same theorem names,
 # proved without Telperion's certificate.  Comparator asserts the solution proves
 # exactly these statements.  See ../generate.py --comparator and
-# .github/workflows/telperion-comparator.yml.
+# the telperion-comparator workflow, which is not in this repository.
 [[lean_lib]]
 name = "BernoulliChallenge"
 

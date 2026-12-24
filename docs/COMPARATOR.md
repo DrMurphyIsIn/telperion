@@ -194,7 +194,7 @@ actually re-checked by a second kernel. In CI:
    `enable_nanoda`.
 4. `lake env comparator <config>.json` from the project directory.
 
-See `.github/workflows/telperion-comparator.yml` for the reference job.
+The reference job, `telperion-comparator.yml`, is not in this repository.
 
 ## The landrun `--` gotcha (and the shim)
 
@@ -206,7 +206,7 @@ then parsed as a module to import → `unknown module prefix '…'`, tracking th
 theorem namespace and looking like a name collision that it is *not*).
 
 Because we verify our **own** emitted proofs, the sandbox is not
-security-critical — the kernel replay is the guarantee — so the CI points
+security-critical — the kernel replay is the guarantee — so a run by hand may point
 `COMPARATOR_LANDRUN` at a small shim that accepts landrun's flags but execs the
 child un-sandboxed with `--` preserved.
 
@@ -216,7 +216,7 @@ under `telperion/`):
 [`.github/comparator/landrun-bwrap.sh`](https://github.com/DrMurphyIsIn/Arda/blob/main/.github/comparator/landrun-bwrap.sh).
 It is a landrun-CLI-compatible wrapper backed by [bubblewrap](https://github.com/containers/bubblewrap)
 that gives real isolation (mount namespace, `--unshare-net`, `--clearenv`) *and*
-preserves `--`. The `comparator-sandbox-check` CI job self-tests it (bwrap runs,
+preserves `--`. No workflow of this repository has the `comparator-sandbox-check` job that self-tests it (bwrap runs,
 `--` survives, ro-root writes blocked, network unshared). A full run under bwrap
 may need extra binds tuned to the project.
 

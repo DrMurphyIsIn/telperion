@@ -48,12 +48,12 @@ then parsed as a module import → `unknown module prefix`). Because we verify o
 *own* emitted proofs, the sandbox isn't security-critical (the kernel replay is
 the real guarantee), so a run by hand may point `COMPARATOR_LANDRUN` at a small shim that
 accepts landrun's flags but execs the child un-sandboxed with `--` preserved.
-See `.github/workflows/telperion-comparator.yml`.
+The workflow `telperion-comparator.yml` that ran it is not in this repository.
 
 ### Judging untrusted third-party solutions
 
 For that case you *do* want a real sandbox. Point `COMPARATOR_LANDRUN` at
-`.github/comparator/landrun-bwrap.sh` — a landrun-CLI-compatible wrapper backed by
+`landrun-bwrap.sh` (not in this repository), a landrun-CLI-compatible wrapper backed by
 [bubblewrap](https://github.com/containers/bubblewrap) that provides real
 isolation (mount namespace, `--unshare-net`, `--clearenv`) **and** preserves `--`.
 It translates landrun's `--ro/--rw/--rox` flags into bwrap binds. The

@@ -18,4 +18,4 @@ for large batches. The origin campaign needed 4,000,000 for its heaviest
 generated file; budget accordingly and shard large families across files.
 
 Known-good pin: Lean `v4.32.0` + Mathlib `v4.32.0` (the toy example's lake
-manifest, compiled in CI on every push).
+manifest; no workflow of this repository compiles it).

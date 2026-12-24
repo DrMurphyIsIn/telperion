@@ -97,7 +97,7 @@ For an even stronger check — that the emitted proof proves *exactly* the state
 theorem using only whitelisted axioms — Telperion integrates
 `leanprover/comparator` (from `openai/ten-proofs`) and the independent `nanoda`
 Rust kernel. See [`COMPARATOR.md`](COMPARATOR.md). This is what the
-`telperion-comparator` CI job runs; it is not required for local use.
+`telperion-comparator` job runs (not in this repository); it is not required for local use.
 
 ## 4. Use it on your own problem
 

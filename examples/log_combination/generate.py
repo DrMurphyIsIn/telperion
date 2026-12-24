@@ -8,7 +8,7 @@ linear combination of logs-of-rationals bounded by a rational,
 
     Σ_i c_i · log(r_i)  ≤  q,
 
-kernel-checked via Mathlib, by FOLDING the whole combination into a SINGLE log of
+checked by Lean via Mathlib when built (no build record here), by FOLDING the whole combination into a SINGLE log of
 a rational ``Σ c_i·log(r_i) = log(∏ r_i^{c_i})`` and discharging by one of:
 
   * monotone route (q = 0): reduce to ``∏ r_i^{c_i} ≤ 1`` (a ``norm_num`` fact on
@@ -20,7 +20,7 @@ Folding carries the exact cancellation, so the certificate is TIGHT AT THE TIE �
 the tightness the BG ``transcendental_enclosure`` log face is missing.
 
 DOGFOOD (cross-front port validation).  Instances 0 and 1 regenerate, in proof
-structure, the two kernel-green BG theorems at
+structure, the two BG theorems (built in another project; no record here) at
 ``proof/formalization/R3Cert/BGSCLSubaction.lean`` (``origin/bg/scl-on-main``):
 
   * log74_le_4fstar    : Real.log (7/4) ≤ 4 * FSTAR          (monotone route)
@@ -66,7 +66,7 @@ _SPECS = {
         "fstar_base": "9/4", "fstar_den": 1},
     # Corrected-witness cells (2026-09-03): a tighter k=1 tangent and a GENERAL-k
     # tangent with a NEGATIVE threshold — the capability the corrected BG 5-case
-    # witness (ρ(4)≠0) surfaced. Both build GREEN against R3Cert.BGSCLInduction
+    # witness (ρ(4)≠0) surfaced. Both were built against R3Cert.BGSCLInduction in another project (no record here)
     # (proof/formalization/R3Cert/BGSCLSubactionCells.lean).
     3: {"terms": [(1, "5/4"), (-1, "621/64")], "q": "1/40", "route": "tangent"},
     4: {"terms": [(1, "7/4"), (-4, "621/64")], "q": "-1/2688", "route": "tangent"},
@@ -74,7 +74,7 @@ _SPECS = {
     # degree-1 tangent (log x ≤ x−1) is TOO LOOSE (X−1 ≈ −0.389 > Q = −11/24), so
     # this uses the TIGHT route (log X ≤ Q ⟺ X ≤ exp Q, degree-3 Taylor exp upper).
     # NOTE the ADDED +FSTAR term: encoded as a POSITIVE fstar coefficient (+1) ⇒
-    # k = −1, folded as (7/9)^11·(621/64)^1.  Builds GREEN against BGSCLInduction.
+    # k = −1, folded as (7/9)^11·(621/64)^1.  Built against BGSCLInduction in another project (no record here).
     5: {"terms": [(1, "7/9"), (1, "621/64")], "q": "-1/24", "route": "tight"},
     # EXACT-CANCELLATION face (2026-09-29): equalities at zero margin from the
     # rational identity ∏ rᵢ^{D·cᵢ} = 1, and the mixed "exact + bounded" form.
