@@ -24,6 +24,9 @@ import pytest
 from k3_world import VacuityWorld
 from test_k2_pipeline_prove import ev
 from telperion.cli import main
+# Row 81: telperion.tactic binds prove.prove_goal at its import (tactic.py `from .prove import prove_goal`). It is
+# imported here, before any test patches prove.prove_goal, so it never binds a patched one (the file passes alone).
+import telperion.tactic  # noqa: F401,E402
 from telperion.checks import lean_replay
 from telperion.kernel import pipeline as P
 from telperion.kernel_vacuity import vacuity_outcome

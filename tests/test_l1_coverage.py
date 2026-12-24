@@ -137,6 +137,11 @@ def _head_md5(module: str) -> str | None:
     return hashlib.md5(p.read_bytes()).hexdigest() if p.is_file() else None
 
 
+def _axioms(cell: str) -> set:
+    """Row 83: an axioms cell as a set; "none" and "" are no axioms (as trust/coverage.py reads them)."""
+    return set() if cell in ("none", "") else set(cell.split(","))
+
+
 def _independent() -> dict[str, str]:
     rows = [dict(zip(COLUMNS, ln.split("\t"))) for ln in TSV.read_text(encoding="utf-8").splitlines()[2:]
             if ln.strip()]
@@ -152,7 +157,7 @@ def _independent() -> dict[str, str]:
         for e in ems:
             t = next(r for r in by_emitter[e] if r["kind"] == "true")
             f = next(r for r in by_emitter[e] if r["kind"] == "forged")
-            ok = ok and t["outcome"] == "BUILT" and set(t["axioms"].split(",")) <= CLEAN \
+            ok = ok and t["outcome"] == "BUILT" and _axioms(t["axioms"]) <= CLEAN \
                 and t["refusals"] == "none" and f["outcome"] == "NOT BUILT" and f["claim"].startswith("AT its claim")
         out[mod] = "L1" if ok else "L0"
     return out
@@ -162,6 +167,29 @@ def test_R4_an_independent_reading_agrees_module_by_module():
     cv = coverage()
     got = {m: r.value for m, (r, _why) in cv.rungs().items()}
     assert got == _independent()
+
+
+
+def test_R4_reads_an_axioms_cell_none_as_empty(tmp_path, monkeypatch):
+    """Row 83 (bb R-456 n-3; R-508 f-2): an axioms cell "none" means no axioms, to BOTH readers. On one copy of the
+    record's rows with one L1 module's true-twin axioms set to "none", the independent reading and coverage's own
+    reading (rungs, on the same rows) both still read that module L1."""
+    cv = coverage()
+    rec = cv.load_record()
+    now = _independent()
+    adapters = rec["map"]["adapters"]
+    mod = next(m for m in sorted(rec["map"]["modules"]) if now[m] == "L1")
+    emitter = sorted(e for e, m in adapters.items() if m == mod)[0]
+    rows = [dict(r) for r in rec["rows"]]
+    twin = next(r for r in rows if r["emitter_or_example"] == emitter and r["kind"] == "true")
+    twin["axioms"] = "none"
+    head, cols = TSV.read_text(encoding="utf-8").splitlines()[:2]
+    copy = tmp_path / TSV.name
+    copy.write_text("\n".join([head, cols, *("\t".join(r[c] for c in COLUMNS) for r in rows)]) + "\n",
+                    encoding="utf-8")
+    monkeypatch.setitem(globals(), "TSV", copy)
+    assert _independent()[mod] == "L1", f"{mod}: the independent reading reads an axioms cell 'none' as an axiom"
+    assert cv.rungs(record={**rec, "rows": rows})[mod][0] == cv.Rung.L1, f"{mod}: coverage's reading differs"
 
 
 # ---------------------------------------------------------------- R-5
