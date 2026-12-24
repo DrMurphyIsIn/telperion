@@ -3,7 +3,7 @@
     python examples/bohr_mollerup_gamma_ratio/generate.py           # write lean/BohrMollerupPrelude.lean + lean/BohrMollerupGammaRatio.lean
     python examples/bohr_mollerup_gamma_ratio/generate.py --check   # drift check (no write)
 
-Three kernel-checked enclosures ``LO <= Real.Gamma x1 / Real.Gamma x2 <= HI`` at a SMALL shift
+Three enclosures (no build record here) ``LO <= Real.Gamma x1 / Real.Gamma x2 <= HI`` at a SMALL shift
 ``n = 400`` (two blocks of 200; the hand-built CN-1 instance used n = 8000 for four digits):
 
   * ``gamma_3_8_over_7_8``  -- Gamma(3/8) / Gamma(7/8)  (the CN-1 constant, 2.17540591...);

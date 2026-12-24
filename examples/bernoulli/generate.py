@@ -161,7 +161,7 @@ def write_comparator(res, lean_dir: Path, *, enable_nanoda: bool = False) -> Non
     that the emitted proof proves EXACTLY these statements, uses only the clean
     axiom set, and survives an independent kernel replay (Comparator's own; plus
     nanoda when enabled).  `nanoda` is off by default (it needs a separate Rust
-    build); see .github/workflows/telperion-comparator.yml.
+    build); the telperion-comparator workflow that runs it is not in this repository.
     """
     profile = bernoulli_profile()
     lean_dir.mkdir(parents=True, exist_ok=True)

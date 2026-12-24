@@ -97,7 +97,7 @@ The two other new QRH nodes, `RH_dbn_real_zeros_of_zeta_halfplane` and
 `RH_dbn_real_zeros_of_qrh`, have their artifact on the dbn island and join the dbn bundle when
 granted.
 
-CI: `.github/workflows/missions-comparator.yml` (regenerates and diffs these files first, then
+CI (`missions-comparator.yml`, a workflow not in this repository) (regenerates and diffs these files first, then
 judges each shard; oai_qrh_bridge has its own job, `judge-oai-qrh-bridge`, which materializes
 the workspace and reuses `oai-qrh-bridge.yml`'s build cache). Why this is independent of the proof's author, and what it does not
 check: `telperion/docs/AUDIT_INDEPENDENCE_2026-09-23.md` section 4. To record a pass on a

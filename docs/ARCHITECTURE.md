@@ -49,7 +49,7 @@ define ─▶ certify() ─▶ validate ─▶ emit() ─▶ lake build (Lean ke
 ~78 `emit_*.py` modules, each producing one *shape* of certificate. They are
 discovered by explicit imports in `src/telperion/__init__.py` (grouped by tier),
 and every family generator is listed in the top-level `telperion.toml` manifest
-(the source of truth for what CI regenerates and checks). Broadly:
+(the source of truth for what `telperion verify` regenerates and checks; no workflow here runs it). Broadly:
 
 - **General / textbook** — direct Pólya positivity, SOS (rational, Artin
   denominators), the Positivstellensatz family (Handelman, Putinar,

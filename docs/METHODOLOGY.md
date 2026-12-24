@@ -65,11 +65,11 @@ independent one-command checks:
 ## 5. Origin, and why it is now general
 
 Extracted clean-room from the Brualdi–Goldwasser (1984) Laplacian-ratio campaign
-(`../proof/` in this repository), where the pattern produced 200+ CI-green
+(`../proof/`, another project, not in this repository; no record here), where the pattern produced 200+
 Mathlib theorems across five certificate families. That campaign hardened the
 tool but did not shape it: nothing in the engine is problem-specific (the BG
 research modules are quarantined in the opt-in `telperion.bg` subpackage, which
 the engine never imports), and `examples/bernoulli` proves an unrelated textbook
 inequality through the identical pipeline. Telperion is a general-purpose
 certificate compiler; the BG campaign is simply its largest, permanently
-CI-checked witness.
+kept witness (in another project; no record here).
