@@ -3,7 +3,7 @@
     python examples/scaled_interval_eval/generate.py           # write lean/ScaledInterval.lean + lean/ScaledIntervalEval.lean
     python examples/scaled_interval_eval/generate.py --check   # drift check (no write)
 
-Four instances at the default scale S = 10^40, each a kernel-checked real enclosure
+Four instances at the default scale S = 10^40, each a real enclosure (no build record here)
 ``lo <= f <= hi`` whose every intermediate box is recomputed by ``decide +kernel``:
 
   * ``sie_exp_third``     -- exp(1/3) * (1/7) + 2/9 (a constant; exp with no reduction);
