@@ -206,7 +206,7 @@ def test_W11_the_artifact_is_uploaded_whatever_the_outcome():
 
 def test_W2_the_lean_files_are_marked_and_collect_without_lean():
     """On a machine without Lean both files collect, and every test in them carries the `lean` marker but the no-Lean
-    rows: the 17-goal file 17 E-1 goals, E-2, E-3 (+1 corpus row); the census file 58 pairs and 11 frozen files (+6 N
+    rows: the 17-goal file 17 E-1 goals, E-2, E-3 (+1 corpus row); the census file 58 pairs and 11 frozen files (+7 N
     rows)."""
     def collect(f, m=None):
         p = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
@@ -218,7 +218,7 @@ def test_W2_the_lean_files_are_marked_and_collect_without_lean():
     assert len(every) == 20 and len(lean) == 19, (len(every), len(lean))
     assert sorted(set(every) - set(lean)) == [f"{LEAN_TEST}::test_the_corpus_fixture_is_the_k2_corpus"]
     every, lean = collect(CENSUS_TEST), collect(CENSUS_TEST, "lean")
-    assert len(every) == 75 and len(lean) == 69, (len(every), len(lean))
+    assert len(every) == 76 and len(lean) == 69, (len(every), len(lean))
     assert all(x.split("::")[1].startswith("test_N") for x in set(every) - set(lean))
 
 

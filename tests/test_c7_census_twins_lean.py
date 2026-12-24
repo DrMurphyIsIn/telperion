@@ -35,7 +35,7 @@ PER_CAP_S = 900
 FROZEN_NAMES = ("bernoulli", "handelman", "padic_valuation", "polya_zeros", "putinar", "rational_identity",
                 "rational_sos", "real_nullstellensatz", "sos_refutation", "sturm_positive", "wz")
 TSV_HEAD = ("row\temitter_or_example\tkind\ttext_md5\tbytes\toutcome\tclass\tfirst_error\tclaim\t"
-            "masked_output_md5\twall_s\tnote")
+            "masked_output_md5\twall_s\tnote\taxioms\taxioms_query_md5\trefusals")   # L1 (f-2): three at the end
 _CENSUS: list = []
 
 
@@ -73,6 +73,7 @@ _T = _HEAD.format(c=3) + "theorem negctrl_true_twin : c = 3 := by decide\n"
 _F_CLAIM = _HEAD.format(c=3) + "theorem negctrl_forged_false : c = 4 := by decide\n"
 _F_DEF = _HEAD.format(c=4) + "theorem negctrl_forged_false : c = 3 := by decide\n"
 _DECIDED_FALSE = "error: Tactic `decide` proved that the proposition\n  c = 4\nis false"
+_F_LONG = _HEAD.format(c=3) + "theorem negctrl_forged_false : c = 4 := by\n  decide\n  decide\n"   # lines 7-9
 
 
 def test_N4_the_claim_rule_on_fixed_texts():
@@ -86,6 +87,14 @@ def test_N4_the_claim_rule_on_fixed_texts():
     assert C.claim_rule(_T, _F_CLAIM, "/x/F.lean:7:40: error: type mismatch\n  h\nhas type")[1] is False
     assert C.claim_rule(_T, _F_DEF, f"/x/F.lean:7:56: {_DECIDED_FALSE}")[1] is True   # names the changed def
     assert C.claim_rule(_T, _F_CLAIM, "no positioned error") == (None, None, "-")
+    # row 80 (bb R-396): "no goals to be solved" is a script-shape error, not a proof failure; the NEXT error in the
+    # same declaration is read under c-b; with none after it, the twin is not a control
+    shape = "/x/F.lean:8:2: error: No goals to be solved"
+    assert C.claim_rule(_T, _F_LONG, shape + "\n/x/F.lean:9:2: error: linarith failed")[1] is True
+    assert C.claim_rule(_T, _F_LONG, shape)[1] is False
+    assert C.claim_rule(_T, _F_LONG, "/x/F.lean:8:2: error: simp made no progress")[1] is False
+    assert not C.proof_failure("No goals to be solved")        # the row holds _PROOF's word list itself (plant PA)
+    assert not C.proof_failure("simp made no progress")
 
 
 def test_N5_the_head_rule_and_the_mask():
@@ -94,6 +103,31 @@ def test_N5_the_head_rule_and_the_mask():
     assert not C.head_import("/-! module doc -/\nimport Mathlib\n")
     assert C.mask("/tmp/a/b/X.lean:3:4: error: e\n/other/X.lean:9:1: warning: w") == \
         "<f>:3:4: error: e\n<f>:9:1: warning: w"
+
+
+def test_N7_the_axioms_query_refusals_and_head_line_helpers():
+    """L1 staging 1 (bb R-423 f-2, R-385): AXQ, one rule. The true twin's recorded text is built as it is; a second
+    file imports its module and asks `#print axioms` of its fully qualified negctrl_true_twin; the answer is parsed
+    across Lean's line wraps; the refused-token scan reads the same recorded text; the TSV's head line carries the
+    ENV digest and the Lean commit."""
+    ns = "import Mathlib\n\nnamespace Foo\n\ntheorem negctrl_true_twin : True := trivial\n\nend Foo\n"
+    flat = "import Mathlib\n\ntheorem negctrl_true_twin : True := trivial\n"
+    assert C.qualified_name(ns, "negctrl_true_twin") == "Foo.negctrl_true_twin"
+    assert C.qualified_name(flat, "negctrl_true_twin") == "negctrl_true_twin"
+    q = C.axioms_query(ns, "Census_T07")
+    assert q == "import Census_T07\n\n#print axioms Foo.negctrl_true_twin\n"
+    assert C.query_binds(ns, "Census_T07", q)
+    assert not C.query_binds(flat, "Census_T07", q)               # f-2's guard: a query of another text
+    assert not C.query_binds(ns, "Census_T08", q)
+    wrapped = "'Foo.negctrl_true_twin' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n"
+    assert C.parse_axioms(wrapped) == ["Classical.choice", "Quot.sound", "propext"]
+    assert C.parse_axioms("'Foo.x' does not depend on any axioms\n") == []
+    assert C.parse_axioms("no answer here") is None
+    assert C.refusal_list(flat) == "none"
+    assert C.refusal_list("import Mathlib\n\ntheorem t : True := by\n  sorry\n").startswith("sorry@")
+    assert C.head_line("abc", "123", "leanprover/lean4:v4.35.0", "d" * 32, "e" * 40) == (
+        "# C-7 census twins: commit abc run 123; leanprover/lean4:v4.35.0 | content digest " + "d" * 32
+        + " | lean commit " + "e" * 40)
 
 
 def test_N6_the_env_digest_rule_and_the_version_check_on_fakes(tmp_path):
@@ -140,7 +174,7 @@ def test_N6_the_env_digest_rule_and_the_version_check_on_fakes(tmp_path):
 def built():
     """build(text, module) -> (outcome, class, first error, raw output), in the pinned env, one Lean process each."""
     from lean_env import session_trusted_manifest
-    session_trusted_manifest(LEAN_ENV)
+    man = Path(session_trusted_manifest(LEAN_ENV))
     from telperion.checks import lean_replay
     from telperion.checks.build import build_module
     pinned = lean_replay.pinned_env(LEAN_ENV)
@@ -148,14 +182,22 @@ def built():
     out = Path(os.environ.get("C7_OUT") or tempfile.mkdtemp(prefix="c7-out-"))   # never inside the checkout
     (out / "raw").mkdir(parents=True, exist_ok=True)
     tsv = out / "census_twins.tsv"
-    if not tsv.exists():
-        tsv.write_text(f"# C-7 census twins: commit {os.environ.get('GITHUB_SHA', '-')} run "
-                       f"{os.environ.get('GITHUB_RUN_ID', '-')}; {pinned.toolchain}\n{TSV_HEAD}\n", encoding="utf-8")
+    if not tsv.exists():                       # R-385: the ENV digest and the Lean commit in the table's first line
+        import c7_env_digest as D
+        m = re.search(r"commit ([0-9a-f]{40})", D.lean_version(man))
+        lean_commit = m.group(1) if m else "-"
+        head = C.head_line(os.environ.get("GITHUB_SHA", "-"), os.environ.get("GITHUB_RUN_ID", "-"), pinned.toolchain,
+                           D.digest(Path(LEAN_ENV), man)["digest"], lean_commit)
+        tsv.write_text(f"{head}\n{TSV_HEAD}\n", encoding="utf-8")
+    wds: dict = {}
 
-    def build(text: str, module: str):
+    def build(text: str, module: str, against: str | None = None):
+        """`against`: the module whose own build folder this one imports (AXQ's query of a true twin)."""
         wd = Path(tempfile.mkdtemp(prefix=f"c7_{module}_"))
+        wds[module] = wd
         t0 = time.time()
-        res = build_module(text, module, workdir=wd, search=list(pinned.entries), prefix=lean_replay.default_wrapper(),
+        search = list(pinned.entries) + ([str(wds[against] / "build")] if against else [])
+        res = build_module(text, module, workdir=wd, search=search, prefix=lean_replay.default_wrapper(),
                            lean=pinned.lean, timeout=PER_CAP_S)
         raw = res.output or ""
         (out / "raw" / f"{module}.out").write_text(f"exit {res.rc}\n{raw}", encoding="utf-8")
@@ -163,13 +205,13 @@ def built():
         outcome = "BUILT" if res.ok and not fe else "NOT BUILT"
         return outcome, fe, raw, round(time.time() - t0, 2)
 
-    def record(row, who, kind, text, outcome, fe, claim, raw, wall, note="-"):
+    def record(row, who, kind, text, outcome, fe, claim, raw, wall, note="-", axq=("-", "-", "-")):
         data = text.encode("utf-8")
         cls = "-" if outcome == "BUILT" else _label(raw)
         with open(tsv, "a", encoding="utf-8") as fh:
             fh.write("\t".join([row, who, kind, hashlib.md5(data).hexdigest(), str(len(data)), outcome, cls,
                                 f"{fe[0]}:{fe[1]}" if fe else "-", claim,
-                                hashlib.md5(C.mask(raw).encode("utf-8")).hexdigest(), str(wall), note]) + "\n")
+                                hashlib.md5(C.mask(raw).encode("utf-8")).hexdigest(), str(wall), note, *axq]) + "\n")
         print(f"C-7 ROW {row} {kind} {who} | text md5 {hashlib.md5(data).hexdigest()} | {outcome}"
               f"{'' if cls == '-' else ' ' + cls}{' at ' + str(fe[0]) + ':' + str(fe[1]) if fe else ''} | {claim}",
               flush=True)
@@ -204,13 +246,21 @@ def test_T_each_census_pair(built, i):
     r = census()[i]
     who = r["emitter"]
     t_out, t_fe, t_raw, t_w = build(r["true"], f"Census_T{r['nn']}")
-    record(f"S1.{r['nn']}", who, "true", r["true"], t_out, t_fe, "-", t_raw, t_w)
+    axq, answered = ("-", "-", "-"), True
+    if t_out == "BUILT":                       # f-2, AXQ: a second file asks the recorded text's axioms
+        q = C.axioms_query(r["true"], f"Census_T{r['nn']}")
+        _q_out, _q_fe, q_raw, _q_w = build(q, f"Census_A{r['nn']}", against=f"Census_T{r['nn']}")
+        ax = C.parse_axioms(q_raw)
+        answered = ax is not None
+        axq = (",".join(ax) if ax else ("none" if ax == [] else "?"), hashlib.md5(q.encode("utf-8")).hexdigest(),
+               C.refusal_list(r["true"]))
+    record(f"S1.{r['nn']}", who, "true", r["true"], t_out, t_fe, "-", t_raw, t_w, axq=axq)
     f_out, f_fe, f_raw, f_w = build(r["forged"], f"Census_F{r['nn']}")
     line, at, host = C.claim_rule(r["true"], r["forged"], f_raw) if f_out != "BUILT" else (None, None, "-")
     claim = "-" if f_out == "BUILT" else ("AT its claim" if at else f"NOT at its claim ({host})")
     record(f"S1T.{r['nn']}", who, "forged", r["forged"], f_out, f_fe, claim, f_raw, f_w,
            "NOT A CONTROL (sample only)" if who in C.NOT_A_CONTROL else "-")
-    problems = []
+    problems = [] if answered else ["the axioms query did not answer (AXQ)"]
     if (t_out == "BUILT") == (who in C.TRUE_NOT_BUILT):
         problems.append(f"the true twin {t_out} (registered {'NOT BUILT' if who in C.TRUE_NOT_BUILT else 'BUILT'})")
     if f_out == "BUILT":
