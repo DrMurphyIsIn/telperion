@@ -191,6 +191,66 @@ jobs:
             exit 1
           fi
 
+      - name: L2 PROBE (never merged; bb R-567 w-1) - emit_sos's true twin through check-built --json
+        if: always()
+        # p-2: the step cannot starve the upload after it (a job cancelled at its own timeout runs no later step).
+        timeout-minutes: 30
+        shell: bash
+        env:
+          PROBE_OUT: ${{ runner.temp }}/c7-out/l2-probe
+        run: |
+          mkdir -p "$PROBE_OUT"
+          # check-built finds the trusted manifest by $TELPERION_TRUSTED_MANIFEST (lean_replay.default_manifest_path)
+          export TELPERION_TRUSTED_MANIFEST="$PROBE_MANIFEST"
+          python - <<'PY' 2>&1 | tee "$PROBE_OUT/probe.log"
+          import json, os, shutil, subprocess, sys, tempfile, time
+          from pathlib import Path
+          sys.path[:0] = ["tests"]
+          import c7_census as C
+          from telperion.checks import lean_replay
+          from telperion.checks.build import build_module
+          out = Path(os.environ["PROBE_OUT"]); env_dir = os.environ["TELPERION_LEAN_ENV"]
+          pinned = lean_replay.pinned_env(env_dir)
+          sos = next(r for r in C.census_texts() if r["emitter"] == "SOSEmitter")["true"]
+          plant = ("import Mathlib\n"
+                   "theorem negctrl_true_twin : ∀ x : ℝ, 0 ≤ x → x ≤ -1 → (0:ℝ) ≤ -1 - x ^ 2 := by\n"
+                   "  intro x h1 h2\n  linarith\n")
+          for tag, module, text in (("sos", "ProbeSosTwin", sos), ("plant", "ProbeVacuousTwin", plant)):
+              (out / f"{tag}.lean").write_text(text, encoding="utf-8")
+              proj = Path(tempfile.mkdtemp(prefix=f"l2probe_{tag}_"))
+              wd = Path(tempfile.mkdtemp(prefix=f"l2build_{tag}_"))
+              b = build_module(text, module, workdir=wd, search=list(pinned.entries),
+                               prefix=lean_replay.default_wrapper(), lean=pinned.lean, timeout=600)
+              print(f"[{tag}] build: ok {b.ok} rc {b.rc}")
+              (out / f"{tag}.build.txt").write_text(b.output or "", encoding="utf-8")
+              lib = proj / ".lake" / "build" / "lib" / "lean"; lib.mkdir(parents=True)
+              for f in (wd / "build").glob(f"{module}.*"):
+                  shutil.copy2(f, lib / f.name)
+              argv = ["telperion", "check-built", "--project", str(proj), "--import", module,
+                      "--theorem", "negctrl_true_twin", "--json"]
+              t0 = time.time()
+              try:
+                  r = subprocess.run(argv, capture_output=True, text=True, timeout=900)
+              except subprocess.TimeoutExpired as exc:
+                  wall = round(time.time() - t0, 1)
+                  for k, v in (("stdout.json", exc.stdout), ("stderr.txt", exc.stderr)):
+                      (out / f"{tag}.{k}").write_text(v.decode() if isinstance(v, bytes) else (v or ""),
+                                                       encoding="utf-8")
+                  print(f"[{tag}] TIMEOUT: wall over 900 s ({wall}s); argv {argv[1:]}")
+                  continue
+              wall = round(time.time() - t0, 1)
+              (out / f"{tag}.stdout.json").write_text(r.stdout, encoding="utf-8")
+              (out / f"{tag}.stderr.txt").write_text(r.stderr, encoding="utf-8")
+              print(f"[{tag}] check-built exit {r.returncode} wall {wall}s; argv {argv[1:]}")
+              try:
+                  d = json.loads(r.stdout)
+                  th = d["theorems"]["negctrl_true_twin"]
+                  print(f"[{tag}] label_v3 {th.get('label_v3')!r} examined_full {th.get('examined_full')!r}")
+              except (ValueError, KeyError, TypeError):
+                  print(f"[{tag}] stdout is not JSON ({len(r.stdout)} chars); the reason is in {tag}.stderr.txt")
+          PY
+          exit 0
+
       - name: The raw outputs for the reader (R-301 c-3)
         # Whatever the outcome: the census table, every raw Lean output and the pytest log.
         if: always()
