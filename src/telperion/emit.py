@@ -99,7 +99,7 @@ class DirectPolyaEmitter(Emitter):
                     {
                         "name": inst.lean_name,
                         "binders": _binders(syms),
-                        "body": typed_side(body, "ℝ", numeral_only=True),
+                        "body": body,
                     },
                 )
             elif trivial_den:
