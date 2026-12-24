@@ -1,0 +1,126 @@
+"""Which emitter modules are at which rung, read from ONE recorded emitter-kernel run (amendment A-2 item 3; bb R-423,
+R-431, R-443; stdlib only, KERNEL_BRIDGE_ARCH v0.3 L0). No git, no Lean, no import of an emitter module.
+
+The record (records/, each file byte for byte, each named by md5 in RECORD):
+- census_twins_<run>.tsv: the run's census table, from its CI artifact. Its first line names the commit, the run,
+  the toolchain, the environment's content digest and the Lean commit. One row per built text: true and forged
+  twins of each negative-control adapter, with outcome, claim (rule C), axioms and refused tokens.
+- census_map_<run>.json: made from that commit by a named read-only script. It holds every emitter module
+  discover_emitters() reaches with the md5 of its file, and each census adapter's emitter class with its __module__.
+
+A module is L1 iff every census adapter of it, in that run, has:
+- its true twin BUILT, with axioms within CLEAN_AXIOMS_ORDERED and no refused token;
+- its forged twin NOT BUILT, AT its claim;
+and the module's file at HEAD has the recorded md5 (an edit lapses it: "changed since run <run>").
+Otherwise the module is L0, with its reason. A twin that is not a control makes the module "sample only".
+tests/test_l1_record_texts.py holds the record's texts equal to what the tool makes at HEAD; that covers what the
+file key cannot see (skeletons, helpers in other files, the adapters themselves).
+
+A new run replaces the record only by a reviewed commit that adds that run's files, their md5s in RECORD, and the
+regenerated docs/TRUST.md; old records stay.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Callable
+
+from .claims import SAMPLE_ONLY, Rung
+from .policy import CLEAN_AXIOMS_ORDERED
+
+RECORDS = Path(__file__).resolve().parent / "records"
+PACKAGE = Path(__file__).resolve().parents[1]                 # the telperion package folder
+#: the pinned environment (C-7's env step pins the same two; tests/test_c7_emitter_kernel_workflow.py holds them equal)
+PINNED_ENV_DIGEST = "8da859f4c664e45eccf5b386e375a315"
+PINNED_LEAN_COMMIT = "eb6cafb7290e8bd5f2937522d8d804f58f02bafc"
+RECORD = {
+    "run": "51522136285",
+    "commit": "052b5689d91ecf873dd35ccc0bc0e32dd9dd0860",
+    "tsv": "census_twins_51522136285.tsv",
+    "tsv_md5": "b5ce2997c73e586ccbc4d8527758ccbf",
+    "map": "census_map_51522136285.json",
+    "map_md5": "99f58c9b96c3bc0fdf8875a081df038b",
+}
+COLUMNS = ("row", "emitter_or_example", "kind", "text_md5", "bytes", "outcome", "class", "first_error", "claim",
+           "masked_output_md5", "wall_s", "note", "axioms", "axioms_query_md5", "refusals")
+
+
+class RecordError(ValueError):
+    """The record is not the one RECORD names, or not from CI, or not of the pinned environment."""
+
+
+def load_record(tsv: Path | None = None, mapping: Path | None = None, record: dict | None = None) -> dict:
+    """The record, checked: {run, commit, head, rows (dicts by COLUMNS), map}. Refuses (RecordError) a file whose md5
+    is not RECORD's, a run id "-", or an ENV digest or Lean commit not the pinned one."""
+    record = record or RECORD
+    tsv = tsv or RECORDS / record["tsv"]
+    mapping = mapping or RECORDS / record["map"]
+    data, mdata = tsv.read_bytes(), mapping.read_bytes()
+    if hashlib.md5(data).hexdigest() != record["tsv_md5"]:
+        raise RecordError(f"{tsv.name}: md5 is not the recorded one")
+    if hashlib.md5(mdata).hexdigest() != record["map_md5"]:
+        raise RecordError(f"{mapping.name}: md5 is not the recorded one")
+    lines = data.decode("utf-8").splitlines()
+    head = lines[0]
+    want = (f"commit {record['commit']} run {record['run']};", f"content digest {PINNED_ENV_DIGEST}",
+            f"lean commit {PINNED_LEAN_COMMIT}")
+    if record["run"] in ("", "-") or " run -;" in head or any(w not in head for w in want):
+        raise RecordError(f"{tsv.name}: the head line is not of run {record['run']} in the pinned environment")
+    if tuple(lines[1].split("\t")) != COLUMNS:
+        raise RecordError(f"{tsv.name}: the columns are not the census's")
+    rows = [dict(zip(COLUMNS, ln.split("\t"))) for ln in lines[2:] if ln.strip()]
+    m = json.loads(mdata.decode("utf-8"))
+    if (m.get("commit"), m.get("run"), m.get("tsv_md5")) != (record["commit"], record["run"], record["tsv_md5"]):
+        raise RecordError(f"{mapping.name}: it is not of this record")
+    return {"run": record["run"], "commit": record["commit"], "head": head, "rows": rows, "map": m}
+
+
+def module_md5(module: str) -> str | None:
+    """The md5 of a module's file at HEAD, under the package folder (None if it is gone)."""
+    parts = module.split(".")
+    if parts[0] != "telperion":
+        return None
+    p = PACKAGE.joinpath(*parts[1:]).with_suffix(".py")
+    return hashlib.md5(p.read_bytes()).hexdigest() if p.is_file() else None
+
+
+def _adapter_reason(rows: list[dict], emitter: str) -> str | None:
+    t = next((r for r in rows if r["kind"] == "true" and r["emitter_or_example"] == emitter), None)
+    f = next((r for r in rows if r["kind"] == "forged" and r["emitter_or_example"] == emitter), None)
+    if t is None or f is None:
+        return f"{emitter}: a twin row is missing from the record"
+    if t["outcome"] != "BUILT":
+        return f"{emitter}: its true twin does not build"
+    axioms = set(t["axioms"].split(",")) if t["axioms"] not in ("none", "") else set()
+    if t["axioms"] in ("-", "?") or not axioms <= set(CLEAN_AXIOMS_ORDERED):
+        return f"{emitter}: axioms {t['axioms']} are not within the clean set"
+    if t["refusals"] != "none":
+        return f"{emitter}: refused token {t['refusals']}"
+    if f["outcome"] == "BUILT":
+        return f"{emitter}: " + SAMPLE_ONLY.format(why="its forged twin built")
+    if not f["claim"].startswith("AT its claim"):
+        return f"{emitter}: " + SAMPLE_ONLY.format(why="its forged twin fails off its claim")
+    return None
+
+
+def rungs(record: dict | None = None, md5_now: Callable[[str], str | None] = module_md5) -> dict:
+    """{module: (Rung, reason or None)} for every module of the record's map."""
+    record = record or load_record()
+    adapters, modules = record["map"]["adapters"], record["map"]["modules"]
+    out = {}
+    for mod in sorted(modules):
+        ems = sorted(e for e, m in adapters.items() if m == mod)
+        if md5_now(mod) != modules[mod]:
+            out[mod] = (Rung.L0, f"changed since run {record['run']}")
+        elif not ems:
+            out[mod] = (Rung.L0, "no sample with a must-fail twin")
+        else:
+            why = next((w for w in (_adapter_reason(record["rows"], e) for e in ems) if w), None)
+            out[mod] = (Rung.L1, None) if why is None else (Rung.L0, why)
+    return out
+
+
+def rung_of(module: str, record: dict | None = None, md5_now: Callable[[str], str | None] = module_md5):
+    """(Rung, reason or None) of one module; a module the record does not hold is L0, not in the record."""
+    return rungs(record, md5_now).get(module, (Rung.L0, "not in the record"))
