@@ -68,7 +68,7 @@ A read-back counts as **independent** only if one of the following holds:
    is your session and your identity. `mission audit` records this as
    `independence = "independent"`; it refuses anything else.
 2. **The independent judge passed.** The `missions-comparator` job (openai/ten-proofs
-   Comparator, `.github/workflows/missions-comparator.yml`) passed on the node, and the run
+   Comparator, `missions-comparator.yml`, a workflow not in this repository) passed on the node, and the run
    is recorded with `mission comparator-record <Slug> --run-id <run> --theorem <name>`. The
    judge certifies that the artifact proves exactly the *registered* formal statement,
    kernel-clean under two kernels; it does not read the title, so it settles the
@@ -84,7 +84,7 @@ after the fact.
 
 The Comparator run is independent of the author in three concrete ways: the statement it
 checks is taken from the registry file (hash-pinned; the committed challenge is regenerated
-and diffed in CI), not from the artifact; the checker is a separate program built from a
+and diffed by that workflow, not here), not from the artifact; the checker is a separate program built from a
 pinned upstream tag, with a separate Rust kernel (nanoda) replaying the export; and it runs
 on a GitHub-hosted runner from a clean checkout. It is **not** independent of the island's
 vocabulary: the registered statement is elaborated in the artifact's own namespace and

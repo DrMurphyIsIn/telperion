@@ -24,6 +24,9 @@ Rows:
 - THE LIST OF RECORD (backlog row 65, bb's R-238 and R-296). The pinned entries are exactly the list of record's: ONE
   test checks their count and two md5s (of the sorted ids; of the sorted entries) against constants that name the note
   they were read from. An entry removed, added, renamed or loosened fails it by name.
+- THE NAMED WORKFLOWS (backlog row 77, bb's R-315 v-1). Every `.github/workflows/<name>` written in committed
+  prose (README.md, docs/ but docs/superpowers/, missions/**/*.md, every text file under examples/) is a file of
+  the tree; docs/superpowers/ is left out only with its reason at its head (its README; a test holds the line).
 - THE HAND-WRITTEN EXAMPLE FILES (backlog row 67, bb's R-296). Every .lean file under examples/ that no emitter writes
   (tests/r1c_example_files.py splits them from the emitted ones by one rule, so a new one is read with no edit) is
   read by the closed rule of claims inside emitted Lean, plus a `CI` form: a line may not say a check ran that no
@@ -167,6 +170,34 @@ PINNED = [
     ('B3', "examples/bernoulli/lean/README.md:49 (bb's x-1, R-310)", 'C', 'examples/bernoulli/lean/README.md', 'the real guarantee), so the CI points `COMPARATOR_LANDRUN` at a small shim that', 'the real guarantee), so a run by hand may point `COMPARATOR_LANDRUN` at a small shim that'),
     ('B4', "examples/bernoulli/lean/README.md:60 (bb's x-1, R-310)", 'C', 'examples/bernoulli/lean/README.md', '`comparator-sandbox-check` CI job self-tests it (bwrap runs, `--` survives, writes', '`comparator-sandbox-check` job is in no workflow of this repository, so nothing here self-tests it (bwrap runs, `--` survives, writes'),
     ('B5', "examples/bernoulli/lean/README.md:72 (bb's x-1, R-310)", 'C', 'examples/bernoulli/lean/README.md', 'independently-implemented kernels. The CI job builds nanoda and runs with it', 'independently-implemented kernels. No workflow of this repository builds nanoda or runs with it'),
+    # Row 77 (bb's R-310, R-315): the examples' prose and docs/ (EXAMPLES_PROSE_SWEEP_NOTE v0.4 section 8)
+    ('G1', "examples/bohr_mollerup_gamma_ratio/generate.py:6 (row 77, bb's R-315)", 'C', 'examples/bohr_mollerup_gamma_ratio/generate.py', 'Three kernel-checked enclosures', 'Three enclosures (no build record here)'),
+    ('G2', "examples/scaled_interval_eval/generate.py:6 (row 77, bb's R-315)", 'C', 'examples/scaled_interval_eval/generate.py', 'each a kernel-checked real enclosure', 'each a real enclosure (no build record here)'),
+    ('G3', "examples/concave_pooled_induction/generate.py:29 (row 77, bb's R-315)", 'C', 'examples/concave_pooled_induction/generate.py', 'kernel-checked certificate.', 'certificate (no build record here).'),
+    ('G4', "examples/log_combination/generate.py:11 (row 77, bb's R-315)", 'C', 'examples/log_combination/generate.py', 'kernel-checked via Mathlib,', 'checked by Lean via Mathlib when built (no build record here),'),
+    ('G5', "examples/log_combination/generate.py:23 (row 77, bb's R-315)", 'C', 'examples/log_combination/generate.py', 'the two kernel-green BG theorems at', 'the two BG theorems (built in another project; no record here) at'),
+    ('G6', "examples/log_combination/generate.py:69 (row 77, bb's R-315)", 'C', 'examples/log_combination/generate.py', 'Both build GREEN against R3Cert.BGSCLInduction', 'Both were built against R3Cert.BGSCLInduction in another project (no record here)'),
+    ('G7', "examples/log_combination/generate.py:77 (row 77, bb's R-315)", 'C', 'examples/log_combination/generate.py', 'Builds GREEN against BGSCLInduction.', 'Built against BGSCLInduction in another project (no record here).'),
+    ('G8', "examples/primality/generate.py:18 (row 77, bb's R-315)", 'C', 'examples/primality/generate.py', 'The discharge pattern is proven green (PR #57)', 'The discharge pattern was built in another repository (its PR #57; no record here)'),
+    ('G9', "examples/rational_sos/generate.py:8 (row 77, bb's R-315)", 'C', 'examples/rational_sos/generate.py', 'frozen Lean compile-gated in audit-compiles', "frozen Lean compile-gated in another project's CI, not here"),
+    ('D1', "docs/COMPARATOR.md:209 (row 77, bb's R-315)", 'C', 'docs/COMPARATOR.md', 'so the CI points', 'so a run by hand may point'),
+    ('D2', "docs/COMPARATOR.md:219 (row 77, bb's R-315)", 'C', 'docs/COMPARATOR.md', 'The `comparator-sandbox-check` CI job self-tests it', 'No workflow of this repository has the `comparator-sandbox-check` job that self-tests it'),
+    ('D3', "docs/GETTING_STARTED.md:100 (row 77, bb's R-315)", 'C', 'docs/GETTING_STARTED.md', '`telperion-comparator` CI job runs; it is not required for local use.', '`telperion-comparator` job runs (not in this repository); it is not required for local use.'),
+    ('D4', "docs/METHODOLOGY.md:68 (row 77, bb's R-315)", 'C', 'docs/METHODOLOGY.md', '(`../proof/` in this repository), where the pattern produced 200+ CI-green', '(`../proof/`, another project, not in this repository; no record here), where the pattern produced 200+'),
+    ('D5', "docs/METHODOLOGY.md:75 (row 77, bb's R-315)", 'C', 'docs/METHODOLOGY.md', 'CI-checked witness.', 'kept witness (in another project; no record here).'),
+    ('D6', "docs/NEW_EMITTERS_SUMMARY.md:31 (row 77, bb's R-315)", 'C', 'docs/NEW_EMITTERS_SUMMARY.md', 'd=2,3 build-verified;', 'd=2,3 built when written (no record here);'),
+    ('D7', "docs/NEW_EMITTERS_SUMMARY.md:102 (row 77, bb's R-315)", 'C', 'docs/NEW_EMITTERS_SUMMARY.md', 'each built GREEN against the real `R3Cert.BGSCLInduction`', 'each built against the real `R3Cert.BGSCLInduction` in another project (no record here)'),
+    ('D8', "docs/NEW_EMITTERS_SUMMARY.md:125 (row 77, bb's R-315)", 'C', 'docs/NEW_EMITTERS_SUMMARY.md', 'a README row, a CI job, and a', 'a README row (no workflow of this repository builds examples), and a'),
+    ('D9', "docs/TACTIC_CONTRACT.md:21 (row 77, bb's R-315)", 'C', 'docs/TACTIC_CONTRACT.md', 'manifest, compiled in CI on every push).', 'manifest; no workflow of this repository compiles it).'),
+    ('F1', "examples/bernoulli/lean/README.md:51 (row 77, bb's R-315)", 'C', 'examples/bernoulli/lean/README.md', 'See `.github/workflows/telperion-comparator.yml`.', 'The workflow `telperion-comparator.yml` that ran it is not in this repository.'),
+    ('F2', "examples/bernoulli/lean/README.md:56 (row 77, bb's R-315)", 'C', 'examples/bernoulli/lean/README.md', '`.github/comparator/landrun-bwrap.sh` — a landrun-CLI-compatible wrapper backed by', '`landrun-bwrap.sh` (not in this repository), a landrun-CLI-compatible wrapper backed by'),
+    ('F3', "docs/COMPARATOR.md:197 (row 77, bb's R-315)", 'C', 'docs/COMPARATOR.md', 'See `.github/workflows/telperion-comparator.yml` for the reference job.', 'The reference job, `telperion-comparator.yml`, is not in this repository.'),
+    ('F4', "examples/bernoulli/lean/lakefile.toml:22 (row 77, bb's R-315)", 'C', 'examples/bernoulli/lean/lakefile.toml', '# .github/workflows/telperion-comparator.yml.', '# the telperion-comparator workflow, which is not in this repository.'),
+    ('F5', "examples/bernoulli/generate.py:164 (row 77, bb's R-315)", 'C', 'examples/bernoulli/generate.py', 'build); see .github/workflows/telperion-comparator.yml.', 'build); the telperion-comparator workflow that runs it is not in this repository.'),
+    ('M1', "missions/judge/README.md:100 (row 77, bb's R-315)", 'C', 'missions/judge/README.md', 'CI: `.github/workflows/missions-comparator.yml` (regenerates', 'CI (`missions-comparator.yml`, a workflow not in this repository) (regenerates'),
+    ('Y1', "docs/ARCHITECTURE.md:52 (row 77, bb's R-315)", 'C', 'docs/ARCHITECTURE.md', '(the source of truth for what CI regenerates and checks).', '(the source of truth for what `telperion verify` regenerates and checks; no workflow here runs it).'),
+    ('Y2', "docs/AUDIT_INDEPENDENCE_2026-09-23.md:71 (row 77, bb's R-315)", 'C', 'docs/AUDIT_INDEPENDENCE_2026-09-23.md', 'Comparator, `.github/workflows/missions-comparator.yml`) passed', 'Comparator, `missions-comparator.yml`, a workflow not in this repository) passed'),
+    ('Y3', "docs/AUDIT_INDEPENDENCE_2026-09-23.md:87 (row 77, bb's R-315)", 'C', 'docs/AUDIT_INDEPENDENCE_2026-09-23.md', 'and diffed in CI), not from the artifact;', 'and diffed by that workflow, not here), not from the artifact;'),
 ]
 AX_NEW = 'axiom-clean when it was written (no record of that check is kept in this repository)'
 #: (id, file, the Block 1 row that supports 'compiles clean'): the 13 re-classed docstrings.
@@ -306,16 +337,19 @@ _UNITS = claim_units()
 #: from EMITTED_CLAIMS_NOTE v0.4 and U2's from EXACTFACT_NOTE v0.1 section 9; taken at main 6d96e264. A change to an
 #: entry changes these values in the same commit, and that commit's message names the note version they come from.
 #: B1-B5: bb's x-1 (R-308, R-310), CLAIMS_LIMITS_NOTE v0.5 section 7; the values retaken then (88).
-RECORD_COUNT = 88
-RECORD_IDS_MD5 = "ddbb3a391ee802ec09ea216d1546696c"
-RECORD_ENTRIES_MD5 = "401fc7d02ed159f7248222d263eb0d1c"
+#: G1-G9, D1-D9, F1-F5, M1, Y1-Y3: row 77 (bb's R-315), EXAMPLES_PROSE_SWEEP_NOTE v0.4 section 8; retaken (115).
+RECORD_COUNT = 115
+RECORD_IDS_MD5 = "c070d8511e68543920f42bd0336d2663"
+RECORD_ENTRIES_MD5 = "9a451ec28c831d1f0b7dff8e1903d37e"
 RECORD_IDS = ('R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'N1', 'N3', 'N4', 'N6', 'N7', 'N8', 'N9', 'N10', 'N11',
               'N12', 'N13', 'N14', 'N15', 'N16', 'N17', 'N18', 'N19', 'N20', 'N21', 'N22', 'N23', 'N24', 'N25',
               'N26', 'N27', 'N28', 'N29', 'N30', 'N31', 'N32', 'N33', 'N34', 'N35', 'N36', 'N37', 'N38', 'N39',
               'N42', 'N43', 'N44', 'A1', 'A2', 'A3', 'A4', 'A5', 'S1', 'S2', 'K1', 'X1', 'P13', 'P23', 'P15', 'P16',
               'P17', 'P18', 'P19', 'U1', 'U2', 'R9', 'T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10',
               'T11', 'T12', 'T13', 'P20', 'P21', 'P22',
-              'B1', 'B2', 'B3', 'B4', 'B5')
+              'B1', 'B2', 'B3', 'B4', 'B5',
+              'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G9', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7',
+              'D8', 'D9', 'F1', 'F2', 'F3', 'F4', 'F5', 'M1', 'Y1', 'Y2', 'Y3')
 #: The hand-written example files at main 6d96e264 (backlog row 67): facts of the tree; one that vanishes is a finding.
 HAND_WRITTEN = (
     "examples/bernoulli/lean/BernoulliChallenge.lean",
@@ -561,6 +595,85 @@ def test_control_a_new_hand_written_file_is_read_with_no_edit(tmp_path):
     assert [r for r, _t in hand] == ["examples/new/lean/New.lean"]
     assert [r for r, _t in emitted] == ["examples/new/lean/Emitted.lean"]
     assert hand_written_findings(hand, []) == [("examples/new/lean/New.lean:1", "CI")]
+
+
+# ---------------------------------------------------------------------------------------------- the named workflows
+#: Every `.github/workflows/<name>` written in committed prose is a file of the tree (backlog row 77, bb's v-1). The
+#: prose read: README.md; docs/ but docs/superpowers/ (dated plans, its README says so); missions/**/*.md; every
+#: committed text file under examples/. Left out, each with its reason:
+WORKFLOW_LEFT_OUT = {
+    "CHANGELOG.md": "a record of what changed: its entries name the workflows of their day",
+    "src/": "code, not prose: scaffold.py names the workflow it WRITES into a user's new project, and "
+            "missions/judge.py another repository's",
+    "tests/": "code, not prose: this file names planted ones",
+    "docs/superpowers/": "dated working plans and design specs, not records (docs/superpowers/README.md)",
+}
+#: (id, file, workflow name, reason): a named workflow that is not this repository's, said so on its line.
+WORKFLOW_EXCEPTIONS = [
+    ("W1", "docs/COMPARATOR.md", "proof-comparator.yml",
+     "another project's workflow, and the line says so: \"that project's CI, not in this repository (no record "
+     "here)\""),
+]
+_WORKFLOW = re.compile(r"\.github/workflows/([A-Za-z0-9_-]+\.ya?ml)")
+SUPERPOWERS_LINE = ('These are dated working plans and design specs (2026-08 and 2026-09). They record what was int'
+                    'ended, not what was built or checked; nothing here is a claim that a check ran.')
+
+
+def workflow_prose_files(root: Path = ROOT) -> list:
+    files = [root / "README.md"] + sorted((root / "docs").rglob("*.md")) + sorted((root / "missions").rglob("*.md"))
+    files += sorted(p for p in (root / "examples").rglob("*") if p.is_file() and "/.lake/" not in p.as_posix())
+    out = []
+    for f in files:
+        if not f.is_file():
+            continue
+        rel = f.relative_to(root).as_posix()
+        if any(rel == x or rel.startswith(x) for x in WORKFLOW_LEFT_OUT):
+            continue
+        try:
+            out.append((rel, f.read_text(encoding="utf-8")))
+        except UnicodeDecodeError:
+            continue
+    return out
+
+
+def absent_named_workflows(root: Path = ROOT, exceptions=None) -> list:
+    """(file :line, name) of every named workflow that is not a file of the tree and not an exception."""
+    exceptions = WORKFLOW_EXCEPTIONS if exceptions is None else exceptions
+    out = []
+    for rel, text in workflow_prose_files(root):
+        for i, ln in enumerate(text.split("\n"), 1):
+            for name in _WORKFLOW.findall(ln):
+                if (root / ".github" / "workflows" / name).is_file():
+                    continue
+                if any(f == rel and n == name for _i, f, n, _r in exceptions):
+                    continue
+                out.append((f"{rel}:{i}", name))
+    return sorted(set(out))
+
+
+def test_every_named_workflow_exists():
+    """ONE test over the prose: a clean tree is a pass that ran, never a skip."""
+    bad = absent_named_workflows()
+    assert bad == [], ("named workflows that are not in this repository: "
+                       + "; ".join(f"{w} [{n}]" for w, n in bad))
+
+
+def test_control_the_workflow_check_names_an_absent_workflow(tmp_path):
+    (tmp_path / ".github" / "workflows").mkdir(parents=True)
+    (tmp_path / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("See `.github/workflows/ci.yml`.\n", encoding="utf-8")
+    (tmp_path / "examples" / "x").mkdir(parents=True)
+    (tmp_path / "examples" / "x" / "README.md").write_text("one\nCI: `.github/workflows/absent.yml` builds it\n",
+                                                           encoding="utf-8")
+    (tmp_path / "CHANGELOG.md").write_text("- `.github/workflows/old.yml` was removed\n", encoding="utf-8")
+    assert absent_named_workflows(tmp_path, []) == [("examples/x/README.md:2", "absent.yml")]
+
+
+def test_superpowers_exclusion_states_its_reason():
+    """bb's v-2: the folder's exclusion stands only with its reason in the repository, at the folder's head."""
+    p = ROOT / "docs" / "superpowers" / "README.md"
+    assert p.is_file(), "docs/superpowers/README.md is absent: the folder's exclusion has no stated reason"
+    assert p.read_text(encoding="utf-8").split("\n")[2] == SUPERPOWERS_LINE, "its reason's line is not the record's"
 
 
 # ---------------------------------------------------------------------------------------------- controls

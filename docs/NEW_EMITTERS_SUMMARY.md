@@ -28,7 +28,7 @@ Telperion can now discharge without re-deriving it.
 | Emitter | kind | Certifies | Scope note |
 |---|---|---|---|
 | `BilinearCornerBoxEmitter` | `bilinear_corner` | `0 ≤ A+B·s+C·t+E·st` on a 2-var box, from the 4 corners (barycentric convex combination) | |
-| `PolytopeMaxMonotoneEmitter` | `polytope_max` | general-`d`: multi-affine `0 ≤ p(x)` on `∏[lᵢ,uᵢ]` from the `2ᵈ` corners | d=2,3 build-verified; d≥4 needs a higher heartbeat budget |
+| `PolytopeMaxMonotoneEmitter` | `polytope_max` | general-`d`: multi-affine `0 ≤ p(x)` on `∏[lᵢ,uᵢ]` from the `2ᵈ` corners | d=2,3 built when written (no record here); d≥4 needs a higher heartbeat budget |
 | `FiniteArgmaxMarginEmitter` | `finite_argmax` | a designated winner beats every competitor in a finite list, cross-multiplied over ℤ (no division) | pure `norm_num` |
 | `RecursiveDominationRatioEmitter` | `domination_ratio` | a rational ratio `P/Q ≥ 1` (nonneg-coeff, `Q>0`) on a multivariate box, via corner dispatch on multi-affine `P−Q` | caller supplies the extracted `P,Q` |
 | `SeparableConvexExtremumEmitter` | `separable_convex` | `n·φ(S/n) ≤ Σφ(xᵢ)` (Jensen min) on a fixed-sum box for convex `φ`, via tangent-line SOS | **min/homogeneous face only**; max/vertex face is named-open |
@@ -99,7 +99,7 @@ Grouped by the front that motivated them. Each built green in a local `lake buil
 ### F\*-fold (cross-front dogfood)
 | Emitter | kind | Certifies | Scope note |
 |---|---|---|---|
-| `LogCombinationEmitter` | `log_combination` | `Σ cᵢ·log(rᵢ) ≤ q` by folding into a single `log(∏ rᵢ^{cᵢ})` — **tight at the tie**, no separate F\* lower bound. **Three routes**: monotone (`q=0`, `∏≤1`), tangent (`log x ≤ x−1`, any-sign `q`, any `k`), and **tight** (degree-3 exp, `log X ≤ Q ⟺ X ≤ exp Q` via `Real.exp_bound'` — for cells where the tangent overshoots). Handles negative fstar coefficient (`+F*`) | **dogfooded live**: regenerates the BG `log74_le_4fstar` / `log54_sub_fstar_le` byte-for-byte, AND the round-trip generated `log54_sub_fstar_le_40`, `log74_le_4fstar_broom`, `log119_sub_fstar`, `log79_add_fstar` — each built GREEN against the real `R3Cert.BGSCLInduction` |
+| `LogCombinationEmitter` | `log_combination` | `Σ cᵢ·log(rᵢ) ≤ q` by folding into a single `log(∏ rᵢ^{cᵢ})` — **tight at the tie**, no separate F\* lower bound. **Three routes**: monotone (`q=0`, `∏≤1`), tangent (`log x ≤ x−1`, any-sign `q`, any `k`), and **tight** (degree-3 exp, `log X ≤ Q ⟺ X ≤ exp Q` via `Real.exp_bound'` — for cells where the tangent overshoots). Handles negative fstar coefficient (`+F*`) | **dogfooded live**: regenerates the BG `log74_le_4fstar` / `log54_sub_fstar_le` byte-for-byte, AND the round-trip generated `log54_sub_fstar_le_40`, `log74_le_4fstar_broom`, `log119_sub_fstar`, `log79_add_fstar` — each built against the real `R3Cert.BGSCLInduction` in another project (no record here) |
 
 ## Where to look / follow-ups
 - **Shape reference:** `README.md` "Certificate shapes" table.
@@ -122,7 +122,7 @@ An emitter = `src/telperion/emit_<name>.py` (a frozen `Certificate` dataclass +
 `<name>_certificate(...)` that exact-self-checks and RAISES on bad input +
 `certify_<name>_point(family,pt,name)` + `<Name>Emitter(Emitter).emit_body` +
 `<name>_family(...)`), registered in `certify.py`'s two structures + `__init__.py`,
-plus `examples/<name>/{generate.py, lean/*}`, a README row, a CI job, and a
+plus `examples/<name>/{generate.py, lean/*}`, a README row (no workflow of this repository builds examples), and a
 `telperion.toml` entry. **Model each emitted proof on a lemma already proven in
 the corpus, then verify with one local `lake build`** — that near-eliminated build
 failures. Gotcha: ℝ-ascribe bare rational literals in emitted Lean (`(0:ℝ)`,

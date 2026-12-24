@@ -5,7 +5,7 @@ the class the plain SOS emitter cannot reach (Hilbert). Artin: multiply by a
 strictly-positive q to make q*p a sum of squares. Telperion FINDS q (a ladder of
 positivity-provable strictly-positive multipliers) and the SOS via the SDP.
 
-Needs cvxpy (`sdp` verify group; frozen Lean compile-gated in audit-compiles).
+Needs cvxpy (`sdp` verify group; frozen Lean compile-gated in another project's CI, not here).
 
 Demonstration (auto-found): the Motzkin polynomial
 x^4 y^2 + x^2 y^4 - 3 x^2 y^2 + 1 >= 0, via q = (1+x^2)(1+y^2).

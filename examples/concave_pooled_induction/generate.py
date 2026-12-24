@@ -26,7 +26,7 @@ exercises an m-dependent message `h(m, R) = m / (m + 2R)` with a second denomina
 Method: concave-witness induction.  This example is NOT the Brualdi-Goldwasser problem.
 
 HONEST SCOPE: an inequality about the matching message on finite rooted trees, proved by a
-kernel-checked certificate.  We know of no literature statement of this exact inequality; it
+certificate (no build record here).  We know of no literature statement of this exact inequality; it
 is a dogfood for the method, not a claimed new result.  conjecture1_proved=False.
 """
 import argparse
