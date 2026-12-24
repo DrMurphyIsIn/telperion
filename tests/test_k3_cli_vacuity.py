@@ -279,7 +279,6 @@ def test_vacuity_is_null_on_the_k2_api_path(monkeypatch, tmp_path):
 @pytest.mark.parametrize("phrase", [
     "no sampler over the reals",                                    # F silent over R
     "code a module declares",                                       # the S-1 limit (K2-RR B-2)
-    "missions still read the old premise split",                   # the missions limit (F-2 (3))
     "true of every prove goal by the template's construction",      # the witness caveat (F-8)
     "--strict-vacuity",                                             # the exits
     "exits 5-12 (8 only with --strict-vacuity)",                    # K3-6b (bb v-3)
@@ -289,6 +288,56 @@ def test_the_help_text(capsys, phrase):
         main(["prove", "--help"])
     text = re.sub(r"\s+", " ", capsys.readouterr().out)
     assert phrase in text
+
+
+#: Row 79 (bb R-325, R-326, R-327): the missions limit, said in the help of the door that judges the records, with
+#: the field a user can read in the record (no internal label). It left prove's help, a door that never touches
+#: missions.
+OLD_RECORD_RULE = ("A [checks] record with an empty `source` field (written by an older version of the tool) is still "
+                   "judged by the old probe's verdict, which does not examine hypotheses written as arrows; a record "
+                   "written by `check-built` is judged on its full-telescope label.")
+
+
+def _help_of(capsys, *argv) -> str:
+    with pytest.raises(SystemExit):
+        main([*argv, "--help"])
+    return re.sub(r"\s+", " ", capsys.readouterr().out)
+
+
+def test_the_old_record_rule_is_in_the_checks_record_help(capsys):
+    assert OLD_RECORD_RULE in _help_of(capsys, "mission", "checks-record")
+    assert "old premise split" not in _help_of(capsys, "prove")
+
+
+def test_no_help_text_says_until_k5(monkeypatch):
+    """Row 79 (bb R-327 Q-3, scoped by R-431): no help text of any command says "until K-5", a plan label that tells
+    a user a fix is coming. Every help text is read: the root parser and every subparser, walked from the parser
+    main() builds (caught at its parse, so no command runs)."""
+    import argparse
+
+    class _Built(Exception):
+        pass
+
+    def _catch(self, *a, **k):
+        raise _Built(self)
+
+    monkeypatch.setattr(argparse.ArgumentParser, "parse_args", _catch)
+    monkeypatch.setattr(argparse.ArgumentParser, "parse_known_args", _catch)
+    monkeypatch.setenv("COLUMNS", "100000")
+    with pytest.raises(_Built) as ei:
+        main(["--help"])
+
+    def walk(p, name):
+        yield name, p
+        for act in p._actions:
+            if isinstance(act, argparse._SubParsersAction):
+                for n, sp in act.choices.items():
+                    yield from walk(sp, f"{name} {n}")
+
+    texts = [(name, re.sub(r"\s+", " ", p.format_help())) for name, p in walk(ei.value.args[0], "telperion")]
+    assert len(texts) > 80, f"only {len(texts)} help texts read"
+    bad = [name for name, t in texts if "until K-5" in t]
+    assert bad == [], "help texts that say 'until K-5': " + "; ".join(bad)
 
 
 def test_the_time_line(monkeypatch, tmp_path):
