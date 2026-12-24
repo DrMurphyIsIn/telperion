@@ -525,6 +525,27 @@ tactic frontend) and the frontier-prover gap analysis stayed in the development 
 companion `audit` verb (the proof-auditor) re-screens any Lean
 text for the "green build ≠ proved" classes.
 
+### CI: the `emitter-kernel` workflow
+
+The `emitter-kernel` workflow checks, on every change to the files it depends on and once a week, that the
+three routes of `telperion prove --kernel` (DirectPolya, SOS, rational SOS) produce certificates that the
+Lean kernel accepts and ties to the asked statement. It runs 17 fixed goals
+(`tests/fixtures/k0b_c9_ma_corpus.json`) in one pinned environment: Lean v4.35.0 and Mathlib v4.35.0 at
+revision 56a005855ea17e0b0958f73ec801ae140b0a1679. Each run also plants two wrong certificates and expects
+both refused: a wrong numerator does not build, and a weakened certificate builds and is refused as not
+tied.
+
+In the same environment the job also builds, as single texts, the true and the forged twin of each of the 58
+negative-control adapters, and the 11 committed frozen example files (not the examples' own projects, which
+pin Lean v4.32.0). It records each text's md5 beside its outcome. In its first run (51483672985, at commit
+5d9c9767): 57 true twins built and one did not (census row 02); all 58 forged twins failed to build, 56 of
+them at their own claim and 2 elsewhere (rows 01 and 02), which are not counted as controls; all 11 frozen
+files built. One of the 56 (row 17) first stops on a tactic left with no goal; its second error, in the same
+theorem, refuses the forged bound. These builds tie no text to a statement: a forged twin that fails shows
+that the build refused it, nothing more. A goal outside the 17 is checked only when you run
+`telperion prove --kernel` on it.
+A green run means these 17 goals were kernel-checked at that commit in that environment and tied to their asked statements; of the other texts it builds, it means only what the paragraph above says.
+
 ## Using it from LLM agents
 
 Three surfaces, all on the same enforced workflow:
