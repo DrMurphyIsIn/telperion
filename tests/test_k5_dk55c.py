@@ -111,7 +111,7 @@ def test_label_limit_is_in_the_help(monkeypatch, capsys, argv):
 
 
 def test_the_note_help_says_a_check_built_record_needs_a_signoff(monkeypatch, capsys):
-    assert "a check-built record passes only with 'signoff: <who>' here (G-7)" in \
+    assert "a check-built record passes only with 'signoff: <who>' here" in \
         _help(monkeypatch, capsys, "mission", "checks-record")
 
 

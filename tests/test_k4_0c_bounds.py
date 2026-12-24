@@ -36,8 +36,8 @@ from telperion.parsing import ExpressionRefused, parse_goal
 
 from k4_world import BatchWorld, gev
 
-SIZE = "the expression: too large to evaluate, by an upper estimate of more than 1000000 bits (K4-0c): "
-FORM = "the expression: a form the size estimate does not cover (K4-0c): "
+SIZE = "the expression: too large to evaluate, by an upper estimate of more than 1000000 bits: "
+FORM = "the expression: a form the size estimate does not cover: "
 ROOT = Path(__file__).resolve().parents[1]
 A4 = Path(__file__).parent / "fixtures" / "k4_a4_goals.json"
 A4_MD5 = "20d53af63dc987218e5d487129187ea7"

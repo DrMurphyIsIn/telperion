@@ -47,7 +47,7 @@ def test_record_replay_has_no_door_for_the_old_form(tmp_path, kw, needle):
 
 
 # ---------------------------------------------------------------- island replay: the toolchain refusals first
-@pytest.mark.parametrize("toolchain,needle", [("leanprover/lean4:v4.34.0-rc2", "D-K5-3"),
+@pytest.mark.parametrize("toolchain,needle", [("leanprover/lean4:v4.34.0-rc2", "below-floor toolchain"),
                                               ("leanprover/lean4:v4.36.0", "pinned toolchain")],
                          ids=["below-floor", "not-pinned"])
 def test_island_replay_refuses_the_toolchain_before_anything_runs(tmp_path, toolchain, needle):

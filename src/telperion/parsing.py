@@ -110,7 +110,7 @@ def _literal_exponent(node, src: bytes, starts: list, const_bits: int = CONST_BI
 
 
 def _too_large(seg: str, const_bits: int = CONST_BITS_MAX) -> str:
-    return f"too large to evaluate, by an upper estimate of more than {const_bits} bits (K4-0c): {seg[:80]}"
+    return f"too large to evaluate, by an upper estimate of more than {const_bits} bits: {seg[:80]}"
 
 
 def _estimate(tree, text: str, const_bits: int = CONST_BITS_MAX, exp_bits: int = EXP_BITS_MAX) -> int:
@@ -167,7 +167,7 @@ def _estimate(tree, text: str, const_bits: int = CONST_BITS_MAX, exp_bits: int =
         else:
             b = None
         if b is None:
-            raise ExpressionTooLarge(f"a form the size estimate does not cover (K4-0c): {_segment(src, starts, n)[:80]}")
+            raise ExpressionTooLarge(f"a form the size estimate does not cover: {_segment(src, starts, n)[:80]}")
         if b > const_bits:
             raise ExpressionTooLarge(_too_large(_segment(src, starts, n), const_bits))
         bits[id(n)] = b

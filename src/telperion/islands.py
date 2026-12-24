@@ -2868,7 +2868,7 @@ def _check_built_toolchain(isl: Island) -> None:
     from .trust.policy import PINNED_TOOLCHAIN, TOOLCHAIN_FLOOR, below_floor
     if below_floor(isl.toolchain):
         raise IslandError(f"island {isl.name!r}: its toolchain {isl.toolchain} is below the floor {TOOLCHAIN_FLOOR}: "
-                          "no new record comes from a below-floor toolchain (D-K5-3); its earlier record, if any, "
+                          "no new record comes from a below-floor toolchain; its earlier record, if any, "
                           "stays")
     if isl.toolchain != PINNED_TOOLCHAIN:
         raise IslandError(f"island {isl.name!r}: its toolchain {isl.toolchain} is not the pinned toolchain "
@@ -2897,8 +2897,8 @@ def record_replay(root: Path, name: str, *, log, probe_jsons: Sequence = (), fin
     the log and check.json."""
     if probe_jsons or fingerprint_json is not None:
         # K5-4b (D-K5-1 (a); m-3: no override): the three-JSON form writes no new record
-        raise IslandError(f"island {name!r}: the probe/fingerprint JSON form no longer records a replay (K-5, "
-                          "D-K5-1 (a)); run `telperion check-built --json` and give it with --check-json")
+        raise IslandError(f"island {name!r}: the probe/fingerprint JSON form no longer records a replay; run "
+                          "`telperion check-built --json` and give it with --check-json")
     if check_json is None:
         raise IslandError(f"island {name!r}: give --check-json (`telperion check-built --json` output)")
     _check_built_toolchain(load_island(root, name))
