@@ -189,11 +189,11 @@ def test_axioms_unclean_names_and_main_use():
 
 def test_kernel_checked_attributed_and_label():
     v = judge(good())
-    assert v.attributed is True and v.label == "KERNEL_CHECKED; vacuity not examined (K-3)"
+    assert v.attributed is True and v.label == "KERNEL_CHECKED; vacuity not examined"
     assert v.axioms == ("propext",)
     w = judge(good(audit=audit(cert_const=False)))
     assert w.status is Status.KERNEL_CHECKED and w.attributed is False
-    assert w.label == "KERNEL_CHECKED; attributed=false; vacuity not examined (K-3)"
+    assert w.label == "KERNEL_CHECKED; attributed=false; vacuity not examined"
 
 
 def test_labels_of_the_failures_are_the_status():
