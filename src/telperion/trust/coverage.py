@@ -42,6 +42,16 @@ RECORD = {
     "map": "census_map_51522136285.json",
     "map_md5": "99f58c9b96c3bc0fdf8875a081df038b",
 }
+#: Backlog row 89 (bb R-567 w-4, R-602): the top-level emit_*.py modules that define no emitter class (none that
+#: discover_emitters() reaches), so the record's map and the coverage table do not list them. Recorded here, as plain
+#: names; tests/test_r1c_classless_emitters.py holds this tuple equal to its rule at HEAD.
+CLASSLESS = (
+    "telperion.emit_borel_caratheodory", "telperion.emit_dirichlet_repr", "telperion.emit_domain_to_orthant",
+    "telperion.emit_dominated_integrability", "telperion.emit_mt_cosine", "telperion.emit_nonneg_orthant",
+    "telperion.emit_order_residue", "telperion.emit_preconnected_cover", "telperion.emit_primality",
+    "telperion.emit_reexport", "telperion.emit_spectral_factorization", "telperion.emit_turan_box",
+    "telperion.emit_zero_free_region",
+)
 COLUMNS = ("row", "emitter_or_example", "kind", "text_md5", "bytes", "outcome", "class", "first_error", "claim",
            "masked_output_md5", "wall_s", "note", "axioms", "axioms_query_md5", "refusals")
 
