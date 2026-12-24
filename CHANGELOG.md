@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased -- the kernel door's route for the constant goal `0 ≤ 1/2`, measured (R1C, backlog row 90, 2026-12-24)
+
+- [BC] For the constant goal `0 ≤ 1/2`, `prove --kernel` reached KERNEL_CHECKED by the first route,
+  DirectPolyaEmitter (measured in a local Lean block in the pinned environment, 2026-12-24, at a21e12b0), where the
+  base 96d3abac needed the SOS route: there the first route's certificate did not build (KERNEL_REJECTED) and the
+  ladder went on to SOSEmitter. The change came with the untyped-statements entry below; this entry records its
+  measured effect on the kernel door for that one goal. Other constant goals were not run. No status word, exit
+  code or output field changes here.
+- The untyped-statements entry's "the new texts are not yet built by Lean" now has one measured case:
+  DirectPolyaEmitter's constant text for `0 ≤ 1/2`, built and tied by the kernel door. Every other new text named
+  there stays unmeasured.
+- `tests/test_r1c_row90_constant_route.py` pins, without Lean, that the kernel door's ladder tries
+  DirectPolyaEmitter first for `0 ≤ 1/2`, and that its text states the constant's type. It does not show that Lean
+  accepts the text.
+
 ## Unreleased -- no internal plan label in the CLI's help or its refusals (R1C, item (C), 2026-12-24)
 
 - Kind: wording. A plan label (a stage of the development plan such as K-4, a decision id such as D-K5-1, an internal

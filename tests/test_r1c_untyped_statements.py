@@ -383,7 +383,9 @@ def test_t5_the_doors_text_for_a_constant_goal_carries_the_ascription():
 
 
 def test_t5_the_doors_words_for_a_constant_goal_stay_certificate_emitted_not_kernel_checked():
-    """bb's Q-2: until the Lean block has built the new text, the door's words do not change."""
+    """The plain door runs no Lean, so its words stay CERTIFICATE_EMITTED, not kernel-checked; the kernel door's
+    KERNEL_CHECKED for this goal was measured in a local Lean block in the pinned environment (2026-12-24), not by
+    this call."""
     r = _door("1/2")
     assert (r["verdict"], r["label"], r["certificate_emitted"], r["kernel_checked"], r["kernel_stage"]) == (
         "PROVED", "CERTIFICATE_EMITTED", True, False, "not_run")
