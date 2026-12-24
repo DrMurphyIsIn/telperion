@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased -- no internal plan label in the CLI's help or its refusals (R1C, item (C), 2026-12-24)
+
+- Kind: wording. A plan label (a stage of the development plan such as K-4, a decision id such as D-K5-1, an internal
+  name such as Door B) meant nothing to a user. It is dropped from the help of `prove`, `mission checks-record`,
+  `island check-statements`, `island record-replay`, `probe-negation` and `check-built`, and from seven refusal
+  messages (checks-record's and island record-replay's old-form refusals, the below-floor island refusal, the size and
+  form refusals of the parse, and a composite's wrapped-section refusal). Nothing else in them changes.
+- [BC] prove's JSON `detail` on an INPUT_REFUSED verdict (the `--kernel` door, one goal or `--goals`) loses
+  " (K4-0c)" from the size and form refusals' text. The verdict, the status and the exit code (10) are unchanged.
+- `tests/test_r1c_plan_labels.py` reads every help field of every command and fails on a plan label there, and holds
+  each reworded message by its own refusal path.
+
 ## Unreleased -- the kernel verdict's label loses a plan pointer (R1C, backlog row 85, 2026-12-24)
 
 - Kind: a stale plan label removed (F-3, bb R-481). The words stay: they are true where they are produced.

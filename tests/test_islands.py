@@ -1703,7 +1703,7 @@ def test_replay_refuses_a_tag_without_export_set_before_building(tmp_path):
     tools = _tools(tmp_path)
     (tools / "islands" / "demo" / "src" / "lean-toolchain").write_text("leanprover/lean4:v4.34.0\n")
     run = FakeRun()
-    with pytest.raises(islands.IslandError, match="D-K5-3"):
+    with pytest.raises(islands.IslandError, match="below-floor toolchain"):
         islands.replay_island(root, "demo", run=run, tools=tools, date="2026-10-31", leanlock=None)
     assert run.calls == []
 

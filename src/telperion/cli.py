@@ -2647,7 +2647,7 @@ def cmd_mission_checks_record(args) -> int:
 
     if any(x is not None for x in (args.probe_json, args.fingerprint_json, args.closure_json)):
         print(f"{args.slug}: the three-JSON form (--probe-json, --closure-json, --fingerprint-json) no longer writes a "
-              "record (K-5, D-K5-1 (a)); run `telperion check-built --json` and record it with --check-json. "
+              "record; run `telperion check-built --json` and record it with --check-json. "
               "Refusing to record.", file=sys.stderr)
         return 10
     slug = slug_of(args.slug)
@@ -3764,7 +3764,7 @@ def cmd_island_record_replay(args) -> int:
     from . import islands
 
     if args.probe_json or args.fingerprint_json:        # K5-4b (D-K5-1 (a), m-3): the old form, refused
-        print(f"island record-replay: the probe/fingerprint JSON form no longer records a replay (K-5); run "
+        print(f"island record-replay: the probe/fingerprint JSON form no longer records a replay; run "
               "`telperion check-built --json` and give it with --check-json. Refusing.", file=sys.stderr)
         return 10
     root = Path(args.root)
@@ -4403,22 +4403,22 @@ def main(argv=None) -> int:
                         "--json gives telperion.prove/3). The namespace is fixed to TelperionK.<name>. Attempts the "
                         "kernel rejects or cannot tie, with your input, are appended to "
                         "$TELPERION_HOME/kernel_ledger.jsonl (default ~/.telperion); the ledger stays on this "
-                        "machine and nothing sends it anywhere; TELPERION_KERNEL_LEDGER=off turns it off. Vacuity "
-                        "(K-3): an open vacuity column exits 0 (12 VACUOUS; 11 at the stages vacuity, refuted and "
+                        "machine and nothing sends it anywhere; TELPERION_KERNEL_LEDGER=off turns it off. Vacuity: "
+                        "an open vacuity column exits 0 (12 VACUOUS; 11 at the stages vacuity, refuted and "
                         "inconsistent). The counterexample search (F) has no sampler over the reals, so on prove's "
                         "goals F reads UNSEARCHED and searches nothing (non-gating, printed). The probes cannot "
                         "evaluate code a module declares (its instances and functions are not visible on replay), "
                         "so on such statements vacuity is at most probe-only. V4 WITNESSED "
                         "at the origin is true of every prove goal by the template's construction: it says nothing "
-                        "about the particular goal; the goal-dependent columns are V6, V1 and V8. Build cache "
-                        "(K-4): TELPERION_KERNEL_CACHE=<dir> (an existing directory of yours, mode 0700) caches the "
+                        "about the particular goal; the goal-dependent columns are V6, V1 and V8. Build cache: "
+                        "TELPERION_KERNEL_CACHE=<dir> (an existing directory of yours, mode 0700) caches the "
                         "Cert module's build only, never the statement or the tie; off by default; no size limit, the "
                         "directory is yours to clear. The cache directory must be yours alone, because Lean loads what "
                         "is in it; it cannot change a verdict, but it is not a place for files from anyone else. A "
                         "refused directory is one line on stderr and a cold run, not INFRA, unlike a bad bound: a "
                         "bound that is ignored could change what runs, a cache that is ignored cannot. There is no "
                         "verdict cache: every KERNEL_CHECKED comes from a replay in the same run. One kernel check "
-                        "at a time per user and TELPERION_HOME (K-4): prove --kernel, with or without --goals, and the "
+                        "at a time per user and TELPERION_HOME: prove --kernel, with or without --goals, and the "
                         "MCP tool prove_kernel take the lock $TELPERION_HOME/kernel.lock; the other commands that run "
                         "Lean do not. A run waits for it up to TELPERION_KERNEL_LOCK_WAIT seconds (0 to 86400, default "
                         "600), then is INFRA (exit 9); a --goals run holds it for the whole batch. Ctrl-C, SIGTERM and "
@@ -4434,7 +4434,7 @@ def main(argv=None) -> int:
                         f"checked in rounds of at most {_BATCH_MAX} goals (BATCH_MAX, the largest round size measured "
                         "through this door), with one composite replay and one witnessed replay per round; "
                         "a goal that "
-                        "does not pass in its round is re-run alone (K-4). stdout is one "
+                        "does not pass in its round is re-run alone. stdout is one "
                         "telperion.prove/3 line per goal, in file order, each with a batch object; the exit is the "
                         "first of 9, 10, 11, 5, 6, 7, 12, 8, 2, 3, 4 among the goals' exits, else 0. Refused (exit "
                         "10, nothing runs): without --kernel or --json, with an expression or --namespace, an empty "
@@ -4902,16 +4902,16 @@ def main(argv=None) -> int:
     p.add_argument("--campaign", required=True)
     p.add_argument("--check-json", default=None, type=Path, dest="check_json",
                    help="`telperion check-built --json` output: the three checks from ONE kernel replay, with label "
-                        "v3 (K-5); the only form that writes a new record")
+                        "v3; the only form that writes a new record")
     for flag, dest in (("--probe-json", "probe_json"), ("--closure-json", "closure_json"),
                        ("--fingerprint-json", "fingerprint_json")):
         p.add_argument(flag, default=None, type=Path, dest=dest,
-                       help="REFUSED (exit 10): the three-JSON form no longer writes a record (K-5); use --check-json")
+                       help="REFUSED (exit 10): the three-JSON form no longer writes a record; use --check-json")
     p.add_argument("--target", default=None,
                    help="the fingerprinted theorem (default and only allowed value: the node's registered "
                         "theorem, the artifact declaration the grant gate matches)")
     p.add_argument("--note", default="",
-                   help="free text; a check-built record passes only with 'signoff: <who>' here (G-7). "
+                   help="free text; a check-built record passes only with 'signoff: <who>' here. "
                         + _LABEL_LIMIT)
     p.set_defaults(mission_fn=cmd_mission_checks_record)
 
@@ -5050,7 +5050,7 @@ def main(argv=None) -> int:
     p.add_argument("--root", default=".", help="repo root holding islands/ (default: .)")
     p.set_defaults(fn=cmd_island_read_inner)
     p = isp_sub.add_parser("check-statements",
-                           help="the island route's check of the registered challenge's STATEMENTS (G7-S): "
+                           help="the island route's check of the registered challenge's STATEMENTS: "
                                 "check-built's replay with the closure audit not judged; never a check of a proof",
                            description="Lean runs on the challenge module you name, replayed into the pinned trusted "
                                        "env; there is NO OS sandbox. It prints one telperion.check/2 object of mode "
@@ -5083,7 +5083,7 @@ def main(argv=None) -> int:
                    help="`telperion fingerprint --json --file <challenge>` output covering every theorem")
     p.add_argument("--check-json", default=None, metavar="FILE",
                    help="`telperion island check-statements --file <challenge>` output for all the island's "
-                        "theorems (K-5, G7-S: the statements-only object; alone, never with --probe-json or "
+                        "theorems (the statements-only object; alone, never with --probe-json or "
                         "--fingerprint-json); the island must be on the pinned toolchain")
     p.add_argument("--scratch-prefix", default=None, metavar="PATH",
                    help="the sandbox's session scratch path (absolute, no whitespace): replaced by $SCRATCH in the "
@@ -5102,7 +5102,7 @@ def main(argv=None) -> int:
                                    "PROBE_ONLY on such a statement says nothing about whether they are contradictory. "
                                    "The exit is that OLD verdict's: exit 0 means the OLD probe did not refute the "
                                    "premises before the first arrow; it is not the full-telescope reading. A --witness "
-                                   "is checked against every hypothesis, arrows included. K-5: after the probe the "
+                                   "is checked against every hypothesis, arrows included. After the probe the "
                                    "command runs a second kernel replay for the full telescope, so it runs two kernel "
                                    "replays (about twice the time, the same peak memory, one after the other; one more "
                                    "with --witness): --json's `examined` says how many hypotheses it examined (k of n "
@@ -5110,7 +5110,7 @@ def main(argv=None) -> int:
                                    "`telperion check-built` writes it; one stderr line says both, in both modes. "
                                    "Information only: a gate reads `telperion check-built`, which reads every "
                                    "hypothesis. Under --island, or on a trusted env not on the pinned toolchain, the "
-                                   "second replay is not run and both are null. K-5 (C): "
+                                   "second replay is not run and both are null. "
                                    + _LABEL_LIMIT)
     p.add_argument("--project", required=True,
                    help="the Lake project in which --module is built (its .lake/build/lib/lean is untrusted)")
@@ -5152,14 +5152,14 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("check-built",
                        help="ONE kernel replay of a built module: the closure audit, the statement fingerprint and "
-                            "the negation probe of each theorem (Door B, K-5); --json is what `mission "
+                            "the negation probe of each theorem; --json is what `mission "
                             "checks-record --check-json` reads",
                        description="Lean runs on the module you name, which is replayed, never imported, into the "
                                    "pinned trusted env; there is NO OS sandbox, so check untrusted code only inside "
                                    "one. It takes the kernel lock (one kernel check at a time per user and "
                                    "TELPERION_HOME) and the Lean lock wrapper. Its --json output is a file a caller "
                                    "can write: `mission checks-record` trusts it as it trusted the three JSONs, and "
-                                   "its rules catch inconsistency, not fabrication. K-5 (C): "
+                                   "its rules catch inconsistency, not fabrication. "
                                    + _LABEL_LIMIT,
                        epilog="exit 0 every theorem passes; 13 CHECK_NOT_PASSING a theorem does not pass; 9 INFRA; "
                               "10 INPUT_REFUSED (a name, a repeated theorem, a --witness, a stale build); 11 "

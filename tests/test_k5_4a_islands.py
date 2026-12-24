@@ -31,6 +31,9 @@ from k5_check_fixtures import BERN, FPRINT, REFL, SOSREF, entry, facts, register
 from test_islands import CHALLENGE_SHA, THEOREMS, _island, _log
 
 ROOT = Path(__file__).resolve().parents[1]
+#: Item (C), bb R-465: the words that identify the below-floor refusal, read by z1 order 1 (it IS that message)
+#: and z1 order 2 (the not-pinned refusal is NOT that message), so the two cannot drift apart.
+BELOW_FLOOR = "below-floor toolchain"
 
 
 def PIN():
@@ -347,7 +350,7 @@ def _nothing_written(root):
 
 def test_z1_order_1_a_below_floor_island_is_refused_before_judging(tmp_path):
     """D-K5-3: no new record from a below-floor toolchain; its own message, first."""
-    with pytest.raises(islands.IslandError, match="D-K5-3"):
+    with pytest.raises(islands.IslandError, match=BELOW_FLOOR):
         _record(tmp_path, toolchain="leanprover/lean4:v4.34.0-rc2", tag="v4.34.0-rc2")
     _nothing_written(tmp_path / "repo")
 
@@ -356,7 +359,7 @@ def test_z1_order_2_an_island_not_on_the_pinned_toolchain_is_refused_before_judg
     with pytest.raises(islands.IslandError) as exc:
         _record(tmp_path, toolchain="leanprover/lean4:v4.36.0", tag="v4.36.0")
     assert "leanprover/lean4:v4.36.0" in str(exc.value) and PIN() in str(exc.value)
-    assert "D-K5-3" not in str(exc.value)
+    assert BELOW_FLOOR not in str(exc.value)
     _nothing_written(tmp_path / "repo")
 
 
