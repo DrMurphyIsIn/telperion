@@ -27,8 +27,8 @@ from telperion import parsing as parsing_mod
 from telperion.cli import main
 from telperion.kernel.composite import render_composite
 
-#: The wide K form (K-4, K-5, K3-6b, K5-1, ...), the G form of the gate ids (G-7, G7-S, ...; bb R-494 r-1) and the
-#: named labels outside both.
+#: The wide K form (K-4, K-5, K3-6b, K5-1, ...), the G form of the gate ids (G-7, G4-2, ...; bb R-494 r-1) and the
+#: named labels outside both (G7-S, whose letter part the G form does not match, is in NAMED).
 K_PATTERN = re.compile(r"(?<![A-Za-z0-9])K\d*-\d+[A-Za-z0-9]*")
 G_PATTERN = re.compile(r"(?<![A-Za-z0-9])G\d*-\d+[A-Za-z0-9]*")
 NAMED = ("G7-S", "Door B", "D-K5")

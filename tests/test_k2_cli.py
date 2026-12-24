@@ -14,6 +14,7 @@ import pytest
 import sympy as sp
 
 from telperion import prove
+from telperion.checks import lean_replay
 from telperion.cli import main
 from telperion.kernel import pipeline as P
 from telperion.kernel.pipeline import ProveOutcome
@@ -225,6 +226,9 @@ def no_lean(monkeypatch):
     monkeypatch.setattr(P, "build_module", boom)
     monkeypatch.setattr(P, "run_replay", boom)
     monkeypatch.delenv("TELPERION_LEAN_ENV", raising=False)
+    # Row 82: the once-per-process "no Lean lock wrapper" line is marked as already printed, so stderr starts with the
+    # verdict line whatever ran before in this process (the file passes alone).
+    monkeypatch.setattr(lean_replay, "_WARNED", [True])
 
 
 def test_no_trusted_env_is_infra(capsys, no_lean):
