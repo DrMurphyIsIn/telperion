@@ -77,6 +77,7 @@ none
 - L1 does NOT show that vacuity was read.
 - L1 covers only the sample texts of the recorded run, at its commit, in that environment. An edit to a module's file since that commit makes the module L0.
 - No front door prints a rung.
+- This table lists the 164 modules of the record's map, at the record's commit `052b5689d91ecf873dd35ccc0bc0e32dd9dd0860`: those that define an emitter class (emitter_sensitivity.discover_emitters). 13 emit_*.py modules define no emitter class and are not listed, at the commit this document was generated at (tests/test_r1c_classless_emitters.py holds the list to its rule): `telperion.emit_borel_caratheodory`, `telperion.emit_dirichlet_repr`, `telperion.emit_domain_to_orthant`, `telperion.emit_dominated_integrability`, `telperion.emit_mt_cosine`, `telperion.emit_nonneg_orthant`, `telperion.emit_order_residue`, `telperion.emit_preconnected_cover`, `telperion.emit_primality`, `telperion.emit_reexport`, `telperion.emit_spectral_factorization`, `telperion.emit_turan_box`, `telperion.emit_zero_free_region`.
 
 The record: run `51522136285` at commit `052b5689d91ecf873dd35ccc0bc0e32dd9dd0860`; content digest `8da859f4c664e45eccf5b386e375a315`; Lean commit `eb6cafb7290e8bd5f2937522d8d804f58f02bafc`; census table `census_twins_51522136285.tsv` (md5 `b5ce2997c73e586ccbc4d8527758ccbf`); map `census_map_51522136285.json` (md5 `99f58c9b96c3bc0fdf8875a081df038b`).
 

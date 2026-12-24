@@ -29,6 +29,16 @@ COVERAGE_NOT_SHOWN = (
 )
 
 
+def scope_sentence(n: int, commit: str, classless) -> str:
+    """Backlog row 89 (bb R-567 w-4, R-602): what the coverage table lists, at which commit, and the emit_*.py modules
+    it leaves out (`classless`: module names), each number with its commit."""
+    names = ", ".join(f"`{m}`" for m in sorted(classless))
+    return (f"This table lists the {n} modules of the record's map, at the record's commit `{commit}`: those that "
+            f"define an emitter class (emitter_sensitivity.discover_emitters). {len(classless)} emit_*.py modules "
+            f"define no emitter class and are not listed, at the commit this document was generated at "
+            f"(tests/test_r1c_classless_emitters.py holds the list to its rule): {names}.")
+
+
 def _fields(text: str) -> list[str]:
     return [name for _lit, name, _spec, _conv in string.Formatter().parse(text) if name]
 
@@ -85,7 +95,8 @@ def render() -> str:
 
     rec = coverage.load_record()
     got = coverage.rungs(rec)
-    L += ["", COVERAGE_HEADING, "", *[f"- {_cell(x)}" for x in COVERAGE_NOT_SHOWN], "",
+    L += ["", COVERAGE_HEADING, "", *[f"- {_cell(x)}" for x in COVERAGE_NOT_SHOWN],
+          f"- {_cell(scope_sentence(len(rec['map']['modules']), rec['commit'], coverage.CLASSLESS))}", "",
           f"The record: run `{rec['run']}` at commit `{rec['commit']}`; content digest "
           f"`{coverage.PINNED_ENV_DIGEST}`; Lean commit `{coverage.PINNED_LEAN_COMMIT}`; census table "
           f"`{coverage.RECORD['tsv']}` (md5 `{coverage.RECORD['tsv_md5']}`); map `{coverage.RECORD['map']}` (md5 "

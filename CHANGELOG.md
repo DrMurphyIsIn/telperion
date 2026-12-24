@@ -7,6 +7,19 @@
   E-4). A green run now shows, for that goal, what the entry below left open ("It does not show that Lean accepts the
   text"). The README's CI section names the goal and the route. No behaviour changes.
 
+## Unreleased -- the coverage table says what it lists (R1C, backlog row 89, 2026-12-24)
+
+- Kind: a public sentence corrected by addition (F-2, low). The coverage table in docs/TRUST.md lists the modules of
+  the census record's map, which are the modules that define an emitter class. It did not say so, and it did not
+  name the emitter modules it leaves out.
+- [BC] docs/TRUST.md's generated coverage section gains one bullet. It says the table lists the 164 modules of the
+  record's map at the record's commit, and names the 13 emit_*.py modules that define no emitter class and are not
+  listed, at the commit the document was generated at. Nothing else in the document changes.
+- `telperion.trust.coverage` records the 13 as plain names (CLASSLESS), and `trust_doc.scope_sentence` renders the
+  bullet. tests/test_r1c_classless_emitters.py holds two things to its rule at HEAD (every top-level emit_*.py module
+  that holds no class discover_emitters() reaches): the record, and the committed document's sentence. A classless
+  module added later therefore fails that test until the record names it and the document is regenerated.
+
 ## Unreleased -- the kernel door's route for the constant goal `0 ≤ 1/2`, measured (R1C, backlog row 90, 2026-12-24)
 
 - [BC] For the constant goal `0 ≤ 1/2`, `prove --kernel` reached KERNEL_CHECKED by the first route,
