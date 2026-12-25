@@ -260,3 +260,72 @@ def head_line(commit: str, run: str, toolchain: str, digest: str, lean_commit: s
 def mask(output: str) -> str:
     """Every `<path>:<line>:<col>: ` prefix's path replaced by `<f>`."""
     return _POS.sub("<f>", output or "")
+
+
+# ---------------------------------------------------------------- L2 staging 1 (bb R-636, R-638, R-640, R-642)
+#: The 11 K1 modules at L1 whose true twins the census also reads for vacuity: the choice of L3_WAVE1_NOTE v0.3
+#: (2590e02263f25d5c47b49b28cff63dab, section 1.1). This file cannot read that note;
+#: tests/test_c7_census_twins_lean.py's N8 holds what it can: 11 classes, each a registered adapter, each at L1
+#: in the record.
+L2_WAVE1 = frozenset({
+    "ConeFarkasEmitter", "ConstrainedSOSEmitter", "RecursiveDominationRatioEmitter", "EventualThresholdEmitter",
+    "HandelmanEmitter", "PreorderingMultiplierEmitter", "RationalSOSEmitter", "SOSEmitter", "SymmetricQuadD2Emitter",
+    "TelescopingPotentialEmitter", "ZeroFreeCosineEmitter",
+})
+#: The probe's vacuous twin (L2_PROBE_SHEET v0.4): contradictory hypotheses, so the reader must say VACUOUS.
+L2_PLANT_TEXT = ("import Mathlib\n"
+                 "theorem negctrl_true_twin : ∀ x : ℝ, 0 ≤ x → x ≤ -1 → (0:ℝ) ≤ -1 - x ^ 2 := by\n"
+                 "  intro x h1 h2\n  linarith\n")
+L2_PER_CALL_S = 180          # bb R-640: per check-built call
+L2_BUDGET_S = 25 * 60        # bb R-640: all L2 calls of one session
+L2_TSV_HEAD = "row\temitter\tmodule\ttext_md5\texit\twall_s\tV3FULL\topen_columns\texamined_full\tnote"
+
+
+def l2_reading(json_text: str, theorem: str = "negctrl_true_twin") -> dict:
+    """The three fields the L2 rule reads, from one check-built --json stdout, by bb's R-636 k-2 and k-3: the entry's
+    V3FULL and examined_full as written ("-" when absent); open_columns as its entries joined by "," (None and []
+    read as ""); an entry with no "=" makes the reading "not read". Never the label's text. Records only: no rule."""
+    import json
+    out = {"V3FULL": "-", "open_columns": "-", "examined_full": "-", "note": "-"}
+    try:
+        entry = json.loads(json_text)["theorems"][theorem]
+    except (ValueError, KeyError, TypeError):
+        out["note"] = "not read"
+        return out
+    for k in ("V3FULL", "examined_full"):
+        v = entry.get(k)
+        if isinstance(v, str):
+            out[k] = v
+        else:
+            out["note"] = "not read"
+    cols = entry.get("open_columns")
+    if cols is None:
+        out["open_columns"] = ""
+    elif isinstance(cols, list) and all(isinstance(c, str) and "=" in c for c in cols):
+        out["open_columns"] = ",".join(cols)
+    else:
+        out["note"] = "not read"
+    return out
+
+
+def l2_run(items, call, *, budget_s: float = L2_BUDGET_S, per_call_s: float = L2_PER_CALL_S, clock=None) -> list:
+    """Each (row, payload) of `items` in order (the plant first), through `call(payload, timeout)` -> {"exit",
+    "stdout", "wall"} or {"timeout": True, "wall"}. Each call's limit is min(per_call_s, the budget left); with no
+    budget left a row is not called and reads "TIMEOUT (budget)". A row's failure never stops the rows after it
+    (bb R-642). Returns one dict per row: row, exit, wall_s and l2_reading's fields."""
+    import time
+    clock = clock or time.monotonic
+    t0, rows = clock(), []
+    for row, payload in items:
+        left = budget_s - (clock() - t0)
+        if left <= 0:
+            rows.append({"row": row, "exit": "-", "wall_s": "-", "V3FULL": "-", "open_columns": "-",
+                         "examined_full": "-", "note": "TIMEOUT (budget)"})
+            continue
+        r = call(payload, min(per_call_s, left))
+        if r.get("timeout"):
+            rows.append({"row": row, "exit": "-", "wall_s": r.get("wall", "-"), "V3FULL": "-", "open_columns": "-",
+                         "examined_full": "-", "note": f"TIMEOUT: wall over {int(min(per_call_s, left))} s"})
+            continue
+        rows.append({"row": row, "exit": r["exit"], "wall_s": r.get("wall", "-"), **l2_reading(r.get("stdout", ""))})
+    return rows

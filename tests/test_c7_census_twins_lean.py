@@ -169,6 +169,72 @@ def test_N6_the_env_digest_rule_and_the_version_check_on_fakes(tmp_path):
     assert rc == 1 and "C-7 LEAN Lean (version 4.35.0, fake-platform, commit " + "1" * 40 in out, out
 
 
+# ---------------------------------------------------------------- N: L2 staging 1 (no Lean)
+#: The probe v2's two raw check-built stdouts (run 51645070306, bb R-632), kept as fixtures.
+L2_FIXTURES = ROOT / "tests" / "fixtures"
+
+
+def test_N8_the_l2_wave1_register():
+    """L2 staging 1 (bb R-638 s-3): exactly 11 classes, each a registered adapter, each at L1 in the record."""
+    import telperion.negctrl_adapters  # noqa: F401
+    from telperion.negative_control_harness import registered_adapters
+    from telperion.trust import coverage
+    assert len(C.L2_WAVE1) == 11
+    by_class = {a.emitter_name: a for a in registered_adapters().values()}
+    assert sorted(C.L2_WAVE1 - set(by_class)) == [], "not a registered adapter"
+    rec = coverage.load_record()
+    rungs = coverage.rungs(rec)
+    adapters = rec["map"]["adapters"]
+    not_l1 = sorted(c for c in C.L2_WAVE1 if rungs[adapters[c]][0] is not coverage.Rung.L1)
+    assert not_l1 == [], "not at L1 in the record"
+
+
+@pytest.mark.parametrize("name,want", [
+    ("sos", {"V3FULL": "PROBE_ONLY", "open_columns": "V4=PROBE_ONLY,V9=UNDECLARED",
+             "examined_full": "N/A(no hypotheses)", "note": "-"}),
+    ("plant", {"V3FULL": "VACUOUS", "open_columns": "", "examined_full": "2/2", "note": "-"}),
+], ids=["sos", "plant"])
+def test_N9_l2_reading_on_the_probe_objects(name, want):
+    text = (L2_FIXTURES / f"l2_probe_{name}.stdout.json").read_text(encoding="utf-8")
+    assert C.l2_reading(text) == want
+
+
+def _obj(**entry) -> str:
+    import json
+    base = {"V3FULL": "PROBE_ONLY", "open_columns": ["V4=PROBE_ONLY"], "examined_full": "1/1"}
+    base.update(entry)
+    return json.dumps({"schema": "telperion.check/2", "theorems": {"negctrl_true_twin": base}})
+
+
+@pytest.mark.parametrize("text,field,want,note", [
+    (_obj(V3FULL=None), "V3FULL", "-", "not read"),
+    (_obj(open_columns=["V4"]), "open_columns", "-", "not read"),
+    (_obj(open_columns=[]), "open_columns", "", "-"),
+    ("not json at all", "V3FULL", "-", "not read"),
+], ids=["missing_v3full", "entry_without_eq", "empty_list", "not_json"])
+def test_N10_l2_reading_refuses(text, field, want, note):
+    got = C.l2_reading(text)
+    assert got[field] == want and got["note"] == note, got
+
+
+def test_N11_a_failed_plant_does_not_stop_the_readings():
+    """bb R-642: the plant runs first; its failure fails its own row, and the 11 readings are still taken."""
+    sos = (L2_FIXTURES / "l2_probe_sos.stdout.json").read_text(encoding="utf-8")
+    calls = []
+
+    def fake(payload, timeout):
+        calls.append(payload)
+        if payload == "PLANT":
+            return {"exit": 11, "stdout": "", "wall": 1.0}
+        return {"exit": 13, "stdout": sos, "wall": 1.0}
+
+    items = [("L2.PLANT", "PLANT")] + [(f"S1.{i:02d}", f"T{i}") for i in range(1, 12)]
+    rows = C.l2_run(items, fake, budget_s=1500, per_call_s=180, clock=lambda: 0.0)
+    assert calls[0] == "PLANT" and len(calls) == 12
+    assert [r["row"] for r in rows] == [r for r, _p in items]
+    assert rows[0]["exit"] == 11 and all(r["exit"] == 13 and r["V3FULL"] == "PROBE_ONLY" for r in rows[1:])
+
+
 # ---------------------------------------------------------------- the Lean rows
 @pytest.fixture(scope="module")
 def built():
@@ -215,6 +281,8 @@ def built():
         print(f"C-7 ROW {row} {kind} {who} | text md5 {hashlib.md5(data).hexdigest()} | {outcome}"
               f"{'' if cls == '-' else ' ' + cls}{' at ' + str(fe[0]) + ':' + str(fe[1]) if fe else ''} | {claim}",
               flush=True)
+    build.wds = wds                            # L2 staging 1 (bb R-638 s-1): the census's work folders, for the L2 rows
+    build.out = out
     return build, record
 
 
@@ -284,3 +352,87 @@ def test_X_each_frozen_example_file(built, name):
     record(f"X.{name}", name, "example", text, out, fe, "-", raw, w, "asserted BUILT" if asserted else "recorded")
     if asserted:
         assert out == "BUILT", (name, C.mask(raw)[:800])
+
+
+# ---------------------------------------------------------------- L2 staging 1: the vacuity readings (bb R-638..R-642)
+#: The L2 rows read, they do not judge: each records check-built's three fields for one true twin, in l2_readings.tsv,
+#: and fails only when the reader did not run (an exit outside {0, 13}, or a timeout). The plant runs FIRST and must
+#: read VACUOUS 2/2. Each row is its own test id, after the census tests, so a reader fault never moves a census id;
+#: and no reading depends on the plant's outcome (bb R-642). One session budget: L2_BUDGET_S, from the first L2 call.
+_L2 = {"t0": None}
+
+
+def _l2_rows() -> list:
+    """(census row id, adapter name) for the L2_WAVE1 adapters, in census order (sorted adapter names, from 01)."""
+    import telperion.negctrl_adapters  # noqa: F401
+    from telperion.negative_control_harness import registered_adapters
+    ads = registered_adapters()
+    return [(f"S1.{i:02d}", n) for i, n in enumerate(sorted(ads), 1) if ads[n].emitter_name in C.L2_WAVE1]
+
+
+def _l2_check(build, row: str, emitter: str, module: str, text: str, workdir: Path):
+    """check-built --json on `module` (its olean in `workdir/build`, its source `workdir/src`), as probe v2 did, within
+    the session budget; one row appended to l2_readings.tsv. Returns the row dict."""
+    import shutil
+    import subprocess
+    import tempfile
+    tsv = build.out / "l2_readings.tsv"
+    if not tsv.exists():
+        tsv.write_text(C.L2_TSV_HEAD + "\n", encoding="utf-8")
+    if _L2["t0"] is None:
+        _L2["t0"] = time.monotonic()
+    proj = Path(tempfile.mkdtemp(prefix=f"l2_{row}_"))
+    lib = proj / ".lake" / "build" / "lib" / "lean"
+    lib.mkdir(parents=True)
+    for f in (workdir / "build").glob(f"{module}.*"):
+        shutil.copy2(f, lib / f.name)
+    src = workdir / "src" / f"{module}.lean"
+    argv = ["telperion", "check-built", "--project", str(proj), "--import", module, "--theorem", "negctrl_true_twin",
+            "--file", str(src), "--json"]
+
+    def call(_payload, timeout):
+        t = time.time()
+        try:
+            r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return {"timeout": True, "wall": round(time.time() - t, 1)}
+        (build.out / "raw" / f"L2_{row}.stdout.json").write_text(r.stdout, encoding="utf-8")
+        (build.out / "raw" / f"L2_{row}.stderr.txt").write_text(r.stderr, encoding="utf-8")
+        return {"exit": r.returncode, "stdout": r.stdout, "wall": round(time.time() - t, 1)}
+
+    left = C.L2_BUDGET_S - (time.monotonic() - _L2["t0"])
+    out = C.l2_run([(row, None)], call, budget_s=left, per_call_s=C.L2_PER_CALL_S)[0]
+    md5 = hashlib.md5(text.encode("utf-8")).hexdigest()
+    with open(tsv, "a", encoding="utf-8") as fh:
+        fh.write("\t".join(str(x) for x in (row, emitter, module, md5, out["exit"], out["wall_s"], out["V3FULL"],
+                                              out["open_columns"], out["examined_full"], out["note"])) + "\n")
+    return out
+
+
+@pytest.mark.lean
+@needs_env
+def test_L2_plant(built):
+    """The CI control, run first: the probe's vacuous twin must read VACUOUS with both hypotheses examined."""
+    build, _record = built
+    module = "Census_L2PLANT"
+    out, fe, raw, _w = build(C.L2_PLANT_TEXT, module)
+    assert out == "BUILT", ("the plant does not build", C.mask(raw)[:800])
+    r = _l2_check(build, "L2.PLANT", "plant", module, C.L2_PLANT_TEXT, build.wds[module])
+    assert r["exit"] in (0, 13) and r["V3FULL"] == "VACUOUS" and r["examined_full"] == "2/2", r
+
+
+@pytest.mark.lean
+@needs_env
+@pytest.mark.parametrize("row,adapter", _l2_rows(), ids=[r for r, _a in _l2_rows()])
+def test_L2_reading(built, row, adapter):
+    """One true twin's reading, recorded (staging 2 judges it). The census's own olean and source are used; the
+    source's md5 must equal the census row's text."""
+    build, _record = built
+    nn = row.split(".")[1]
+    r = next(x for x in census() if x["nn"] == nn)
+    module = f"Census_T{nn}"
+    assert module in build.wds, f"{row}: the census did not build {module} in this session"
+    src = (build.wds[module] / "src" / f"{module}.lean").read_text(encoding="utf-8")
+    assert hashlib.md5(src.encode("utf-8")).hexdigest() == hashlib.md5(r["true"].encode("utf-8")).hexdigest(), row
+    out = _l2_check(build, row, r["emitter"], module, r["true"], build.wds[module])
+    assert out["exit"] in (0, 13), (row, out)
