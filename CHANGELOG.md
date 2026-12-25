@@ -11,6 +11,22 @@
 - The readings go to their own table, `s1_readings.tsv`, with the raw outputs, under the job's out folder, within
   their own budget of four calls at the per-call cap. No source file changes.
 
+## Unreleased -- the dev loop says what it is, and writes nothing into the environment (R1C, C-10, 2026-12-25)
+
+- Kind: a label and a hygiene fix (O13; bb's R-708). `telperion.verify.verify_lean`, `telperion.gap_fill`,
+  `telperion.simplify` and `telperion.cert_meta.measure_heartbeats` are the dev loop: they elaborate given text in the
+  caller's environment with that environment's own lake and lean. `telperion.trust.claims` gains
+  `DEV_LOOP_SENTENCE` and `dev_loop_line`, and docs/TRUST.md renders the sentence.
+- [BC] `python -m telperion.verify`, `python -m telperion.simplify`, and `python -m telperion.gap_fill` with `--env`
+  print the dev-loop line first, and each one's `--help` holds it.
+- [BC] `VerifyResult.summary()`'s tag for a kernel-prefixed error is `LEAN_KERNEL_ERROR`, in place of
+  `KERNEL_REJECTED`, which is a `Status` name of `prove --kernel`. The `kernel_rejected` field is unchanged.
+- [BC] The text is written in a private temporary directory (mode 0700), removed whatever the outcome, and no longer
+  as a `tmp*.lean` file in the environment's root. `lake env lean` still runs with the environment as its working
+  directory. `r.raw` names the private path; `r.errors` is parsed as before.
+- The `emitter-kernel` workflow runs one more file, `tests/test_r1c_c10_verify_lean.py`, after the two C-7 files:
+  the dev loop in the pinned environment, with a whole-environment listing before and after each call.
+
 ## Unreleased -- CI: a second Lean job, emitter-kernel-2 (R1C, EK2, 2026-12-25)
 
 - A new workflow, `.github/workflows/emitter-kernel-2.yml`, for the Lean rows that do not fit in the emitter-kernel

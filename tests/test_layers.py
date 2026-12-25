@@ -92,10 +92,13 @@ def violations(root: Path = SRC) -> set[tuple[str, str]]:
 #: layer -> what it may not import (besides L0's rule above), at any depth, lazy imports included
 _ABOVE_L2 = ("prove", "tactic", "cli", "mcp_server", "missions", "islands", "closure_audit", "vacuity_probes",
              "vacuity_battery")
+#: Round One C-10 (bb Q-6): the dev loop, which the kernel layer may not import: verify, the modules that import it
+#: directly (gap_fill, repair, simplify, negative_control, negative_control_harness), and cert_meta (its own copy).
+_DEV_LOOP = ("verify", "gap_fill", "repair", "simplify", "negative_control", "negative_control_harness", "cert_meta")
 _BANNED = {
     "checks": ("missions", "islands", "closure_audit", "kernel", "prove", "tactic", "cli", "mcp_server",
                "vacuity_probes", "vacuity_battery"),
-    "kernel": _ABOVE_L2,
+    "kernel": _ABOVE_L2 + _DEV_LOOP,
     # R1C C-2c (bb's c2c-3): certificates.py, the certificate types and polya_certify, sits below certify and every
     # emit module, so it may import none of them, nor routing, the checks, the kernel or anything above L2.
     "certificates": _ABOVE_L2 + ("checks", "kernel", "certify", "routing"),
@@ -149,6 +152,20 @@ def test_the_vacuity_glue_stays_above_checks_and_kernel(tmp_path):
     (pkg / "checks" / "c.py").write_text("def g():\n    import telperion.vacuity_battery\n")
     assert violations(pkg) == {("telperion.kernel.k", "telperion.vacuity_probes"),
                                ("telperion.checks.c", "telperion.vacuity_battery")}
+
+
+def test_a_lazy_import_of_the_dev_loop_into_the_kernel_layer_is_caught(tmp_path):
+    """Round One C-10 (bb Q-6): a lazy import of verify (relative), or of cert_meta (absolute), in a kernel module is
+    caught; the same import in a module outside the kernel layer is not."""
+    pkg = tmp_path / "telperion"
+    for d in (pkg, pkg / "kernel"):
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "__init__.py").write_text("")
+    (pkg / "kernel" / "a.py").write_text("def f():\n    from ..verify import verify_lean\n")
+    (pkg / "kernel" / "b.py").write_text("class C:\n    def m(self):\n        import telperion.cert_meta\n")
+    (pkg / "door.py").write_text("def g():\n    from .verify import verify_lean\n")
+    assert violations(pkg) == {("telperion.kernel.a", "telperion.verify"),
+                               ("telperion.kernel.b", "telperion.cert_meta")}
 
 
 # ---------------------------------------------------------------- K-2 K2-2: R2's import allowlist (K2_SHEET v0.3 §3)

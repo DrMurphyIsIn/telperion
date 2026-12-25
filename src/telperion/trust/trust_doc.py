@@ -84,6 +84,11 @@ def render() -> str:
         L.append(f"| {_code(k)} | {', '.join(_code(f) for f in _fields(v)) or 'none'} | {_cell(v)} |")
     L.append("")
 
+    # Round One C-10 (c10-2): the dev loop's label, from the table as it stands.
+    v = claims.DEV_LOOP_SENTENCE
+    L += ["## `DEV_LOOP_SENTENCE`", "", "| fields | sentence |", "|---|---|",
+          f"| {', '.join(_code(f) for f in _fields(v)) or 'none'} | {_cell(v)} |", ""]
+
     L += ["## `RESERVED_EXIT`", ""]
     L += ([f"- {code}: {_cell(what)}" for code, what in claims.RESERVED_EXIT.items()] or ["none"])
     L.append("")

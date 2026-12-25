@@ -521,10 +521,14 @@ def fill_gap(gap: Gap, *, env_dir=None, prelude=None, repair=True,
 def _main(argv=None) -> int:
     import argparse
     from pathlib import Path
-    ap = argparse.ArgumentParser(description="Fill sorry log-enclosure gaps with emitted proofs.")
+    from .trust.claims import dev_loop_line
+    ap = argparse.ArgumentParser(description="Fill sorry log-enclosure gaps with emitted proofs. With --env: "
+                                 + dev_loop_line(env="--env"))
     ap.add_argument("file", help="Lean file containing `:= by sorry` enclosure lemmas")
     ap.add_argument("--env", help="built Lake project dir to VERIFY the fills against")
     a = ap.parse_args(argv)
+    if a.env:
+        print(dev_loop_line(env=a.env))
     content = Path(a.file).read_text(encoding="utf-8")
     gaps = extract_gaps(content)
     if not gaps:

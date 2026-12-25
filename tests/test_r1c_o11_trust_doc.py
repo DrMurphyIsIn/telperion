@@ -105,7 +105,7 @@ def test_D1_every_table_entry_is_rendered():
         assert f"| `{s.value}` | {code} |" in text, s
     for stage in claims.GATE_STAGES:
         assert f"`{stage}`" in text, stage
-    for sentence in (*claims.STAGE_SENTENCE.values(), *claims.NONKERNEL_SENTENCE.values()):
+    for sentence in (*claims.STAGE_SENTENCE.values(), *claims.NONKERNEL_SENTENCE.values(), claims.DEV_LOOP_SENTENCE):
         assert sentence in text, sentence
     assert claims.status_line(claims.Status.CERTIFICATE_EMITTED, emitter="<Emitter>") in text
     assert policy.policy_digest() in text
@@ -123,7 +123,8 @@ def test_D1_no_claim_word_outside_the_tables_sentences():
     """A line of TRUST.md with a claim word (CLAIM or capital VERIFIED) carries one of the tables' own sentences: the
     generator's fixed text (title, banner, headings, column headers) claims nothing."""
     from telperion.trust import claims, trust_doc
-    sentences = (*claims.SENTENCE.values(), *claims.STAGE_SENTENCE.values(), *claims.NONKERNEL_SENTENCE.values())
+    sentences = (*claims.SENTENCE.values(), *claims.STAGE_SENTENCE.values(), *claims.NONKERNEL_SENTENCE.values(),
+                 claims.DEV_LOOP_SENTENCE)
     bad = [line for line in trust_doc.render().splitlines()
            if is_claim(line) and not any(s in line for s in sentences)]
     assert bad == [], bad
@@ -135,6 +136,14 @@ def test_D1_control_render_reads_the_tables_live(monkeypatch):
     monkeypatch.setattr(policy, "BATCH_MAX", 99)
     text = trust_doc.render()
     assert "PLANTED SENTENCE ({why})" in text and "| `BATCH_MAX` | `99` |" in text
+
+
+def test_D1_control_the_dev_loop_section_reads_the_sentence_live(monkeypatch):
+    """Round One C-10 (c10-2): the DEV_LOOP_SENTENCE section is rendered from the table as it stands."""
+    from telperion.trust import claims, trust_doc
+    monkeypatch.setattr(claims, "DEV_LOOP_SENTENCE", "PLANTED DEV LOOP at {env}")
+    text = trust_doc.render()
+    assert "## `DEV_LOOP_SENTENCE`" in text and "| `env` | PLANTED DEV LOOP at {env} |" in text
 
 
 def test_D1_a_status_without_a_sentence_renders_none(monkeypatch):

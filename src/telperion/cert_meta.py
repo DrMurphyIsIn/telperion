@@ -257,8 +257,9 @@ def measure_heartbeats(
     """Measure elaboration heartbeats for ``theorem_text`` against a built env.
 
     Wraps the theorem with Mathlib's ``#count_heartbeats in`` (from
-    ``Mathlib.Util.CountHeartbeats``), elaborates it with ``lake env lean`` inside
-    ``env_dir`` (same subprocess pattern as :func:`telperion.verify.verify_lean`), and
+    ``Mathlib.Util.CountHeartbeats``), elaborates it with ``lake env lean`` with cwd
+    ``env_dir`` (same subprocess pattern as :func:`telperion.verify.verify_lean`: the dev loop, not a trust
+    result; the file itself is written in a private temporary directory), and
     parses the ``"Used N heartbeats"`` info message.
 
     Returns the integer heartbeat count, or ``None`` if it can't be parsed (missing
@@ -280,10 +281,12 @@ def measure_heartbeats(
         header += "\n"
     body = header + "#count_heartbeats in\n" + theorem_text.rstrip() + "\n"
 
-    fd, tmp = tempfile.mkstemp(suffix=".lean", dir=str(env_dir))
-    os.close(fd)
-    Path(tmp).write_text(body, encoding="utf-8")
+    # Round One C-10 (bb Q-1): the measurement file goes in a private temporary directory (0700), never inside
+    # env_dir; `lake env lean` still runs with cwd=env_dir.
+    tdir = tempfile.TemporaryDirectory(prefix="telperion_heartbeats_")
+    tmp = os.path.join(tdir.name, "heartbeats_input.lean")
     try:
+        Path(tmp).write_text(body, encoding="utf-8")
         env = os.environ.copy()
         elan = lean_path_bin or str(Path.home() / ".elan" / "bin")
         env["PATH"] = elan + os.pathsep + env.get("PATH", "")
@@ -295,10 +298,7 @@ def measure_heartbeats(
     except Exception:
         return None
     finally:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
+        tdir.cleanup()
 
     m = _HEARTBEATS_RE.search(out)
     if not m:

@@ -32,6 +32,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "emitter-kernel.yml"
 LEAN_CHECKS = ROOT / ".github" / "workflows" / "lean-checks.yml"
 LEAN_TEST = "tests/test_c7_emitter_kernel_lean.py"
 CENSUS_TEST = "tests/test_c7_census_twins_lean.py"
+C10_TEST = "tests/test_r1c_c10_verify_lean.py"
 CORPUS = "tests/fixtures/k0b_c9_ma_corpus.json"
 #: k-1: the local pinned env's content digest by tests/c7_env_digest.py's rule
 #: (arch/r2/r1c/c7v3/C7_ENV_DIGEST_local.txt)
@@ -54,6 +55,7 @@ PATHS = sorted([
     "tests/lean_env.py",
     CENSUS_TEST,
     LEAN_TEST,
+    C10_TEST,
 ])
 
 #: c7-3: the README's paragraph (section 6 of the note, with the Mathlib revision). Its one claim line enters through
@@ -176,12 +178,13 @@ def _test_step(job: dict) -> dict:
     return steps[0]
 
 
-def test_W12_the_test_step_runs_both_lean_files_with_the_skip_check():
-    """Both files run in ONE pytest with --lean-block, their outputs under C7_OUT, and any skip fails the job (a
-    skipped must-fail control did not run), as in lean-checks.yml."""
+def test_W12_the_test_step_runs_the_three_lean_files_last_c10_with_the_skip_check():
+    """The three files run in ONE pytest with --lean-block, C-10's last (bb R-708 Q-A), their outputs under C7_OUT,
+    and any skip fails the job (a skipped must-fail control did not run), as in lean-checks.yml."""
     st = _test_step(_job(_wf()))
     r = st["run"]
-    assert LEAN_TEST in r and CENSUS_TEST in r and "--lean-block" in r, r
+    assert LEAN_TEST in r and CENSUS_TEST in r and C10_TEST in r and "--lean-block" in r, r
+    assert r.index(CENSUS_TEST) < r.index(C10_TEST) and r.index(LEAN_TEST) < r.index(C10_TEST), r
     assert "if grep -Eq '[0-9]+ skipped' \"$out\"; then" in r, r
     assert st.get("env", {}).get("C7_OUT") == "${{ runner.temp }}/c7-out", st.get("env")
 
@@ -213,10 +216,10 @@ def test_W11_the_artifact_is_uploaded_whatever_the_outcome():
 
 
 def test_W2_the_lean_files_are_marked_and_collect_without_lean():
-    """On a machine without Lean both files collect, and every test in them carries the `lean` marker but the no-Lean
+    """On a machine without Lean the files collect, and every test in them carries the `lean` marker but the no-Lean
     rows: the 17-goal file 17 E-1 goals, E-2, E-3, E-4 (+1 corpus row); the census file 58 pairs and 11 frozen files
     (+7 N rows), and L2 staging 1's 12 lean L2 rows (test_L2_plant and 11 test_L2_reading) (+8 N rows, N8-N11;
-    bb R-681)."""
+    bb R-681); and C-10's file, V-1 to V-4 (+1 no-Lean control, V-0)."""
     def collect(f, m=None):
         p = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
                             f, *(["-m", m] if m else [])], cwd=ROOT, capture_output=True, text=True,
@@ -229,6 +232,10 @@ def test_W2_the_lean_files_are_marked_and_collect_without_lean():
     every, lean = collect(CENSUS_TEST), collect(CENSUS_TEST, "lean")
     assert len(every) == 96 and len(lean) == 81, (len(every), len(lean))
     assert all(x.split("::")[1].startswith("test_N") for x in set(every) - set(lean))
+    every, lean = collect(C10_TEST), collect(C10_TEST, "lean")
+    assert len(every) == 5 and len(lean) == 4, (len(every), len(lean))
+    assert sorted(set(every) - set(lean)) == [
+        f"{C10_TEST}::test_V0_control_the_spy_and_the_walk_see_a_planted_root_file"]
 
 
 def test_W3_every_route_has_a_sample_goal():
