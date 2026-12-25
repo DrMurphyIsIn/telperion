@@ -221,7 +221,7 @@ def l3_cert(cls: str, kind: str, namespace: str | None = None) -> str:
     TelperionK.<name> namespace by LeanProfile.file_shell, the one writer of namespace lines."""
     from telperion.lean import LeanProfile
     ns = namespace or f"TelperionK.{l3_name(cls, kind)}"
-    return LeanProfile(namespace=(ns,)).file_shell(f"-- L3 sample (EK2): {cls} {kind}", _body(cls, kind))
+    return LeanProfile(namespace=(ns,)).file_shell(f"/- L3 sample (EK2): {cls} {kind} -/", _body(cls, kind))
 
 
 def _strip_blank(lines: list) -> list:
@@ -285,6 +285,31 @@ def l3_row(meta: dict, verdict, wall_s: float) -> dict:
     return row
 
 
+def _masked(text: str) -> str:
+    """Home to ~ and the temp root (and its realpath) to <tmp>, in a text written to the out folder (D-1)."""
+    import os
+    for root in sorted({tempfile.gettempdir(), os.path.realpath(tempfile.gettempdir())}, key=len, reverse=True):
+        text = text.replace(root, "<tmp>")
+    return text.replace(os.path.expanduser("~"), "~")
+
+
+def write_verdict(out: Path, rid: str, outcome, exc: Exception | None = None) -> Path:
+    """D-1 (bb 0baefcc2): out/raw/L3_<row>.verdict.json, the row's whole verdict and the outcome's facts, masked."""
+    import json
+    v = getattr(outcome, "final", None)
+    data = {k: getattr(v, k, None) for k in ("status", "row", "stage", "detail", "emitter", "attributed", "axioms",
+                                          "vacuity_label")}
+    if v is not None:
+        data["status"] = getattr(v.status, "value", str(v.status))
+    for k in ("statement_text", "vacuity", "cache", "refusals", "ledger_errors"):
+        data[k] = getattr(outcome, k, None)
+    data["exception"] = None if exc is None else f"{type(exc).__name__}: {exc}"
+    p = Path(out) / "raw" / f"L3_{rid}.verdict.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(_masked(json.dumps(data, sort_keys=True, indent=1, default=str)) + "\n", encoding="utf-8")
+    return p
+
+
 def write_l3(out: Path, rows: list[dict]) -> Path:
     """out/l3_readings.tsv: L3_HEAD, then one line per row, in order. No run or commit line (o9 C52)."""
     p = Path(out) / L3_TSV
@@ -309,13 +334,18 @@ def l3_run(prove, out: Path) -> list[dict]:
         meta = {"row": rid, "emitter": cls, "module": _L3_MODULE[cls], "kind": kind, "twin_md5": _md5(twin),
                 "cert_md5": _md5(cert), "stmt_md5": _md5(render_stmt(unit.expr, unit.symbols).prop),
                 "cert_body_md5": cert_body_md5(cert), "twin_body_md5": twin_body_md5(twin)}
-        note = "-"
+        note, outcome, err = "-", None, None
         t0 = time.time()
         try:
-            verdict = prove(unit).final
+            outcome = prove(unit)
+            verdict = outcome.final
         except Exception as exc:                        # noqa: BLE001 - recorded, never read as a refusal (v-1)
-            verdict, note = None, f"prove raised {type(exc).__name__}"
-        row = l3_row(meta, verdict, time.time() - t0)
+            verdict, note, err = None, f"prove raised {type(exc).__name__}", exc
+        wall = time.time() - t0
+        write_verdict(out, rid, outcome, err)
+        if verdict is not None:
+            note = _masked(" ".join(f"{verdict.stage}: {str(verdict.detail)[:200]}".replace("\t", " ").split("\n")))
+        row = l3_row(meta, verdict, wall)
         row["note"] = note
         rows.append(row)
     write_l3(out, rows)

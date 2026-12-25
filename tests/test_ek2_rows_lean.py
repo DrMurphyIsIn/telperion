@@ -380,6 +380,35 @@ def test_NL3_a_verdict_is_read_into_its_row_on_fakes():
     assert H.l3_row(meta, None, 0.0)["status"] == "NO_VERDICT"
 
 
+
+def test_NL3_a_gate_error_verdict_is_written_with_its_detail(tmp_path):
+    """D-1 (bb 0baefcc2): each row keeps its whole verdict in raw/L3_<row>.verdict.json, and the note holds the stage
+    and the detail's first 200 characters."""
+    import json
+    from types import SimpleNamespace
+    from telperion.trust.claims import Status
+    detail = "checked, but the re-assembly cannot be shown: ValueError: " + "d" * 300
+    fake = SimpleNamespace(status=Status.GATE_ERROR, row="14r", stage="reassemble", detail=detail,
+                           emitter="SOSEmitter", attributed=None, axioms=None, vacuity_label=None)
+    rows = H.l3_run(lambda unit: SimpleNamespace(final=fake), tmp_path)
+    assert len(rows) == 5
+    for r in rows:
+        v = json.loads((tmp_path / "raw" / f"L3_{r['row']}.verdict.json").read_text(encoding="utf-8"))
+        assert (v["status"], v["row"], v["stage"], v["detail"]) == ("GATE_ERROR", "14r", "reassemble", detail), v
+        assert r["note"] == "reassemble: " + detail[:200], r["note"]
+
+
+def test_NL3_the_cert_passes_the_reassemblys_reader():
+    """bb 32c3c3d7: the re-assembly reads the Cert's leading /- header comment (kernel/assemble._cert_body); a Cert
+    that does not begin with one cannot be shown, row 14r."""
+    from telperion.kernel.assemble import _cert_body
+    for cls, kind in L3_KINDS:
+        name = H.l3_name(cls, kind)
+        body = _cert_body(H.l3_cert(cls, kind))
+        lines = [ln for ln in body.splitlines() if ln.strip()]
+        assert lines[0] == f"namespace TelperionK.{name}" and lines[-1] == f"end TelperionK.{name}", (cls, kind)
+
+
 # ---------------------------------------------------------------- L3: the Lean rows (one session, the plant first)
 @pytest.fixture(scope="module")
 def l3():
