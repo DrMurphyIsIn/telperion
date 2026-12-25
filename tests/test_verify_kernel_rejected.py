@@ -13,7 +13,7 @@ def _r(out, rc=1):
 def test_kernel_prefixed_is_kernel_rejected():
     r = _r(KERNEL)
     assert r.kernel_rejected and len(r.kernel_errors) == 1 and not r.okay
-    assert r.summary().startswith("[KERNEL_REJECTED")
+    assert r.summary().startswith("[LEAN_KERNEL_ERROR")
 
 
 def test_elab_error_is_not_kernel():

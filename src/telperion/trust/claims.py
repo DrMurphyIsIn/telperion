@@ -111,6 +111,17 @@ def nonkernel_line(key: str, **fields: str) -> str:
     return text.format(**fields)
 
 
+#: Round One C-10 (bb Q-3a): the label of the dev loop (telperion.verify, gap_fill, simplify, cert_meta's
+#: measure_heartbeats), printed first at each of their module doors. It says what ran, and nothing about trust.
+DEV_LOOP_SENTENCE = ("dev loop, not a trust result: Lean elaborated this in the environment at {env} with that "
+                     "environment's own lake and lean; no pinned toolchain, no replay, no statement tie, no sandbox")
+
+
+def dev_loop_line(*, env: str) -> str:
+    """DEV_LOOP_SENTENCE with its one field filled."""
+    return DEV_LOOP_SENTENCE.format(env=env)
+
+
 #: `prove --kernel` exit codes (section 8). 2, 3 and 4 stay prove's (cli._PROVE_EXIT). K3-5: 8 (reserved for K-3
 #: until now) is VACUITY_OPEN, and 12 is VACUOUS.
 KERNEL_EXIT: dict[Status, int] = {

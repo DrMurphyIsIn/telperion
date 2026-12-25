@@ -355,8 +355,9 @@ def simplify_proof(
 
 def _main(argv=None) -> int:
     import argparse
+    from .trust.claims import dev_loop_line
     ap = argparse.ArgumentParser(
-        description="Mechanically minimize a Lean proof (drop unused have steps)."
+        description="Mechanically minimize a Lean proof (drop unused have steps). " + dev_loop_line(env="--env")
     )
     ap.add_argument("file", help="Lean source file to minimize")
     ap.add_argument("--env", required=True, help="pre-built Lake project dir")
@@ -364,6 +365,7 @@ def _main(argv=None) -> int:
     ap.add_argument("--allow-axiom", action="append", default=[])
     ap.add_argument("--write", action="store_true", help="overwrite FILE with the minimized proof")
     a = ap.parse_args(argv)
+    print(dev_loop_line(env=a.env))
     content = Path(a.file).read_text(encoding="utf-8")
     res = simplify_proof(
         content, env_dir=a.env, decls=a.decl, allow_axioms=a.allow_axiom,

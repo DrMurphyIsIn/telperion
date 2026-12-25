@@ -38,6 +38,7 @@ on:
       - "tests/lean_env.py"
       - "tests/test_c7_census_twins_lean.py"
       - "tests/test_c7_emitter_kernel_lean.py"
+      - "tests/test_r1c_c10_verify_lean.py"
   pull_request:
     # The same list as push.
     paths:
@@ -51,6 +52,7 @@ on:
       - "tests/lean_env.py"
       - "tests/test_c7_census_twins_lean.py"
       - "tests/test_c7_emitter_kernel_lean.py"
+      - "tests/test_r1c_c10_verify_lean.py"
 permissions:
   contents: read
 jobs:
@@ -166,12 +168,13 @@ jobs:
         run: |
           python tests/c7_env_digest.py "$TELPERION_LEAN_ENV" "$PROBE_MANIFEST" "$ENV_DIGEST" "$LEAN_COMMIT"
 
-      - name: The collection order (the two C-7 Lean files)
+      - name: The collection order (the two C-7 Lean files, then C-10's)
         run: |
           python -m pytest tests/test_c7_emitter_kernel_lean.py tests/test_c7_census_twins_lean.py \
+            tests/test_r1c_c10_verify_lean.py \
             --collect-only -q --lean-block
 
-      - name: Emitter output through the kernel pipeline, and the census twins (the two C-7 Lean files)
+      - name: Emitter output through the kernel pipeline, the census twins, then the dev loop (C-10's file, last)
         # As in lean-checks.yml: with the env set, nothing has a reason to skip, so any skip fails the job (a skipped
         # must-fail control is a control that did not run). The census rows write their table and every raw Lean
         # output under C7_OUT (R-301 c-2).
@@ -184,6 +187,7 @@ jobs:
           mkdir -p "$C7_OUT"
           out="$C7_OUT/pytest.out"
           python -X faulthandler -m pytest tests/test_c7_emitter_kernel_lean.py tests/test_c7_census_twins_lean.py \
+            tests/test_r1c_c10_verify_lean.py \
             -v -rs -s --durations=0 --lean-block \
             2>&1 | tee "$out"
           if grep -Eq '[0-9]+ skipped' "$out"; then

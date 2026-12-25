@@ -18,10 +18,18 @@ r = verify_lean(content, env_dir="examples/log_combination/lean",
                 decls=["log79_add_fstar"])
 r.okay          # no Lean errors (the COMPILATION gate)
 r.axioms_clean  # every checked decl's axioms ⊆ {propext, Classical.choice, Quot.sound}
-                # (+ allow_axioms) — the TRUSTED gate; rejects `sorryAx`
+                # (+ allow_axioms) — the axiom-set check; rejects `sorryAx`
 r.disallowed    # decl -> axioms outside the allow-set
 r.elapsed_s     # ~4–9s warm (vs a full worktree build)
 ```
+
+This is the dev loop, not a trust result (Round One C-10). In the words of
+`telperion.trust.claims.DEV_LOOP_SENTENCE`, which `python -m telperion.verify`,
+`telperion.gap_fill` and `telperion.simplify` print first: Lean elaborated the
+text in the environment at `env_dir` with that environment's own lake and lean;
+no pinned toolchain, no replay, no statement tie, no sandbox. The trust path is
+`telperion prove --kernel`. The text is written in a private temporary directory,
+not inside `env_dir`, and the directory is removed whatever the outcome.
 
 `env_dir` is a **pre-built Lake project** — its `.lake` already holds the mathlib
 olean cache and any project deps, so verification ELABORATES the given source
