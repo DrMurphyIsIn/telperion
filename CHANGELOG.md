@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased -- CI: four Lean rows read a module's own instance, definition and search (R1C, C-14 S-1, 2026-12-25)
+
+- The emitter-kernel-2 job gains four rows in `tests/test_ek2_rows_lean.py`. Each builds one fixture of
+  `tests/ek2_helpers.py` and reads `telperion check-built --json` on it: a control whose hypothesis reads vacuous
+  from library terms alone (TWIN); a hypothesis whose meaning comes from an instance the module declares (INST); one
+  from a definition the module declares (DEF); and an empty type known only through an IsEmpty instance the module
+  declares (SRCH). TWIN must read VACUOUS 1/1, and INST must not read VACUOUS. DEF and SRCH are recorded, for the
+  wording of `prove --kernel`'s help sentence in step 2.
+- The readings go to their own table, `s1_readings.tsv`, with the raw outputs, under the job's out folder, within
+  their own budget of four calls at the per-call cap. No source file changes.
+
 ## Unreleased -- the dev loop says what it is, and writes nothing into the environment (R1C, C-10, 2026-12-25)
 
 - Kind: a label and a hygiene fix (O13; bb's R-708). `telperion.verify.verify_lean`, `telperion.gap_fill`,

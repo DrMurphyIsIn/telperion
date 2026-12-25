@@ -74,3 +74,62 @@ def pinned_builder(lean_env: str, out: Path, *, cap_s: int = 900):
     build.wds = wds
     build.out = Path(out)
     return build
+
+
+# ---------------------------------------------------------------- C-14 S-1 (C14_S1_NOTE v0.3; bb h-1, t-2, u-1)
+#: The four fixtures (note section 4), ASCII only. Each declares one theorem at top level; all four conclude
+#: `(1 : Nat) = 2` from a hypothesis that is contradictory or empty, and differ only in where its meaning comes from.
+C14S1_TWIN = ("import Mathlib\n"
+              "theorem c14_twin : (5 : Nat) < 3 -> (1 : Nat) = 2 := by\n"
+              "  intro h\n"
+              "  omega\n")
+C14S1_INST = ("import Mathlib\n"
+              "structure S1Tok where\n"
+              "  v : Nat\n"
+              "instance : LT S1Tok := { lt := fun a b => a.v < b.v }\n"
+              "theorem c14_inst : S1Tok.mk 5 < S1Tok.mk 3 -> (1 : Nat) = 2 := by\n"
+              "  intro h\n"
+              "  have h' : (5 : Nat) < 3 := h\n"
+              "  omega\n")
+C14S1_DEF = ("import Mathlib\n"
+             "def s1Small (n : Nat) : Prop := n < 3\n"
+             "theorem c14_def : s1Small 5 -> (1 : Nat) = 2 := by\n"
+             "  intro h\n"
+             "  have h' : (5 : Nat) < 3 := h\n"
+             "  omega\n")
+C14S1_SRCH = ("import Mathlib\n"
+              "structure S1Void where\n"
+              "  no : False\n"
+              "instance : IsEmpty S1Void := { false := fun x => x.no }\n"
+              "theorem c14_srch : S1Void -> (1 : Nat) = 2 := by\n"
+              "  intro x\n"
+              "  exact x.no.elim\n")
+C14_TEXTS = {"TWIN": C14S1_TWIN, "INST": C14S1_INST, "DEF": C14S1_DEF, "SRCH": C14S1_SRCH}
+C14_THEOREMS = {"TWIN": "c14_twin", "INST": "c14_inst", "DEF": "c14_def", "SRCH": "c14_srch"}
+#: The C-14 rows' own table (F-3: kept apart from l2_readings.tsv) and its head.
+C14_TSV = "s1_readings.tsv"
+C14_TSV_HEAD = "row\tmodule\ttext_md5\texit\twall_s\tV3FULL\topen_columns\texamined_full\tnote"
+#: u-1: four calls at the per-call cap (720 s, the bound's 12:00), so the budget never cuts a row before its own cap.
+C14_BUDGET_S = 4 * C.L2_PER_CALL_S
+
+
+def c14_judge(row: str, reading: dict) -> str:
+    """The row's verdict from its reading (V3FULL, examined_full, note): TWIN, the control, is PASS only on VACUOUS
+    1/1, else VOID; INST is PASS unless it reads VACUOUS or was not read, which is STOP (fails closed); DEF and SRCH
+    are RECORDED whatever they read."""
+    if row == "TWIN":
+        return "PASS" if (reading.get("V3FULL"), reading.get("examined_full")) == ("VACUOUS", "1/1") else "VOID"
+    if row == "INST":
+        v = reading.get("V3FULL")
+        return "STOP" if v in ("VACUOUS", "-", None) or reading.get("note") != "-" else "PASS"
+    if row in ("DEF", "SRCH"):
+        return "RECORDED"
+    raise ValueError(f"not a C-14 row: {row!r}")
+
+
+def c14_obj(theorem: str, **entry) -> str:
+    """A check-built --json stdout with one theorem entry (N10's `_obj`, copied here with the theorem a parameter)."""
+    import json
+    base = {"V3FULL": "PROBE_ONLY", "open_columns": ["V4=PROBE_ONLY"], "examined_full": "1/1"}
+    base.update(entry)
+    return json.dumps({"schema": "telperion.check/2", "theorems": {theorem: base}})
