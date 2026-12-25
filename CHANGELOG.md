@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased -- CI: a second Lean job, emitter-kernel-2 (R1C, EK2, 2026-12-25)
+
+- A new workflow, `.github/workflows/emitter-kernel-2.yml`, for the Lean rows that do not fit in the emitter-kernel
+  job's 87-minute bar. Its recipe is the same as the other two Lean workflows' (the runner, the pins, the install line,
+  the env steps and the digest step), held equal line for line by `tests/test_ek2_workflow.py`, which needs no Lean.
+- Its first row, in `tests/test_ek2_rows_lean.py`, builds the census's SOS pair again: the true twin must build, and
+  the forged twin must fail at its claim. Its texts are held by md5 against the L1 record. Its helpers are in
+  `tests/ek2_helpers.py`. No source file changes.
+
 ## Unreleased -- rung L2: a recorded vacuity reading (R1C, L2 staging 2, 2026-12-25)
 
 - Kind: a new rung, from a recorded run (bb's R-703). `telperion.trust.claims.Rung` gains L2, with its sentence.
