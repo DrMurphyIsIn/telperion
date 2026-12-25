@@ -44,6 +44,12 @@ telperion: CERTIFICATE_EMITTED via <Emitter> - Lean text emitted, NOT kernel-che
 | `regenerated` | `file` | {file} regenerates byte-for-byte (a text comparison; no Lean ran) |
 | `not_certified` | `why` | NOT certified: {why}; nothing is claimed |
 
+## `DEV_LOOP_SENTENCE`
+
+| fields | sentence |
+|---|---|
+| `env` | dev loop, not a trust result: Lean elaborated this in the environment at {env} with that environment's own lake and lean; no pinned toolchain, no replay, no statement tie, no sandbox |
+
 ## `RESERVED_EXIT`
 
 none

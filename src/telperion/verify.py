@@ -1,4 +1,10 @@
-"""Structured Lean verification against a PERSISTENT pre-built environment.
+"""Structured Lean verification against a PERSISTENT pre-built environment: the dev loop.
+
+The dev loop, not a trust result (Round One C-10, bb Q-3a): it elaborates given text in the caller's environment
+with that environment's own lake and lean. No pinned toolchain, no replay, no statement tie and no sandbox stand
+behind its answer; the trust path is `telperion prove --kernel` (telperion.kernel). Its door prints
+`telperion.trust.claims.dev_loop_line` first. The text is written in a private temporary directory (0700), never
+inside ``env_dir``, and the directory is removed whatever the outcome.
 
 Replaces the ad-hoc ``worktree add`` + ``lake exe cache get`` + ``lake build`` +
 ``grep 'Build completed'`` + separate ``#print axioms`` dance with ONE typed call:
@@ -15,12 +21,10 @@ reusable ``environment``).  A warm long-lived Lean server for sub-second repeat
 verification is available as an OPTIONAL, fallback-guarded fast path: pass a live
 :class:`telperion.lean_server.LeanServer` via ``server=`` (see #5 below).
 
-Trust model note: ``okay`` is the COMPILATION gate (no Lean errors AND a zero
-subprocess exit code).  ``axioms_clean`` is the stronger TRUSTED gate -- every
-CHECKED declaration's axiom set excludes ``sorryAx`` (and any axiom outside the
-allow-list).  This mirrors AXLE's ``check`` (compile-only) vs ``verify_proof``
-(rejects sorry/axioms) split, and Telperion's untrusted-generator /
-trusted-kernel boundary.
+The two checks: ``okay`` is the COMPILATION check (no Lean errors AND a zero subprocess exit code).
+``axioms_clean`` is the axiom-set check, stronger -- every CHECKED declaration's axiom set excludes ``sorryAx``
+(and any axiom outside the allow-list). This mirrors AXLE's ``check`` (compile-only) vs ``verify_proof`` (rejects
+sorry/axioms) split. Both are dev-loop answers, read in the caller's environment.
 
 Three hardening properties this module guarantees (previously bugs):
 
@@ -41,7 +45,8 @@ Three hardening properties this module guarantees (previously bugs):
    ``axioms_clean`` is ``False`` -- callers must NAME what they certify.  A
    compile-only pass (no decls) is still expressible as ``r.okay`` alone.
 
-4. KERNEL_REJECTED classification.  An error block is classified as a KERNEL
+4. ``kernel_rejected`` classification (summary tag ``LEAN_KERNEL_ERROR``, which is not a claims Status name).
+   An error block is classified as a KERNEL
    rejection -- as opposed to an elaboration-time error -- purely by whether its
    first line begins with the Lean ``(kernel)`` prefix (e.g. "(kernel)
    declaration type mismatch"). No other heuristic is used: a decl with
@@ -73,9 +78,10 @@ _NO_AXIOMS = re.compile(r"'([^']+)' does not depend on any axioms")
 
 @dataclass
 class VerifyResult:
-    """Structured result of elaborating Lean source against a built environment.
+    """Structured result of elaborating Lean source against a built environment: the dev loop's answer, not a trust
+    result.
 
-    ``axioms_clean`` is a strict TRUSTED gate: it is ``True`` only when decls were
+    ``axioms_clean`` is a strict axiom-set check: it is ``True`` only when decls were
     actually axiom-checked (``axioms_checked``), none used a disallowed axiom, and
     no ``sorry`` was reported.  With no decls (``axioms_checked=False``) it is
     ``False`` by construction -- an unaudited pass is never silently "clean".
@@ -98,7 +104,7 @@ class VerifyResult:
 
     def summary(self) -> str:
         if self.kernel_rejected:
-            tag = "KERNEL_REJECTED"
+            tag = "LEAN_KERNEL_ERROR"     # C-10 (bb Q-3b): not a claims Status name
         elif self.okay and self.axioms_clean:
             tag = "OK"
         else:
@@ -235,7 +241,10 @@ def verify_lean(
     timeout=600,
     server=None,
 ) -> VerifyResult:
-    """Elaborate ``content`` against the built Lake project at ``env_dir``.
+    """Elaborate ``content`` against the built Lake project at ``env_dir``: the dev loop, not a trust result.
+
+    The text is written to a private temporary directory, not into ``env_dir``; ``lake env lean`` runs with
+    cwd=env_dir, so imports resolve against the project's oleans as before.
 
     ``decls``: declaration names to axiom-check (``#print axioms`` appended).
     Naming at least one decl is what flips ``axioms_checked`` on; with an empty
@@ -272,12 +281,12 @@ def verify_lean(
             # cold path could complete.  Fall through.
             pass
 
-    # Cold path: temp file INSIDE env_dir so `import` resolves against the
-    # project's oleans.
-    fd, tmp = tempfile.mkstemp(suffix=".lean", dir=str(env_dir))
-    os.close(fd)
-    Path(tmp).write_text(body, encoding="utf-8")
+    # Cold path (Round One C-10): the text goes in a private temporary directory (mkdtemp: mode 0700), never inside
+    # env_dir. `lake env lean` still runs with cwd=env_dir, so `import` resolves against the project's oleans.
+    tdir = tempfile.TemporaryDirectory(prefix="telperion_verify_")
+    tmp = os.path.join(tdir.name, "verify_input.lean")
     try:
+        Path(tmp).write_text(body, encoding="utf-8")
         env = os.environ.copy()
         elan = lean_path_bin or str(Path.home() / ".elan" / "bin")
         env["PATH"] = elan + os.pathsep + env.get("PATH", "")
@@ -317,7 +326,7 @@ def verify_lean(
         elapsed = time.time() - t0
         returncode = proc.returncode
     finally:
-        os.unlink(tmp)
+        tdir.cleanup()
 
     fields = _parse_output(out, returncode, decls=decls, permitted=permitted)
     return VerifyResult(elapsed_s=elapsed, **fields)
@@ -325,12 +334,15 @@ def verify_lean(
 
 def _main(argv=None) -> int:
     import argparse
-    ap = argparse.ArgumentParser(description="Structured Lean verify against a built env.")
+    from .trust.claims import dev_loop_line
+    ap = argparse.ArgumentParser(description="Structured Lean verify against a built env. "
+                                 + dev_loop_line(env="--env"))
     ap.add_argument("file", help="Lean source file to verify")
     ap.add_argument("--env", required=True, help="pre-built Lake project dir (the environment)")
     ap.add_argument("--decl", action="append", default=[], help="declaration to axiom-check")
     ap.add_argument("--allow-axiom", action="append", default=[])
     a = ap.parse_args(argv)
+    print(dev_loop_line(env=a.env))
     content = Path(a.file).read_text(encoding="utf-8")
     r = verify_lean(content, env_dir=a.env, decls=a.decl, allow_axioms=a.allow_axiom)
     print(r.summary())
