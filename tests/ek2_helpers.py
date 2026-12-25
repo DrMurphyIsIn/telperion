@@ -133,3 +133,190 @@ def c14_obj(theorem: str, **entry) -> str:
     base = {"V3FULL": "PROBE_ONLY", "open_columns": ["V4=PROBE_ONLY"], "examined_full": "1/1"}
     base.update(entry)
     return json.dumps({"schema": "telperion.check/2", "theorems": {theorem: base}})
+
+
+# ---------------------------------------------------------------- L3 staging 1 (L3_INC1_SHEET v0.2; L3S1_RED_EXPECTED
+# v0.1 + addenda 1 and 2): one sample of emit_sos's and emit_rational_sos's output through the tie path, on the
+# statement R2 renders for its polynomial over nonnegative variables (the orthant, F-1). Only the L3 rows use these.
+L3_CLASSES = ("SOSEmitter", "RationalSOSEmitter")
+#: The family's symbol names, IN ORDER (F-2): the tie applies the certificate to x1..xn in intro order.
+L3_SYMBOLS = {"SOSEmitter": ("x",), "RationalSOSEmitter": ("x", "y")}
+_L3_STEM = {"SOSEmitter": "Sos", "RationalSOSEmitter": "RationalSos"}
+_L3_MODULE = {"SOSEmitter": "telperion.emit_sos", "RationalSOSEmitter": "telperion.emit_rational_sos"}
+
+
+def _x():
+    import sympy as sp
+    return sp.Symbol("x")
+
+
+def _xy():
+    import sympy as sp
+    return sp.Symbol("x"), sp.Symbol("y")
+
+
+def _motzkin(x, y):
+    return x ** 4 * y ** 2 + x ** 2 * y ** 4 - 3 * x ** 2 * y ** 2 + 1
+
+
+#: Q-3 and z-2: each class's polynomial, over plain symbols. The NL3_F2 row holds it equal to the adapter's own.
+L3_TARGET = {
+    "SOSEmitter": lambda: _x() ** 2 + 1,
+    "RationalSOSEmitter": lambda: _motzkin(*_xy()),
+}
+#: v-1: the only statuses that count as the tie path refusing a forged certificate. A crash is not a refusal.
+L3_REFUSALS = ("KERNEL_REJECTED", "NOT_TIED")
+L3_HEAD = ("row\temitter\tmodule\tkind\ttwin_md5\tcert_md5\tstmt_md5\tcert_body_md5\ttwin_body_md5\tstatus\t"
+           "verdict_row\tverdict_emitter\tattributed\taxioms\twall_s\tnote")
+L3_TSV = "l3_readings.tsv"
+_L3_TWINS: dict = {}
+
+
+def _md5(text: str) -> str:
+    import hashlib
+    return hashlib.md5(text.encode("utf-8")).hexdigest()
+
+
+def _adapter(cls: str):
+    import telperion.negctrl_adapters  # noqa: F401 - registers every adapter
+    from telperion.negative_control_harness import registered_adapters
+    ads = [a for a in registered_adapters().values() if a.emitter_name == cls]
+    assert len(ads) == 1, (cls, len(ads))
+    return ads[0]
+
+
+def _census_row(cls: str) -> dict:
+    if not _L3_TWINS:
+        _L3_TWINS.update({r["emitter"]: r for r in C.census_texts() if r["emitter"] in L3_CLASSES})
+    return _L3_TWINS[cls]
+
+
+def l3_twin_text(cls: str, kind: str) -> str:
+    """The census twin of that kind (true or forged), exactly as the census builds it."""
+    return _census_row(cls)[kind]
+
+
+def l3_name(cls: str, kind: str = "true") -> str:
+    return "L3" + _L3_STEM[cls] + ("Forged" if kind == "forged" else "")
+
+
+def l3_symbols(cls: str) -> tuple:
+    import sympy as sp
+    return tuple(sp.Symbol(n, nonnegative=True) for n in L3_SYMBOLS[cls])
+
+
+def _nonneg(expr, cls: str):
+    import sympy as sp
+    return expr.xreplace({sp.Symbol(n): s for n, s in zip(L3_SYMBOLS[cls], l3_symbols(cls))})
+
+
+def _body(cls: str, kind: str) -> str:
+    ad = _adapter(cls)
+    make = ad.make_true_cert if kind == "true" else ad.make_false_cert
+    return ad.emit_call(make(), C.NAMES[kind])
+
+
+def l3_cert(cls: str, kind: str, namespace: str | None = None) -> str:
+    """F-4: the census twin's body (the adapter's own emit_call, as the census makes it), under the kernel path's
+    TelperionK.<name> namespace by LeanProfile.file_shell, the one writer of namespace lines."""
+    from telperion.lean import LeanProfile
+    ns = namespace or f"TelperionK.{l3_name(cls, kind)}"
+    return LeanProfile(namespace=(ns,)).file_shell(f"-- L3 sample (EK2): {cls} {kind}", _body(cls, kind))
+
+
+def _strip_blank(lines: list) -> list:
+    while lines and not lines[0].strip():
+        lines = lines[1:]
+    while lines and not lines[-1].strip():
+        lines = lines[:-1]
+    return lines
+
+
+def cert_body_md5(cert_text: str) -> str:
+    """z-1: the md5 of the Cert's lines strictly between `namespace ...` and its `end ...`, blank ends stripped."""
+    lines = cert_text.splitlines()
+    i = next(k for k, ln in enumerate(lines) if ln.startswith("namespace "))
+    j = max(k for k, ln in enumerate(lines) if ln.startswith("end "))
+    return _md5("\n".join(_strip_blank(lines[i + 1:j])))
+
+
+def twin_body_md5(twin_text: str) -> str:
+    """z-1: the md5 of the census twin after its first (import) line, blank ends stripped the same way."""
+    return _md5("\n".join(_strip_blank(twin_text.splitlines()[1:])))
+
+
+def _unit(name: str, cls: str, kind: str, expr):
+    from telperion.kernel.pipeline import ProveUnit, RungEvent
+    syms = l3_symbols(cls)
+
+    def rungs(namespace):
+        yield RungEvent(emitter=cls, lean=l3_cert(cls, kind, tuple(namespace)[0]), theorem=C.NAMES[kind])
+    return ProveUnit(name=name, expression=str(expr), expr=expr, symbols=syms, namespace=None, rungs=rungs)
+
+
+def l3_unit(cls: str, kind: str):
+    """The ProveUnit for one L3 row: R2 renders the class's polynomial over its symbols re-declared nonnegative (F-2);
+    the rung source yields ONE event, the twin's body under the namespace the pipeline gives."""
+    return _unit(l3_name(cls, kind), cls, kind, _nonneg(L3_TARGET[cls](), cls))
+
+
+def l3_plant_unit():
+    """(d): the SOS TRUE twin's Cert, unchanged, against x^2 + 2: true on the orthant, implied, but not equal."""
+    return _unit("L3SosPlant", "SOSEmitter", "true", _nonneg(_x() ** 2 + 2, "SOSEmitter"))
+
+
+def l3_forged_refused(row: dict) -> bool:
+    """v-1: True iff the forged row's status is a named refusal of the tie path."""
+    return row.get("status") in L3_REFUSALS
+
+
+def l3_row(meta: dict, verdict, wall_s: float) -> dict:
+    """One l3_readings row from its fixed fields (`meta`) and the pipeline's final verdict (None: NO_VERDICT)."""
+    row = dict.fromkeys(L3_HEAD.split("\t"), "-")
+    row.update(meta)
+    if verdict is None:
+        row["status"] = "NO_VERDICT"
+    else:
+        st = verdict.status
+        row.update(status=getattr(st, "value", str(st)), verdict_row=str(verdict.row),
+                   verdict_emitter=str(verdict.emitter), attributed=str(verdict.attributed),
+                   axioms=",".join(sorted(verdict.axioms or ())))
+    row["wall_s"] = str(round(wall_s, 2))
+    return row
+
+
+def write_l3(out: Path, rows: list[dict]) -> Path:
+    """out/l3_readings.tsv: L3_HEAD, then one line per row, in order. No run or commit line (o9 C52)."""
+    p = Path(out) / L3_TSV
+    cols = L3_HEAD.split("\t")
+    p.write_text("\n".join([L3_HEAD, *("\t".join(str(r[c]) for c in cols) for r in rows)]) + "\n", encoding="utf-8")
+    return p
+
+
+def l3_run(prove, out: Path) -> list[dict]:
+    """The L3 rows in order: the plant first (d-3, the same session), then the true rows, then the forged rows.
+    Each is `prove(unit)` (the E-1 harness in the lean fixture); a raise is recorded as NO_VERDICT with its type in
+    the note, never as a refusal (v-1). Writes l3_readings.tsv under `out` and returns the rows."""
+    from telperion.kernel.render_ref import render_stmt
+    plan = [("L3.PLANT", "SOSEmitter", "plant", l3_plant_unit())]
+    plan += [(f"L3.{_census_row(c)['nn']}", c, "true", l3_unit(c, "true")) for c in L3_CLASSES]
+    plan += [(f"L3T.{_census_row(c)['nn']}", c, "forged", l3_unit(c, "forged")) for c in L3_CLASSES]
+    rows = []
+    for rid, cls, kind, unit in plan:
+        tkind = "true" if kind == "plant" else kind
+        cert = next(iter(unit.rungs((f"TelperionK.{unit.name}",)))).lean
+        twin = l3_twin_text(cls, tkind)
+        meta = {"row": rid, "emitter": cls, "module": _L3_MODULE[cls], "kind": kind, "twin_md5": _md5(twin),
+                "cert_md5": _md5(cert), "stmt_md5": _md5(render_stmt(unit.expr, unit.symbols).prop),
+                "cert_body_md5": cert_body_md5(cert), "twin_body_md5": twin_body_md5(twin)}
+        note = "-"
+        t0 = time.time()
+        try:
+            verdict = prove(unit).final
+        except Exception as exc:                        # noqa: BLE001 - recorded, never read as a refusal (v-1)
+            verdict, note = None, f"prove raised {type(exc).__name__}"
+        row = l3_row(meta, verdict, time.time() - t0)
+        row["note"] = note
+        rows.append(row)
+    write_l3(out, rows)
+    return rows

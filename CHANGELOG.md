@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased -- CI: the first L3 rows, SOS and rational SOS through the tie path (R1C, L3 staging 1, 2026-12-25)
+
+- The emitter-kernel-2 job gains five Lean rows in `tests/test_ek2_rows_lean.py`. For `emit_sos` and
+  `emit_rational_sos`, each runs one census twin through `prove --kernel`'s pipeline, on the statement R2 renders for
+  its polynomial with every variable assumed nonnegative (the orthant). The sample's own theorem is over all reals,
+  and it is not that statement. A planted statement, the SOS certificate against `x^2 + 2`, runs first and must not
+  be tied. Each true twin must tie, by its own route. Each forged twin must be refused by name, rejected or not tied.
+- Fifteen rows without Lean hold the inputs: the symbols and their order, the certificate bodies against the census
+  twins and the L1 record, the certificate fence, the plant, and the table. The readings go to their own table,
+  `l3_readings.tsv`, under the job's out folder. The helpers are in `tests/ek2_helpers.py`. No source file changes,
+  and no rung changes: the rung L3 comes with a later staging, from a recorded run.
+
 ## Unreleased -- CI: four Lean rows read a module's own instance, definition and search (R1C, C-14 S-1, 2026-12-25)
 
 - The emitter-kernel-2 job gains four rows in `tests/test_ek2_rows_lean.py`. Each builds one fixture of
