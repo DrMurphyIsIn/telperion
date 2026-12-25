@@ -94,3 +94,167 @@ def test_B1_the_sos_pair_builds_and_its_forged_twin_fails_at_its_claim():
     print(f"EK2 BASE {BASE_ROWS[0]} {t_out} {t_w}s | {BASE_ROWS[1]} {f_out} {claim} {f_w}s", flush=True)
     assert (_md5(r["true"]), _md5(r["forged"])) == (rec[BASE_ROWS[0]], rec[BASE_ROWS[1]])
     assert H.base_problems(t_out, f_out, at) == [], (t_out, f_out, claim)
+
+
+# ---------------------------------------------------------------- C-14 S-1 (C14_S1_NOTE v0.3; RED v0.1 + u-1, u-2)
+#: The C-14 rows' own session clock: their budget, H.C14_BUDGET_S, starts at their first call (bb c-2: not L2's).
+_C14 = {"t0": None}
+
+
+def _c14_check(build, row: str, module: str, theorem: str, text: str, workdir: Path, runner=None) -> dict:
+    """check-built --json on `module` (its olean in `workdir/build`, its source `workdir/src`) for `theorem`, within
+    the C-14 budget; raw outputs to build.out/raw/C14_<row>.*, one line to build.out/<H.C14_TSV>. F-6: C.l2_run reads
+    with l2_reading's default theorem, so a called row is read again here for its own theorem."""
+    import shutil
+    import subprocess
+    import tempfile
+    import time
+    runner = runner or subprocess.run
+    tsv = build.out / H.C14_TSV
+    if not tsv.exists():
+        tsv.write_text(H.C14_TSV_HEAD + "\n", encoding="utf-8")
+    if _C14["t0"] is None:
+        _C14["t0"] = time.monotonic()
+    proj = Path(tempfile.mkdtemp(prefix=f"c14_{row}_"))
+    lib = proj / ".lake" / "build" / "lib" / "lean"
+    lib.mkdir(parents=True)
+    for f in (workdir / "build").glob(f"{module}.*"):
+        shutil.copy2(f, lib / f.name)
+    src = workdir / "src" / f"{module}.lean"
+    argv = ["telperion", "check-built", "--project", str(proj), "--import", module, "--theorem", theorem,
+            "--file", str(src), "--json"]
+    seen = {}
+
+    def call(_payload, timeout):
+        t = time.time()
+        try:
+            r = runner(argv, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return {"timeout": True, "wall": round(time.time() - t, 1)}
+        (build.out / "raw").mkdir(parents=True, exist_ok=True)
+        (build.out / "raw" / f"C14_{row}.stdout.json").write_text(r.stdout, encoding="utf-8")
+        (build.out / "raw" / f"C14_{row}.stderr.txt").write_text(r.stderr, encoding="utf-8")
+        seen["stdout"] = r.stdout
+        return {"exit": r.returncode, "stdout": r.stdout, "wall": round(time.time() - t, 1)}
+
+    left = H.C14_BUDGET_S - (time.monotonic() - _C14["t0"])
+    out = C.l2_run([(row, None)], call, budget_s=left, per_call_s=C.L2_PER_CALL_S)[0]
+    if "stdout" in seen:                                    # F-6: the row's own theorem, not negctrl_true_twin
+        out.update(C.l2_reading(seen["stdout"], theorem=theorem))
+    with open(tsv, "a", encoding="utf-8") as fh:
+        fh.write("\t".join(str(x) for x in (row, module, _md5(text), out["exit"], out["wall_s"], out["V3FULL"],
+                                              out["open_columns"], out["examined_full"], out["note"])) + "\n")
+    return out
+
+
+def test_N12_the_c14_fixture_texts():
+    assert set(H.C14_TEXTS) == set(H.C14_THEOREMS) == {"TWIN", "INST", "DEF", "SRCH"}
+    for row, text in H.C14_TEXTS.items():
+        theorem = H.C14_THEOREMS[row]
+        assert text.isascii(), row
+        assert C.head_import(text), row
+        assert C.qualified_name(text, theorem) == theorem, row
+        assert "(1 : Nat) = 2" in text, row
+    assert f"theorem {H.C14_THEOREMS['TWIN']} : (5 : Nat) < 3 -> (1 : Nat) = 2" in H.C14_TEXTS["TWIN"]
+
+
+def test_N13_the_c14_table_budget_and_theorem(tmp_path, monkeypatch):
+    import types
+    assert H.C14_TSV == "s1_readings.tsv"
+    assert H.C14_TSV_HEAD.split("\t") == ["row", "module", "text_md5", "exit", "wall_s", "V3FULL", "open_columns",
+                                         "examined_full", "note"]
+    assert H.C14_BUDGET_S >= 4 * C.L2_PER_CALL_S                                         # u-1
+    wd = tmp_path / "wd"
+    (wd / "build").mkdir(parents=True)
+    (wd / "src").mkdir()
+    (wd / "build" / "C14_TWIN.olean").write_bytes(b"o")
+    (wd / "src" / "C14_TWIN.lean").write_text(H.C14_TEXTS["TWIN"], encoding="utf-8")
+    out = tmp_path / "out"
+    out.mkdir()
+    build = types.SimpleNamespace(out=out, wds={"C14_TWIN": wd})
+    stdout = H.c14_obj(H.C14_THEOREMS["TWIN"], V3FULL="VACUOUS", examined_full="1/1", open_columns=None)
+
+    def runner(argv, **kw):
+        assert argv[argv.index("--theorem") + 1] == H.C14_THEOREMS["TWIN"], argv
+        return types.SimpleNamespace(returncode=13, stdout=stdout, stderr="")
+    monkeypatch.setitem(_C14, "t0", None)
+    got = _c14_check(build, "TWIN", "C14_TWIN", H.C14_THEOREMS["TWIN"], H.C14_TEXTS["TWIN"], wd, runner=runner)
+    assert (got["V3FULL"], got["examined_full"], got["note"]) == ("VACUOUS", "1/1", "-"), got      # F-6
+    assert sorted(p.name for p in out.iterdir()) == ["raw", "s1_readings.tsv"]
+    assert sorted(p.name for p in (out / "raw").iterdir()) == ["C14_TWIN.stderr.txt", "C14_TWIN.stdout.json"]
+    lines = (out / "s1_readings.tsv").read_text(encoding="utf-8").splitlines()
+    assert lines[0] == H.C14_TSV_HEAD and lines[1].split("\t")[0:2] == ["TWIN", "C14_TWIN"], lines
+    seen = []
+
+    def l2_run(items, call, *, budget_s, per_call_s, clock=None):
+        seen.append((budget_s, per_call_s))
+        return [{"row": "TWIN", "exit": "-", "wall_s": "-", "V3FULL": "-", "open_columns": "-",
+                 "examined_full": "-", "note": "TIMEOUT (budget)"}]
+    monkeypatch.setattr(C, "l2_run", l2_run)
+    monkeypatch.setitem(_C14, "t0", None)
+    _c14_check(build, "TWIN", "C14_TWIN", H.C14_THEOREMS["TWIN"], H.C14_TEXTS["TWIN"], wd, runner=runner)
+    (budget, per_call), = seen
+    assert H.C14_BUDGET_S - 5 <= budget <= H.C14_BUDGET_S and per_call == C.L2_PER_CALL_S, seen     # c-2
+
+
+def test_N14_the_c14_verdict_rule():
+    def judge(row, **entry):
+        return H.c14_judge(row, C.l2_reading(H.c14_obj(H.C14_THEOREMS[row], **entry), theorem=H.C14_THEOREMS[row]))
+    assert judge("TWIN", V3FULL="VACUOUS", examined_full="1/1") == "PASS"
+    assert judge("TWIN", V3FULL="PROBE_ONLY") == "VOID"
+    assert judge("TWIN", V3FULL="VACUOUS", examined_full="0/1") == "VOID"
+    assert judge("TWIN", V3FULL=None) == "VOID"                                    # not read: fails closed
+    assert judge("INST", V3FULL="PROBE_ONLY") == "PASS"
+    assert judge("INST", V3FULL="VACUOUS") == "STOP"
+    assert judge("INST", V3FULL=None) == "STOP"
+    for row in ("DEF", "SRCH"):
+        for v in ("VACUOUS", "PROBE_ONLY", None):
+            assert judge(row, V3FULL=v) == "RECORDED", (row, v)
+        r = C.l2_reading("not json at all", theorem=H.C14_THEOREMS[row])
+        assert r["note"] == "not read" and H.c14_judge(row, r) == "RECORDED", (row, r)
+
+
+@pytest.fixture(scope="module")
+def c14_build():
+    from lean_env import session_trusted_manifest
+    session_trusted_manifest(LEAN_ENV)
+    return H.pinned_builder(LEAN_ENV, H.ek2_out())
+
+
+def _c14_row(build, row: str) -> dict:
+    theorem, text, module = H.C14_THEOREMS[row], H.C14_TEXTS[row], f"C14_{row}"
+    outcome, fe, _raw, wall = build(text, module)
+    print(f"C-14 BUILD {_md5(text)} | {row} {outcome} {wall}s", flush=True)
+    assert outcome == "BUILT", f"{row} did not build (first error {fe}): fix the proof, never the statement"
+    out = _c14_check(build, row, module, theorem, text, build.wds[module])
+    print(f"C-14 TEXT {_md5(text)} | {row} {out['exit']} {out['V3FULL']} {out['examined_full']} {out['note']}",
+          flush=True)
+    assert out["exit"] in (0, 13), out
+    return out
+
+
+@pytest.mark.lean
+@needs_env
+def test_C14_twin_the_control_reads_vacuous(c14_build):
+    out = _c14_row(c14_build, "TWIN")
+    assert H.c14_judge("TWIN", out) == "PASS", f"VOID: the control did not read VACUOUS 1/1: {out}"
+
+
+@pytest.mark.lean
+@needs_env
+def test_C14_inst_a_module_instance_is_not_read_through(c14_build):
+    out = _c14_row(c14_build, "INST")
+    assert H.c14_judge("INST", out) == "PASS", \
+        f"STOP: the S-1 sentence is false as stated; reword it, do not edit this test: {out}"
+
+
+@pytest.mark.lean
+@needs_env
+def test_C14_def_recorded(c14_build):
+    assert H.c14_judge("DEF", _c14_row(c14_build, "DEF")) == "RECORDED"
+
+
+@pytest.mark.lean
+@needs_env
+def test_C14_srch_recorded(c14_build):
+    assert H.c14_judge("SRCH", _c14_row(c14_build, "SRCH")) == "RECORDED"
