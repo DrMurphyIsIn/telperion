@@ -97,23 +97,27 @@ def test_custom_assembly_renders_with_hole_checking():
 
 # ---- scaffold e2e -----------------------------------------------------------
 def test_init_scaffold_generates_and_checks(tmp_path):
+    """The scaffolded project's generate step runs twice in a child with nothing inherited, so the suite's
+    PYTHONDONTWRITEBYTECODE is not there: -B keeps it from writing bytecode (backlog row 91). The row reads the
+    project's own __pycache__ only; the src tree's cache is not read here, and -B covers both."""
     created = init_project(tmp_path / "proj", "DemoProof")
     names = {p.name for p in created}
     assert {"family.py", "generate.py", "telperion.toml", "lakefile.toml",
             "lean-toolchain", "lean-verify.yml"} <= names
     env = {"PYTHONPATH": child_pythonpath(), "PATH": "/usr/bin:/bin"}
     r1 = subprocess.run(
-        [sys.executable, "generate.py"],
+        [sys.executable, "-B", "generate.py"],
         cwd=tmp_path / "proj", env=env, capture_output=True, text=True,
     )
     assert r1.returncode == 0, r1.stdout + r1.stderr
     r2 = subprocess.run(
-        [sys.executable, "generate.py", "--check"],
+        [sys.executable, "-B", "generate.py", "--check"],
         cwd=tmp_path / "proj", env=env, capture_output=True, text=True,
     )
     assert r2.returncode == 0, r2.stdout + r2.stderr
     assert "check: OK" in r2.stdout
     assert (tmp_path / "proj" / "lean" / "DemoProof" / "DemoProof.lean").exists()
+    assert not (tmp_path / "proj" / "__pycache__").exists()
 
 
 def test_init_refuses_nonempty_and_bad_namespace(tmp_path):
