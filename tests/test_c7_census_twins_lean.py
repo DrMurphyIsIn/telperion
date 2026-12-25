@@ -185,7 +185,8 @@ def test_N8_the_l2_wave1_register():
     rec = coverage.load_record()
     rungs = coverage.rungs(rec)
     adapters = rec["map"]["adapters"]
-    not_l1 = sorted(c for c in C.L2_WAVE1 if rungs[adapters[c]][0] is not coverage.Rung.L1)
+    not_l1 = sorted(c for c in C.L2_WAVE1                     # L1 or above (L2 staging 2, bb R-703 r-5)
+                    if rungs[adapters[c]][0] not in (coverage.Rung.L1, coverage.Rung.L2))
     assert not_l1 == [], "not at L1 in the record"
 
 

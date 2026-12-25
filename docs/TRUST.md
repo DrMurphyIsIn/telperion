@@ -77,16 +77,25 @@ none
 - L1 does NOT show that vacuity was read.
 - L1 covers only the sample texts of the recorded run, at its commit, in that environment. An edit to a module's file since that commit makes the module L0.
 - No front door prints a rung.
+- A module is L2 when it is L1 and check-built's vacuity reading of its sample, in the recorded run, found no column vacuous, refuted, inconsistent or in error, with no open column but V4 or V9, with every hypothesis of the sample read.
+- L2 does NOT show a witness that the hypotheses can hold (V4), who stated the statement (V9), or a search for a counterexample (F).
 - This table lists the 164 modules of the record's map, at the record's commit `052b5689d91ecf873dd35ccc0bc0e32dd9dd0860`: those that define an emitter class (emitter_sensitivity.discover_emitters). 13 emit_*.py modules define no emitter class and are not listed, at the commit this document was generated at (tests/test_r1c_classless_emitters.py holds the list to its rule): `telperion.emit_borel_caratheodory`, `telperion.emit_dirichlet_repr`, `telperion.emit_domain_to_orthant`, `telperion.emit_dominated_integrability`, `telperion.emit_mt_cosine`, `telperion.emit_nonneg_orthant`, `telperion.emit_order_residue`, `telperion.emit_preconnected_cover`, `telperion.emit_primality`, `telperion.emit_reexport`, `telperion.emit_spectral_factorization`, `telperion.emit_turan_box`, `telperion.emit_zero_free_region`.
 
 The record: run `51522136285` at commit `052b5689d91ecf873dd35ccc0bc0e32dd9dd0860`; content digest `8da859f4c664e45eccf5b386e375a315`; Lean commit `eb6cafb7290e8bd5f2937522d8d804f58f02bafc`; census table `census_twins_51522136285.tsv` (md5 `b5ce2997c73e586ccbc4d8527758ccbf`); map `census_map_51522136285.json` (md5 `99f58c9b96c3bc0fdf8875a081df038b`).
 
 L1's sentence: built by the emitter-kernel CI job in the pinned environment, not tied: a sample of this module's output built there, its theorem depending only on the clean axioms, with no refused token, and its forged twin failed to build at its claim, in run 51522136285 at commit 052b5689d91ecf873dd35ccc0bc0e32dd9dd0860; no statement was tied, so nothing about any user's statement is shown
 
+The L2 record: run `51704066332` at commit `ee5470ab749d67d60ba0f04b484458286fd53b6e`; readings `l2_readings_51704066332.tsv` (md5 `b36d109eb8d9f34fa169fc0d23f497f2`).
+
+L2's sentence: read by the emitter-kernel workflow in the pinned environment, not tied: a sample of this module's output built there with its forged twin refused, as at L1, and check-built's vacuity reading of that sample, in run 51704066332 at commit ee5470ab749d67d60ba0f04b484458286fd53b6e, found no column vacuous, refuted, inconsistent or in error, with every hypothesis of the sample read (or none to read); it does not show a witness that the hypotheses can hold (V4), who stated the statement (V9), or a search for a counterexample (F), and no statement was tied, so nothing about any user's statement is shown
+
+Each module is counted once, at its HIGHEST rung: `L1` counts the modules at L1 and not at L2.
+
 | rung | modules |
 |---|---|
 | `L0` | 109 |
-| `L1` | 55 |
+| `L1` | 45 |
+| `L2` | 10 |
 
 | module | rung | reason |
 |---|---|---|
@@ -108,61 +117,61 @@ L1's sentence: built by the emitter-kernel CI job in the pinned environment, not
 | `telperion.emit_bc_split` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_bernstein` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_bilinear_corner` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_bohr_mollerup_gamma_ratio` | `L1` | - |
+| `telperion.emit_bohr_mollerup_gamma_ratio` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_box_localization` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_box_residue_sum` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_box_robust` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_bracket` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_bragg_amplitude` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_bragg_floor` | `L1` | - |
+| `telperion.emit_bragg_floor` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_cauchy_deriv` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_cavity_exchange` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_cg_round` | `L1` | - |
+| `telperion.emit_cg_round` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_coefficient_mass` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_comparability_envelope` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_complex_re_im_split` | `L1` | - |
-| `telperion.emit_concave_pooled_induction` | `L1` | - |
-| `telperion.emit_concave_stationary_max` | `L1` | - |
-| `telperion.emit_cone` | `L1` | - |
-| `telperion.emit_consequence` | `L1` | - |
-| `telperion.emit_constrained_sos` | `L1` | - |
+| `telperion.emit_complex_re_im_split` | `L1` | not at L2: no vacuity reading recorded |
+| `telperion.emit_concave_pooled_induction` | `L1` | not at L2: no vacuity reading recorded |
+| `telperion.emit_concave_stationary_max` | `L1` | not at L2: no vacuity reading recorded |
+| `telperion.emit_cone` | `L2` | - |
+| `telperion.emit_consequence` | `L1` | not at L2: no vacuity reading recorded |
+| `telperion.emit_constrained_sos` | `L2` | - |
 | `telperion.emit_continuous_barrier` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_cs` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_curvature_boundary` | `L1` | - |
+| `telperion.emit_curvature_boundary` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_defect_witness` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_discrete_moment` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_disjoint_discs` | `L1` | - |
+| `telperion.emit_disjoint_discs` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_disk_coord` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_domination_ratio` | `L1` | - |
+| `telperion.emit_domination_ratio` | `L2` | - |
 | `telperion.emit_enclosure_fold` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_enclosure_tree` | `L1` | - |
+| `telperion.emit_enclosure_tree` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_endpoint_geom_cap` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_entire_part_bound` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_eventual_threshold` | `L1` | - |
-| `telperion.emit_exp_enclosure` | `L1` | - |
-| `telperion.emit_exp_laurent_identity` | `L1` | - |
-| `telperion.emit_exp_threshold` | `L1` | - |
-| `telperion.emit_factored_endpoint_enclosure` | `L1` | - |
-| `telperion.emit_facts` | `L1` | - |
+| `telperion.emit_eventual_threshold` | `L1` | not at L2: open column F |
+| `telperion.emit_exp_enclosure` | `L1` | not at L2: no vacuity reading recorded |
+| `telperion.emit_exp_laurent_identity` | `L1` | not at L2: no vacuity reading recorded |
+| `telperion.emit_exp_threshold` | `L1` | not at L2: no vacuity reading recorded |
+| `telperion.emit_factored_endpoint_enclosure` | `L1` | not at L2: no vacuity reading recorded |
+| `telperion.emit_facts` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_far_pole_sum` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_finite_argmax` | `L1` | - |
+| `telperion.emit_finite_argmax` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_finite_decide` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_finite_prefix_absorption` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_full_argument_principle` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_fwd_telescope` | `L1` | - |
-| `telperion.emit_gap_budget_multiplicity` | `L1` | - |
+| `telperion.emit_fwd_telescope` | `L1` | not at L2: no vacuity reading recorded |
+| `telperion.emit_gap_budget_multiplicity` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_gevrey_majorant` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_graded_convolution` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_grid_modulus_nonvanishing` | `L1` | - |
+| `telperion.emit_grid_modulus_nonvanishing` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_halfplane_disk` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_handelman` | `L1` | - |
+| `telperion.emit_handelman` | `L2` | - |
 | `telperion.emit_herglotz_lower` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_hermitian_moment` | `L1` | - |
+| `telperion.emit_hermitian_moment` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_hyperbolicity` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_infeasible` | `L1` | - |
+| `telperion.emit_infeasible` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_integrality_gate` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_interlacing` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_interval_gram_inertia` | `L1` | - |
+| `telperion.emit_interval_gram_inertia` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_jensen_polynomial_hyperbolicity` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_jensen_zero_count` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_lattice_box` | `L0` | not at L1: no sample with a must-fail twin |
@@ -170,8 +179,8 @@ L1's sentence: built by the emitter-kernel CI job in the pinned environment, not
 | `telperion.emit_lee_yang` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_lehmer_pair` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_lfunction_product` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_li_positivity` | `L1` | - |
-| `telperion.emit_log_combination` | `L1` | - |
+| `telperion.emit_li_positivity` | `L1` | not at L2: no vacuity reading recorded |
+| `telperion.emit_log_combination` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_log_eps_optimize` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_log_product_bound` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_logconcave` | `L0` | not at L1: no sample with a must-fail twin |
@@ -180,14 +189,14 @@ L1's sentence: built by the emitter-kernel CI job in the pinned environment, not
 | `telperion.emit_low_order_tail` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_magnitude_split` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_max_modulus` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_mobius_tangent_cell` | `L1` | - |
+| `telperion.emit_mobius_tangent_cell` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_monomial_ladder` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_monotone_tail` | `L1` | - |
+| `telperion.emit_monotone_tail` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_multilinear_perturbation` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_nat_root_bracket_table` | `L1` | - |
+| `telperion.emit_nat_root_bracket_table` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_ns_ledger` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_nullstellensatz` | `L1` | - |
-| `telperion.emit_order_balance` | `L1` | - |
+| `telperion.emit_nullstellensatz` | `L1` | not at L2: no vacuity reading recorded |
+| `telperion.emit_order_balance` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_padic` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_parametric_holomorphy` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_partition_composition` | `L0` | not at L1: no sample with a must-fail twin |
@@ -199,16 +208,16 @@ L1's sentence: built by the emitter-kernel CI job in the pinned environment, not
 | `telperion.emit_polytope_max` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_polytope_moment` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_power_tower` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_preordering_multiplier` | `L1` | - |
+| `telperion.emit_preordering_multiplier` | `L2` | - |
 | `telperion.emit_psd_form` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_quadratic_irrational` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_quadratic_order_root_table` | `L1` | - |
-| `telperion.emit_range_completeness` | `L1` | - |
+| `telperion.emit_quadratic_order_root_table` | `L1` | not at L2: no vacuity reading recorded |
+| `telperion.emit_range_completeness` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_ratio_telescope` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_rational_identity` | `L1` | - |
-| `telperion.emit_rational_sos` | `L1` | - |
+| `telperion.emit_rational_identity` | `L1` | not at L2: no vacuity reading recorded |
+| `telperion.emit_rational_sos` | `L2` | - |
 | `telperion.emit_rayleigh_gram` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_real_nullstellensatz` | `L1` | - |
+| `telperion.emit_real_nullstellensatz` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_rect_argument_principle` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_rect_winding` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_recursion_closure` | `L0` | not at L1: no sample with a must-fail twin |
@@ -217,40 +226,40 @@ L1's sentence: built by the emitter-kernel CI job in the pinned environment, not
 | `telperion.emit_robin_growth` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_rpow_budget` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_scale_invariance` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_scaled_interval_eval` | `L1` | - |
-| `telperion.emit_second_order` | `L1` | - |
+| `telperion.emit_scaled_interval_eval` | `L1` | not at L2: no vacuity reading recorded |
+| `telperion.emit_second_order` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_selfinversive_rigidity` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_separable_convex` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_single_crossing_ladder` | `L1` | - |
+| `telperion.emit_single_crossing_ladder` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_slit_loop_winding_zero` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_sos` | `L1` | - |
-| `telperion.emit_sos_refutation` | `L1` | - |
+| `telperion.emit_sos` | `L2` | - |
+| `telperion.emit_sos_refutation` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_spacing_tail` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_sphere_bound` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_sqrt_root_elimination` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_sturm_positive` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_symmetric_quad` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_symmetric_quad_d2` | `L1` | - |
+| `telperion.emit_symmetric_quad_d2` | `L2` | - |
 | `telperion.emit_tangent` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_telescope` | `L1` | - |
+| `telperion.emit_telescope` | `L2` | - |
 | `telperion.emit_tight_cap_enclosure` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_transcendental_enclosure` | `L1` | - |
+| `telperion.emit_transcendental_enclosure` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_turing_band` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_two_row_solve` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_two_scale_separation` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_twofreq_offline` | `L1` | - |
+| `telperion.emit_twofreq_offline` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_twopoint_moment` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_typed_cavity_induction` | `L1` | - |
+| `telperion.emit_typed_cavity_induction` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_unimodal` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_unit_modulus_sos` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_weil_form_enclosure` | `L1` | - |
+| `telperion.emit_weil_form_enclosure` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_winding_box_zero` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_winding_count` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_window_form_floor` | `L1` | - |
-| `telperion.emit_wz` | `L1` | - |
+| `telperion.emit_window_form_floor` | `L1` | not at L2: no vacuity reading recorded |
+| `telperion.emit_wz` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_xi_line_zeros` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_xor3` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_zero_free_cosine` | `L1` | - |
-| `telperion.emit_zero_sum_majorant` | `L1` | - |
+| `telperion.emit_zero_free_cosine` | `L2` | - |
+| `telperion.emit_zero_sum_majorant` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.tails` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.varmap` | `L0` | not at L1: no sample with a must-fail twin |

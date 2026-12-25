@@ -26,6 +26,11 @@ COVERAGE_NOT_SHOWN = (
     "L1 covers only the sample texts of the recorded run, at its commit, in that environment. An edit to a "
     "module's file since that commit makes the module L0.",
     "No front door prints a rung.",
+    "A module is L2 when it is L1 and check-built's vacuity reading of its sample, in the recorded run, found no "
+    "column vacuous, refuted, inconsistent or in error, with no open column but V4 or V9, with every hypothesis of "
+    "the sample read.",
+    "L2 does NOT show a witness that the hypotheses can hold (V4), who stated the statement (V9), or a search for "
+    "a counterexample (F).",
 )
 
 
@@ -94,7 +99,8 @@ def render() -> str:
     L += ["", "`LIBRARY_ROOTS`: " + ", ".join(_code(r) for r in policy.LIBRARY_ROOTS)]
 
     rec = coverage.load_record()
-    got = coverage.rungs(rec)
+    l2 = coverage.load_l2_record()
+    got = coverage.rungs(rec, l2_record=l2)
     L += ["", COVERAGE_HEADING, "", *[f"- {_cell(x)}" for x in COVERAGE_NOT_SHOWN],
           f"- {_cell(scope_sentence(len(rec['map']['modules']), rec['commit'], coverage.CLASSLESS))}", "",
           f"The record: run `{rec['run']}` at commit `{rec['commit']}`; content digest "
@@ -102,12 +108,17 @@ def render() -> str:
           f"`{coverage.RECORD['tsv']}` (md5 `{coverage.RECORD['tsv_md5']}`); map `{coverage.RECORD['map']}` (md5 "
           f"`{coverage.RECORD['map_md5']}`).", "",
           "L1's sentence: " + _cell(claims.RUNG_SENTENCE[claims.Rung.L1].format(run=rec["run"], commit=rec["commit"])),
+          "", f"The L2 record: run `{l2['run']}` at commit `{l2['commit']}`; readings `{coverage.L2_RECORD['tsv']}` "
+          f"(md5 `{coverage.L2_RECORD['tsv_md5']}`).", "",
+          "L2's sentence: " + _cell(claims.RUNG_SENTENCE[claims.Rung.L2].format(run=l2["run"], commit=l2["commit"])),
+          "", "Each module is counted once, at its HIGHEST rung: `L1` counts the modules at L1 and not at L2.",
           "", "| rung | modules |", "|---|---|"]
     L += [f"| {_code(r.value)} | {sum(1 for g, _w in got.values() if g is r)} |" for r in claims.Rung]
     L += ["", "| module | rung | reason |", "|---|---|---|"]
     for mod, (r, why) in got.items():
-        L.append(f"| {_code(mod)} | {_code(r.value)} | "
-                 f"{_cell(claims.RUNG_SENTENCE[claims.Rung.L0].format(reason=why)) if why else '-'} |")
+        reason = (claims.RUNG_SENTENCE[claims.Rung.L0].format(reason=why) if r is claims.Rung.L0
+                  else f"not at L2: {why}") if why else "-"
+        L.append(f"| {_code(mod)} | {_code(r.value)} | {_cell(reason)} |")
     return "\n".join(L) + "\n"
 
 

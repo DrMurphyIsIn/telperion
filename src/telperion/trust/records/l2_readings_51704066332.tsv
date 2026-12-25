@@ -1,0 +1,13 @@
+row	emitter	module	text_md5	exit	wall_s	V3FULL	open_columns	examined_full	note
+L2.PLANT	plant	Census_L2PLANT	63a4bc26201498d2c3117f1231a9a4b3	13	55.2	VACUOUS		2/2	-
+S1.09	ConeFarkasEmitter	Census_T09	a71b418f7cd0b06bfb2e4d5a7d7b6e54	13	55.1	PROBE_ONLY	V4=PROBE_ONLY,V9=UNDECLARED	N/A(no hypotheses)	-
+S1.11	ConstrainedSOSEmitter	Census_T11	373966cb4e17f173276f2c19d8d2c5a7	13	54.9	PROBE_ONLY	V4=PROBE_ONLY,V9=UNDECLARED	1/1	-
+S1.15	EventualThresholdEmitter	Census_T15	d753fe7320e2cde6458226d8b9cfe901	13	56.4	PROBE_ONLY	F=inconclusive(not evaluable on replay: (kernel) invalid declaration, it uses unsafe declaration 'Real.instRepr'),V4=PROBE_ONLY,V9=UNDECLARED	3/3	-
+S1.25	HandelmanEmitter	Census_T25	8eeda5d5d7897ad7400682d5ad4428dd	13	55.2	PROBE_ONLY	V4=PROBE_ONLY,V9=UNDECLARED	2/2	-
+S1.36	PreorderingMultiplierEmitter	Census_T36	79a30b99a9880a57325ece1126851ad0	13	55.5	PROBE_ONLY	V4=PROBE_ONLY,V9=UNDECLARED	1/1	-
+S1.40	RationalSOSEmitter	Census_T40	81eaa7ba26ea46ff41fe45ca5d9bbf5f	13	54.9	PROBE_ONLY	V4=PROBE_ONLY,V9=UNDECLARED	N/A(no hypotheses)	-
+S1.42	RecursiveDominationRatioEmitter	Census_T42	71a54e7a15d9ff640f136855054b5a84	13	54.8	PROBE_ONLY	V4=PROBE_ONLY,V9=UNDECLARED	2/2	-
+S1.43	SOSEmitter	Census_T43	e2677e358477473a3748fe4bc64ca824	13	55.6	PROBE_ONLY	V4=PROBE_ONLY,V9=UNDECLARED	N/A(no hypotheses)	-
+S1.48	SymmetricQuadD2Emitter	Census_T48	645eba4f0d897b3a1a420b71033fc42e	13	58.3	PROBE_ONLY	V4=PROBE_ONLY,V9=UNDECLARED	5/5	-
+S1.49	TelescopingPotentialEmitter	Census_T49	6156915e15d7565d66793295c19078f8	13	55.8	PROBE_ONLY	V4=PROBE_ONLY,V9=UNDECLARED	N/A(no hypotheses)	-
+S1.57	ZeroFreeCosineEmitter	Census_T57	766f5c5302d4b763f62c750120cc92b5	13	55.2	PROBE_ONLY	V4=PROBE_ONLY,V9=UNDECLARED	2/2	-

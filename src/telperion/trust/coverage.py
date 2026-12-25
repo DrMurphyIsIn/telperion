@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Callable
 
@@ -52,6 +53,20 @@ CLASSLESS = (
     "telperion.emit_reexport", "telperion.emit_spectral_factorization", "telperion.emit_turan_box",
     "telperion.emit_zero_free_region",
 )
+#: L2 staging 2 (bb R-703): the record of check-built's vacuity readings, a byte copy of run 51704066332's
+#: l2_readings.tsv (its census head line names the commit).
+L2_RECORD = {
+    "run": "51704066332",
+    "commit": "ee5470ab749d67d60ba0f04b484458286fd53b6e",
+    "tsv": "l2_readings_51704066332.tsv",
+    "tsv_md5": "b36d109eb8d9f34fa169fc0d23f497f2",
+}
+L2_COLUMNS = ("row", "emitter", "module", "text_md5", "exit", "wall_s", "V3FULL", "open_columns",
+              "examined_full", "note")
+#: The rule's (c): a V3FULL that refuses L2 (R-636).
+L2_REFUSING = ("VACUOUS", "REFUTED", "INCONSISTENT", "ERROR")
+#: The rule's (d): the only columns that may stay open (R-636 k-3; R-703 Q-1 (i): an open F refuses).
+L2_OPEN_ALLOWED = ("V4", "V9")
 COLUMNS = ("row", "emitter_or_example", "kind", "text_md5", "bytes", "outcome", "class", "first_error", "claim",
            "masked_output_md5", "wall_s", "note", "axioms", "axioms_query_md5", "refusals")
 
@@ -114,9 +129,62 @@ def _adapter_reason(rows: list[dict], emitter: str) -> str | None:
     return None
 
 
-def rungs(record: dict | None = None, md5_now: Callable[[str], str | None] = module_md5) -> dict:
-    """{module: (Rung, reason or None)} for every module of the record's map."""
+def load_l2_record(tsv: Path | None = None, record: dict | None = None) -> dict:
+    """The L2 record, checked: {run, commit, rows (dicts by L2_COLUMNS)}. Refuses (RecordError) a file whose md5 is
+    not the record's, or whose header is not L2_COLUMNS."""
+    record = record or L2_RECORD
+    tsv = tsv or RECORDS / record["tsv"]
+    data = tsv.read_bytes()
+    if hashlib.md5(data).hexdigest() != record["tsv_md5"]:
+        raise RecordError(f"{tsv.name}: md5 is not the recorded one")
+    lines = data.decode("utf-8").splitlines()
+    if tuple(lines[0].split("\t")) != L2_COLUMNS:
+        raise RecordError(f"{tsv.name}: the columns are not the L2 readings'")
+    rows = [dict(zip(L2_COLUMNS, ln.split("\t"))) for ln in lines[1:] if ln.strip()]
+    return {"run": record["run"], "commit": record["commit"], "rows": rows}
+
+
+def l2_reason(row: dict | None, l1_text_md5: str) -> str | None:
+    """The L2 rule on one recorded reading (bb R-636 k-2, k-3; R-703): None when it
+    passes, else the first reason, in the order (b), (b'), (c), (d), (e). Fields only, never the label's text."""
+    if row is None:
+        return "no vacuity reading recorded"
+    if row["V3FULL"] == "-" or row["examined_full"] == "-":
+        return "the vacuity reading was not read"
+    if row["text_md5"] != l1_text_md5:
+        return "the reading is not of the recorded text"
+    if row["V3FULL"] in L2_REFUSING:
+        return row["V3FULL"]
+    for entry in (row["open_columns"].split(",") if row["open_columns"] else []):
+        name = entry.split("=", 1)[0]
+        if name not in L2_OPEN_ALLOWED:
+            return f"open column {name}"
+    ex = row["examined_full"]
+    if ex == "N/A(no hypotheses)":
+        return None
+    m = re.fullmatch(r"(\d+)/(\d+)", ex)
+    if m and int(m.group(1)) == int(m.group(2)) >= 1:
+        return None
+    if m and int(m.group(1)) < int(m.group(2)):
+        return f"hypotheses examined {ex}"
+    return f"hypotheses not examined: {ex}"
+
+
+def l2_step(l1: Rung, l1_reason: str | None, row: dict | None, l1_text_md5: str) -> tuple:
+    """(Rung, reason or None) from a module's L1 result and its L2 reading: not at L1 keeps L1's result; a
+    refused reading is L1 with its reason; a passing one is L2."""
+    if l1 is not Rung.L1:
+        return l1, l1_reason
+    why = l2_reason(row, l1_text_md5)
+    return (Rung.L2, None) if why is None else (Rung.L1, why)
+
+
+def rungs(record: dict | None = None, md5_now: Callable[[str], str | None] = module_md5,
+          l2_record: dict | None = None) -> dict:
+    """{module: (Rung, reason or None)} for every module of the record's map: L1 by the L1 record, then L2 by
+    the L2 record (each module's highest rung)."""
     record = record or load_record()
+    l2_rows = {r["emitter"]: r for r in (l2_record or load_l2_record())["rows"] if r["row"] != "L2.PLANT"}
     adapters, modules = record["map"]["adapters"], record["map"]["modules"]
     out = {}
     for mod in sorted(modules):
@@ -128,6 +196,16 @@ def rungs(record: dict | None = None, md5_now: Callable[[str], str | None] = mod
         else:
             why = next((w for w in (_adapter_reason(record["rows"], e) for e in ems) if w), None)
             out[mod] = (Rung.L1, None) if why is None else (Rung.L0, why)
+            if why is None:                                        # L2 rests on L1 (bb R-703)
+                for e in ems:
+                    row = l2_rows.get(e)                          # the reading first: none, and no md5 is read
+                    t = next(r for r in record["rows"] if r["kind"] == "true" and r["emitter_or_example"] == e)
+                    step = l2_step(Rung.L1, None, row, t.get("text_md5") if row is not None else None)
+                    if step[0] is not Rung.L2:
+                        out[mod] = step
+                        break
+                else:
+                    out[mod] = (Rung.L2, None)
     return out
 
 

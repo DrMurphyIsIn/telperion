@@ -13,6 +13,8 @@ arch/r2/r1c/L1_NOTE_v0.2_scratch.md): the rung L1, its record, and the coverage 
 - R-5: docs/TRUST.md's coverage section says R-4's counts (test_r1c_o11_trust_doc holds TRUST.md equal to render()).
 - R-6: the record's head line carries the ENV digest and the Lean commit, and its columns are the census's 15.
 R-7 (the texts at HEAD against the record) is in tests/test_l1_record_texts.py, outside trust/.
+L2 staging 2 (bb R-703; L2_STAGING2_SHEET v0.1): R-4 and R-5 also read L2, by each module's HIGHEST rung;
+test_R7_* to test_R10_* below are L2's (the record loader, the rule, the 10 and the 1, the sentence).
 """
 from __future__ import annotations
 
@@ -43,7 +45,7 @@ def coverage():
 # ---------------------------------------------------------------- R-1
 def test_R1_the_rung_table_and_the_frozen_tables():
     from telperion.trust import claims as c
-    assert [r.value for r in c.Rung] == ["L0", "L1"]
+    assert [r.value for r in c.Rung] == ["L0", "L1", "L2"]
     t = {"Status": [s.value for s in c.Status], "SENTENCE": {k.value: v for k, v in c.SENTENCE.items()},
          "KERNEL_EXIT": {k.value: v for k, v in c.KERNEL_EXIT.items()}, "STAGE_SENTENCE": c.STAGE_SENTENCE,
          "NONKERNEL_SENTENCE": c.NONKERNEL_SENTENCE, "GATE_STAGES": list(c.GATE_STAGES),
@@ -142,6 +144,45 @@ def _axioms(cell: str) -> set:
     return set() if cell in ("none", "") else set(cell.split(","))
 
 
+#: L2 staging 2: the L2 record, read here independently of coverage (its own parse and its own rule).
+L2_TSV = RECORDS / "l2_readings_51704066332.tsv"
+L2_HEAD = "row\temitter\tmodule\ttext_md5\texit\twall_s\tV3FULL\topen_columns\texamined_full\tnote"
+_L2_BAD = ("VACUOUS", "REFUTED", "INCONSISTENT", "ERROR")
+
+
+def _L2_ROWS() -> dict:
+    """{emitter class: row} of the L2 record; the plant row is never a module's reading."""
+    lines = L2_TSV.read_text(encoding="utf-8").splitlines()
+    head = lines[0].split("\t")
+    rows = [dict(zip(head, ln.split("\t"))) for ln in lines[1:] if ln.strip()]
+    return {r["emitter"]: r for r in rows if r["row"] != "L2.PLANT"}
+
+
+def _l2_reason(row, l1_text_md5):
+    """The L2 rule (R-636 k-2/k-3; R-703 (i)): None when the reading passes, else the first reason."""
+    if row is None:
+        return "no vacuity reading recorded"
+    if row["V3FULL"] == "-" or row["examined_full"] == "-":
+        return "the vacuity reading was not read"
+    if row["text_md5"] != l1_text_md5:
+        return "the reading is not of the recorded text"
+    if row["V3FULL"] in _L2_BAD:
+        return row["V3FULL"]
+    for e in (row["open_columns"].split(",") if row["open_columns"] else []):
+        name = e.split("=", 1)[0]
+        if name not in ("V4", "V9"):
+            return f"open column {name}"
+    ex = row["examined_full"]
+    if ex == "N/A(no hypotheses)":
+        return None
+    m = re.fullmatch(r"(\d+)/(\d+)", ex)
+    if m and int(m.group(1)) == int(m.group(2)) >= 1:
+        return None
+    if m and int(m.group(1)) < int(m.group(2)):
+        return f"hypotheses examined {ex}"
+    return f"hypotheses not examined: {ex}"
+
+
 def _independent() -> dict[str, str]:
     rows = [dict(zip(COLUMNS, ln.split("\t"))) for ln in TSV.read_text(encoding="utf-8").splitlines()[2:]
             if ln.strip()]
@@ -160,6 +201,10 @@ def _independent() -> dict[str, str]:
             ok = ok and t["outcome"] == "BUILT" and _axioms(t["axioms"]) <= CLEAN \
                 and t["refusals"] == "none" and f["outcome"] == "NOT BUILT" and f["claim"].startswith("AT its claim")
         out[mod] = "L1" if ok else "L0"
+        if ok:                                                         # L2 rests on L1 (bb R-703)
+            texts = {e: next(r for r in by_emitter[e] if r["kind"] == "true")["text_md5"] for e in ems}
+            if all(_l2_reason(_L2_ROWS().get(e), texts[e]) is None for e in ems):
+                out[mod] = "L2"
     return out
 
 
@@ -196,8 +241,9 @@ def test_R4_reads_an_axioms_cell_none_as_empty(tmp_path, monkeypatch):
 def test_R5_trust_md_says_the_records_counts():
     want = _independent()
     text = (ROOT / "docs" / "TRUST.md").read_text(encoding="utf-8")
-    n1, n0 = sum(v == "L1" for v in want.values()), sum(v == "L0" for v in want.values())
-    assert f"| `L1` | {n1} |" in text and f"| `L0` | {n0} |" in text, (n1, n0)
+    n2, n1, n0 = (sum(v == r for v in want.values()) for r in ("L2", "L1", "L0"))   # by the HIGHEST rung (r-3)
+    assert f"| `L2` | {n2} |" in text and f"| `L1` | {n1} |" in text and f"| `L0` | {n0} |" in text, \
+        (n2, n1, n0)
 
 
 # ---------------------------------------------------------------- R-6
@@ -208,3 +254,91 @@ def test_R6_the_records_head_line_and_columns():
     assert "run 51522136285" in head and "commit 052b5689d91ecf873dd35ccc0bc0e32dd9dd0860" in head
     assert cols.split("\t") == COLUMNS
     assert hashlib.md5(TSV.read_bytes()).hexdigest() == cv.RECORD["tsv_md5"] == "b5ce2997c73e586ccbc4d8527758ccbf"
+
+
+# ---------------------------------------------------------------- L2 (staging 2: R-7 to R-10)
+def _l2_row(**kw) -> dict:
+    base = {"row": "S1.99", "emitter": "XEmitter", "module": "Census_T99", "text_md5": "m" * 32, "exit": "13",
+            "wall_s": "55.0", "V3FULL": "PROBE_ONLY", "open_columns": "V4=PROBE_ONLY,V9=UNDECLARED",
+            "examined_full": "2/2", "note": "-"}
+    base.update(kw)
+    return base
+
+
+@pytest.mark.parametrize("case", ["loads", "wrong_md5", "wrong_header"])
+def test_R7_load_l2_record(case, tmp_path):
+    cv = coverage()
+    if case == "loads":
+        rec = cv.load_l2_record()
+        assert (rec["run"], rec["commit"], len(rec["rows"])) == (
+            "51704066332", "ee5470ab749d67d60ba0f04b484458286fd53b6e", 12)
+        return
+    data = L2_TSV.read_text(encoding="utf-8")
+    bad = tmp_path / L2_TSV.name
+    if case == "wrong_md5":
+        bad.write_text(data + "\n", encoding="utf-8")
+        with pytest.raises(cv.RecordError):
+            cv.load_l2_record(tsv=bad)
+    else:
+        bad.write_text(data.replace("V3FULL", "V3", 1), encoding="utf-8")
+        rec = {**cv.L2_RECORD, "tsv_md5": hashlib.md5(bad.read_bytes()).hexdigest()}
+        with pytest.raises(cv.RecordError):
+            cv.load_l2_record(tsv=bad, record=rec)
+
+
+_R8 = [
+    ("passes_na_no_hypotheses", "L1", _l2_row(examined_full="N/A(no hypotheses)"), "L2", None),
+    ("passes_n_of_n", "L1", _l2_row(), "L2", None),
+    ("refuses_not_l1", "L0", _l2_row(), "L0", "the L1 reason"),
+    ("refuses_no_reading", "L1", None, "L1", "no vacuity reading recorded"),
+    ("refuses_field_missing", "L1", _l2_row(V3FULL="-"), "L1", "the vacuity reading was not read"),
+    ("refuses_text_md5", "L1", _l2_row(text_md5="x" * 32), "L1", "the reading is not of the recorded text"),
+    ("refuses_vacuous", "L1", _l2_row(V3FULL="VACUOUS"), "L1", "VACUOUS"),
+    ("refuses_refuted", "L1", _l2_row(V3FULL="REFUTED"), "L1", "REFUTED"),
+    ("refuses_inconsistent", "L1", _l2_row(V3FULL="INCONSISTENT"), "L1", "INCONSISTENT"),
+    ("refuses_error", "L1", _l2_row(V3FULL="ERROR"), "L1", "ERROR"),
+    ("refuses_open_column_f", "L1", _l2_row(open_columns="F=inconclusive(x),V4=PROBE_ONLY,V9=UNDECLARED"), "L1",
+     "open column F"),
+    ("refuses_open_column_v5", "L1", _l2_row(open_columns="V5=OPEN,V4=PROBE_ONLY"), "L1", "open column V5"),
+    ("refuses_examined_k_of_n", "L1", _l2_row(examined_full="1/2"), "L1", "hypotheses examined 1/2"),
+    ("refuses_examined_0_of_0", "L1", _l2_row(examined_full="0/0"), "L1", "hypotheses not examined: 0/0"),
+    ("refuses_examined_other", "L1", _l2_row(examined_full="some"), "L1", "hypotheses not examined: some"),
+]
+
+
+@pytest.mark.parametrize("case,l1,row,rung,reason", _R8, ids=[c[0] for c in _R8])
+def test_R8_the_l2_rule_each_reason(case, l1, row, rung, reason):
+    """The rule, each reason alone, by coverage's own step: (rung value, reason). A module not at L1 keeps its L1
+    reason; a refused L2 is L1 with the first failing reason; a passing reading is L2 with no reason."""
+    cv = coverage()
+    got = cv.l2_step(cv.Rung(l1), "the L1 reason" if l1 == "L0" else None, row, "m" * 32)
+    assert (got[0].value, got[1]) == (rung, reason)
+
+
+def test_R8_a_true_twin_without_text_md5_falls_to_l1():
+    """bb R-704 g-1, R-705; ADDED AFTER RED (RED ran before the miss was found): a recorded L2 reading whose L1 true
+    twin has no text_md5 column refuses by (b'), never a KeyError and never L2. R-3's rows carry no text_md5."""
+    cv = coverage()
+    rec = _rec(_pair("01", "AEmitter"), {"AEmitter": "telperion.emit_a"}, {"telperion.emit_a": "m" * 32})
+    l2 = {"run": "R2", "commit": "C2", "rows": [_l2_row(emitter="AEmitter")]}
+    got = cv.rungs(rec, md5_now=lambda m: "m" * 32, l2_record=l2)["telperion.emit_a"]
+    assert got == (cv.Rung.L1, "the reading is not of the recorded text"), got
+
+
+def test_R9_the_ten_and_the_one_by_the_record():
+    cv = coverage()
+    got = cv.rungs()
+    l2 = sorted(m for m, (r, _w) in got.items() if r is cv.Rung.L2)
+    assert l2 == ["telperion.emit_cone", "telperion.emit_constrained_sos", "telperion.emit_domination_ratio",
+                  "telperion.emit_handelman", "telperion.emit_preordering_multiplier", "telperion.emit_rational_sos",
+                  "telperion.emit_sos", "telperion.emit_symmetric_quad_d2", "telperion.emit_telescope",
+                  "telperion.emit_zero_free_cosine"], l2
+    assert got["telperion.emit_eventual_threshold"] == (cv.Rung.L1, "open column F")
+
+
+def test_R10_the_l2_sentence():
+    import r1c_example_files as X
+    from telperion.trust import claims as c
+    s = c.RUNG_SENTENCE[c.Rung.L2]
+    assert s.isascii() and not FORBIDDEN.search(s), s
+    assert X.offenders(s, s, False) == []

@@ -52,10 +52,12 @@ SENTENCE: dict[Status, str] = {
 
 class Rung(str, Enum):
     """L1 (amendment A-2 item 3; Round Two plan v1.1's Track A ladder): what the tool says about a MODULE from a
-    recorded run, never about a result. No front door prints a rung, and none has an exit code. L2 and L3 are added
-    at the milestones that first produce them (bb F-3: no claim text before its check exists)."""
+    recorded run, never about a result. No front door prints a rung, and none has an exit code. L2 (L2 staging 2,
+    bb R-703) rests on L1 and a recorded vacuity reading; L3 is added at the milestone that first produces it (bb F-3:
+    no claim text before its check exists)."""
     L0 = "L0"
     L1 = "L1"
+    L2 = "L2"
 
 
 #: ASCII only (bb F-2). L1's words name the builder as what it is: the census runs in the emitter-kernel CI job, not
@@ -66,6 +68,12 @@ RUNG_SENTENCE: dict[Rung, str] = {
               "output built there, its theorem depending only on the clean axioms, with no refused token, and its "
               "forged twin failed to build at its claim, in run {run} at commit {commit}; no statement was tied, so "
               "nothing about any user's statement is shown"),
+    Rung.L2: ("read by the emitter-kernel workflow in the pinned environment, not tied: a sample of this module's "
+              "output built there with its forged twin refused, as at L1, and check-built's vacuity reading of "
+              "that sample, in run {run} at commit {commit}, found no column vacuous, refuted, inconsistent or in "
+              "error, with every hypothesis of the sample read (or none to read); it does not show a witness that "
+              "the hypotheses can hold (V4), who stated the statement (V9), or a search for a counterexample (F), "
+              "and no statement was tied, so nothing about any user's statement is shown"),
 }
 #: The reason a module with a sample but no working must-fail twin gives (v1.1: "sample only", not counted).
 SAMPLE_ONLY = "sample only: {why}; not counted"
