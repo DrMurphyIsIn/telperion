@@ -160,7 +160,7 @@ EXCEPTIONS = [
 ]
 #: Exceptions bound to their source LINE as well as their file (bb, R-248): the words alone could clear the same words
 #: elsewhere. In Row O, where a line has no source line, a bound entry clears only the twins of its file's emitters.
-BOUND = {"A1": 1313, "R1": 65}
+BOUND = {"A1": 1313, "R1": 67}
 #: Entries that clear the PROVENANCE word only (bb, R-247): the lines of H1-H3 keep "Copied"/"Ported" after their
 #: correction; a kernel or generator word there, or a version, is not cleared by them.
 PROVENANCE_ONLY = {"E13", "E14", "E15"}

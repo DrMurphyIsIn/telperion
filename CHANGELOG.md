@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased -- rung L2: a recorded vacuity reading (R1C, L2 staging 2, 2026-12-25)
+
+- Kind: a new rung, from a recorded run (bb's R-703). `telperion.trust.claims.Rung` gains L2, with its sentence.
+  A module is L2 when it is L1 and check-built's vacuity reading of its census sample, recorded in run
+  51704066332, found no column vacuous, refuted, inconsistent or in error, every other open column being V4 or V9,
+  with every hypothesis read. L2 does not show a witness (V4), who stated the statement (V9), or a counterexample
+  search (F), and it ties no statement.
+- [BC] docs/TRUST.md's coverage table gains the rung L2. It counts each module at its highest rung (L0 109, L1 45,
+  L2 10), and gives each L1 row its "not at L2" reason. emit_eventual_threshold is at L1: its reading lists an
+  open column F.
+- The record: src/telperion/trust/records/l2_readings_51704066332.tsv, a byte copy of that run's readings, read by
+  `coverage.load_l2_record` (md5 and columns checked).
+
 ## Unreleased -- the emitter-kernel job asserts the constant goal `0 ≤ 1/2` and its route (R1C, backlog row 90, 2026-12-24)
 
 - The `emitter-kernel` CI job runs one more goal, `0 ≤ 1/2`, through `prove --kernel`'s pipeline and asserts
