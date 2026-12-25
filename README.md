@@ -546,6 +546,8 @@ files built. One of the 56 (row 17) first stops on a tactic left with no goal; i
 theorem, refuses the forged bound. These builds tie no text to a statement: a forged twin that fails shows
 that the build refused it, nothing more. A goal outside the 17 and the constant goal is checked only when you
 run `telperion prove --kernel` on it.
+For the true twins of 11 of those adapters it also records check-built's vacuity reading in a separate table
+(`l2_readings.tsv`); it records only, and no rung reads it yet.
 A green run means these 17 goals and the constant goal `0 ≤ 1/2` were kernel-checked at that commit in that environment and tied to their asked statements, and that the constant goal took the first route, DirectPolya: for that goal only, saying nothing of the route's other outputs; of the other texts it builds, it means only what the paragraph above says.
 
 ## Using it from LLM agents

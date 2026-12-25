@@ -80,6 +80,8 @@ README_LINES = [
     'theorem, refuses the forged bound. These builds tie no text to a statement: a forged twin that fails shows',
     'that the build refused it, nothing more. A goal outside the 17 and the constant goal is checked only when you',
     'run `telperion prove --kernel` on it.',
+    "For the true twins of 11 of those adapters it also records check-built's vacuity reading in a separate table",
+    '(`l2_readings.tsv`); it records only, and no rung reads it yet.',
     ('A green run means these 17 goals and the constant goal `0 ≤ 1/2` were kernel-checked at that commit in that '
      'environment and tied to their asked statements, and that the constant goal took the first route, '
      "DirectPolya: for that goal only, saying nothing of the route's other outputs; of the other texts it builds, it "
@@ -213,7 +215,8 @@ def test_W11_the_artifact_is_uploaded_whatever_the_outcome():
 def test_W2_the_lean_files_are_marked_and_collect_without_lean():
     """On a machine without Lean both files collect, and every test in them carries the `lean` marker but the no-Lean
     rows: the 17-goal file 17 E-1 goals, E-2, E-3, E-4 (+1 corpus row); the census file 58 pairs and 11 frozen files
-    (+7 N rows)."""
+    (+7 N rows), and L2 staging 1's 12 lean L2 rows (test_L2_plant and 11 test_L2_reading) (+8 N rows, N8-N11;
+    bb R-681)."""
     def collect(f, m=None):
         p = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
                             f, *(["-m", m] if m else [])], cwd=ROOT, capture_output=True, text=True,
@@ -224,7 +227,7 @@ def test_W2_the_lean_files_are_marked_and_collect_without_lean():
     assert len(every) == 21 and len(lean) == 20, (len(every), len(lean))
     assert sorted(set(every) - set(lean)) == [f"{LEAN_TEST}::test_the_corpus_fixture_is_the_k2_corpus"]
     every, lean = collect(CENSUS_TEST), collect(CENSUS_TEST, "lean")
-    assert len(every) == 76 and len(lean) == 69, (len(every), len(lean))
+    assert len(every) == 96 and len(lean) == 81, (len(every), len(lean))
     assert all(x.split("::")[1].startswith("test_N") for x in set(every) - set(lean))
 
 
