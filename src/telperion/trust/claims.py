@@ -53,11 +53,12 @@ SENTENCE: dict[Status, str] = {
 class Rung(str, Enum):
     """L1 (amendment A-2 item 3; Round Two plan v1.1's Track A ladder): what the tool says about a MODULE from a
     recorded run, never about a result. No front door prints a rung, and none has an exit code. L2 (L2 staging 2,
-    bb R-703) rests on L1 and a recorded vacuity reading; L3 is added at the milestone that first produces it (bb F-3:
-    no claim text before its check exists)."""
+    bb R-703) rests on L1 and a recorded vacuity reading; L3 (L3 staging 2, bb 6bca4511) rests on L2 and a recorded
+    tie of the sample on R2's orthant statement (bb F-3: no claim text before its check exists)."""
     L0 = "L0"
     L1 = "L1"
     L2 = "L2"
+    L3 = "L3"
 
 
 #: ASCII only (bb F-2). L1's words name the builder as what it is: the census runs in the emitter-kernel CI job, not
@@ -74,6 +75,12 @@ RUNG_SENTENCE: dict[Rung, str] = {
               "error, with every hypothesis of the sample read (or none to read); it does not show a witness that "
               "the hypotheses can hold (V4), who stated the statement (V9), or a search for a counterexample (F), "
               "and no statement was tied, so nothing about any user's statement is shown"),
+    Rung.L3: ("tied by the emitter-kernel-2 workflow in the pinned environment, on the nonnegative orthant only: a "
+              "sample of this module's output, at L2, was placed in the tie path's namespace, and the tie path built "
+              "and replayed, from that sample alone, a proof of the statement R2 renders for its polynomial with every "
+              "variable assumed nonnegative, in run {run} at commit {commit}, with its forged twin refused and a "
+              "planted unequal statement not tied; the sample's own theorem is over all reals and was not tied, and "
+              "nothing about any user's statement is shown"),
 }
 #: The reason a module with a sample but no working must-fail twin gives (v1.1: "sample only", not counted).
 SAMPLE_ONLY = "sample only: {why}; not counted"

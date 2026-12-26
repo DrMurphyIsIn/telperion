@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased -- rung L3: a recorded tie on the orthant (R1C, L3 staging 2, 2026-12-26)
+
+- Kind: a new rung, from a recorded run (bb 6bca4511). `telperion.trust.claims.Rung` gains L3, with its sentence.
+  A module is L3 when it is L2 and, in emitter-kernel-2 run 51867376104, a sample of its output was tied by the
+  tie path to the statement R2 renders for its polynomial with every variable assumed nonnegative, attributed to its
+  own route with the standard axioms, with its forged twin refused by name and the run's planted statement not
+  tied. The sample's own theorem is over all reals and was not tied, and no user's statement is.
+- [BC] docs/TRUST.md's coverage table gains the rung L3. It counts each module at its highest rung (L0 109, L1 45,
+  L2 8, L3 2), gives each L2 row its "not at L3" reason, and shows each L3 row's vacuity reading of the tied
+  statement (V3, V4, V6). emit_sos and emit_rational_sos are L3.
+- The record: src/telperion/trust/records/l3_readings_51867376104.tsv and the two true rows' verdict files, byte
+  copies of that run's outputs, read by `coverage.load_l3_record` (md5s, columns and rows checked).
+
 ## Unreleased -- CI: the first L3 rows, SOS and rational SOS through the tie path (R1C, L3 staging 1, 2026-12-25)
 
 - The emitter-kernel-2 job gains five Lean rows in `tests/test_ek2_rows_lean.py`. For `emit_sos` and

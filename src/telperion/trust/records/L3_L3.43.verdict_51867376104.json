@@ -1,0 +1,48 @@
+{
+ "attributed": true,
+ "axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "cache": null,
+ "detail": "",
+ "emitter": "SOSEmitter",
+ "exception": null,
+ "ledger_errors": [],
+ "refusals": [],
+ "row": "14",
+ "stage": "checked",
+ "statement_text": "\u2200 (x : \u211d), 0 \u2264 x \u2192 (0:\u211d) \u2264 ((1:\u211d) + (x ^ (2:\u2115)))",
+ "status": "KERNEL_CHECKED",
+ "vacuity": {
+  "V3FULL": "PROBE_ONLY",
+  "V4": "WITNESSED",
+  "V5FULL": "PASS[elab]",
+  "V6FULL": "FLAG(conclusion provable without hypotheses: positivity)",
+  "columns": {
+   "F": "UNSEARCHED(no Testable instance)",
+   "V1": "PASS[text]",
+   "V2": "NOT_APPLICABLE(statement rendered by R2 from the input; the certificate cannot change it)",
+   "V3": "PROBE_ONLY",
+   "V3FULL": "PROBE_ONLY",
+   "V3FULL[probe]": "-",
+   "V4": "WITNESSED",
+   "V5": "PASS[elab]",
+   "V5FULL": "PASS[elab]",
+   "V6": "N/A(no hypotheses)",
+   "V6FULL": "FLAG(conclusion provable without hypotheses: positivity)",
+   "V7": "-",
+   "V8": "PASS[elab]",
+   "V9": "UNCONDITIONAL"
+  },
+  "counterexample": null,
+  "examined": "UNEXAMINED(0 of 1)",
+  "label": "verified, non-vacuous | F: UNSEARCHED(no Testable instance) | UNCONDITIONAL | V2=NOT_APPLICABLE(statement rendered by R2 from the input; the certificate cannot change it) | flags: V6=FLAG(conclusion provable without hypotheses: positivity) | V3=PROBE_ONLY examined UNEXAMINED(0 of 1) | V6[split]=N/A(no hypotheses)",
+  "label_version": "v3",
+  "outcome": "FULL",
+  "theorem": "TpK_6f7ca1b18dce8c2a.main",
+  "witness": "\u27e80, le_rfl, trivial\u27e9"
+ },
+ "vacuity_label": "verified, non-vacuous | F: UNSEARCHED(no Testable instance) | UNCONDITIONAL | V2=NOT_APPLICABLE(statement rendered by R2 from the input; the certificate cannot change it) | flags: V6=FLAG(conclusion provable without hypotheses: positivity) | V3=PROBE_ONLY examined UNEXAMINED(0 of 1) | V6[split]=N/A(no hypotheses)"
+}

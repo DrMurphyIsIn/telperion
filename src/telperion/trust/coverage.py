@@ -67,6 +67,23 @@ L2_COLUMNS = ("row", "emitter", "module", "text_md5", "exit", "wall_s", "V3FULL"
 L2_REFUSING = ("VACUOUS", "REFUTED", "INCONSISTENT", "ERROR")
 #: The rule's (d): the only columns that may stay open (R-636 k-3; R-703 Q-1 (i): an open F refuses).
 L2_OPEN_ALLOWED = ("V4", "V9")
+#: L3 staging 2 (bb 6bca4511, s-1 MET 0ce641f4): the record of the tie readings, byte copies of emitter-kernel-2 run
+#: 51867376104's l3_readings.tsv and of its two true rows' verdict files. The TSV has no run line (o9 C52), so the run
+#: and commit are written here from the CI read.
+L3_RECORD = {
+    "run": "51867376104",
+    "commit": "77c9be3a54a10f9ad9838c1f08d6aae649cb82d4",
+    "tsv": "l3_readings_51867376104.tsv",
+    "tsv_md5": "f699984933319fc7f3cf6d4f1bb30455",
+    "verdicts": {"L3.43": ("L3_L3.43.verdict_51867376104.json", "2945f3997f9f42bfe0410a236b913d97"),
+                 "L3.40": ("L3_L3.40.verdict_51867376104.json", "d4d2c2e8a706a4c4a703b9494d8b0996")},
+}
+L3_COLUMNS = ("row", "emitter", "module", "kind", "twin_md5", "cert_md5", "stmt_md5", "cert_body_md5",
+              "twin_body_md5", "status", "verdict_row", "verdict_emitter", "attributed", "axioms", "wall_s", "note")
+#: The rule's (c): the true row's axioms lie within exactly these (bb s-3).
+L3_CLEAN = CLEAN_AXIOMS_ORDERED
+#: The rule's (d): the only statuses that are the tie path refusing the forged twin by name (v-1).
+L3_REFUSALS = ("KERNEL_REJECTED", "NOT_TIED")
 COLUMNS = ("row", "emitter_or_example", "kind", "text_md5", "bytes", "outcome", "class", "first_error", "claim",
            "masked_output_md5", "wall_s", "note", "axioms", "axioms_query_md5", "refusals")
 
@@ -179,11 +196,97 @@ def l2_step(l1: Rung, l1_reason: str | None, row: dict | None, l1_text_md5: str)
     return (Rung.L2, None) if why is None else (Rung.L1, why)
 
 
+def load_l3_record(tsv: Path | None = None, record: dict | None = None, records_dir: Path | None = None) -> dict:
+    """The L3 record, checked: {run, commit, rows (dicts by L3_COLUMNS), verdicts ({row: the verdict file's JSON})}.
+    Refuses (RecordError) a file whose md5 is not the record's, a TSV whose header is not L3_COLUMNS, or a verdict
+    file whose row or status is not its TSV row's."""
+    record = record or L3_RECORD
+    base = records_dir or RECORDS
+    tsv = tsv or base / record["tsv"]
+    data = tsv.read_bytes()
+    if hashlib.md5(data).hexdigest() != record["tsv_md5"]:
+        raise RecordError(f"{tsv.name}: md5 is not the recorded one")
+    lines = data.decode("utf-8").splitlines()
+    if tuple(lines[0].split("\t")) != L3_COLUMNS:
+        raise RecordError(f"{tsv.name}: the columns are not the L3 readings'")
+    rows = [dict(zip(L3_COLUMNS, ln.split("\t"))) for ln in lines[1:] if ln.strip()]
+    verdicts = {}
+    for rid, (name, md5) in record["verdicts"].items():
+        raw = (base / name).read_bytes()
+        if hashlib.md5(raw).hexdigest() != md5:
+            raise RecordError(f"{name}: md5 is not the recorded one")
+        v = json.loads(raw.decode("utf-8"))
+        row = next((r for r in rows if r.get("row") == rid), None)
+        if row is None or (v.get("row"), v.get("status")) != (row.get("verdict_row"), row.get("status")):
+            raise RecordError(f"{name}: its row or status is not its TSV row's")
+        verdicts[rid] = v
+    return {"run": record["run"], "commit": record["commit"], "rows": rows, "verdicts": verdicts}
+
+
+def l3_vacuity_cell(verdict: dict) -> str:
+    """The vacuity reading of the TIED statement, from a true row's verdict file: columns only, never the label's
+    text (bb Q-2: shown, not blocking)."""
+    v = verdict.get("vacuity") or {}
+    return (f"V3 {v.get('V3FULL', '-')}, {v.get('examined', '-')}; V4 {v.get('V4', '-')}; "
+            f"V6 {v.get('V6FULL', '-')}")
+
+
+def _l3_one(rows: list, kind: str, emitter: str):
+    return next((r for r in rows if r.get("kind") == kind and r.get("emitter") == emitter), None)
+
+
+def _l3_same_text(row: dict, l1_md5: str) -> bool:
+    return row.get("twin_md5") == l1_md5 and row.get("cert_body_md5") is not None \
+        and row.get("cert_body_md5") == row.get("twin_body_md5")
+
+
+def l3_reason(rows: list, emitter: str, l1_true_md5: str, l1_forged_md5: str) -> str | None:
+    """The L3 rule on the recorded tie readings (L3S2 sheet v0.1 section 4; bb 6bca4511, s-3; v-1): None when it
+    passes, else the first reason, in the order (b), (c), (d), (e). Fields only; a missing field refuses."""
+    t = _l3_one(rows, "true", emitter)
+    if t is None:
+        return "no tie reading recorded"
+    if not _l3_same_text(t, l1_true_md5):
+        return "the tie is not of the recorded text"
+    if t.get("status") != "KERNEL_CHECKED":
+        return f"tie {t.get('status')} at row {t.get('verdict_row')}"
+    if t.get("attributed") != "True":
+        return "not attributed"
+    if t.get("verdict_emitter") != emitter:
+        return f"tied by {t.get('verdict_emitter')}"
+    outside = sorted(set(filter(None, (t.get("axioms") or "").split(","))) - set(L3_CLEAN))
+    if outside:
+        return "axioms outside the clean set: " + ",".join(outside)
+    f = _l3_one(rows, "forged", emitter)
+    if f is None:
+        return "no forged reading recorded"
+    if not _l3_same_text(f, l1_forged_md5):
+        return "the forged reading is not of the recorded text"
+    if f.get("status") not in L3_REFUSALS:
+        return "forged twin not refused by name"
+    p, sos = _l3_one(rows, "plant", "SOSEmitter"), _l3_one(rows, "true", "SOSEmitter")
+    if p is None or sos is None or (p.get("status"), p.get("verdict_row"), p.get("verdict_emitter")) != \
+            ("NOT_TIED", "6", "SOSEmitter") or p.get("cert_body_md5") != sos.get("cert_body_md5"):
+        return "the run's plant was not refused"
+    return None
+
+
+def l3_step(l2: Rung, l2_reason: str | None, rows: list, emitter: str, l1_true_md5: str,
+            l1_forged_md5: str) -> tuple:
+    """(Rung, reason or None) from a module's L2 result and the L3 readings: not at L2 keeps its result; a refused
+    reading is L2 with its reason; a passing one is L3."""
+    if l2 is not Rung.L2:
+        return l2, l2_reason
+    why = l3_reason(rows, emitter, l1_true_md5, l1_forged_md5)
+    return (Rung.L3, None) if why is None else (Rung.L2, why)
+
+
 def rungs(record: dict | None = None, md5_now: Callable[[str], str | None] = module_md5,
-          l2_record: dict | None = None) -> dict:
+          l2_record: dict | None = None, l3_record: dict | None = None) -> dict:
     """{module: (Rung, reason or None)} for every module of the record's map: L1 by the L1 record, then L2 by
-    the L2 record (each module's highest rung)."""
+    the L2 record, then L3 by the L3 record (each module's highest rung)."""
     record = record or load_record()
+    l3_rows = (l3_record or load_l3_record())["rows"]
     l2_rows = {r["emitter"]: r for r in (l2_record or load_l2_record())["rows"] if r["row"] != "L2.PLANT"}
     adapters, modules = record["map"]["adapters"], record["map"]["modules"]
     out = {}
@@ -206,6 +309,15 @@ def rungs(record: dict | None = None, md5_now: Callable[[str], str | None] = mod
                         break
                 else:
                     out[mod] = (Rung.L2, None)
+                    for e in ems:                                  # L3 rests on L2 (L3S2, bb 6bca4511)
+                        t, f = (next(r for r in record["rows"] if r["kind"] == k and r["emitter_or_example"] == e)
+                                for k in ("true", "forged"))
+                        step = l3_step(Rung.L2, None, l3_rows, e, t.get("text_md5"), f.get("text_md5"))
+                        if step[0] is not Rung.L3:
+                            out[mod] = step
+                            break
+                    else:
+                        out[mod] = (Rung.L3, None)
     return out
 
 

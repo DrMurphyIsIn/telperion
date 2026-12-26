@@ -31,6 +31,12 @@ COVERAGE_NOT_SHOWN = (
     "the sample read.",
     "L2 does NOT show a witness that the hypotheses can hold (V4), who stated the statement (V9), or a search for "
     "a counterexample (F).",
+    "A module is L3 when it is L2 and, in the recorded run of the emitter-kernel-2 workflow, a sample of its output "
+    "was tied by the tie path to the statement R2 renders for its polynomial on the nonnegative orthant, with its "
+    "forged twin refused by name and the run's planted unequal statement not tied.",
+    "L3 does NOT show that the sample's own theorem, over all reals, was tied; or that each hypothesis of the tied "
+    "statement was examined (V3); or a search for a counterexample (F). A V6 FLAG means the conclusion holds "
+    "without the hypotheses.",
 )
 
 
@@ -105,7 +111,10 @@ def render() -> str:
 
     rec = coverage.load_record()
     l2 = coverage.load_l2_record()
-    got = coverage.rungs(rec, l2_record=l2)
+    l3 = coverage.load_l3_record()
+    got = coverage.rungs(rec, l2_record=l2, l3_record=l3)
+    cells = {r["module"]: coverage.l3_vacuity_cell(l3["verdicts"][r["row"]]) for r in l3["rows"]
+             if r["kind"] == "true" and r["row"] in l3["verdicts"]}
     L += ["", COVERAGE_HEADING, "", *[f"- {_cell(x)}" for x in COVERAGE_NOT_SHOWN],
           f"- {_cell(scope_sentence(len(rec['map']['modules']), rec['commit'], coverage.CLASSLESS))}", "",
           f"The record: run `{rec['run']}` at commit `{rec['commit']}`; content digest "
@@ -116,13 +125,22 @@ def render() -> str:
           "", f"The L2 record: run `{l2['run']}` at commit `{l2['commit']}`; readings `{coverage.L2_RECORD['tsv']}` "
           f"(md5 `{coverage.L2_RECORD['tsv_md5']}`).", "",
           "L2's sentence: " + _cell(claims.RUNG_SENTENCE[claims.Rung.L2].format(run=l2["run"], commit=l2["commit"])),
-          "", "Each module is counted once, at its HIGHEST rung: `L1` counts the modules at L1 and not at L2.",
+          "", f"The L3 record: run `{l3['run']}` at commit `{l3['commit']}`; tie readings "
+          f"`{coverage.L3_RECORD['tsv']}` "
+          f"(md5 `{coverage.L3_RECORD['tsv_md5']}`); verdicts "
+          + ", ".join(f"`{n}` (md5 `{m}`)" for n, m in coverage.L3_RECORD["verdicts"].values()) + ".", "",
+          "L3's sentence: " + _cell(claims.RUNG_SENTENCE[claims.Rung.L3].format(run=l3["run"], commit=l3["commit"])),
+          "", "Each module is counted once, at its HIGHEST rung: `L1` counts the modules at L1 and not at L2, and "
+          "`L2` those at L2 and not at L3.",
           "", "| rung | modules |", "|---|---|"]
     L += [f"| {_code(r.value)} | {sum(1 for g, _w in got.values() if g is r)} |" for r in claims.Rung]
     L += ["", "| module | rung | reason |", "|---|---|---|"]
     for mod, (r, why) in got.items():
+        nxt = {claims.Rung.L1: "L2", claims.Rung.L2: "L3"}
         reason = (claims.RUNG_SENTENCE[claims.Rung.L0].format(reason=why) if r is claims.Rung.L0
-                  else f"not at L2: {why}") if why else "-"
+                  else f"not at {nxt[r]}: {why}") if why else "-"
+        if r is claims.Rung.L3 and mod in cells:
+            reason = f"vacuity of the tied statement: {cells[mod]}"
         L.append(f"| {_code(mod)} | {_code(r.value)} | {_cell(reason)} |")
     return "\n".join(L) + "\n"
 
