@@ -38,7 +38,7 @@ EK2_PATHS = sorted([
     EK2_TEST,
 ])
 #: X2: the Lean file's collected tests, every and lean-marked (each later item's RED names the new counts, R-681).
-X2_EVERY, X2_LEAN = 11, 5
+X2_EVERY, X2_LEAN = 33, 10
 _TEST_PATH = re.compile(r"tests/[\w/.-]*?test_\w+\.py")        # tests/test_r1c_o9_lean_gate.py's form
 
 

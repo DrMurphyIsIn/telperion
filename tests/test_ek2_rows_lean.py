@@ -258,3 +258,200 @@ def test_C14_def_recorded(c14_build):
 @needs_env
 def test_C14_srch_recorded(c14_build):
     assert H.c14_judge("SRCH", _c14_row(c14_build, "SRCH")) == "RECORDED"
+
+
+# ---------------------------------------------------------------- L3 staging 1 (L3_INC1_SHEET v0.2;
+# L3S1_RED_EXPECTED v0.1 + addendum 1): the first L3 rows, SOS and RationalSOS through the tie path on R2's orthant
+# statement. No Lean: the NL3 rows.
+L3_PARAMS = ("SOSEmitter", "RationalSOSEmitter")
+L3_NAMES = {"SOSEmitter": ("x",), "RationalSOSEmitter": ("x", "y")}
+L3_ROWS = {"SOSEmitter": "43", "RationalSOSEmitter": "40"}
+L3_KINDS = [(c, k) for c in L3_PARAMS for k in ("true", "forged")]
+L3_IDS = [f"{c}-{k}" for c, k in L3_KINDS]
+
+
+def _record_text_md5(row: str) -> str:
+    assert hashlib.md5(RECORD.read_bytes()).hexdigest() == RECORD_MD5
+    for ln in RECORD.read_text(encoding="utf-8").splitlines()[2:]:
+        f = ln.split("\t")
+        if f and f[0] == row:
+            return f[3]
+    raise AssertionError(f"no record row {row}")
+
+
+def _adapter_poly(cls: str):
+    if cls == "SOSEmitter":
+        from telperion.negctrl_adapters import adapter_s_o_s as A
+        return A._TARGET(None)
+    from telperion.negctrl_adapters import adapter_rational_s_o_s as A
+    return A.make_true_cert()[0]
+
+
+@pytest.mark.parametrize("cls", L3_PARAMS)
+def test_NL3_F2_the_unit_is_the_adapters_polynomial_on_the_orthant(cls):
+    import sympy as sp
+    from telperion.kernel.render_ref import RenderRefused, render_stmt
+    unit = H.l3_unit(cls, "true")
+    r = render_stmt(unit.expr, unit.symbols)
+    assert r.symbols == L3_NAMES[cls], r.symbols
+    target = H.L3_TARGET[cls]()
+    nonneg = {s: sp.Symbol(s.name, nonnegative=True) for s in target.free_symbols}
+    assert sp.expand(unit.expr - target.xreplace(nonneg)) == 0
+    assert sp.expand(target - _adapter_poly(cls)) == 0                       # z-2: the adapter's own, at test time
+    if cls == "SOSEmitter":
+        from telperion.negctrl_adapters import adapter_s_o_s as A
+        assert sp.expand(target - A.make_true_cert().as_expr()) == 0
+    plain = tuple(sp.Symbol(n) for n in L3_NAMES[cls])
+    with pytest.raises(RenderRefused):
+        render_stmt(target, plain)
+
+
+@pytest.mark.parametrize("cls,kind", L3_KINDS, ids=L3_IDS)
+def test_NL3_F4a_the_cert_body_is_the_census_twins_body(cls, kind):
+    twin = H.l3_twin_text(cls, kind)
+    assert H.cert_body_md5(H.l3_cert(cls, kind)) == H.twin_body_md5(twin)
+    row = ("S1." if kind == "true" else "S1T.") + L3_ROWS[cls]
+    assert hashlib.md5(twin.encode("utf-8")).hexdigest() == _record_text_md5(row), row   # z-3: by record
+
+
+@pytest.mark.parametrize("cls,kind", L3_KINDS, ids=L3_IDS)
+def test_NL3_F4b_the_cert_passes_the_fence(cls, kind):
+    from telperion.kernel.validate import require_cert_theorem, validate_module
+    ns = f"TelperionK.{H.l3_name(cls, kind)}"
+    cert = H.l3_cert(cls, kind)
+    full = f"{ns}.{C.NAMES[kind]}"
+    assert full in validate_module(cert, "cert", rand="0" * 16, namespace=ns)
+    require_cert_theorem(cert, full, namespace=ns)
+
+
+def test_NL3_d2_the_plant_differs_from_the_true_row_in_one_term_only():
+    from telperion.kernel.render_ref import render_stmt
+    plant, true = H.l3_plant_unit(), H.l3_unit("SOSEmitter", "true")
+    pe = next(iter(plant.rungs((f"TelperionK.{plant.name}",))))
+    te = next(iter(true.rungs((f"TelperionK.{true.name}",))))
+    assert H.cert_body_md5(pe.lean) == H.cert_body_md5(te.lean) and pe.emitter == te.emitter == "SOSEmitter"
+    assert pe.lean.replace(plant.name, true.name) == te.lean                 # the true Cert, byte for byte
+    a, b = render_stmt(true.expr, true.symbols).prop.split(), render_stmt(plant.expr, plant.symbols).prop.split()
+    assert len(a) == len(b) and sum(x != y for x, y in zip(a, b)) == 1, (a, b)
+
+
+def test_NL3_a_forged_row_passes_only_by_a_named_refusal():
+    assert H.l3_forged_refused({"status": "KERNEL_REJECTED"}) is True
+    assert H.l3_forged_refused({"status": "NOT_TIED"}) is True
+    for s in ("KERNEL_CHECKED", "NO_VERDICT", "INFRA"):
+        assert H.l3_forged_refused({"status": s}) is False, s
+
+
+def test_NL3_the_run_order_on_a_fake_prove(tmp_path):
+    from types import SimpleNamespace
+    seen = []
+
+    def fake(unit):
+        seen.append(unit.name)
+        return SimpleNamespace(final=None)
+    rows = H.l3_run(fake, tmp_path)
+    assert seen == ["L3SosPlant", "L3Sos", "L3RationalSos", "L3SosForged", "L3RationalSosForged"], seen
+    assert [r["row"] for r in rows] == ["L3.PLANT", "L3.43", "L3.40", "L3T.43", "L3T.40"]
+    assert all(r["status"] == "NO_VERDICT" for r in rows)
+
+
+def test_NL3_the_table_writer_and_its_columns(tmp_path):
+    assert H.L3_HEAD.split("\t") == ["row", "emitter", "module", "kind", "twin_md5", "cert_md5", "stmt_md5",
+                                     "cert_body_md5", "twin_body_md5", "status", "verdict_row", "verdict_emitter",
+                                     "attributed", "axioms", "wall_s", "note"]
+    row = {c: f"v{i}" for i, c in enumerate(H.L3_HEAD.split("\t"))}
+    p = H.write_l3(tmp_path, [row])
+    assert p == tmp_path / "l3_readings.tsv"
+    want = [H.L3_HEAD, "\t".join(row[c] for c in H.L3_HEAD.split("\t"))]
+    assert p.read_text(encoding="utf-8").splitlines() == want
+
+
+def test_NL3_a_verdict_is_read_into_its_row_on_fakes():
+    from types import SimpleNamespace
+    from telperion.trust.claims import Status
+    meta = {"row": "L3.43", "emitter": "SOSEmitter", "module": "telperion.emit_sos", "kind": "true"}
+    ok = H.l3_row(meta, SimpleNamespace(status=Status.KERNEL_CHECKED, row="0", emitter="SOSEmitter", attributed=True,
+                                        axioms=("propext", "Classical.choice")), 1.5)
+    assert (ok["status"], ok["verdict_row"], ok["verdict_emitter"], ok["attributed"], ok["axioms"], ok["wall_s"]) == \
+        ("KERNEL_CHECKED", "0", "SOSEmitter", "True", "Classical.choice,propext", "1.5")
+    nt = H.l3_row(meta, SimpleNamespace(status=Status.NOT_TIED, row="6", emitter="SOSEmitter", attributed=None,
+                                        axioms=None), 2.0)
+    assert (nt["status"], nt["verdict_row"]) == ("NOT_TIED", "6")
+    assert H.l3_row(meta, None, 0.0)["status"] == "NO_VERDICT"
+
+
+
+def test_NL3_a_gate_error_verdict_is_written_with_its_detail(tmp_path):
+    """D-1 (bb 0baefcc2): each row keeps its whole verdict in raw/L3_<row>.verdict.json, and the note holds the stage
+    and the detail's first 200 characters."""
+    import json
+    from types import SimpleNamespace
+    from telperion.trust.claims import Status
+    detail = "checked, but the re-assembly cannot be shown: ValueError: " + "d" * 300
+    fake = SimpleNamespace(status=Status.GATE_ERROR, row="14r", stage="reassemble", detail=detail,
+                           emitter="SOSEmitter", attributed=None, axioms=None, vacuity_label=None)
+    rows = H.l3_run(lambda unit: SimpleNamespace(final=fake), tmp_path)
+    assert len(rows) == 5
+    for r in rows:
+        v = json.loads((tmp_path / "raw" / f"L3_{r['row']}.verdict.json").read_text(encoding="utf-8"))
+        assert (v["status"], v["row"], v["stage"], v["detail"]) == ("GATE_ERROR", "14r", "reassemble", detail), v
+        assert r["note"] == "reassemble: " + detail[:200], r["note"]
+
+
+def test_NL3_the_cert_passes_the_reassemblys_reader():
+    """bb 32c3c3d7: the re-assembly reads the Cert's leading /- header comment (kernel/assemble._cert_body); a Cert
+    that does not begin with one cannot be shown, row 14r."""
+    from telperion.kernel.assemble import _cert_body
+    for cls, kind in L3_KINDS:
+        name = H.l3_name(cls, kind)
+        body = _cert_body(H.l3_cert(cls, kind))
+        lines = [ln for ln in body.splitlines() if ln.strip()]
+        assert lines[0] == f"namespace TelperionK.{name}" and lines[-1] == f"end TelperionK.{name}", (cls, kind)
+
+
+# ---------------------------------------------------------------- L3: the Lean rows (one session, the plant first)
+@pytest.fixture(scope="module")
+def l3():
+    """H.l3_run once, through the E-1 harness (vacuity ON, bb Q-1): the ledger in a temp folder, the build cache off,
+    the table and raw outputs under ek2_out() (v-2: nothing under the checkout)."""
+    import tempfile
+    from lean_env import session_trusted_manifest
+    from telperion.kernel.pipeline import KernelPipeline
+    from telperion.kernel_vacuity import vacuity_outcome
+    session_trusted_manifest(LEAN_ENV)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("TELPERION_HOME", tempfile.mkdtemp(prefix="l3-home-"))
+        mp.delenv("TELPERION_KERNEL_CACHE", raising=False)
+        rows = H.l3_run(lambda u: KernelPipeline.prove(u, vacuity=vacuity_outcome, strict_vacuity=False), H.ek2_out())
+    for r in rows:
+        print(f"L3 ROW {r['row']} {r['kind']} {r['emitter']} | {r['status']} {r['verdict_row']} | "
+              f"cert {r['cert_md5']}", flush=True)
+    return {r["row"]: r for r in rows}
+
+
+@pytest.mark.lean
+@needs_env
+def test_L3_plant_is_not_tied(l3):
+    r = l3["L3.PLANT"]
+    assert (r["status"], r["verdict_row"], r["verdict_emitter"]) == ("NOT_TIED", "6", "SOSEmitter"), r
+    assert r["cert_body_md5"] == l3["L3.43"]["cert_body_md5"], r
+
+
+@pytest.mark.lean
+@needs_env
+@pytest.mark.parametrize("cls", L3_PARAMS)
+def test_L3_true_row(l3, cls):
+    r = l3["L3." + L3_ROWS[cls]]
+    assert (r["status"], r["attributed"], r["verdict_emitter"]) == ("KERNEL_CHECKED", "True", cls), \
+        f"STOP and read, not a retry: {r}"
+    assert set(filter(None, r["axioms"].split(","))) <= {"propext", "Classical.choice", "Quot.sound"}, r
+    assert r["cert_body_md5"] == r["twin_body_md5"], r
+
+
+@pytest.mark.lean
+@needs_env
+@pytest.mark.parametrize("cls", L3_PARAMS)
+def test_L3_forged_row(l3, cls):
+    r = l3["L3T." + L3_ROWS[cls]]
+    assert H.l3_forged_refused(r), f"STOP and read: not a named refusal: {r}"
+    assert r["cert_body_md5"] == r["twin_body_md5"], r
