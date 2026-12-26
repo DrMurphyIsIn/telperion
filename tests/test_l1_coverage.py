@@ -45,7 +45,7 @@ def coverage():
 # ---------------------------------------------------------------- R-1
 def test_R1_the_rung_table_and_the_frozen_tables():
     from telperion.trust import claims as c
-    assert [r.value for r in c.Rung] == ["L0", "L1", "L2"]
+    assert [r.value for r in c.Rung] == ["L0", "L1", "L2", "L3"]
     t = {"Status": [s.value for s in c.Status], "SENTENCE": {k.value: v for k, v in c.SENTENCE.items()},
          "KERNEL_EXIT": {k.value: v for k, v in c.KERNEL_EXIT.items()}, "STAGE_SENTENCE": c.STAGE_SENTENCE,
          "NONKERNEL_SENTENCE": c.NONKERNEL_SENTENCE, "GATE_STAGES": list(c.GATE_STAGES),
@@ -183,6 +183,53 @@ def _l2_reason(row, l1_text_md5):
     return f"hypotheses not examined: {ex}"
 
 
+L3_TSV = RECORDS / "l3_readings_51867376104.tsv"
+L3_HEAD = ("row\temitter\tmodule\tkind\ttwin_md5\tcert_md5\tstmt_md5\tcert_body_md5\ttwin_body_md5\tstatus\t"
+           "verdict_row\tverdict_emitter\tattributed\taxioms\twall_s\tnote")
+_L3_REFUSALS = ("KERNEL_REJECTED", "NOT_TIED")
+
+
+def _L3_ROWS() -> list:
+    lines = L3_TSV.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == L3_HEAD
+    head = lines[0].split("\t")
+    return [dict(zip(head, ln.split("\t"))) for ln in lines[1:] if ln.strip()]
+
+
+def _l3_reason(rows, emitter, l1_true_md5, l1_forged_md5):
+    """The L3 rule (L3S2 sheet v0.1 section 4; bb 6bca4511, s-3; v-1), test-side: None, or the first reason."""
+    def one(kind, who=emitter):
+        return next((r for r in rows if r.get("kind") == kind and r.get("emitter") == who), None)
+    t = one("true")
+    if t is None:
+        return "no tie reading recorded"
+    if t.get("twin_md5") != l1_true_md5 or t.get("cert_body_md5") is None \
+            or t.get("cert_body_md5") != t.get("twin_body_md5"):
+        return "the tie is not of the recorded text"
+    if t.get("status") != "KERNEL_CHECKED":
+        return f"tie {t.get('status')} at row {t.get('verdict_row')}"
+    if t.get("attributed") != "True":
+        return "not attributed"
+    if t.get("verdict_emitter") != emitter:
+        return f"tied by {t.get('verdict_emitter')}"
+    outside = sorted(set(filter(None, (t.get("axioms") or "").split(","))) - CLEAN)
+    if outside:
+        return "axioms outside the clean set: " + ",".join(outside)
+    f = one("forged")
+    if f is None:
+        return "no forged reading recorded"
+    if f.get("twin_md5") != l1_forged_md5 or f.get("cert_body_md5") is None \
+            or f.get("cert_body_md5") != f.get("twin_body_md5"):
+        return "the forged reading is not of the recorded text"
+    if f.get("status") not in _L3_REFUSALS:
+        return "forged twin not refused by name"
+    p, sos = one("plant", "SOSEmitter"), one("true", "SOSEmitter")
+    if p is None or sos is None or (p.get("status"), p.get("verdict_row"), p.get("verdict_emitter")) != \
+            ("NOT_TIED", "6", "SOSEmitter") or p.get("cert_body_md5") != sos.get("cert_body_md5"):
+        return "the run's plant was not refused"
+    return None
+
+
 def _independent() -> dict[str, str]:
     rows = [dict(zip(COLUMNS, ln.split("\t"))) for ln in TSV.read_text(encoding="utf-8").splitlines()[2:]
             if ln.strip()]
@@ -205,6 +252,9 @@ def _independent() -> dict[str, str]:
             texts = {e: next(r for r in by_emitter[e] if r["kind"] == "true")["text_md5"] for e in ems}
             if all(_l2_reason(_L2_ROWS().get(e), texts[e]) is None for e in ems):
                 out[mod] = "L2"
+                forged = {e: next(r for r in by_emitter[e] if r["kind"] == "forged")["text_md5"] for e in ems}
+                if all(_l3_reason(_L3_ROWS(), e, texts[e], forged[e]) is None for e in ems):
+                    out[mod] = "L3"                                    # L3 rests on L2 (L3S2, bb 6bca4511)
     return out
 
 
@@ -241,9 +291,9 @@ def test_R4_reads_an_axioms_cell_none_as_empty(tmp_path, monkeypatch):
 def test_R5_trust_md_says_the_records_counts():
     want = _independent()
     text = (ROOT / "docs" / "TRUST.md").read_text(encoding="utf-8")
-    n2, n1, n0 = (sum(v == r for v in want.values()) for r in ("L2", "L1", "L0"))   # by the HIGHEST rung (r-3)
-    assert f"| `L2` | {n2} |" in text and f"| `L1` | {n1} |" in text and f"| `L0` | {n0} |" in text, \
-        (n2, n1, n0)
+    n3, n2, n1, n0 = (sum(v == r for v in want.values()) for r in ("L3", "L2", "L1", "L0"))   # by the HIGHEST rung
+    assert f"| `L3` | {n3} |" in text and f"| `L2` | {n2} |" in text and f"| `L1` | {n1} |" in text \
+        and f"| `L0` | {n0} |" in text, (n3, n2, n1, n0)
 
 
 # ---------------------------------------------------------------- R-6
@@ -328,7 +378,7 @@ def test_R8_a_true_twin_without_text_md5_falls_to_l1():
 def test_R9_the_ten_and_the_one_by_the_record():
     cv = coverage()
     got = cv.rungs()
-    l2 = sorted(m for m, (r, _w) in got.items() if r is cv.Rung.L2)
+    l2 = sorted(m for m, (r, _w) in got.items() if r in (cv.Rung.L2, cv.Rung.L3))   # L3S2: at L2 or above
     assert l2 == ["telperion.emit_cone", "telperion.emit_constrained_sos", "telperion.emit_domination_ratio",
                   "telperion.emit_handelman", "telperion.emit_preordering_multiplier", "telperion.emit_rational_sos",
                   "telperion.emit_sos", "telperion.emit_symmetric_quad_d2", "telperion.emit_telescope",
@@ -342,3 +392,131 @@ def test_R10_the_l2_sentence():
     s = c.RUNG_SENTENCE[c.Rung.L2]
     assert s.isascii() and not FORBIDDEN.search(s), s
     assert X.offenders(s, s, False) == []
+
+
+# ---------------------------------------------------------------- L3 (staging 2: R-11 to R-15)
+L3_VERDICTS = {"L3.43": RECORDS / "L3_L3.43.verdict_51867376104.json",
+               "L3.40": RECORDS / "L3_L3.40.verdict_51867376104.json"}
+
+
+@pytest.mark.parametrize("case", ["loads", "wrong_md5", "wrong_header", "verdict_row_mismatch"])
+def test_R11_load_l3_record(case, tmp_path):
+    import shutil
+    cv = coverage()
+    if case == "loads":
+        rec = cv.load_l3_record()
+        assert (rec["run"], rec["commit"], len(rec["rows"]), sorted(rec["verdicts"])) == (
+            "51867376104", "77c9be3a54a10f9ad9838c1f08d6aae649cb82d4", 5, ["L3.40", "L3.43"])
+        return
+    for p in (L3_TSV, *L3_VERDICTS.values()):
+        shutil.copyfile(p, tmp_path / p.name)
+    if case == "wrong_md5":
+        (tmp_path / L3_TSV.name).write_text(L3_TSV.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        with pytest.raises(cv.RecordError):
+            cv.load_l3_record(records_dir=tmp_path)
+    elif case == "wrong_header":
+        t = tmp_path / L3_TSV.name
+        t.write_text(t.read_text(encoding="utf-8").replace("cert_md5", "certmd5", 1), encoding="utf-8")
+        record = dict(cv.L3_RECORD, tsv_md5=hashlib.md5(t.read_bytes()).hexdigest())
+        with pytest.raises(cv.RecordError):
+            cv.load_l3_record(record=record, records_dir=tmp_path)
+    else:
+        v = tmp_path / L3_VERDICTS["L3.43"].name
+        v.write_text(v.read_text(encoding="utf-8").replace('"row": "14"', '"row": "6"', 1), encoding="utf-8")
+        verdicts = dict(cv.L3_RECORD["verdicts"], **{"L3.43": (v.name, hashlib.md5(v.read_bytes()).hexdigest())})
+        with pytest.raises(cv.RecordError):
+            cv.load_l3_record(record=dict(cv.L3_RECORD, verdicts=verdicts), records_dir=tmp_path)
+
+
+def _l3_rows(drop=(), **kw) -> list:
+    """Hand-made L3 rows for an emitter AEmitter, its forged twin, the SOS true row and the run's plant."""
+    body, sbody = "b" * 32, "s" * 32
+    base = {"true": {"row": "L3.01", "emitter": "AEmitter", "kind": "true", "twin_md5": "t" * 32,
+                     "cert_body_md5": body, "twin_body_md5": body, "status": "KERNEL_CHECKED", "verdict_row": "14",
+                     "verdict_emitter": "AEmitter", "attributed": "True",
+                     "axioms": "Classical.choice,Quot.sound,propext"},
+            "forged": {"row": "L3T.01", "emitter": "AEmitter", "kind": "forged", "twin_md5": "f" * 32,
+                       "cert_body_md5": "g" * 32, "twin_body_md5": "g" * 32, "status": "KERNEL_REJECTED",
+                       "verdict_row": "5", "verdict_emitter": "AEmitter", "attributed": "None", "axioms": "-"},
+            "sos": {"row": "L3.43", "emitter": "SOSEmitter", "kind": "true", "cert_body_md5": sbody},
+            "plant": {"row": "L3.PLANT", "emitter": "SOSEmitter", "kind": "plant", "cert_body_md5": sbody,
+                      "status": "NOT_TIED", "verdict_row": "6", "verdict_emitter": "SOSEmitter"}}
+    for key, fields in kw.items():
+        base[key].update(fields)
+    return [{k: v for k, v in r.items() if (name, k) not in drop} for name, r in base.items() if name not in drop]
+
+
+_R12 = [
+    ("passes", "L2", {}, (), "L3", None),
+    ("not_l2", "L1", {}, (), "L1", "the L2 reason"),
+    ("no_row", "L2", {}, ("true",), "L2", "no tie reading recorded"),
+    ("twin_md5", "L2", {"true": {"twin_md5": "x" * 32}}, (), "L2", "the tie is not of the recorded text"),
+    ("body_md5", "L2", {"true": {"cert_body_md5": "x" * 32}}, (), "L2", "the tie is not of the recorded text"),
+    ("not_checked", "L2", {"true": {"status": "NOT_TIED", "verdict_row": "6"}}, (), "L2", "tie NOT_TIED at row 6"),
+    ("not_attributed", "L2", {"true": {"attributed": "None"}}, (), "L2", "not attributed"),
+    ("wrong_emitter", "L2", {"true": {"verdict_emitter": "DirectPolyaEmitter"}}, (), "L2",
+     "tied by DirectPolyaEmitter"),
+    ("unclean_axioms", "L2", {"true": {"axioms": "Classical.choice,Quot.sound,propext,sorryAx"}}, (), "L2",
+     "axioms outside the clean set: sorryAx"),
+    ("no_forged", "L2", {}, ("forged",), "L2", "no forged reading recorded"),
+    ("forged_body", "L2", {"forged": {"twin_md5": "x" * 32}}, (), "L2",
+     "the forged reading is not of the recorded text"),
+    ("forged_checked", "L2", {"forged": {"status": "KERNEL_CHECKED"}}, (), "L2", "forged twin not refused by name"),
+    ("forged_no_verdict", "L2", {"forged": {"status": "NO_VERDICT"}}, (), "L2", "forged twin not refused by name"),
+    ("plant_not_refused", "L2", {"plant": {"status": "KERNEL_CHECKED", "verdict_row": "14"}}, (), "L2",
+     "the run's plant was not refused"),
+    ("plant_body", "L2", {"plant": {"cert_body_md5": "x" * 32}}, (), "L2", "the run's plant was not refused"),
+    ("missing_column", "L2", {}, (("true", "twin_body_md5"),), "L2", "the tie is not of the recorded text"),
+]
+
+
+@pytest.mark.parametrize("case,l2,kw,drop,rung,reason", _R12, ids=[c[0] for c in _R12])
+def test_R12_the_l3_rule_each_reason(case, l2, kw, drop, rung, reason):
+    """The rule (a) to (e), each reason alone, by coverage's own step. The axioms set is exactly s-3's."""
+    cv = coverage()
+    got = cv.l3_step(cv.Rung(l2), "the L2 reason" if l2 != "L2" else None, _l3_rows(drop, **kw), "AEmitter",
+                     "t" * 32, "f" * 32)
+    assert (got[0].value, got[1]) == (rung, reason)
+    if l2 == "L2":                                              # the test-side reader agrees, reason for reason
+        assert _l3_reason(_l3_rows(drop, **kw), "AEmitter", "t" * 32, "f" * 32) == reason
+
+
+def test_R13_the_two_and_the_eight_by_the_record():
+    cv = coverage()
+    got = cv.rungs()
+    l3 = sorted(m for m, (r, _w) in got.items() if r is cv.Rung.L3)
+    assert l3 == ["telperion.emit_rational_sos", "telperion.emit_sos"], l3
+    for m in ("telperion.emit_cone", "telperion.emit_constrained_sos", "telperion.emit_domination_ratio",
+              "telperion.emit_handelman", "telperion.emit_preordering_multiplier", "telperion.emit_symmetric_quad_d2",
+              "telperion.emit_telescope", "telperion.emit_zero_free_cosine"):
+        assert got[m] == (cv.Rung.L2, "no tie reading recorded"), (m, got[m])
+
+
+def test_R14_the_l3_sentence():
+    import r1c_example_files as X
+    from test_ek2_workflow import NAME
+    from telperion.trust import claims as c
+    from telperion.trust import trust_doc
+    s = c.RUNG_SENTENCE[c.Rung.L3]
+    word = NAME.removeprefix("telperion-")                      # z-4, e-2: the workflow word, from X14's name: line
+    assert s.isascii() and not FORBIDDEN.search(s), s
+    assert X.offenders(s, s, False) == []
+    assert f"the {word} workflow" in s, s
+    assert "orthant" in s and "not tied" in s
+    for text in trust_doc.COVERAGE_NOT_SHOWN:
+        assert not FORBIDDEN.search(text), text
+
+
+def test_R15_the_vacuity_cells_from_the_record():
+    cv = coverage()
+    from telperion.trust import trust_doc
+    rec = cv.load_l3_record()
+    cells = {k: cv.l3_vacuity_cell(v) for k, v in rec["verdicts"].items()}
+    assert cells == {
+        "L3.43": "V3 PROBE_ONLY, UNEXAMINED(0 of 1); V4 WITNESSED; "
+                 "V6 FLAG(conclusion provable without hypotheses: positivity)",
+        "L3.40": "V3 PROBE_ONLY, UNEXAMINED(0 of 2); V4 WITNESSED; V6 -"}, cells
+    text = (ROOT / "docs" / "TRUST.md").read_text(encoding="utf-8")
+    section = text[text.index(trust_doc.COVERAGE_HEADING):]
+    assert all(c in section for c in cells.values()) and "verified" not in section
+

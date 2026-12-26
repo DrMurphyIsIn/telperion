@@ -85,6 +85,8 @@ none
 - No front door prints a rung.
 - A module is L2 when it is L1 and check-built's vacuity reading of its sample, in the recorded run, found no column vacuous, refuted, inconsistent or in error, with no open column but V4 or V9, with every hypothesis of the sample read.
 - L2 does NOT show a witness that the hypotheses can hold (V4), who stated the statement (V9), or a search for a counterexample (F).
+- A module is L3 when it is L2 and, in the recorded run of the emitter-kernel-2 workflow, a sample of its output was tied by the tie path to the statement R2 renders for its polynomial on the nonnegative orthant, with its forged twin refused by name and the run's planted unequal statement not tied.
+- L3 does NOT show that the sample's own theorem, over all reals, was tied; or that each hypothesis of the tied statement was examined (V3); or a search for a counterexample (F). A V6 FLAG means the conclusion holds without the hypotheses.
 - This table lists the 164 modules of the record's map, at the record's commit `052b5689d91ecf873dd35ccc0bc0e32dd9dd0860`: those that define an emitter class (emitter_sensitivity.discover_emitters). 13 emit_*.py modules define no emitter class and are not listed, at the commit this document was generated at (tests/test_r1c_classless_emitters.py holds the list to its rule): `telperion.emit_borel_caratheodory`, `telperion.emit_dirichlet_repr`, `telperion.emit_domain_to_orthant`, `telperion.emit_dominated_integrability`, `telperion.emit_mt_cosine`, `telperion.emit_nonneg_orthant`, `telperion.emit_order_residue`, `telperion.emit_preconnected_cover`, `telperion.emit_primality`, `telperion.emit_reexport`, `telperion.emit_spectral_factorization`, `telperion.emit_turan_box`, `telperion.emit_zero_free_region`.
 
 The record: run `51522136285` at commit `052b5689d91ecf873dd35ccc0bc0e32dd9dd0860`; content digest `8da859f4c664e45eccf5b386e375a315`; Lean commit `eb6cafb7290e8bd5f2937522d8d804f58f02bafc`; census table `census_twins_51522136285.tsv` (md5 `b5ce2997c73e586ccbc4d8527758ccbf`); map `census_map_51522136285.json` (md5 `99f58c9b96c3bc0fdf8875a081df038b`).
@@ -95,13 +97,18 @@ The L2 record: run `51704066332` at commit `ee5470ab749d67d60ba0f04b484458286fd5
 
 L2's sentence: read by the emitter-kernel workflow in the pinned environment, not tied: a sample of this module's output built there with its forged twin refused, as at L1, and check-built's vacuity reading of that sample, in run 51704066332 at commit ee5470ab749d67d60ba0f04b484458286fd53b6e, found no column vacuous, refuted, inconsistent or in error, with every hypothesis of the sample read (or none to read); it does not show a witness that the hypotheses can hold (V4), who stated the statement (V9), or a search for a counterexample (F), and no statement was tied, so nothing about any user's statement is shown
 
-Each module is counted once, at its HIGHEST rung: `L1` counts the modules at L1 and not at L2.
+The L3 record: run `51867376104` at commit `77c9be3a54a10f9ad9838c1f08d6aae649cb82d4`; tie readings `l3_readings_51867376104.tsv` (md5 `f699984933319fc7f3cf6d4f1bb30455`); verdicts `L3_L3.43.verdict_51867376104.json` (md5 `2945f3997f9f42bfe0410a236b913d97`), `L3_L3.40.verdict_51867376104.json` (md5 `d4d2c2e8a706a4c4a703b9494d8b0996`).
+
+L3's sentence: tied by the emitter-kernel-2 workflow in the pinned environment, on the nonnegative orthant only: a sample of this module's output, at L2, was placed in the tie path's namespace, and the tie path built and replayed, from that sample alone, a proof of the statement R2 renders for its polynomial with every variable assumed nonnegative, in run 51867376104 at commit 77c9be3a54a10f9ad9838c1f08d6aae649cb82d4, with its forged twin refused and a planted unequal statement not tied; the sample's own theorem is over all reals and was not tied, and nothing about any user's statement is shown
+
+Each module is counted once, at its HIGHEST rung: `L1` counts the modules at L1 and not at L2, and `L2` those at L2 and not at L3.
 
 | rung | modules |
 |---|---|
 | `L0` | 109 |
 | `L1` | 45 |
-| `L2` | 10 |
+| `L2` | 8 |
+| `L3` | 2 |
 
 | module | rung | reason |
 |---|---|---|
@@ -138,9 +145,9 @@ Each module is counted once, at its HIGHEST rung: `L1` counts the modules at L1 
 | `telperion.emit_complex_re_im_split` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_concave_pooled_induction` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_concave_stationary_max` | `L1` | not at L2: no vacuity reading recorded |
-| `telperion.emit_cone` | `L2` | - |
+| `telperion.emit_cone` | `L2` | not at L3: no tie reading recorded |
 | `telperion.emit_consequence` | `L1` | not at L2: no vacuity reading recorded |
-| `telperion.emit_constrained_sos` | `L2` | - |
+| `telperion.emit_constrained_sos` | `L2` | not at L3: no tie reading recorded |
 | `telperion.emit_continuous_barrier` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_cs` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_curvature_boundary` | `L1` | not at L2: no vacuity reading recorded |
@@ -148,7 +155,7 @@ Each module is counted once, at its HIGHEST rung: `L1` counts the modules at L1 
 | `telperion.emit_discrete_moment` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_disjoint_discs` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_disk_coord` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_domination_ratio` | `L2` | - |
+| `telperion.emit_domination_ratio` | `L2` | not at L3: no tie reading recorded |
 | `telperion.emit_enclosure_fold` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_enclosure_tree` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_endpoint_geom_cap` | `L0` | not at L1: no sample with a must-fail twin |
@@ -170,7 +177,7 @@ Each module is counted once, at its HIGHEST rung: `L1` counts the modules at L1 
 | `telperion.emit_graded_convolution` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_grid_modulus_nonvanishing` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_halfplane_disk` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_handelman` | `L2` | - |
+| `telperion.emit_handelman` | `L2` | not at L3: no tie reading recorded |
 | `telperion.emit_herglotz_lower` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_hermitian_moment` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_hyperbolicity` | `L0` | not at L1: no sample with a must-fail twin |
@@ -214,14 +221,14 @@ Each module is counted once, at its HIGHEST rung: `L1` counts the modules at L1 
 | `telperion.emit_polytope_max` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_polytope_moment` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_power_tower` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_preordering_multiplier` | `L2` | - |
+| `telperion.emit_preordering_multiplier` | `L2` | not at L3: no tie reading recorded |
 | `telperion.emit_psd_form` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_quadratic_irrational` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_quadratic_order_root_table` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_range_completeness` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_ratio_telescope` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_rational_identity` | `L1` | not at L2: no vacuity reading recorded |
-| `telperion.emit_rational_sos` | `L2` | - |
+| `telperion.emit_rational_sos` | `L3` | vacuity of the tied statement: V3 PROBE_ONLY, UNEXAMINED(0 of 2); V4 WITNESSED; V6 - |
 | `telperion.emit_rayleigh_gram` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_real_nullstellensatz` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_rect_argument_principle` | `L0` | not at L1: no sample with a must-fail twin |
@@ -238,16 +245,16 @@ Each module is counted once, at its HIGHEST rung: `L1` counts the modules at L1 
 | `telperion.emit_separable_convex` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_single_crossing_ladder` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_slit_loop_winding_zero` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_sos` | `L2` | - |
+| `telperion.emit_sos` | `L3` | vacuity of the tied statement: V3 PROBE_ONLY, UNEXAMINED(0 of 1); V4 WITNESSED; V6 FLAG(conclusion provable without hypotheses: positivity) |
 | `telperion.emit_sos_refutation` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_spacing_tail` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_sphere_bound` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_sqrt_root_elimination` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_sturm_positive` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_symmetric_quad` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_symmetric_quad_d2` | `L2` | - |
+| `telperion.emit_symmetric_quad_d2` | `L2` | not at L3: no tie reading recorded |
 | `telperion.emit_tangent` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_telescope` | `L2` | - |
+| `telperion.emit_telescope` | `L2` | not at L3: no tie reading recorded |
 | `telperion.emit_tight_cap_enclosure` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_transcendental_enclosure` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_turing_band` | `L0` | not at L1: no sample with a must-fail twin |
@@ -265,7 +272,7 @@ Each module is counted once, at its HIGHEST rung: `L1` counts the modules at L1 
 | `telperion.emit_wz` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_xi_line_zeros` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_xor3` | `L0` | not at L1: no sample with a must-fail twin |
-| `telperion.emit_zero_free_cosine` | `L2` | - |
+| `telperion.emit_zero_free_cosine` | `L2` | not at L3: no tie reading recorded |
 | `telperion.emit_zero_sum_majorant` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.tails` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.varmap` | `L0` | not at L1: no sample with a must-fail twin |
