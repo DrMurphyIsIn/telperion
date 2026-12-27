@@ -67,16 +67,18 @@ L2_COLUMNS = ("row", "emitter", "module", "text_md5", "exit", "wall_s", "V3FULL"
 L2_REFUSING = ("VACUOUS", "REFUTED", "INCONSISTENT", "ERROR")
 #: The rule's (d): the only columns that may stay open (R-636 k-3; R-703 Q-1 (i): an open F refuses).
 L2_OPEN_ALLOWED = ("V4", "V9")
-#: L3 staging 2 (bb 6bca4511, s-1 MET 0ce641f4): the record of the tie readings, byte copies of emitter-kernel-2 run
-#: 51867376104's l3_readings.tsv and of its two true rows' verdict files. The TSV has no run line (o9 C52), so the run
-#: and commit are written here from the CI read.
+#: L3 staging 2 (bb 6bca4511, s-1 MET 0ce641f4); L3 batch 2 item 2: the record of the tie readings, byte copies of
+#: emitter-kernel-2 run 52147108973's l3_readings.tsv and of its four true rows' verdict files. The TSV has no run
+#: line (o9 C52), so the run and commit are written here from the CI read. Run 51867376104's record files are kept.
 L3_RECORD = {
-    "run": "51867376104",
-    "commit": "77c9be3a54a10f9ad9838c1f08d6aae649cb82d4",
-    "tsv": "l3_readings_51867376104.tsv",
-    "tsv_md5": "f699984933319fc7f3cf6d4f1bb30455",
-    "verdicts": {"L3.43": ("L3_L3.43.verdict_51867376104.json", "2945f3997f9f42bfe0410a236b913d97"),
-                 "L3.40": ("L3_L3.40.verdict_51867376104.json", "d4d2c2e8a706a4c4a703b9494d8b0996")},
+    "run": "52147108973",
+    "commit": "07c9967fff2faab0ca6499cf532b07eac8bfb90f",
+    "tsv": "l3_readings_52147108973.tsv",
+    "tsv_md5": "0823f5d95e354ba7313f78b32363aad4",
+    "verdicts": {"L3.43": ("L3_L3.43.verdict_52147108973.json", "f715dae65cbc4de3f060477b4f69bcc8"),
+                 "L3.40": ("L3_L3.40.verdict_52147108973.json", "dc8fcf59ec677702be331ca510eeef19"),
+                 "L3.09": ("L3_L3.09.verdict_52147108973.json", "1e025cfe9ee8c63daa75e0dd1bd4adb1"),
+                 "L3.11": ("L3_L3.11.verdict_52147108973.json", "cf7109af43993bff04f9d7d3d14d6e20")},
 }
 L3_COLUMNS = ("row", "emitter", "module", "kind", "twin_md5", "cert_md5", "stmt_md5", "cert_body_md5",
               "twin_body_md5", "status", "verdict_row", "verdict_emitter", "attributed", "axioms", "wall_s", "note")
@@ -268,6 +270,11 @@ def l3_reason(rows: list, emitter: str, l1_true_md5: str, l1_forged_md5: str) ->
     if p is None or sos is None or (p.get("status"), p.get("verdict_row"), p.get("verdict_emitter")) != \
             ("NOT_TIED", "6", "SOSEmitter") or p.get("cert_body_md5") != sos.get("cert_body_md5"):
         return "the run's plant was not refused"
+    for q in (r for r in rows if r.get("kind") == "plant" and r.get("emitter") != "SOSEmitter"):
+        own = _l3_one(rows, "true", q.get("emitter"))
+        if own is None or (q.get("status"), q.get("verdict_row"), q.get("verdict_emitter")) != \
+                ("NOT_TIED", "6", q.get("emitter")) or q.get("cert_body_md5") != own.get("cert_body_md5"):
+            return "the run's plant was not refused"
     return None
 
 
