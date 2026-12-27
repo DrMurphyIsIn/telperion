@@ -138,11 +138,14 @@ def c14_obj(theorem: str, **entry) -> str:
 # ---------------------------------------------------------------- L3 staging 1 (L3_INC1_SHEET v0.2; L3S1_RED_EXPECTED
 # v0.1 + addenda 1 and 2): one sample of emit_sos's and emit_rational_sos's output through the tie path, on the
 # statement R2 renders for its polynomial over nonnegative variables (the orthant, F-1). Only the L3 rows use these.
-L3_CLASSES = ("SOSEmitter", "RationalSOSEmitter")
+L3_CLASSES = ("SOSEmitter", "RationalSOSEmitter", "ConeFarkasEmitter", "ConstrainedSOSEmitter")
 #: The family's symbol names, IN ORDER (F-2): the tie applies the certificate to x1..xn in intro order.
-L3_SYMBOLS = {"SOSEmitter": ("x",), "RationalSOSEmitter": ("x", "y")}
-_L3_STEM = {"SOSEmitter": "Sos", "RationalSOSEmitter": "RationalSos"}
-_L3_MODULE = {"SOSEmitter": "telperion.emit_sos", "RationalSOSEmitter": "telperion.emit_rational_sos"}
+L3_SYMBOLS = {"SOSEmitter": ("x",), "RationalSOSEmitter": ("x", "y"), "ConeFarkasEmitter": ("x",),
+              "ConstrainedSOSEmitter": ("x", "y")}
+_L3_STEM = {"SOSEmitter": "Sos", "RationalSOSEmitter": "RationalSos", "ConeFarkasEmitter": "Cone",
+            "ConstrainedSOSEmitter": "ConstrainedSos"}
+_L3_MODULE = {"SOSEmitter": "telperion.emit_sos", "RationalSOSEmitter": "telperion.emit_rational_sos",
+               "ConeFarkasEmitter": "telperion.emit_cone", "ConstrainedSOSEmitter": "telperion.emit_constrained_sos"}
 
 
 def _x():
@@ -163,6 +166,8 @@ def _motzkin(x, y):
 L3_TARGET = {
     "SOSEmitter": lambda: _x() ** 2 + 1,
     "RationalSOSEmitter": lambda: _motzkin(*_xy()),
+    "ConeFarkasEmitter": lambda: _x() ** 2,                              # L3 batch 2: adapter_cone_farkas's x^2
+    "ConstrainedSOSEmitter": lambda: _xy()[0] ** 2 * _xy()[1] + _xy()[1],  # adapter_constrained_s_o_s's _P
 }
 #: v-1: the only statuses that count as the tie path refusing a forged certificate. A crash is not a refusal.
 L3_REFUSALS = ("KERNEL_REJECTED", "NOT_TIED")
@@ -265,6 +270,14 @@ def l3_plant_unit():
     return _unit("L3SosPlant", "SOSEmitter", "true", _nonneg(_x() ** 2 + 2, "SOSEmitter"))
 
 
+def l3_plant2_unit():
+    """L3 batch 2 (bb f-4): the ConstrainedSOS TRUE twin's Cert, unchanged, against x^2*y + 2*y: true on the orthant
+    and implied with h2, but not equal by ring, so the tie build must fail (row 6)."""
+    x, y = _xy()
+    return _unit("L3ConstrainedSosPlant", "ConstrainedSOSEmitter", "true", _nonneg(x ** 2 * y + 2 * y,
+                                                                                     "ConstrainedSOSEmitter"))
+
+
 def l3_forged_refused(row: dict) -> bool:
     """v-1: True iff the forged row's status is a named refusal of the tie path."""
     return row.get("status") in L3_REFUSALS
@@ -323,7 +336,8 @@ def l3_run(prove, out: Path) -> list[dict]:
     Each is `prove(unit)` (the E-1 harness in the lean fixture); a raise is recorded as NO_VERDICT with its type in
     the note, never as a refusal (v-1). Writes l3_readings.tsv under `out` and returns the rows."""
     from telperion.kernel.render_ref import render_stmt
-    plan = [("L3.PLANT", "SOSEmitter", "plant", l3_plant_unit())]
+    plan = [("L3.PLANT", "SOSEmitter", "plant", l3_plant_unit()),
+            ("L3.PLANT2", "ConstrainedSOSEmitter", "plant", l3_plant2_unit())]
     plan += [(f"L3.{_census_row(c)['nn']}", c, "true", l3_unit(c, "true")) for c in L3_CLASSES]
     plan += [(f"L3T.{_census_row(c)['nn']}", c, "forged", l3_unit(c, "forged")) for c in L3_CLASSES]
     rows = []
@@ -344,7 +358,9 @@ def l3_run(prove, out: Path) -> list[dict]:
         wall = time.time() - t0
         write_verdict(out, rid, outcome, err)
         if verdict is not None:
-            note = _masked(" ".join(f"{verdict.stage}: {str(verdict.detail)[:200]}".replace("\t", " ").split("\n")))
+            parts = [p for p in ((str(verdict.stage) if verdict.stage else ""),
+                                 (str(verdict.detail)[:200] if verdict.detail else "")) if p]   # q-4 (L3S1 n-1)
+            note = _masked(" ".join(": ".join(parts).replace("\t", " ").split("\n"))) or "-"
         row = l3_row(meta, verdict, wall)
         row["note"] = note
         rows.append(row)

@@ -9,7 +9,8 @@ The rows:
   `applies` is not a pure shape test).
 - O6-2 the two tables replaced: no literal ladder in prove.py, no literal emitter set in tactic.py; the old names are
   aliases derived from ROUTES.
-- O6-3 the tie keys: ROUTES' tie_tactics keys equal kernel/tie_tactics' TIE_TACTICS keys, both ways (Q-1).
+- O6-3 the tie keys: every ROUTES tie_tactics key is a kernel/tie_tactics TIE_TACTICS key, and the keys no route
+  names are exactly TIE_PATH_ONLY (Q-1; L3 batch 2 f-2, r-4).
 - O6-4, O6-5, O6-6 the byte-identity (f-4): the corpus of tests/r1c_o6_corpus.py, BEFORE against AFTER, row by row.
   - BEFORE (c2-1): ONE fresh subprocess (tests/r1c_o6_before_leg.py) whose meta-path finder maps telperion.prove and
     telperion.tactic to the md5-pinned copies of main's files, before `import telperion`. Nothing in this process is
@@ -221,11 +222,14 @@ def test_O6_2_the_all_reals_alias_is_derived_from_the_routes():
     assert type(tactic._OVER_ALL_REALS_EMITTERS) is set and tactic._OVER_ALL_REALS_EMITTERS == want
 
 
-# ---------------------------------------------------------------- O6-3 the tie keys, both ways (Q-1)
-def test_O6_3_route_tie_keys_equal_the_kernels_table_keys():
-    from telperion.kernel.tie_tactics import TIE_TACTICS
+# ---------------------------------------------------------------- O6-3 the tie keys (Q-1; L3 batch 2 f-2, r-4)
+# every route key is a TIE_TACTICS key, and the keys no route names are exactly TIE_PATH_ONLY
+def test_O6_3_route_tie_keys_are_the_kernels_table_keys_but_the_tie_path_keys():
+    from telperion.kernel.tie_tactics import TIE_PATH_ONLY, TIE_TACTICS
     keys = [r.tie_tactics for r in _routing().ROUTES]
-    assert set(keys) == set(TIE_TACTICS) and len(keys) == len(set(keys))
+    assert set(keys) <= set(TIE_TACTICS), (keys, sorted(TIE_TACTICS))
+    assert set(TIE_TACTICS) - set(keys) == set(TIE_PATH_ONLY), (sorted(TIE_TACTICS), keys, TIE_PATH_ONLY)
+    assert len(keys) == len(set(keys)), keys
 
 
 # ---------------------------------------------------------------- x-1, x-2 the mask's own rows; O6-6 the tie row

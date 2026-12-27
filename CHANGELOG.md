@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased -- tie tactics for two more L3 classes, on the tie path only (R1C, L3 batch 2 item 1, 2026-12-27)
+
+- The tie path gains tie tactics for ConeFarkasEmitter and ConstrainedSOSEmitter (`kernel/tie_tactics.TIE_PATH_ONLY`),
+  reached only by emitter-kernel-2's L3 rows; `prove`'s routes do not change (L3 batch 2, item 1). The L3 rows' note
+  no longer ends in ": " when a verdict has no detail.
+
 ## Unreleased -- TRUST.md's generator refuses an unbounded word (R1C, B-2, 2026-12-27)
 
 - docs/TRUST.md's generator (`python -m telperion.trust.trust_doc`) refuses a line holding the word "verified", in any

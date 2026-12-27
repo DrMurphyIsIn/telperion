@@ -239,13 +239,16 @@ def test_W2_the_lean_files_are_marked_and_collect_without_lean():
 
 
 def test_W3_every_route_has_a_sample_goal():
-    """c7-4: every route of routing.ROUTES (by its emitter class) and every emitter with a tie tactic is the expected
-    route of at least one sample goal, and no sample names any other emitter (C-2 landed first: this reads ROUTES)."""
-    from telperion.kernel.tie_tactics import TIE_TACTICS
+    """c7-4: every route of routing.ROUTES (by its emitter class) is the expected route of at least one sample goal,
+    and no sample names any other emitter; every route has a tie tactic, and the keys with no route are exactly
+    tie_tactics.TIE_PATH_ONLY: the EK2 L3 rows' classes, reached by no prove route (L3 batch 2, bb f-2)."""
+    from telperion.kernel.tie_tactics import TIE_PATH_ONLY, TIE_TACTICS
     from telperion.routing import ROUTES
     from test_c7_emitter_kernel_lean import EXPECTED
     routes = [r.emitter_cls[1] for r in ROUTES]
-    assert set(routes) == set(TIE_TACTICS) == set(EXPECTED), (routes, sorted(TIE_TACTICS), sorted(set(EXPECTED)))
+    assert set(routes) == set(EXPECTED), (routes, sorted(set(EXPECTED)))
+    assert set(routes) <= set(TIE_TACTICS), (routes, sorted(TIE_TACTICS))
+    assert set(TIE_TACTICS) - set(routes) == set(TIE_PATH_ONLY), (sorted(TIE_TACTICS), routes, TIE_PATH_ONLY)
 
 
 def test_W4_the_sample_is_the_corpus_proved_goals_with_their_routes():

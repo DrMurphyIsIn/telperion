@@ -21,9 +21,26 @@ def tie_text(tactic: str) -> str:
             f"theorem main : TpK_{R}.stmt := by\n{body}\nend TpK_{R}\n")
 
 
-def test_keys_are_the_three_emitter_classes():
-    assert sorted(TIE_TACTICS) == ["DirectPolyaEmitter", "RationalSOSEmitter", "SOSEmitter"]
+def test_keys_are_the_route_keys_and_the_tie_path_keys():
+    """L3 batch 2 (bb f-1): the three route keys and the two tie-path keys (TIE_PATH_ONLY: no prove route)."""
+    from telperion.kernel.tie_tactics import TIE_PATH_ONLY
+    assert sorted(TIE_TACTICS) == ["ConeFarkasEmitter", "ConstrainedSOSEmitter", "DirectPolyaEmitter",
+                                   "RationalSOSEmitter", "SOSEmitter"]
+    assert set(TIE_PATH_ONLY) == {"ConeFarkasEmitter", "ConstrainedSOSEmitter"}
     assert PLACEHOLDER == "{cert}"
+
+
+def test_the_constrained_sos_branches_are_pinned():
+    """L3 batch 2 (bb f-3): ConstrainedSOS's branch text, pinned: arities 1 to 3, then 0 to n hypotheses
+    `(by assumption)` after the symbols, the closers ring then field_simp <;> ring (18 branches after `first`)."""
+    import hashlib
+    t = TIE_TACTICS["ConstrainedSOSEmitter"]
+    lines = t.split("\n")
+    assert hashlib.md5(t.encode("utf-8")).hexdigest() == "6001b38f6cbc28f67737f64c4b4a9f96", t
+    assert len(lines) == 19 and lines[0] == "first", lines
+    assert lines[1] == "  | (intro x1 h1; exact le_of_le_of_eq ({cert} x1) (by ring))", lines[1]
+    assert lines[-1] == ("  | (intro x1 x2 x3 h1 h2 h3; exact le_of_le_of_eq ({cert} x1 x2 x3 (by assumption) "
+                         "(by assumption) (by assumption)) (by field_simp <;> ring))"), lines[-1]
 
 
 @pytest.mark.parametrize("cls", sorted(TIE_TACTICS))
