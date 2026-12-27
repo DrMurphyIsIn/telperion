@@ -85,8 +85,8 @@ none
 - No front door prints a rung.
 - A module is L2 when it is L1 and check-built's vacuity reading of its sample, in the recorded run, found no column vacuous, refuted, inconsistent or in error, with no open column but V4 or V9, with every hypothesis of the sample read.
 - L2 does NOT show a witness that the hypotheses can hold (V4), who stated the statement (V9), or a search for a counterexample (F).
-- A module is L3 when it is L2 and, in the recorded run of the emitter-kernel-2 workflow, a sample of its output was tied by the tie path to the statement R2 renders for its polynomial on the nonnegative orthant, with its forged twin refused by name and the run's planted unequal statement not tied.
-- L3 does NOT show that the sample's own theorem, over all reals, was tied; or that each hypothesis of the tied statement was examined (V3); or a search for a counterexample (F). A V6 FLAG means the conclusion holds without the hypotheses.
+- A module is L3 when it is L2 and, in the recorded run of the emitter-kernel-2 workflow, a sample of its output was tied by the tie path to the statement R2 renders for its polynomial on the nonnegative orthant, with its forged twin refused by name and the run's planted unequal statements not tied.
+- L3 does NOT show that the sample's own theorem, over more of the reals than the orthant, was tied; or that each hypothesis of the tied statement was examined (V3); or a search for a counterexample (F). A V6 FLAG means the conclusion holds without the hypotheses.
 - This table lists the 164 modules of the record's map, at the record's commit `052b5689d91ecf873dd35ccc0bc0e32dd9dd0860`: those that define an emitter class (emitter_sensitivity.discover_emitters). 13 emit_*.py modules define no emitter class and are not listed, at the commit this document was generated at (tests/test_r1c_classless_emitters.py holds the list to its rule): `telperion.emit_borel_caratheodory`, `telperion.emit_dirichlet_repr`, `telperion.emit_domain_to_orthant`, `telperion.emit_dominated_integrability`, `telperion.emit_mt_cosine`, `telperion.emit_nonneg_orthant`, `telperion.emit_order_residue`, `telperion.emit_preconnected_cover`, `telperion.emit_primality`, `telperion.emit_reexport`, `telperion.emit_spectral_factorization`, `telperion.emit_turan_box`, `telperion.emit_zero_free_region`.
 
 The record: run `51522136285` at commit `052b5689d91ecf873dd35ccc0bc0e32dd9dd0860`; content digest `8da859f4c664e45eccf5b386e375a315`; Lean commit `eb6cafb7290e8bd5f2937522d8d804f58f02bafc`; census table `census_twins_51522136285.tsv` (md5 `b5ce2997c73e586ccbc4d8527758ccbf`); map `census_map_51522136285.json` (md5 `99f58c9b96c3bc0fdf8875a081df038b`).
@@ -97,9 +97,9 @@ The L2 record: run `51704066332` at commit `ee5470ab749d67d60ba0f04b484458286fd5
 
 L2's sentence: read by the emitter-kernel workflow in the pinned environment, not tied: a sample of this module's output built there with its forged twin refused, as at L1, and check-built's vacuity reading of that sample, in run 51704066332 at commit ee5470ab749d67d60ba0f04b484458286fd53b6e, found no column vacuous, refuted, inconsistent or in error, with every hypothesis of the sample read (or none to read); it does not show a witness that the hypotheses can hold (V4), who stated the statement (V9), or a search for a counterexample (F), and no statement was tied, so nothing about any user's statement is shown
 
-The L3 record: run `51867376104` at commit `77c9be3a54a10f9ad9838c1f08d6aae649cb82d4`; tie readings `l3_readings_51867376104.tsv` (md5 `f699984933319fc7f3cf6d4f1bb30455`); verdicts `L3_L3.43.verdict_51867376104.json` (md5 `2945f3997f9f42bfe0410a236b913d97`), `L3_L3.40.verdict_51867376104.json` (md5 `d4d2c2e8a706a4c4a703b9494d8b0996`).
+The L3 record: run `52147108973` at commit `07c9967fff2faab0ca6499cf532b07eac8bfb90f`; tie readings `l3_readings_52147108973.tsv` (md5 `0823f5d95e354ba7313f78b32363aad4`); verdicts `L3_L3.43.verdict_52147108973.json` (md5 `f715dae65cbc4de3f060477b4f69bcc8`), `L3_L3.40.verdict_52147108973.json` (md5 `dc8fcf59ec677702be331ca510eeef19`), `L3_L3.09.verdict_52147108973.json` (md5 `1e025cfe9ee8c63daa75e0dd1bd4adb1`), `L3_L3.11.verdict_52147108973.json` (md5 `cf7109af43993bff04f9d7d3d14d6e20`).
 
-L3's sentence: tied by the emitter-kernel-2 workflow in the pinned environment, on the nonnegative orthant only: a sample of this module's output, at L2, was placed in the tie path's namespace, and the tie path built and replayed, from that sample alone, a proof of the statement R2 renders for its polynomial with every variable assumed nonnegative, in run 51867376104 at commit 77c9be3a54a10f9ad9838c1f08d6aae649cb82d4, with its forged twin refused and a planted unequal statement not tied; the sample's own theorem is over all reals and was not tied, and nothing about any user's statement is shown
+L3's sentence: tied by the emitter-kernel-2 workflow in the pinned environment, on the nonnegative orthant only: a sample of this module's output, at L2, was placed in the tie path's namespace, and the tie path built and replayed, from that sample alone, a proof of the statement R2 renders for its polynomial with every variable assumed nonnegative, in run 52147108973 at commit 07c9967fff2faab0ca6499cf532b07eac8bfb90f, with its forged twin refused and the run's planted unequal statements not tied; the sample's own theorem is over more of the reals than the orthant and was not tied, and nothing about any user's statement is shown
 
 Each module is counted once, at its HIGHEST rung: `L1` counts the modules at L1 and not at L2, and `L2` those at L2 and not at L3.
 
@@ -107,8 +107,8 @@ Each module is counted once, at its HIGHEST rung: `L1` counts the modules at L1 
 |---|---|
 | `L0` | 109 |
 | `L1` | 45 |
-| `L2` | 8 |
-| `L3` | 2 |
+| `L2` | 6 |
+| `L3` | 4 |
 
 | module | rung | reason |
 |---|---|---|
@@ -145,9 +145,9 @@ Each module is counted once, at its HIGHEST rung: `L1` counts the modules at L1 
 | `telperion.emit_complex_re_im_split` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_concave_pooled_induction` | `L1` | not at L2: no vacuity reading recorded |
 | `telperion.emit_concave_stationary_max` | `L1` | not at L2: no vacuity reading recorded |
-| `telperion.emit_cone` | `L2` | not at L3: no tie reading recorded |
+| `telperion.emit_cone` | `L3` | vacuity of the tied statement: V3 PROBE_ONLY, UNEXAMINED(0 of 1); V4 WITNESSED; V6 FLAG(conclusion provable without hypotheses: positivity) |
 | `telperion.emit_consequence` | `L1` | not at L2: no vacuity reading recorded |
-| `telperion.emit_constrained_sos` | `L2` | not at L3: no tie reading recorded |
+| `telperion.emit_constrained_sos` | `L3` | vacuity of the tied statement: V3 PROBE_ONLY, UNEXAMINED(0 of 2); V4 WITNESSED; V6 - |
 | `telperion.emit_continuous_barrier` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_cs` | `L0` | not at L1: no sample with a must-fail twin |
 | `telperion.emit_curvature_boundary` | `L1` | not at L2: no vacuity reading recorded |

@@ -78,9 +78,9 @@ RUNG_SENTENCE: dict[Rung, str] = {
     Rung.L3: ("tied by the emitter-kernel-2 workflow in the pinned environment, on the nonnegative orthant only: a "
               "sample of this module's output, at L2, was placed in the tie path's namespace, and the tie path built "
               "and replayed, from that sample alone, a proof of the statement R2 renders for its polynomial with every "
-              "variable assumed nonnegative, in run {run} at commit {commit}, with its forged twin refused and a "
-              "planted unequal statement not tied; the sample's own theorem is over all reals and was not tied, and "
-              "nothing about any user's statement is shown"),
+              "variable assumed nonnegative, in run {run} at commit {commit}, with its forged twin refused and the "
+              "run's planted unequal statements not tied; the sample's own theorem is over more of the reals than "
+              "the orthant and was not tied, and nothing about any user's statement is shown"),
 }
 #: The reason a module with a sample but no working must-fail twin gives (v1.1: "sample only", not counted).
 SAMPLE_ONLY = "sample only: {why}; not counted"

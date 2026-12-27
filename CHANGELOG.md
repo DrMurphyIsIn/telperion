@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased -- L3 from a new tie record: emit_cone and emit_constrained_sos (R1C, L3 batch 2 item 2, 2026-12-27)
+
+- [BC] docs/TRUST.md's coverage table counts L2 6 and L3 4: emit_cone and emit_constrained_sos are L3, from
+  emitter-kernel-2 run 52147108973's tie readings, at commit 07c9967f. Each L3 row shows the vacuity reading of
+  its tied statement (V3, V4, V6).
+- [BC] L3's sentence and its coverage bullets say the sample's own theorem is over more of the reals than the
+  orthant (not "over all reals": emit_constrained_sos's sample carries a hypothesis), and that the run's planted
+  unequal statements are not tied.
+- The L3 rule now reads every plant row of the record: besides the SOS plant, each other plant must be NOT_TIED at
+  the tie build (row 6), by its own emitter, with that emitter's true-row certificate body.
+- The record: src/telperion/trust/records/l3_readings_52147108973.tsv and the four true rows' verdict files, byte
+  copies of that run's outputs. Run 51867376104's record files are kept.
+
 ## Unreleased -- tie tactics for two more L3 classes, on the tie path only (R1C, L3 batch 2 item 1, 2026-12-27)
 
 - The tie path gains tie tactics for ConeFarkasEmitter and ConstrainedSOSEmitter (`kernel/tie_tactics.TIE_PATH_ONLY`),

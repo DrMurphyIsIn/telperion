@@ -183,7 +183,7 @@ def _l2_reason(row, l1_text_md5):
     return f"hypotheses not examined: {ex}"
 
 
-L3_TSV = RECORDS / "l3_readings_51867376104.tsv"
+L3_TSV = RECORDS / "l3_readings_52147108973.tsv"       # L3B2 item 2: the record of run 52147108973
 L3_HEAD = ("row\temitter\tmodule\tkind\ttwin_md5\tcert_md5\tstmt_md5\tcert_body_md5\ttwin_body_md5\tstatus\t"
            "verdict_row\tverdict_emitter\tattributed\taxioms\twall_s\tnote")
 _L3_REFUSALS = ("KERNEL_REJECTED", "NOT_TIED")
@@ -227,6 +227,13 @@ def _l3_reason(rows, emitter, l1_true_md5, l1_forged_md5):
     if p is None or sos is None or (p.get("status"), p.get("verdict_row"), p.get("verdict_emitter")) != \
             ("NOT_TIED", "6", "SOSEmitter") or p.get("cert_body_md5") != sos.get("cert_body_md5"):
         return "the run's plant was not refused"
+    for q in rows:                                             # (e''), the user's choice: every other plant counts
+        if q.get("kind") != "plant" or q.get("emitter") == "SOSEmitter":
+            continue
+        own = one("true", q.get("emitter"))
+        if own is None or (q.get("status"), q.get("verdict_row"), q.get("verdict_emitter")) != \
+                ("NOT_TIED", "6", q.get("emitter")) or q.get("cert_body_md5") != own.get("cert_body_md5"):
+            return "the run's plant was not refused"
     return None
 
 
@@ -395,18 +402,20 @@ def test_R10_the_l2_sentence():
 
 
 # ---------------------------------------------------------------- L3 (staging 2: R-11 to R-15)
-L3_VERDICTS = {"L3.43": RECORDS / "L3_L3.43.verdict_51867376104.json",
-               "L3.40": RECORDS / "L3_L3.40.verdict_51867376104.json"}
+L3_VERDICTS = {"L3.43": RECORDS / "L3_L3.43.verdict_52147108973.json",
+               "L3.40": RECORDS / "L3_L3.40.verdict_52147108973.json",
+               "L3.09": RECORDS / "L3_L3.09.verdict_52147108973.json",
+               "L3.11": RECORDS / "L3_L3.11.verdict_52147108973.json"}
 
 
-@pytest.mark.parametrize("case", ["loads", "wrong_md5", "wrong_header", "verdict_row_mismatch"])
+@pytest.mark.parametrize("case", ["loads", "wrong_md5", "wrong_header", "verdict_md5", "verdict_row_mismatch"])
 def test_R11_load_l3_record(case, tmp_path):
     import shutil
     cv = coverage()
     if case == "loads":
         rec = cv.load_l3_record()
         assert (rec["run"], rec["commit"], len(rec["rows"]), sorted(rec["verdicts"])) == (
-            "51867376104", "77c9be3a54a10f9ad9838c1f08d6aae649cb82d4", 5, ["L3.40", "L3.43"])
+            "52147108973", "07c9967fff2faab0ca6499cf532b07eac8bfb90f", 10, ["L3.09", "L3.11", "L3.40", "L3.43"])
         return
     for p in (L3_TSV, *L3_VERDICTS.values()):
         shutil.copyfile(p, tmp_path / p.name)
@@ -420,6 +429,12 @@ def test_R11_load_l3_record(case, tmp_path):
         record = dict(cv.L3_RECORD, tsv_md5=hashlib.md5(t.read_bytes()).hexdigest())
         with pytest.raises(cv.RecordError):
             cv.load_l3_record(record=record, records_dir=tmp_path)
+    elif case == "verdict_md5":
+        v = tmp_path / L3_VERDICTS["L3.43"].name
+        v.write_bytes(v.read_bytes() + b"\n")                    # one byte more; its md5 is NOT recomputed
+        with pytest.raises(cv.RecordError,
+                           match=r"L3_L3\.43\.verdict_52147108973\.json: md5 is not the recorded one"):
+            cv.load_l3_record(records_dir=tmp_path)
     else:
         v = tmp_path / L3_VERDICTS["L3.43"].name
         v.write_text(v.read_text(encoding="utf-8").replace('"row": "14"', '"row": "6"', 1), encoding="utf-8")
@@ -440,7 +455,11 @@ def _l3_rows(drop=(), **kw) -> list:
                        "verdict_row": "5", "verdict_emitter": "AEmitter", "attributed": "None", "axioms": "-"},
             "sos": {"row": "L3.43", "emitter": "SOSEmitter", "kind": "true", "cert_body_md5": sbody},
             "plant": {"row": "L3.PLANT", "emitter": "SOSEmitter", "kind": "plant", "cert_body_md5": sbody,
-                      "status": "NOT_TIED", "verdict_row": "6", "verdict_emitter": "SOSEmitter"}}
+                      "status": "NOT_TIED", "verdict_row": "6", "verdict_emitter": "SOSEmitter"},
+            "csos": {"row": "L3.11", "emitter": "ConstrainedSOSEmitter", "kind": "true", "cert_body_md5": "c" * 32},
+            "plant2": {"row": "L3.PLANT2", "emitter": "ConstrainedSOSEmitter", "kind": "plant",
+                       "cert_body_md5": "c" * 32, "status": "NOT_TIED", "verdict_row": "6",
+                       "verdict_emitter": "ConstrainedSOSEmitter"}}
     for key, fields in kw.items():
         base[key].update(fields)
     return [{k: v for k, v in r.items() if (name, k) not in drop} for name, r in base.items() if name not in drop]
@@ -467,6 +486,11 @@ _R12 = [
      "the run's plant was not refused"),
     ("plant_body", "L2", {"plant": {"cert_body_md5": "x" * 32}}, (), "L2", "the run's plant was not refused"),
     ("missing_column", "L2", {}, (("true", "twin_body_md5"),), "L2", "the tie is not of the recorded text"),
+    ("plant2_not_refused", "L2", {"plant2": {"status": "KERNEL_CHECKED", "verdict_row": "14"}}, (), "L2",
+     "the run's plant was not refused"),
+    ("plant2_body", "L2", {"plant2": {"cert_body_md5": "x" * 32}}, (), "L2", "the run's plant was not refused"),
+    ("plant2_wrong_emitter", "L2", {"plant2": {"verdict_emitter": "SOSEmitter"}}, (), "L2",
+     "the run's plant was not refused"),
 ]
 
 
@@ -481,14 +505,14 @@ def test_R12_the_l3_rule_each_reason(case, l2, kw, drop, rung, reason):
         assert _l3_reason(_l3_rows(drop, **kw), "AEmitter", "t" * 32, "f" * 32) == reason
 
 
-def test_R13_the_two_and_the_eight_by_the_record():
+def test_R13_the_four_and_the_six_by_the_record():
     cv = coverage()
     got = cv.rungs()
     l3 = sorted(m for m, (r, _w) in got.items() if r is cv.Rung.L3)
-    assert l3 == ["telperion.emit_rational_sos", "telperion.emit_sos"], l3
-    for m in ("telperion.emit_cone", "telperion.emit_constrained_sos", "telperion.emit_domination_ratio",
-              "telperion.emit_handelman", "telperion.emit_preordering_multiplier", "telperion.emit_symmetric_quad_d2",
-              "telperion.emit_telescope", "telperion.emit_zero_free_cosine"):
+    assert l3 == ["telperion.emit_cone", "telperion.emit_constrained_sos", "telperion.emit_rational_sos",
+                  "telperion.emit_sos"], l3
+    for m in ("telperion.emit_domination_ratio", "telperion.emit_handelman", "telperion.emit_preordering_multiplier",
+              "telperion.emit_symmetric_quad_d2", "telperion.emit_telescope", "telperion.emit_zero_free_cosine"):
         assert got[m] == (cv.Rung.L2, "no tie reading recorded"), (m, got[m])
 
 
@@ -515,8 +539,23 @@ def test_R15_the_vacuity_cells_from_the_record():
     assert cells == {
         "L3.43": "V3 PROBE_ONLY, UNEXAMINED(0 of 1); V4 WITNESSED; "
                  "V6 FLAG(conclusion provable without hypotheses: positivity)",
-        "L3.40": "V3 PROBE_ONLY, UNEXAMINED(0 of 2); V4 WITNESSED; V6 -"}, cells
+        "L3.40": "V3 PROBE_ONLY, UNEXAMINED(0 of 2); V4 WITNESSED; V6 -",
+        "L3.09": "V3 PROBE_ONLY, UNEXAMINED(0 of 1); V4 WITNESSED; "
+                 "V6 FLAG(conclusion provable without hypotheses: positivity)",
+        "L3.11": "V3 PROBE_ONLY, UNEXAMINED(0 of 2); V4 WITNESSED; V6 -"}, cells
     text = (ROOT / "docs" / "TRUST.md").read_text(encoding="utf-8")
     section = text[text.index(trust_doc.COVERAGE_HEADING):]
     assert all(c in section for c in cells.values()) and "verified" not in section
 
+
+
+def test_R16_the_users_l3_words():
+    """L3B2 item 2 (bb r-7, f-B): the user's words held in the tables themselves, not only through TRUST.md."""
+    from telperion.trust import claims as c
+    from telperion.trust import trust_doc
+    s = c.RUNG_SENTENCE[c.Rung.L3]
+    assert "the run's planted unequal statements not tied" in s, s
+    assert "is over more of the reals than the orthant" in s, s
+    bullets = " ".join(trust_doc.COVERAGE_NOT_SHOWN)
+    assert "the run's planted unequal statements not tied." in bullets, bullets
+    assert "over more of the reals than the orthant, was tied" in bullets, bullets

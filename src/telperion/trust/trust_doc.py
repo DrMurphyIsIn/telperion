@@ -39,10 +39,10 @@ COVERAGE_NOT_SHOWN = (
     "a counterexample (F).",
     "A module is L3 when it is L2 and, in the recorded run of the emitter-kernel-2 workflow, a sample of its output "
     "was tied by the tie path to the statement R2 renders for its polynomial on the nonnegative orthant, with its "
-    "forged twin refused by name and the run's planted unequal statement not tied.",
-    "L3 does NOT show that the sample's own theorem, over all reals, was tied; or that each hypothesis of the tied "
-    "statement was examined (V3); or a search for a counterexample (F). A V6 FLAG means the conclusion holds "
-    "without the hypotheses.",
+    "forged twin refused by name and the run's planted unequal statements not tied.",
+    "L3 does NOT show that the sample's own theorem, over more of the reals than the orthant, was tied; or that "
+    "each hypothesis of the tied statement was examined (V3); or a search for a counterexample (F). A V6 FLAG "
+    "means the conclusion holds without the hypotheses.",
 )
 
 
