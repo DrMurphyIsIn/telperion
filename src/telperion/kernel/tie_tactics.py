@@ -11,6 +11,11 @@ The branches cover the forms the emitters write today, by arity 0 to 3 (the sect
   introduced symbols and hypotheses, and the reduced form is equated to R2's by `field_simp` then `ring`;
 - SOS and RationalSOS state `∀ u v : ℝ, (0:ℝ) ≤ <polynomial>`, stronger than the statement, so they are applied to
   the symbols alone and the polynomials equated by `ring`.
+- ConeFarkas states `∀ x : ℝ, (0:ℝ) ≤ <target>`, the SOS form, so it takes SOS's branches;
+- ConstrainedSOS states `∀ x y : ℝ, (0:ℝ) ≤ g_1 → ... → (0:ℝ) ≤ p`; its branches apply the certificate to the
+  symbols, then pass m = 0 to n hypotheses `(by assumption)`, so a constraint that is a coordinate's
+  nonnegativity is met by R2's own `0 ≤ x` and any other is not tied.
+These two are TIE_PATH_ONLY: no prove route reaches them; the EK2 L3 rows do.
 Whether each closes each emitter's form is the K-2 block's measurement (A-4), reported before any text changes."""
 from __future__ import annotations
 
@@ -29,6 +34,16 @@ def _branches(args_for: dict[int, str], closers: tuple[str, ...]) -> str:
     return "\n".join(lines)
 
 
+def _constrained_branches(closers: tuple[str, ...]) -> str:
+    lines = ["first"]
+    for n in range(1, 4):
+        intro = " ".join([f"x{i}" for i in range(1, n + 1)] + [f"h{i}" for i in range(1, n + 1)])
+        for m in range(n + 1):
+            args = " ".join([_SYMBOLS[n]] + ["(by assumption)"] * m)
+            lines += [f"  | (intro {intro}; exact le_of_le_of_eq ({PLACEHOLDER} {args}) (by {c}))" for c in closers]
+    return "\n".join(lines)
+
+
 _SYMBOLS = {n: " ".join(f"x{i}" for i in range(1, n + 1)) for n in range(4)}
 _SYMBOLS_AND_HYPS = {n: " ".join([f"x{i}" for i in range(1, n + 1)] + [f"h{i}" for i in range(1, n + 1)])
                      for n in range(4)}
@@ -37,7 +52,11 @@ TIE_TACTICS: dict[str, str] = {
     "DirectPolyaEmitter": _branches(_SYMBOLS_AND_HYPS, ("field_simp <;> ring", "ring")),
     "SOSEmitter": _branches(_SYMBOLS, ("ring", "field_simp <;> ring")),
     "RationalSOSEmitter": _branches(_SYMBOLS, ("ring", "field_simp <;> ring")),
+    "ConeFarkasEmitter": _branches(_SYMBOLS, ("ring", "field_simp <;> ring")),
+    "ConstrainedSOSEmitter": _constrained_branches(("ring", "field_simp <;> ring")),
 }
+#: L3 batch 2 (bb f-2): the keys reached only by the EK2 L3 rows' RungEvent, with no prove route (routing.ROUTES).
+TIE_PATH_ONLY: tuple[str, ...] = ("ConeFarkasEmitter", "ConstrainedSOSEmitter")
 
 
 def tie_tactic(emitter_class: str, cert_name: str) -> str | None:

@@ -263,9 +263,10 @@ def test_C14_srch_recorded(c14_build):
 # ---------------------------------------------------------------- L3 staging 1 (L3_INC1_SHEET v0.2;
 # L3S1_RED_EXPECTED v0.1 + addendum 1): the first L3 rows, SOS and RationalSOS through the tie path on R2's orthant
 # statement. No Lean: the NL3 rows.
-L3_PARAMS = ("SOSEmitter", "RationalSOSEmitter")
-L3_NAMES = {"SOSEmitter": ("x",), "RationalSOSEmitter": ("x", "y")}
-L3_ROWS = {"SOSEmitter": "43", "RationalSOSEmitter": "40"}
+L3_PARAMS = ("SOSEmitter", "RationalSOSEmitter", "ConeFarkasEmitter", "ConstrainedSOSEmitter")   # + L3 batch 2
+L3_NAMES = {"SOSEmitter": ("x",), "RationalSOSEmitter": ("x", "y"), "ConeFarkasEmitter": ("x",),
+            "ConstrainedSOSEmitter": ("x", "y")}
+L3_ROWS = {"SOSEmitter": "43", "RationalSOSEmitter": "40", "ConeFarkasEmitter": "09", "ConstrainedSOSEmitter": "11"}
 L3_KINDS = [(c, k) for c in L3_PARAMS for k in ("true", "forged")]
 L3_IDS = [f"{c}-{k}" for c, k in L3_KINDS]
 
@@ -283,6 +284,12 @@ def _adapter_poly(cls: str):
     if cls == "SOSEmitter":
         from telperion.negctrl_adapters import adapter_s_o_s as A
         return A._TARGET(None)
+    if cls == "ConeFarkasEmitter":
+        from telperion.negctrl_adapters import adapter_cone_farkas as A
+        return A.make_true_cert().as_expr()
+    if cls == "ConstrainedSOSEmitter":
+        from telperion.negctrl_adapters import adapter_constrained_s_o_s as A
+        return A._P
     from telperion.negctrl_adapters import adapter_rational_s_o_s as A
     return A.make_true_cert()[0]
 
@@ -335,6 +342,21 @@ def test_NL3_d2_the_plant_differs_from_the_true_row_in_one_term_only():
     assert len(a) == len(b) and sum(x != y for x, y in zip(a, b)) == 1, (a, b)
 
 
+def test_NL3_d2b_the_second_plant_differs_from_its_true_row_in_one_term_only():
+    """L3 batch 2 (bb f-4): the second plant is L3.11's Cert byte for byte (up to its namespace name), against a
+    statement whose expression differs from the true row's by the one monomial y (R2's token counts differ there, so
+    the sympy difference is the test)."""
+    import sympy as sp
+    plant, true = H.l3_plant2_unit(), H.l3_unit("ConstrainedSOSEmitter", "true")
+    pe = next(iter(plant.rungs((f"TelperionK.{plant.name}",))))
+    te = next(iter(true.rungs((f"TelperionK.{true.name}",))))
+    assert H.cert_body_md5(pe.lean) == H.cert_body_md5(te.lean)
+    assert pe.emitter == te.emitter == "ConstrainedSOSEmitter"
+    assert pe.lean.replace(plant.name, true.name) == te.lean                 # the true Cert, byte for byte
+    y = sp.Symbol("y", nonnegative=True)
+    assert sp.expand(plant.expr - true.expr) == y, (plant.expr, true.expr)
+
+
 def test_NL3_a_forged_row_passes_only_by_a_named_refusal():
     assert H.l3_forged_refused({"status": "KERNEL_REJECTED"}) is True
     assert H.l3_forged_refused({"status": "NOT_TIED"}) is True
@@ -350,8 +372,10 @@ def test_NL3_the_run_order_on_a_fake_prove(tmp_path):
         seen.append(unit.name)
         return SimpleNamespace(final=None)
     rows = H.l3_run(fake, tmp_path)
-    assert seen == ["L3SosPlant", "L3Sos", "L3RationalSos", "L3SosForged", "L3RationalSosForged"], seen
-    assert [r["row"] for r in rows] == ["L3.PLANT", "L3.43", "L3.40", "L3T.43", "L3T.40"]
+    assert seen == ["L3SosPlant", "L3ConstrainedSosPlant", "L3Sos", "L3RationalSos", "L3Cone", "L3ConstrainedSos",
+                    "L3SosForged", "L3RationalSosForged", "L3ConeForged", "L3ConstrainedSosForged"], seen
+    assert [r["row"] for r in rows] == ["L3.PLANT", "L3.PLANT2", "L3.43", "L3.40", "L3.09", "L3.11",
+                                        "L3T.43", "L3T.40", "L3T.09", "L3T.11"]
     assert all(r["status"] == "NO_VERDICT" for r in rows)
 
 
@@ -391,7 +415,7 @@ def test_NL3_a_gate_error_verdict_is_written_with_its_detail(tmp_path):
     fake = SimpleNamespace(status=Status.GATE_ERROR, row="14r", stage="reassemble", detail=detail,
                            emitter="SOSEmitter", attributed=None, axioms=None, vacuity_label=None)
     rows = H.l3_run(lambda unit: SimpleNamespace(final=fake), tmp_path)
-    assert len(rows) == 5
+    assert len(rows) == 10
     for r in rows:
         v = json.loads((tmp_path / "raw" / f"L3_{r['row']}.verdict.json").read_text(encoding="utf-8"))
         assert (v["status"], v["row"], v["stage"], v["detail"]) == ("GATE_ERROR", "14r", "reassemble", detail), v
@@ -435,6 +459,16 @@ def test_L3_plant_is_not_tied(l3):
     r = l3["L3.PLANT"]
     assert (r["status"], r["verdict_row"], r["verdict_emitter"]) == ("NOT_TIED", "6", "SOSEmitter"), r
     assert r["cert_body_md5"] == l3["L3.43"]["cert_body_md5"], r
+
+
+@pytest.mark.lean
+@needs_env
+def test_L3_plant2_is_not_tied(l3):
+    """L3 batch 2 (bb f-4): the tie build's row 6 (verdict.py _BUILD_FAIL["tie"]), never 3t: the class has a key."""
+    r = l3["L3.PLANT2"]
+    assert (r["status"], r["verdict_row"], r["verdict_emitter"]) == ("NOT_TIED", "6", "ConstrainedSOSEmitter"), \
+        f"STOP and read, not a retry: {r}"
+    assert r["cert_body_md5"] == l3["L3.11"]["cert_body_md5"], r
 
 
 @pytest.mark.lean
