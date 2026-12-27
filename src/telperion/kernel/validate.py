@@ -202,3 +202,20 @@ def validate_input(name: str, symbols, namespace: str | None) -> None:
             if n in seen:
                 raise InputRefused(f"symbol {n!r} is declared twice")
             seen.add(n)
+
+
+def cert_import_end(text: str) -> int:
+    """B-1: the offset in a Cert `text` just after the name in its one `import Mathlib` line, found as the fence finds
+    it: on trust.scan's blanked code (offsets kept), past any leading comments and blank lines. ModuleRefused where
+    validate_module refuses the Cert's imports. kernel/assemble._cert_body cuts the Cert there, so the two agree."""
+    code = blank_code(text)
+    _imports(code, "cert", ["Mathlib"])
+    pos = 0
+    for line in code.split("\n"):
+        if line.strip():
+            m = _IMPORT_LINE.fullmatch(line)
+            if m is None:
+                raise ModuleRefused("cert: no import line")
+            return pos + m.end(1)
+        pos += len(line) + 1
+    raise ModuleRefused("cert: no import line")

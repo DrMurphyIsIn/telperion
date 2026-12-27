@@ -399,8 +399,8 @@ def test_NL3_a_gate_error_verdict_is_written_with_its_detail(tmp_path):
 
 
 def test_NL3_the_cert_passes_the_reassemblys_reader():
-    """bb 32c3c3d7: the re-assembly reads the Cert's leading /- header comment (kernel/assemble._cert_body); a Cert
-    that does not begin with one cannot be shown, row 14r."""
+    """The re-assembly reads the Cert after validate's import header (kernel/validate.cert_import_end, B-1); the L3
+    Certs carry a /- header in the form of Door A's (bb 32c3c3d7)."""
     from telperion.kernel.assemble import _cert_body
     for cls, kind in L3_KINDS:
         name = H.l3_name(cls, kind)
