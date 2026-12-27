@@ -9,10 +9,16 @@ Regenerate:  python -m telperion.trust.trust_doc > docs/TRUST.md
 """
 from __future__ import annotations
 
+import re
 import string
 import sys
 
 from . import claims, coverage, policy
+
+#: B-2 (bb's ruling on the B-2 sheet, the src form): no generated line holds this word, in any case, unless negated;
+#: the edges of tests/r1c_example_files.GENERATOR and its NEGATED. render() refuses such a line.
+_WORD = re.compile(r"(?<![A-Za-z0-9_])verified(?![A-Za-z0-9_])", re.IGNORECASE)
+_NOT_BEFORE = re.compile(r"\bnot\s+$", re.IGNORECASE)
 
 REGENERATE = "python -m telperion.trust.trust_doc > docs/TRUST.md"
 #: L1 (amendment A-2 item 3): the coverage section's heading and what L1 does NOT show (bb R-423 f-3, R-443 e-4)
@@ -142,7 +148,12 @@ def render() -> str:
         if r is claims.Rung.L3 and mod in cells:
             reason = f"vacuity of the tied statement: {cells[mod]}"
         L.append(f"| {_code(mod)} | {_code(r.value)} | {_cell(reason)} |")
-    return "\n".join(L) + "\n"
+    text = "\n".join(L) + "\n"
+    bad = [ln for ln in text.splitlines()
+           if any(not _NOT_BEFORE.search(ln[:m.start()]) for m in _WORD.finditer(ln))]
+    if bad:
+        raise ValueError(f"docs/TRUST.md would hold an unbounded word (B-2): {bad[0]}")
+    return text
 
 
 def main() -> None:
