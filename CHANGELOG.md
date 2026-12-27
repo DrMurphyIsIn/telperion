@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased -- TRUST.md's generator refuses an unbounded word (R1C, B-2, 2026-12-27)
+
+- docs/TRUST.md's generator (`python -m telperion.trust.trust_doc`) refuses a line holding the word "verified", in any
+  case and not negated, from any table or record (B-2). No printed text changes today.
+
 ## Unreleased -- the re-assembly reads a Cert as validate does (R1C, B-1, 2026-12-26)
 
 - [BC] The re-assembly shown by `prove --kernel` reads a Cert after the same import header validate accepts
