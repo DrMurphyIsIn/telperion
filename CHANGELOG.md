@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased -- the re-assembly reads a Cert as validate does (R1C, B-1, 2026-12-26)
+
+- [BC] The re-assembly shown by `prove --kernel` reads a Cert after the same import header validate accepts
+  (`kernel/validate.cert_import_end`). A kernel-checked Cert with no /- header comment now prints its re-assembly
+  (exit 0), where it gave GATE_ERROR row 14r (exit 11). A failure there now names ModuleRefused.
+
 ## Unreleased -- rung L3: a recorded tie on the orthant (R1C, L3 staging 2, 2026-12-26)
 
 - Kind: a new rung, from a recorded run (bb 6bca4511). `telperion.trust.claims.Rung` gains L3, with its sentence.
