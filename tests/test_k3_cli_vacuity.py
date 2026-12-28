@@ -136,7 +136,7 @@ def test_plain_prove_json_is_discharges_own():
 def test_full_through_the_door(monkeypatch, tmp_path):
     w, rc, out, err = _door(monkeypatch, tmp_path, [])
     assert rc == 0 and out and "theorem" in out
-    assert _status(err).endswith(" - vacuity: verified, non-vacuous")
+    assert _status(err).endswith(" - vacuity: no vacuity found (see --json kernel.vacuity for what was examined)")
     assert _status(err).startswith("telperion: KERNEL_CHECKED via ")
 
 
