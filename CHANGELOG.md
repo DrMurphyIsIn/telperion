@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased -- the CLI vacuity status line no longer grades the reading (R1C, q-2, 2026-12-28)
+
+- [BC] `prove --kernel`'s stderr status line, for a KERNEL_CHECKED result whose vacuity reading is full, ends at
+  408ffad0 with ` - vacuity: verified, non-vacuous`; it now ends with ` - vacuity: no vacuity found (see --json
+  kernel.vacuity for what was examined)`. The word "verified" graded a reading that may have examined no
+  hypothesis. The --json output, the vacuity label and the exit codes do not change (q-2).
+
 ## Unreleased -- L3 from a new tie record: emit_cone and emit_constrained_sos (R1C, L3 batch 2 item 2, 2026-12-27)
 
 - [BC] docs/TRUST.md's coverage table counts L2 6 and L3 4: emit_cone and emit_constrained_sos are L3, from

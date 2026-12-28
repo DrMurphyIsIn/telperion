@@ -882,7 +882,7 @@ def _kernel_status_line(out) -> str:
         if v.vacuity_label is not None:                # K3-6 t-3: the vacuity outcome on the status line (K3-8 e-1:
                                                        # the first `telperion: ` line; emitter progress may precede it)
             line += (f" - vacuity OPEN: {v.detail}; --strict-vacuity makes this exit 8" if v.stage == "open"
-                     else " - vacuity: verified, non-vacuous")
+                     else " - vacuity: no vacuity found (see --json kernel.vacuity for what was examined)")
         if out.division_total:
             line += " - note: Lean's `/` is total (x/0 = 0)"
         earlier = len(out.attempts) - 1
