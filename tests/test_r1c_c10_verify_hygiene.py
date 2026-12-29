@@ -14,8 +14,8 @@ inside its test, so a missing name fails one id and does not stop collection.
   server: nothing is written and no subprocess runs). Rows e and f are measure_heartbeats' path and its failure path
   (bb Q-1).
 - R-2 (the label, bb Q-3a): each module door (verify, gap_fill, simplify) prints claims.dev_loop_line(env) as its
-  first stdout line, and its --help holds the sentence. The docstrings of verify say dev loop and never TRUSTED, and
-  the sentence is ASCII and is bb's words verbatim.
+  first stdout line (gap_fill only with --env: R-2e), and its --help holds the sentence. The docstrings of verify say
+  dev loop and never TRUSTED, and the sentence is ASCII and is bb's words verbatim.
 - R-T (bb Q-3b): no summary() tag equals a claims Status name.
 - R-P (bb, the package channel): `from telperion import verify_lean` reaches the same function.
 """
@@ -189,6 +189,26 @@ def test_R2d_the_dev_loop_sentence_is_ascii():
     assert claims.DEV_LOOP_SENTENCE == SENTENCE
     assert claims.DEV_LOOP_SENTENCE.isascii()
     assert claims.dev_loop_line(env="E") == SENTENCE.format(env="E")
+
+
+def test_R2e_gap_fill_without_env_prints_no_dev_loop_line(monkeypatch, capsys, tmp_path):
+    """C-10 n-1 (bb r-1): gap_fill prints the dev-loop line only with --env. Without it no Lean is reached,
+    and no stdout or stderr line holds the sentence's fixed head."""
+    from telperion import verify as V
+    from telperion.trust import claims
+
+    def _no_lean(cmd, **kwargs):
+        raise AssertionError(f"gap_fill without --env reached a subprocess: {cmd}")
+
+    monkeypatch.setattr(V.subprocess, "run", _no_lean)
+    src = tmp_path / "f.lean"
+    src.write_text("", encoding="utf-8")
+    rc = _door("gap_fill")._main([str(src)])
+    cap = capsys.readouterr()
+    head = claims.DEV_LOOP_SENTENCE.split("{env}")[0]
+    assert rc == 0
+    assert [ln for ln in cap.out.splitlines() if head in ln] == [], cap.out
+    assert [ln for ln in cap.err.splitlines() if head in ln] == [], cap.err
 
 
 def test_RT_no_summary_tag_is_a_status_name():
