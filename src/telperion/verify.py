@@ -342,6 +342,9 @@ def _main(argv=None) -> int:
     ap.add_argument("--decl", action="append", default=[], help="declaration to axiom-check")
     ap.add_argument("--allow-axiom", action="append", default=[])
     a = ap.parse_args(argv)
+    if a.env == "":
+        ap.error("--env is empty: name the built Lake project dir (an empty value would run Lean in the "
+                 "current directory)")
     print(dev_loop_line(env=a.env))
     content = Path(a.file).read_text(encoding="utf-8")
     r = verify_lean(content, env_dir=a.env, decls=a.decl, allow_axioms=a.allow_axiom)

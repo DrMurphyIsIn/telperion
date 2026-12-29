@@ -527,7 +527,10 @@ def _main(argv=None) -> int:
     ap.add_argument("file", help="Lean file containing `:= by sorry` enclosure lemmas")
     ap.add_argument("--env", help="built Lake project dir to VERIFY the fills against")
     a = ap.parse_args(argv)
-    if a.env:
+    if a.env == "":
+        ap.error("--env is empty: name the built Lake project dir (an empty value would run Lean in the "
+                 "current directory)")
+    if a.env is not None:
         print(dev_loop_line(env=a.env))
     content = Path(a.file).read_text(encoding="utf-8")
     gaps = extract_gaps(content)
