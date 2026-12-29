@@ -24,8 +24,9 @@ r.elapsed_s     # ~4–9s warm (vs a full worktree build)
 ```
 
 This is the dev loop, not a trust result (Round One C-10). In the words of
-`telperion.trust.claims.DEV_LOOP_SENTENCE`, which `python -m telperion.verify`,
-`telperion.gap_fill` and `telperion.simplify` print first: Lean elaborated the
+`telperion.trust.claims.DEV_LOOP_SENTENCE`, which `python -m telperion.verify`
+and `python -m telperion.simplify` print as their first line on stdout (and
+`python -m telperion.gap_fill` too, only when given `--env`): Lean elaborated the
 text in the environment at `env_dir` with that environment's own lake and lean;
 no pinned toolchain, no replay, no statement tie, no sandbox. The trust path is
 `telperion prove --kernel`. The text is written in a private temporary directory,
