@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased -- an empty --env is refused at the dev-loop doors (R1C, src pass 1, 2026-12-29)
+
+- [BC] `python -m telperion.verify`, `python -m telperion.simplify` and `python -m telperion.gap_fill` refuse
+  `--env ""` (exit 2, an argparse error): it named no directory, and Lean ran in the current directory
+  (gap_fill without the dev-loop line). `--env .` still names the current directory.
+- `telperion.trust.claims`'s comment on the dev-loop label says which doors print it first.
+
 ## Unreleased -- the CLI vacuity status line no longer grades the reading (R1C, q-2, 2026-12-28)
 
 - [BC] `prove --kernel`'s stderr status line, for a KERNEL_CHECKED result whose vacuity reading is full, ends at

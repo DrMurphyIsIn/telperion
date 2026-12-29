@@ -365,6 +365,9 @@ def _main(argv=None) -> int:
     ap.add_argument("--allow-axiom", action="append", default=[])
     ap.add_argument("--write", action="store_true", help="overwrite FILE with the minimized proof")
     a = ap.parse_args(argv)
+    if a.env == "":
+        ap.error("--env is empty: name the built Lake project dir (an empty value would run Lean in the "
+                 "current directory)")
     print(dev_loop_line(env=a.env))
     content = Path(a.file).read_text(encoding="utf-8")
     res = simplify_proof(

@@ -15,7 +15,8 @@ inside its test, so a missing name fails one id and does not stop collection.
   (bb Q-1).
 - R-2 (the label, bb Q-3a): each module door (verify, gap_fill, simplify) prints claims.dev_loop_line(env) as its
   first stdout line (gap_fill only with --env: R-2e), and its --help holds the sentence. The docstrings of verify say
-  dev loop and never TRUSTED, and the sentence is ASCII and is bb's words verbatim.
+  dev loop and never TRUSTED, and the sentence is ASCII and is bb's words verbatim. Each door refuses an empty
+  --env (R-2f).
 - R-T (bb Q-3b): no summary() tag equals a claims Status name.
 - R-P (bb, the package channel): `from telperion import verify_lean` reaches the same function.
 """
@@ -209,6 +210,28 @@ def test_R2e_gap_fill_without_env_prints_no_dev_loop_line(monkeypatch, capsys, t
     assert rc == 0
     assert [ln for ln in cap.out.splitlines() if head in ln] == [], cap.out
     assert [ln for ln in cap.err.splitlines() if head in ln] == [], cap.err
+
+
+@pytest.mark.parametrize("name", DOORS)
+def test_R2f_door_refuses_an_empty_env(name, monkeypatch, capsys, tmp_path):
+    """src pass 1 (bb f-1): `--env ""` names no directory, and verify_lean's Path("") is the current directory.
+    Each door refuses it with exit 2, before the dev-loop line and before any Lean."""
+    from telperion import verify as V
+    from telperion.trust import claims
+
+    def _no_lean(cmd, **kwargs):
+        raise AssertionError(f"{name} with an empty --env reached a subprocess: {cmd}")
+
+    monkeypatch.setattr(V.subprocess, "run", _no_lean)
+    src = tmp_path / "f.lean"
+    src.write_text("" if name == "gap_fill" else "theorem t : True := trivial\n", encoding="utf-8")
+    with pytest.raises(SystemExit) as e:
+        _door(name)._main([str(src), "--env", ""])
+    assert e.value.code == 2
+    cap = capsys.readouterr()
+    head = claims.DEV_LOOP_SENTENCE.split("{env}")[0]
+    assert [ln for ln in cap.out.splitlines() if head in ln] == [], cap.out
+    assert "--env is empty" in cap.err, cap.err
 
 
 def test_RT_no_summary_tag_is_a_status_name():

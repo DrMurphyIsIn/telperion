@@ -119,7 +119,8 @@ def nonkernel_line(key: str, **fields: str) -> str:
 
 
 #: Round One C-10 (bb Q-3a): the label of the dev loop (telperion.verify, gap_fill, simplify, cert_meta's
-#: measure_heartbeats), printed first at each of their module doors. It says what ran, and nothing about trust.
+#: measure_heartbeats). The module doors of verify and simplify print it first; gap_fill's prints it first only
+#: when given --env (R-2e); measure_heartbeats has no door. It says what ran, and nothing about trust.
 DEV_LOOP_SENTENCE = ("dev loop, not a trust result: Lean elaborated this in the environment at {env} with that "
                      "environment's own lake and lean; no pinned toolchain, no replay, no statement tie, no sandbox")
 
