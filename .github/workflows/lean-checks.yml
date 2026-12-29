@@ -23,7 +23,7 @@ on:
       - "src/telperion/closure_audit.py"
       - "src/telperion/comparator.py"
       # Not src/telperion/cli.py (F-4; G7-path, b089bc49 R2): it changes with almost every step, and each trigger here
-      # is a two-hour job of seven shards; the Monday run covers it, and the Python suite (ci.yml) covers CLI edits.
+      # is a two-hour job of eight shards; the Monday run covers it, and the Python suite (ci.yml) covers CLI edits.
       # This reduces coverage: a cli.py change that breaks a Lean-reaching CLI path (check-built's body,
       # checks-record's isolation, the fingerprint refusals) is caught here only by the weekly run.
       - "tests/test_negation_probe.py"
@@ -66,7 +66,7 @@ on:
       - "src/telperion/closure_audit.py"
       - "src/telperion/comparator.py"
       # Not src/telperion/cli.py (F-4; G7-path, b089bc49 R2): it changes with almost every step, and each trigger here
-      # is a two-hour job of seven shards; the Monday run covers it, and the Python suite (ci.yml) covers CLI edits.
+      # is a two-hour job of eight shards; the Monday run covers it, and the Python suite (ci.yml) covers CLI edits.
       # This reduces coverage: a cli.py change that breaks a Lean-reaching CLI path (check-built's body,
       # checks-record's isolation, the fingerprint refusals) is caught here only by the weekly run.
       - "tests/test_negation_probe.py"
@@ -165,6 +165,9 @@ jobs:
     # default). A hung shard now holds its runner up to 2 hours before it is cancelled. Rebalance rule: a shard is
     # rebalanced, by a new sheet line, when its pytest time (the "N passed in S s" line) is above 45 minutes in the
     # median of its last runs (at least three), never on one job's wall time.
+    # fp rebalance (FPREBAL_SHEET v0.1, 2026-12-29): fingerprint-1's pytest time was over 45 minutes in the median of
+    # its last three runs, and no move between the two fingerprint shards fit, so the file has a third shard,
+    # fingerprint-3: eight shards in all.
     timeout-minutes: 120
     strategy:
       # one red shard must not cancel the others (it would hide their results)
@@ -177,15 +180,19 @@ jobs:
           - shard: probe-2
             files: tests/test_negation_probe.py
             k: "test_lean_c2r or test_lean_c2_ or test_lean_n3 or test_lean_c1 or test_lean_evil"
-          # fingerprint-1: 16 closure tests named one by one (40 fingerprint runs). fingerprint-2: the one other closure
-          # test and every non-closure test (7 + 44 runs). A NEW closure test is in neither half until it is placed
-          # here (the halves test fails); a new non-closure test falls to fingerprint-2.
+          # fingerprint-1: 12 closure tests named one by one. fingerprint-2: every non-closure test but the regression
+          # pin (75 tests). fingerprint-3 (FPREBAL_SHEET v0.1): six tests named one by one, five closure tests and
+          # the regression pin. A NEW closure test is in no shard until it is placed here (the split test, test_fa,
+          # fails); a new non-closure test falls to fingerprint-2.
           - shard: fingerprint-1
             files: tests/test_fingerprint.py
-            k: "test_closure_a_field_type_changed_differs or test_closure_b_extra_field_differs or test_closure_c_renamed_constructor_differs or test_closure_d_constructor_order_swapped_differs or test_closure_e_user_theorem_through_definition_hashes_by_type or test_closure_f_axiom_inside_a_structure_field_refused or test_closure_g_user_named_theorem_hashes_by_type or test_closure_sorry_inside_lifted_proof_reported_in_axioms or test_closure_projection_only_field_emits_the_whole_block or test_closure_local_structure_fingerprints or test_closure_same_structure_same_name_other_module_hash_equal or test_closure_aux_proof_in_definition_value_fingerprints or test_closure_nested_local_structures_fingerprint or test_closure_mutual_inductive_pair_fingerprints or test_closure_nested_inductive_refused_by_the_replay or test_closure_theorem_type_mentions_local_inductive"
+            k: "test_closure_a_field_type_changed_differs or test_closure_b_extra_field_differs or test_closure_c_renamed_constructor_differs or test_closure_d_constructor_order_swapped_differs or test_closure_f_axiom_inside_a_structure_field_refused or test_closure_sorry_inside_lifted_proof_reported_in_axioms or test_closure_projection_only_field_emits_the_whole_block or test_closure_local_structure_fingerprints or test_closure_same_structure_same_name_other_module_hash_equal or test_closure_mutual_inductive_pair_fingerprints or test_closure_nested_inductive_refused_by_the_replay or test_closure_theorem_type_mentions_local_inductive"
           - shard: fingerprint-2
             files: tests/test_fingerprint.py
-            k: "test_closure_universe_polymorphic_structure or not test_closure_"
+            k: "not test_closure_ and not test_regression_pins_f90d983"
+          - shard: fingerprint-3
+            files: tests/test_fingerprint.py
+            k: "test_closure_g_user_named_theorem_hashes_by_type or test_closure_e_user_theorem_through_definition_hashes_by_type or test_closure_aux_proof_in_definition_value_fingerprints or test_closure_nested_local_structures_fingerprint or test_closure_universe_polymorphic_structure or test_regression_pins_f90d983"
           - shard: replay
             files: tests/test_lean_replay.py tests/test_closure_audit_replay.py
           # tests/test_missions_checks.py was in the path filter but never run by this workflow before F-3: a failure

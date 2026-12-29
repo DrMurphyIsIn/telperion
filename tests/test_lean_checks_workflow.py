@@ -18,6 +18,10 @@ G7-path (b089bc49 R2; bb's answer to ASK T1-1, a message): four modules that sha
 matching a pattern (kernel_vacuity, door_b_names, statement_authors, nonvacuity) and K-1's render pins join both path
 lists, named by the coverage test; cli.py stays out, its reason said in the workflow; and tests/test_g7_inner_lean.py
 runs whole in a seventh shard of its own, the tie shard back to its two files.
+
+fp rebalance (FPREBAL_SHEET v0.1, 2026-12-29): fingerprint-1's median pytest time passed 45 minutes, and no move
+between the two fingerprint shards fit, so tests/test_fingerprint.py has a third shard, fingerprint-3: eight shards.
+The split test (test_fa) reads the three selections from the real collected ids, as before.
 """
 import os
 import re
@@ -37,6 +41,7 @@ SHARDS = [
     ("probe-2", [PROBE]),
     ("fingerprint-1", [FINGERPRINT]),
     ("fingerprint-2", [FINGERPRINT]),
+    ("fingerprint-3", [FINGERPRINT]),
     ("replay", ["tests/test_lean_replay.py", "tests/test_closure_audit_replay.py"]),
     # test_missions_checks.py was in the path filter but never run by this workflow: a failure there is NEW
     # information for bb, never fixed unread (sheet F-3).

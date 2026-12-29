@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased -- CI: a third fingerprint shard in lean-checks (R1C, fp rebalance, 2026-12-29)
+
+- lean-checks runs tests/test_fingerprint.py in three shards, not two (fingerprint-1's median pytest time was over
+  45 minutes): six of its tests move to a new shard, fingerprint-3, and the workflow's own test knows the new shard.
+
 ## Unreleased -- an empty --env is refused at the dev-loop doors (R1C, src pass 1, 2026-12-29)
 
 - [BC] `python -m telperion.verify`, `python -m telperion.simplify` and `python -m telperion.gap_fill` refuse
