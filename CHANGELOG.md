@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased -- the door for foreign Lean, and an inventory of every process start (Track B, TB-1, 2026-12-29)
+
+- Kind: a door and an inventory; nothing is routed yet. `src/telperion/confine.py` adds `run_confined`, the one
+  function that foreign Lean is to go through. It has no backend yet, so it refuses on every machine: on macOS,
+  "foreign Lean runs only in the Linux confinement"; on Linux, "no confinement backend". It also refuses our own
+  text, a variable outside its allow-list (any TELPERION_ name, and any name holding TOKEN, KEY or SECRET, in any
+  case), a root that is missing or resolves outside its place, and a LEAN_PATH entry that lies, or resolves,
+  outside every declared root. It has no switch that turns it off. No command calls it yet: routing the places that
+  run foreign Lean is the next step, and the bubblewrap backend the one after.
+- A test lists every place in src that can start a process, each with its class, so that a new one fails the suite.
+  Eighteen places that can run Lean on foreign input are listed as not yet routed, and that list may only shrink.
+- [BC] `telperion verify` and `telperion status` now say, in their help: "This runs every script the project's
+  manifest lists, as you and with no confinement: use it only on a project you trust."
+- s-6: no behaviour change in TB-1 beyond two help sentences (s-5, Q-5: `telperion verify` and `telperion status`
+  now say they run the project's scripts unconfined); B-2 names each routing change, with its kind.
+
 ## Unreleased -- prove/4: who wrote the statement, and what it assumes (R1C Stage 1 (a)-1, R2-1a a-1, 2026-12-29)
 
 - [BC] `prove --kernel --json` writes `telperion.prove/4` in place of `telperion.prove/3`. The object says the

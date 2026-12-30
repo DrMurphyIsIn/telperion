@@ -4242,6 +4242,11 @@ def _add_statement_fingerprint_args(p) -> None:
     p.add_argument("--timeout", type=int, default=None, help="with --fingerprints: seconds for each Lean run")
 
 
+#: Track B TB-1 (s-5, bb Q-5): `verify` and `status` run a project's listed scripts as the user, unconfined.
+_RUNS_SCRIPTS = ("This runs every script the project's manifest lists, as you and with no confinement: use it only "
+                 "on a project you trust.")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="telperion")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -4308,7 +4313,9 @@ def main(argv=None) -> int:
             p.add_argument("--frozen", required=True)
             p.set_defaults(fn=cmd_diff)
 
-    p = sub.add_parser("verify", help="run every manifest check (drift net for all frozen families)")
+    p = sub.add_parser("verify", help="run every manifest check (drift net for all frozen families). "
+                       + _RUNS_SCRIPTS,
+                       description=_RUNS_SCRIPTS)
     p.add_argument("--manifest", default="telperion.toml")
     p.add_argument("--group", default="all", help="quick | heavy | all")
     p.set_defaults(fn=cmd_verify)
@@ -4368,7 +4375,8 @@ def main(argv=None) -> int:
     p.add_argument("log")
     p.set_defaults(fn=cmd_cilog)
 
-    p = sub.add_parser("status", help="STATUS.md from executed checks (never asserted)")
+    p = sub.add_parser("status", help="STATUS.md from executed checks (never asserted). " + _RUNS_SCRIPTS,
+                       description=_RUNS_SCRIPTS)
     p.add_argument("--manifest", default="telperion.toml")
     p.add_argument("--group", default="all")
     p.add_argument("-o", "--out", default="STATUS.md")
