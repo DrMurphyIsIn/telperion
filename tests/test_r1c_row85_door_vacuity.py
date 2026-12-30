@@ -6,7 +6,7 @@ This file pins the other three routes the same way: the pipeline entry is replac
 called, and the keyword `vacuity` must be `telperion.kernel_vacuity.vacuity_outcome` itself.
 - D-B: `prove --kernel --json --goals FILE` (cli._cmd_prove_goals -> kernel.batch.prove_batch);
 - D-M: the MCP kernel worker (mcp_kernel.worker_main -> cli.kernel_prove_json -> KernelPipeline.prove);
-- D-T: the tactic's version-2 kernel route (tactic._discharge_v2 -> cli.kernel_prove_json -> KernelPipeline.prove).
+- D-T: the tactic's version-3 kernel route (tactic._discharge_v3 -> cli.kernel_prove_json -> KernelPipeline.prove).
 """
 from __future__ import annotations
 
@@ -63,5 +63,5 @@ def test_d_t_the_tactic_kernel_route_passes_vacuity_outcome(monkeypatch):
     seen: dict = {}
     monkeypatch.setattr(P.KernelPipeline, "prove", staticmethod(_recorder(seen)))
     with pytest.raises(_Stop):
-        tactic._discharge_v2("1 + u", "u", "ga")
+        tactic._discharge_v3("1 + u", "u", "ga")
     assert seen.get("vacuity") is KV.vacuity_outcome

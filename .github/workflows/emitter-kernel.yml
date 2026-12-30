@@ -5,7 +5,7 @@ name: telperion-emitter-kernel
 # pinned env lean-checks.yml builds: tests/test_c7_emitter_kernel_lean.py. Two planted wrong certificates must be
 # refused: a wrong numerator does not build (KERNEL_REJECTED), and a weakened certificate builds and is refused as not
 # tied (NOT_TIED). A separate workflow with its own path filter (bb's Q-1), so an emitter edit does not start the
-# seven lean-checks shards. tests/test_c7_emitter_kernel_workflow.py checks this file without Lean: its env steps
+# eight lean-checks shards. tests/test_c7_emitter_kernel_workflow.py checks this file without Lean: its env steps
 # equal lean-checks.yml's line for line, the path filter, the install line and the skip check.
 # What it does NOT cover: the examples' own Lean projects (they pin Lean v4.32.0 and are built with lake): it builds
 # their 11 committed frozen files as single texts at the pin, nothing more. The output of an emitter with no statement

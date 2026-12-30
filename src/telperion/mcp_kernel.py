@@ -14,7 +14,8 @@ daa56a42 and 1742bd7a). It imports nothing from mcp, so it is tested without the
    exception, the reap runs in a shielded scope: the worker's group (SIGTERM, grace, SIGKILL) until it is empty; then
    the Lean process record is read (bb r-3 a: only now, so no line can follow the read) and every started Lean group
    with no end line is reaped; only then is the lock descriptor closed;
-5. the answer: the worker's stdout only as exactly one JSON object of at most 1 MiB with the telperion.prove/3 keys;
+5. the answer: the worker's stdout only as exactly one JSON object of at most 1 MiB with the telperion.prove/4 keys
+   (R2-1a a-1), whose rendered statement's renderer digest is the current one (h-2: a same-run object);
    anything else is INFRA 9 (bb t-2), whose detail ends with the last 300 bytes of the worker's stderr, the home
    directory written as ~ (K4-4b, bb m-3). A worker that cannot be started or sent its request is INFRA 9 too (bb
    m-2), after the same reap.
@@ -138,15 +139,23 @@ def stderr_tail(stream, size: int = 300) -> str:
 
 
 def accept_output(data: bytes, reference_keys: set) -> dict | None:
-    """The worker's stdout as one prove/3 object, or None (bb t-2)."""
+    """The worker's stdout as one prove/4 object, or None (bb t-2). R2-1a a-1 (h-2): the object is this call's own,
+    so a rendered statement's renderer digest must be the current one (cli.render_digest); a stored object of another
+    renderer version is a well-formed record of its time, but never this call's answer."""
     if len(data) > OUT_MAX:
         return None
     try:
         obj = json.loads(data.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
         return None
-    if not isinstance(obj, dict) or obj.get("schema") != "telperion.prove/3" or set(obj) != reference_keys:
+    if not isinstance(obj, dict) or obj.get("schema") != "telperion.prove/4" or set(obj) != reference_keys:
         return None
+    k = obj.get("kernel")
+    prov = k.get("provenance") if isinstance(k, dict) else None
+    if isinstance(prov, dict) and prov.get("kind") == "rendered":
+        from .cli import render_digest
+        if prov.get("renderer_digest") != render_digest():
+            return None
     return obj
 
 
@@ -199,7 +208,7 @@ async def call(expression: str, symbols: str, name: str, *, argv: list[str] | No
         out_f.seek(0)
         obj = accept_output(out_f.read(OUT_MAX + 1), reference)
         if obj is None:
-            return kernel_infra_json("the worker's output is not one prove/3 object" + stderr_tail(err_f))
+            return kernel_infra_json("the worker's output is not one prove/4 object" + stderr_tail(err_f))
         return json.dumps(obj)
     finally:
         out_f.close()

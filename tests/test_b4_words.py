@@ -58,9 +58,11 @@ def test_wc1_the_nonkernel_table():
 
 
 def test_wc2_the_statuses_are_unchanged():
-    """Q-1: a table of its own; Status and SENTENCE keep their 10 entries."""
+    """Q-1: a table of its own. B-4 widened neither Status nor SENTENCE: the non-kernel words are a table of their own.
+    R2-1a a-1 added CONDITIONAL and STATEMENT_UNSIGNED (12 statuses), which have no sentence until a door prints them;
+    this pin (10, B-4's) met a-1's change only at the merge of main into telperion/r2-1a, and moved there by name."""
     from telperion.trust.claims import SENTENCE, Status, nonkernel_line  # noqa: F401
-    assert len(Status) == 10 and set(SENTENCE) == set(Status)
+    assert len(Status) == 12 and set(SENTENCE) == set(Status) - {Status.CONDITIONAL, Status.STATEMENT_UNSIGNED}
 
 
 def _nk(key, **fields):

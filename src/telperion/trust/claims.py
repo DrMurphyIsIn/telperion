@@ -8,6 +8,12 @@ reviewed there, so no claim text ships before its check exists (bb F-3). K-2 (K2
 `prove --kernel` statuses, KERNEL_CHECKED .. INPUT_REFUSED, and KERNEL_EXIT, their exit codes. K-3 K3-5 (the user's
 decisions D-4, Q-1 of 2026-12-04/05) adds VACUOUS (12) and VACUITY_OPEN (8, --strict-vacuity), and the GATE_ERROR
 stages vacuity, refuted and inconsistent, the last two with sentences of their own (STAGE_SENTENCE).
+R2-1a a-1 (prove/4; arch R2_1A_A1_NOTE v0.2 to v0.5, the user's U-1 to U-4) adds CONDITIONAL (14: the kernel accepted
+a proof that registry hypotheses imply the statement) and STATEMENT_UNSIGNED (16: the statement was written by none of
+Telperion's renderer, a signed card or a pinned benchmark; nothing was built), and reserves 15 (DISPROVED, a schema step
+of its own). No door produces either new status yet, so neither has a sentence (F-3): a status line is keyed by the
+status AND the statement's provenance kind, and today every form is the `rendered` one; any other pair raises. The
+GATE_ERROR stages gain `hypotheses` and `provenance`.
 Every sentence is ASCII only, so a status line prints the same under any locale (bb F-2).
 """
 from __future__ import annotations
@@ -27,8 +33,12 @@ class Status(str, Enum):
     INPUT_REFUSED = "INPUT_REFUSED"
     VACUOUS = "VACUOUS"
     VACUITY_OPEN = "VACUITY_OPEN"
+    CONDITIONAL = "CONDITIONAL"                        # R2-1a a-1: no door produces it yet (F-3)
+    STATEMENT_UNSIGNED = "STATEMENT_UNSIGNED"          # R2-1a a-1: no door produces it yet (F-3)
 
 
+#: The `rendered` sentence form of each status a door prints (R2-1a a-1: a form per provenance kind; only `rendered`
+#: forms exist, and CONDITIONAL and STATEMENT_UNSIGNED have none until the first door that prints them, U-2).
 SENTENCE: dict[Status, str] = {
     Status.CERTIFICATE_EMITTED: "Lean text emitted, NOT kernel-checked (compile it with Lean to check it)",
     Status.GATE_ERROR: ("Telperion failed inside its own {stage} step (a Telperion bug, please report it); "
@@ -135,13 +145,15 @@ def dev_loop_line(*, env: str) -> str:
 KERNEL_EXIT: dict[Status, int] = {
     Status.KERNEL_CHECKED: 0, Status.KERNEL_REJECTED: 5, Status.NOT_TIED: 6, Status.AXIOMS_UNCLEAN: 7,
     Status.VACUITY_OPEN: 8, Status.INFRA: 9, Status.INPUT_REFUSED: 10, Status.GATE_ERROR: 11, Status.VACUOUS: 12,
+    Status.CONDITIONAL: 14, Status.STATEMENT_UNSIGNED: 16,                     # R2-1a a-1 (U-1)
 }
-RESERVED_EXIT: dict[int, str] = {}
+RESERVED_EXIT: dict[int, str] = {15: "DISPROVED"}      # R2-1a a-1 (U-1): a schema step of its own, no sentence now
 
 #: The stages a GATE_ERROR line may name: K-0b's certify and emit, K4-5f's family (the rung's family builder, before
 #: certify), and the --kernel stages of kernel/verdict (K2-9).
 GATE_STAGES: tuple[str, ...] = ("family", "certify", "emit", "validate", "build_stmt", "build_cert", "build_tie", "replay", "tie",
-                                "axioms", "audit", "fingerprint", "reassemble", "vacuity", "refuted", "inconsistent")
+                                "axioms", "audit", "fingerprint", "reassemble", "vacuity", "refuted", "inconsistent",
+                                "hypotheses", "provenance")           # R2-1a a-1: rows 14h and 13p
 
 # The format fields each sentence needs; a status line refuses a missing one and one the sentence does not take.
 _FIELDS: dict[Status, tuple[str, ...]] = {
@@ -151,12 +163,16 @@ _FIELDS: dict[Status, tuple[str, ...]] = {
 
 
 def status_line(status: Status, *, emitter: str | None = None, stage: str | None = None, attributed: bool = True,
-                **fields: str) -> str:
+                provenance: str = "rendered", **fields: str) -> str:
     """The one-line status a front door prints on stderr, e.g. `telperion: CERTIFICATE_EMITTED via DirectPolyaEmitter -
     Lean text emitted, NOT kernel-checked (compile it with Lean to check it)`. GATE_ERROR names its `stage` (certify
     or emit): `telperion: GATE_ERROR at emit - Telperion failed inside its own emit step (...); no Lean emitted`.
     A --kernel status takes its sentence's fields (`digest`, `names`, `why`) as keywords; KERNEL_CHECKED with
-    `attributed=False` says "via the tie tactic; the certificate was not used" in place of the emitter."""
+    `attributed=False` says "via the tie tactic; the certificate was not used" in place of the emitter.
+    R2-1a a-1: `provenance` is the statement's provenance kind; only the `rendered` forms exist, so any other kind,
+    and a status with no form (CONDITIONAL, STATEMENT_UNSIGNED), raises ValueError("no sentence form ...")."""
+    if provenance != "rendered" or status not in SENTENCE:
+        raise ValueError(f"no sentence form for ({status.value}, {provenance}): no door prints it yet")
     if not attributed and status is not Status.KERNEL_CHECKED:
         raise ValueError(f"attributed=False is only for KERNEL_CHECKED, not {status.value}")
     if set(fields) != set(_FIELDS.get(status, ())):
