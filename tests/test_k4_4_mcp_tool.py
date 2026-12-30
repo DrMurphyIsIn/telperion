@@ -113,7 +113,7 @@ def test_prove_kernel_is_async():
 def test_returns_prove3_json(monkeypatch, tmp_path):
     monkeypatch.setattr(MK.mod, "WORKER_ARGV", worker(tmp_path, "ok.py", OK.format(before="")))
     j = json.loads(anyio.run(S.prove_kernel, "1 + u", "u", "ga"))
-    assert j["schema"] == "telperion.prove/3" and j["detail"] == "FAKE OK"
+    assert j["schema"] == "telperion.prove/4" and j["detail"] == "FAKE OK"   # R2-1a a-1: prove/4
 
 
 def test_second_call_to_the_same_server_refused_while_the_first_runs(monkeypatch, tmp_path):
@@ -172,7 +172,7 @@ def test_client_cancel_kills_and_reaps_the_run(monkeypatch, tmp_path):
 
 def test_prove_kernel_docstring():
     doc = " ".join((S.prove_kernel.__doc__ or "").split())
-    for phrase in ("kernel-checked only when kernel_checked is true",
+    for phrase in ("the result is an unconditional answer only when proved is true",     # R2-1a a-1 (2.9.2)
                    "A minute or more per goal (measured on one machine; less than half of that is Lean)",
                    "Lean runs on generated text with no OS sandbox",
                    "One kernel check at a time per user and TELPERION_HOME",

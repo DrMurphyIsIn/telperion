@@ -494,7 +494,7 @@ TOOLS = {
                                   "-> KernelPipeline.prove (kernel/pipeline.py:675) -> checks/build.py "
                                   "-> checks/lean_run.py:140 subprocess.Popen"),
     "audit_lean": (False, False, "audit.audit_lean_text: a text scan"),
-    "discharge_goal": (False, False, "tactic.discharge with kernel False: the _discharge_v2 branch is not taken"),
+    "discharge_goal": (False, False, "tactic.discharge with kernel False: the _discharge_v3 branch is not taken"),
     "certify_family": (False, True, "cli.py:59 modspec.loader.exec_module(mod), the family, via cmd_certify"),
     "emit_family": (False, True, "cli.py:59 exec_module via _resolve_emit: family, profile, validation; emit; freeze"),
     "diff_family": (False, True, "cli.py:59 exec_module via _resolve_emit; diff_frozen"),

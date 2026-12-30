@@ -140,7 +140,7 @@ def test_mcp_tools_cannot_reach_no_symbols(monkeypatch):
 
 def test_kernel_door_family_stage(monkeypatch, tmp_path):
     """(j, bb p-1) the kernel pipeline on the fake world, a raising builder as the only rung: GATE_ERROR row 2, exit
-    11; prove/3's and discharge v2's gate_errors[].stage are "family"; the status line names it; no Lean call."""
+    11; prove/4's and discharge v3's gate_errors[].stage are "family"; the status line names it; no Lean call."""
     w = BatchWorld(monkeypatch, tmp_path)
     monkeypatch.setattr(prove_mod, "_DEFAULT_RUNGS", (boom_rung(RuntimeError("boom")),))
     o = KernelPipeline.prove(ProveUnit(name="ga", expression="1 + u", expr=1 + U, symbols=(U,), namespace=None,
@@ -151,7 +151,7 @@ def test_kernel_door_family_stage(monkeypatch, tmp_path):
     assert [e["stage"] for e in j["gate_errors"]] == ["family"]
     assert "GATE_ERROR at family" in cli._kernel_status_line(o)
     v = tactic.discharge("1 + u", "u", aux_name="ga", kernel=True)
-    assert v["version"] == 2 and [e["stage"] for e in v["gate_errors"]] == ["family"]
+    assert v["version"] == 3 and [e["stage"] for e in v["gate_errors"]] == ["family"]   # R2-1a a-1: version 3
     assert w.builds == [] and w.replays == []
 
 

@@ -1,7 +1,7 @@
 """K-4 K4-5: tactic contract version 2, `discharge(..., kernel=True)` (K4_5_NOTE v0.1 789b8622; bb's review 1eb17426:
 Q-1 to Q-5, r-1 to r-4, t-1 to t-3, m-1 to m-5). On fakes (k4_world's BatchWorld), with no Lean and no mcp or anyio
 import. The version-2 response is compared field by field with `cli.kernel_prove_json` of the same input (the
-telperion.prove/3 object of `prove --kernel --json`), normalized for each run's own values as in K4-4b's m-1 test."""
+telperion.prove/4 object of `prove --kernel --json`), normalized for each run's own values as in K4-4b's m-1 test."""
 from __future__ import annotations
 
 import ast
@@ -88,10 +88,10 @@ def test_discharge_json_kernel_true_runs_the_kernel(world):
     """bb t-1: "kernel": true reaches a kernel run."""
     r = json.loads(tactic.discharge_json(json.dumps({"target": "1 + u", "symbols": "u", "aux_name": "ga",
                                                      "kernel": True})))
-    assert r["version"] == 2 and r["kernel_checked"] is True and world.builds
+    assert r["version"] == 3 and r["kernel_checked"] is True and world.builds          # R2-1a a-1: version 3
 
 
-# ---------------------------------------------------------------- version 2: the map from prove/3 (note 1.2)
+# ---------------------------------------------------------------- the map from prove/4 (version 3; note 1.2)
 def _case(world, monkeypatch, case):
     """(target, the knobs) for one case; the world's knobs set for goal "ga"."""
     expr = "1 + u"
@@ -133,10 +133,10 @@ def _pair(world, monkeypatch, case):
 def test_v2_maps_the_kernel_outcome(case, world, monkeypatch):
     k, v = _pair(world, monkeypatch, case)
     assert k["verdict"] == CASES[case]
-    assert tuple(v) == V2_KEYS and v["version"] == 2 and "schema" not in v
+    assert tuple(v) == V2_KEYS and v["version"] == 3 and "schema" not in v          # R2-1a a-1: version 3 (A-4)
     emitted = k["certificate_emitted"]
-    assert v["proved"] is emitted and v["certificate_emitted"] is emitted
-    assert v["verdict"] == ("PROVED" if emitted else k["verdict"])
+    assert v["proved"] is (k["verdict"] == "KERNEL_CHECKED") and v["certificate_emitted"] is emitted
+    assert v["verdict"] == k["verdict"]                 # version 3: the status, never "PROVED" for an emitted cert
     assert v["kernel_checked"] is (k["verdict"] == "KERNEL_CHECKED")
     n, m = norm(v), norm(k)
     assert n["aux_lemma"] == (m["lean_block"] if k["verdict"] == "KERNEL_CHECKED" else None)
@@ -289,7 +289,7 @@ V2_SENTENCES = (
     "is then a re-assembly of their text, NOT the checked bytes, which your own build checks again.",
     "Splice `aux_lemma` (after `import Mathlib`) and apply the theorem named by `theorem`, which states "
     "`kernel.statement_text`;",
-    "Each gate_errors element is {rung, stage, detail}, as in telperion.prove/3:",
+    "Each gate_errors element is {rung, stage, detail}, as in telperion.prove/4:",          # R2-1a a-1
     "it waits up to TELPERION_KERNEL_LOCK_WAIT seconds (0 means one try), then INFRA.",
     "Limits: discharge installs no signal handler. A SIGTERM or SIGHUP with the host's default action ends the host, "
     "which frees the lock while the running Lean lives on, so a next run can start beside it; a Ctrl-C "

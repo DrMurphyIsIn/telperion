@@ -74,6 +74,9 @@ from ..checks.negation_probe import ProbeResult, ProbeSpec, TACTIC_IMPORTS
 from ..checks.build import BuildResult, build_module
 from ..checks.lean_replay import (default_manifest_path, default_wrapper, pinned_env, run_replay,
                                   verify_trusted_manifest)
+from .. import parsing
+from ..statement_authors import STATEMENT_AUTHORS
+from ..trust import provenance
 from ..trust.claims import Status
 from ..trust.policy import (BATCH_MAX, CHECK_COMPOSITE_MAX, CHECK_RUN_MAX, DEFAULT_HEARTBEATS, DEFAULT_MEMORY_MB,
                             classify_axioms)
@@ -81,7 +84,7 @@ from . import assemble as _assemble
 from . import cache as _cache
 from .composite import render_composite, section_results, split_sections, plan_of
 from .prove_plan import prove_sections
-from .render_ref import r2_witness, render_stmt
+from .render_ref import RENDER_DIGEST, r2_witness, render_stmt
 from .sections import AuditSection, FingerprintSection, ProbeSection, S3Section
 from .telescope import TeleSection
 from .tie_tactics import tie_tactic
@@ -169,6 +172,10 @@ class ProveOutcome:
     cache_why: str | None = None                      # K4-3: why the cache was refused
     cache: str | None = None                          # K4-3: the final rung's Cert: hit | miss | stored | discarded...
     final_timings: dict | None = None                 # K3-6: the final rung's timings, for the printed time line
+    # R2-1a a-1: what _input states about the statement (it alone sets these three; a source-read test pins it)
+    provenance: object = None                         # trust.provenance.Provenance (rendered, author R2)
+    hypotheses: tuple = ()                            # the declared registry hypothesis names (R2: none, ever)
+    found: object = None                              # "guards" when the author's grammar yields no hypothesis
 
 
 #: K-5 (K5-2 c-4, K5-4a z-3): the most theorems in ONE composite replay (e-2's registered bound, measured in the
@@ -441,7 +448,11 @@ def _verdict(t: str, r, protocol, audit, fps, probe, witnessed, sections, plain,
 
 
 def _input(unit: ProveUnit, out: ProveOutcome):
-    """Step 1, the input (K4-0: moved from _prove): R2's statement, or None with out.final INPUT_REFUSED."""
+    """Step 1, the input (K4-0: moved from _prove): R2's statement, or None with out.final INPUT_REFUSED.
+    R2-1a a-1: then, before any rung is asked, the statement's provenance (rendered, author R2, the renderer's corpus
+    digest, the input hash, the two counts), its hypotheses (none: R2's grammar has no hypothesis syntax) and what
+    was found (the guards only, read from the author's declared V9, N-4). This is the one place in src that states
+    them; every judge call after it carries them (_stated)."""
     try:
         validate_input(unit.name, [getattr(x, "name", x) for x in unit.symbols], unit.namespace)
         stmt = render_stmt(unit.expr, unit.symbols)
@@ -449,7 +460,19 @@ def _input(unit: ProveUnit, out: ProveOutcome):
         out.final = judge(RungFacts(emitter="", input_refused=str(exc)))
         return None
     out.statement_text, out.division_total = stmt.prop, stmt.division_total
+    names = [getattr(x, "name", x) for x in unit.symbols]
+    out.provenance = provenance.rendered(
+        renderer="R2", renderer_digest=RENDER_DIGEST,
+        input_sha256=provenance.input_sha256(unit.expression, names, unit.name, ()),
+        typed_operations=parsing.typed_operation_count(unit.expression), rendered_operations=stmt.division_count)
+    out.hypotheses = ()
+    out.found = "guards" if STATEMENT_AUTHORS["R2"].v9 == provenance.v9_of(()) else "not read"
     return stmt
+
+
+def _stated(out: ProveOutcome) -> dict:
+    """R2-1a a-1 (h-1): the RungFacts fields _input stated for this goal, for every judge call after the set-up."""
+    return {"provenance": out.provenance, "hypotheses": out.hypotheses, "found": out.found}
 
 
 MEMORY_VAR = "TELPERION_LEAN_MEMORY_MB"
@@ -666,7 +689,7 @@ def _prove_locked(unit, out, stmt, pinned, memory_mb, cache, *, prefix, wrapper,
         if e.stage_error is not None:
             v, info = _stage_error(e), {}
         else:
-            v, info = _prove_rung(e, stmt, ns, **env)
+            v, info = _prove_rung(e, stmt, ns, stated=_stated(out), **env)
         if g.add(e, v, info):
             break
     return g.finish()
@@ -675,8 +698,10 @@ def _prove_locked(unit, out, stmt, pinned, memory_mb, cache, *, prefix, wrapper,
 KernelPipeline.prove = staticmethod(_prove)
 
 
-_FINAL = (Status.KERNEL_CHECKED, Status.VACUOUS, Status.VACUITY_OPEN, Status.INFRA)
-_SHOWN = (Status.KERNEL_CHECKED, Status.VACUOUS, Status.VACUITY_OPEN)        # p-7: the re-assembly is shown, 14r
+_FINAL = (Status.KERNEL_CHECKED, Status.VACUOUS, Status.VACUITY_OPEN, Status.INFRA,
+          Status.CONDITIONAL)              # R2-1a a-1: the statement is fixed; a later rung proves the same one
+_SHOWN = (Status.KERNEL_CHECKED, Status.VACUOUS, Status.VACUITY_OPEN,
+          Status.CONDITIONAL)              # p-7: the re-assembly is shown, 14r (a-1: into lean_block only, U-3)
 _VACUITY_STAGES = ("vacuity", "refuted", "inconsistent")
 
 
@@ -755,11 +780,12 @@ class _Prepared:
     cache_key: str | None = None                      # K4-3: the Cert's cache key (cache on)
     cache_parts: dict | None = None
     cert_files: dict | None = None                    # K4-3: a cold Cert build's files, kept for a store
+    stated: dict = field(default_factory=dict)        # R2-1a a-1: _stated(out); empty is row 1u (h-1: never grants)
 
 
-def _prepare(e: RungEvent, stmt, ns: str, cache: CacheCtx | None = None):
+def _prepare(e: RungEvent, stmt, ns: str, cache: CacheCtx | None = None, stated: dict | None = None):
     """The rung's text stages, before any build (rows 3 and 3t; K4-0: moved from _prove_rung): a _Prepared, or
-    (verdict, {})."""
+    (verdict, {}). R2-1a a-1: `stated` (the goal's _stated) rides on the _Prepared to every later judge call."""
     full = f"{ns}.{e.theorem}"
     try:
         tactic = tie_tactic(e.emitter, full)
@@ -786,7 +812,7 @@ def _prepare(e: RungEvent, stmt, ns: str, cache: CacheCtx | None = None):
     except ValueError as exc:
         return judge(RungFacts(emitter=e.emitter, validate_refused=str(exc))), {}
     info: dict = {"rand": m.rand, "checked_modules": m.checked_modules(), "timings": {}}
-    return _Prepared(e, m, full, info, ns, key, parts)
+    return _Prepared(e, m, full, info, ns, key, parts, stated=dict(stated or {}))
 
 
 def _build3(p: _Prepared, root, *, pinned, prefix, timeout, memory_mb, cache: CacheCtx | None = None
@@ -849,7 +875,7 @@ def _vacuity_after(p: _Prepared, builds: dict, facts: dict, vacuity: Callable, s
     """The vacuity stage when the rung's facts pass every row through 13 and 13v (q-1; K4-0: moved from
     _prove_rung): the RungFacts fields it adds, or none."""
     e, m = p.e, p.m
-    pre = judge(RungFacts(emitter=e.emitter, rand=m.rand, cert_theorem=p.full, builds=builds, **facts))
+    pre = judge(RungFacts(emitter=e.emitter, rand=m.rand, cert_theorem=p.full, builds=builds, **facts, **p.stated))
     if pre.row == "14":                     # q-1: the composite passed every row through 13 and 13v
         return _vacuity_stage(vacuity, m, stmt, s3, tele, bind, common, p.info)
     return {}
@@ -886,7 +912,7 @@ def _judge_from(p: _Prepared, builds: dict, facts: dict, strict_vacuity: bool) -
     _prove_rung). In a batch `facts["replay"]` is the goal's view of the round (its own entries and digest, bb c-1)."""
     e, m, info = p.e, p.m, p.info
     v = judge(RungFacts(emitter=e.emitter, rand=m.rand, cert_theorem=p.full, builds=builds,
-                        strict_vacuity=strict_vacuity, cert_module=m.cert_module, **facts))
+                        strict_vacuity=strict_vacuity, cert_module=m.cert_module, **facts, **p.stated))
     if v.vacuity_label is not None:
         vo = facts.get("vacuity")
         info["vacuity"] = {"label_version": "v3", "outcome": vo.kind if isinstance(vo, VacuityOutcome) else "ERROR",
@@ -918,7 +944,7 @@ def _cache_after(p: _Prepared, v: RungVerdict, info: dict, stmt, env: dict) -> t
         return v, info
     if info.get("cache") == "hit" and v.status is not Status.KERNEL_CHECKED:
         ctx.cache.mark_bad(p.cache_key)
-        v2, info2 = _prove_rung(p.e, stmt, p.ns, **dict(env, cache=None))
+        v2, info2 = _prove_rung(p.e, stmt, p.ns, stated=p.stated, **dict(env, cache=None))
         info2["cache"] = f"discarded hit (row {v.row}), re-run cold"
         return v2, info2
     if v.status is Status.KERNEL_CHECKED and p.cert_files is not None:
@@ -950,9 +976,9 @@ def _prove_prepared(p: _Prepared, stmt, *, pinned, prefix, trusted_env, manifest
 
 def _prove_rung(e: RungEvent, stmt, ns: str, *, pinned, prefix, trusted_env, manifest, elan_home, wrapper, timeout,
                 memory_mb, vacuity: Callable | None = None, strict_vacuity: bool = False,
-                cache: CacheCtx | None = None) -> tuple[RungVerdict, dict]:
+                cache: CacheCtx | None = None, stated: dict | None = None) -> tuple[RungVerdict, dict]:
     """One rung's kernel stages (module docstring, step 3; K4-0: _prepare, then _prove_prepared)."""
-    p = _prepare(e, stmt, ns, cache)
+    p = _prepare(e, stmt, ns, cache, stated)
     if not isinstance(p, _Prepared):
         return p
     return _prove_prepared(p, stmt, pinned=pinned, prefix=prefix, trusted_env=trusted_env, manifest=manifest,

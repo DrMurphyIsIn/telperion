@@ -351,17 +351,21 @@ def test_mcp_limits_agree():
 
 
 def test_prove_doors_never_pass_real():
-    """T-18 (r-5): no parse_goal call in the prove doors passes `real`."""
+    """T-18 (r-5): no parse_goal call in the prove doors passes `real`. Stage 1 (a)-1 (bb r-2): every door named here
+    exists in one of the four files, so a renamed door fails this row instead of leaving its walk."""
     src = ROOT / "src" / "telperion"
+    doors = ("cmd_prove", "_cmd_prove_kernel", "_kernel_outcome", "_cmd_prove_goals", "discharge",
+             "_discharge_v3", "prove_goal", "discharge_goal", "prove_kernel", "kernel_prove_json")
+    seen = set()
     for path in (src / "cli.py", src / "mcp_kernel.py", src / "tactic.py", src / "mcp_server.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for f in ast.walk(tree):
-            if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and f.name in (
-                    "cmd_prove", "_cmd_prove_kernel", "_kernel_outcome", "_cmd_prove_goals", "discharge",
-                    "_discharge_v2", "prove_goal", "discharge_goal", "prove_kernel", "kernel_prove_json"):
+            if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and f.name in doors:
+                seen.add(f.name)
                 for c in ast.walk(f):
                     if isinstance(c, ast.Call) and getattr(c.func, "id", None) == "parse_goal":
                         assert "real" not in [k.arg for k in c.keywords], (path.name, f.name)
+    assert sorted(set(doors) - seen) == [], "a named door no longer exists"
 
 
 # ---------------------------------------------------------------- T-19: O-14b, rule V (bb Q-6 (a))

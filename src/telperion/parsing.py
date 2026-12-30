@@ -181,6 +181,40 @@ def check_size(text: str, const_bits: int = CONST_BITS_MAX, exp_bits: int = EXP_
     return _estimate(ast.parse(text.replace("^", "**"), mode="eval"), text.replace("^", "**"), const_bits, exp_bits)
 
 
+def _literal_only(node) -> bool:
+    """An exponent built only from non-negative integer literals with `+`, `*` and `**` (R2-1a a-1, v0.4 1.(b))."""
+    stack = [node]
+    while stack:
+        n = stack.pop()
+        if isinstance(n, ast.Constant) and type(n.value) is int and n.value >= 0:
+            continue
+        if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Mult, ast.Pow)):
+            stack += [n.left, n.right]
+            continue
+        return False
+    return True
+
+
+def typed_operation_count(text: str) -> int:
+    """R2-1a a-1 (v0.4 section 1; v0.5, bb's m-1): the operations in the TYPED text that evaluation may remove, counted
+    on Python's parse of the token-filtered text (`^` as `**`; the tree the size check builds, not evaluated):
+    (a) each division (`/`, `//`) whose right operand contains a name (a division by a numeral stays a rational
+    coefficient, and Lean reads it the same); (b) each power whose exponent is not built only from non-negative integer
+    literals with `+`, `*` and `**` (so a name, a `/`, a `-` or a decimal in the exponent counts). It is the
+    `typed_operations` of a rendered provenance; compared with R2's `division_count`, greater shows that a typed
+    operation is not in the statement, and at most shows nothing."""
+    tree = ast.parse(text.replace("^", "**"), mode="eval")
+    n = 0
+    for node in ast.walk(tree):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Div, ast.FloorDiv)):
+            if any(isinstance(x, ast.Name) for x in ast.walk(node.right)):
+                n += 1
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+            if not _literal_only(node.right):
+                n += 1
+    return n
+
+
 class ExpressionRefused(ValueError):
     """`prove`'s input refused at the parse step (K4-0b): the caller makes it INPUT_REFUSED (exit 10)."""
 

@@ -36,29 +36,33 @@ that is false AND hits a Telperion bug reports only the bug.
 `proved: true` and `verdict: "PROVED"` both mean that a certificate was emitted as Lean, not that the Lean kernel
 has checked it.
 
-Contract version 2 (K-4 K4-5; K4_SHEET v0.4 section 5; K4_5_NOTE v0.1 789b8622 with bb 1eb17426):
+Contract version 3 (R2-1a a-1, arch R2_1A_A1_NOTE v0.2 2.9.1, bb Q-7, A-4, N-6; version 2 was K-4 K4-5, K4_SHEET
+v0.4 section 5, and is retired for ``kernel=True``):
 ``discharge(target, symbols, *, aux_name, kernel=True)``, or ``"kernel": true`` in a discharge_json request, runs the
 Lean kernel check of ``0 <= target`` over nonnegative ``symbols`` (the same run as ``prove TARGET --kernel --json``,
 a minute or more per goal, measured on one machine; Lean on generated text with no OS sandbox) and returns
 today's keys, then
-``version`` (2), ``lean_block``, ``theorem`` and ``kernel`` (the telperion.prove/3 kernel object: statement_text,
-axioms, olean_sha256, failure, attempts, timings, vacuity, cache, memory_mb). Without ``kernel`` (or with it false)
-the response is today's, byte for byte, with no ``version`` key.
+``version`` (3), ``lean_block``, ``theorem`` and ``kernel`` (the telperion.prove/4 kernel object: statement_text,
+axioms, olean_sha256, failure, attempts, timings, vacuity, cache, memory_mb, provenance, hypotheses, conditional).
+Without ``kernel`` (or with it false) the response is today's, byte for byte, with no ``version`` key: version 1,
+where "PROVED" means a certificate was emitted, is the only place that meaning stays.
 
-Under version 2:
+Under version 3:
 
-- `proved` and `verdict` keep today's meaning: a certificate was emitted ("PROVED"); when none was, `verdict` is the
-  triage verdict, or INPUT_REFUSED or INFRA (a refused input is a response, not an exception).
+- `proved` is true only when the status is KERNEL_CHECKED, and `verdict` is the status itself (KERNEL_CHECKED,
+  NOT_TIED, KERNEL_REJECTED, CONDITIONAL, ..., INPUT_REFUSED or INFRA; with no rung that emitted Lean, the triage
+  verdict). A status version 3 does not know fails closed: `proved` false, `aux_lemma` and `theorem` null,
+  `kernel_checked` false. So NOT_TIED, KERNEL_REJECTED and CONDITIONAL never read "PROVED".
 - `kernel_checked` is true if and only if `label`'s status (its text before the first ";") is KERNEL_CHECKED, if and
   only if `aux_lemma` is not null; then `aux_lemma` equals `lean_block`. A caller that asked for the kernel never
-  gets Lean the kernel did not accept.
+  gets Lean the kernel did not accept, and never a conditional theorem to splice.
 - `kernel_checked: true` means the Lean kernel accepted this run's three modules (Stmt, Cert and Tie); `aux_lemma` is
   then a re-assembly of their text, NOT the checked bytes, which your own build checks again.
 - Splice `aux_lemma` (after `import Mathlib`) and apply the theorem named by `theorem`, which states
   `kernel.statement_text`; its namespace is fresh on every run. `lean_block` can be non-null when `kernel_checked` is
-  false (VACUOUS, VACUITY_OPEN): it is not for splicing.
+  false (VACUOUS, VACUITY_OPEN, CONDITIONAL): it is not for splicing.
 - `over_all_reals` is false: the checked claim is the statement on the nonnegative domain.
-- Each gate_errors element is {rung, stage, detail}, as in telperion.prove/3: the kernel run keeps the exception's
+- Each gate_errors element is {rung, stage, detail}, as in telperion.prove/4: the kernel run keeps the exception's
   type and message only inside detail.
 - The input is the wire form only (target and symbols as str; anything else raises TypeError), parsed by prove's one
   parse step (parse_goal).
@@ -106,7 +110,7 @@ def discharge(
 
     ``target`` and ``symbols`` accept either the wire form (strings) or native
     sympy objects.  ``aux_name`` is the Lean name the emitted lemma carries so
-    the frontend can apply it. ``kernel=True``: contract version 2 (the module
+    the frontend can apply it. ``kernel=True``: contract version 3 (the module
     docstring), wire form only; there ``aux_name`` names the certificate's lemma
     inside ``aux_lemma``, and the frontend applies the theorem named by
     ``theorem`` instead (K4-5b, bb d-1).
@@ -122,7 +126,7 @@ def discharge(
     sequence proves what the str form proves.
     """
     if kernel:
-        return _discharge_v2(target, symbols, aux_name)
+        return _discharge_v3(target, symbols, aux_name)
     if not isinstance(target, str):
         target = strict_expression(target)                          # R1C C-5 t-2: a str, or a sympy expression
     if isinstance(target, str) and isinstance(symbols, str):       # O-14: the wire form, parse_goal (names checked)
@@ -165,7 +169,9 @@ def discharge(
 
 def discharge_json(request: str) -> str:
     """Pure string->string wire wrapper over `discharge` for a process boundary. ``"kernel"``, when present, must be
-    JSON true or false (anything else is ValueError); true is contract version 2.
+    JSON true or false (anything else is ValueError); true is contract version 3, where a target or symbols that is
+    not a JSON string raises TypeError. Any other key (a "provenance" one included) is ignored: no request sets who
+    wrote the statement (R2-1a a-1, R-6).
 
     R1C C-5 (bb's t-1): the request is the wire form, in both versions: a JSON object whose ``target`` is present and
     a JSON string, and whose ``symbols`` (default "u") and ``aux_name``, when present, are JSON strings. Anything else
@@ -204,37 +210,39 @@ def _json_kind(value) -> str:
     return {dict: "object", list: "array", str: "string", int: "number", float: "number"}.get(type(value), "value")
 
 
-#: today's keys, in today's order (version 1, and the first keys of version 2)
+#: today's keys, in today's order (version 1, and the first keys of version 3)
 V1_KEYS = ("proved", "verdict", "aux_lemma", "emitter", "over_all_reals", "counterexample", "hints", "detail",
            "certificate_emitted", "kernel_checked", "kernel_stage", "label", "refusals", "gate_errors")
 _STMT_MODULE = re.compile(r"(TpK_[0-9a-f]{16})_Stmt")
 
 
-def _discharge_v2(target, symbols, aux_name: str) -> dict:
-    """Contract version 2 (module docstring): one kernel run, through the same door as `prove --kernel --json`
+def _discharge_v3(target, symbols, aux_name: str) -> dict:
+    """Contract version 3 (module docstring): one kernel run, through the same door as `prove --kernel --json`
     (cli.kernel_prove_json, with the CLI's lock policy), mapped to the tactic contract."""
     if not isinstance(target, str) or not isinstance(symbols, str):
         raise TypeError("discharge(kernel=True) takes the wire form: target and symbols as str")
     from .cli import kernel_prove_json
     from .kernel_lock import cli_lock
 
-    return v2_from_prove3(kernel_prove_json(target, symbols, aux_name, lock=cli_lock))
+    return v3_from_prove4(kernel_prove_json(target, symbols, aux_name, lock=cli_lock))
 
 
-def v2_from_prove3(k: dict) -> dict:
-    """The version-2 response from one telperion.prove/3 object `k` of the same run (bb m-1)."""
-    checked = k["verdict"] == Status.KERNEL_CHECKED.value
+def v3_from_prove4(k: dict) -> dict:
+    """The version-3 response from one telperion.prove/4 object `k` of the same run (R2-1a a-1, A-4): `proved`,
+    `kernel_checked`, `aux_lemma` and `theorem` only on KERNEL_CHECKED with `proved` true; `verdict` the status. Any
+    other status, a new one included, fails closed."""
+    checked = k.get("verdict") == Status.KERNEL_CHECKED.value and k.get("proved") is True
     theorem = None
     if checked:
         stmt = [m["module"] for m in k["kernel"]["checked_modules"] if _STMT_MODULE.fullmatch(m["module"])]
         theorem = _STMT_MODULE.fullmatch(stmt[0]).group(1) + ".main" if len(stmt) == 1 else None
     resp = {key: k[key] for key in V1_KEYS}
-    resp.update(proved=k["certificate_emitted"],
-                verdict="PROVED" if k["certificate_emitted"] else k["verdict"],
+    resp.update(proved=checked,
+                verdict=k["verdict"],
                 aux_lemma=k["lean_block"] if checked else None,
                 over_all_reals=False,
                 kernel_checked=checked)
-    resp.update(version=2, lean_block=k["lean_block"], theorem=theorem, kernel=k["kernel"])
+    resp.update(version=3, lean_block=k["lean_block"], theorem=theorem, kernel=k["kernel"])
     return resp
 
 

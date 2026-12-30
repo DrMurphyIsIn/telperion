@@ -161,7 +161,7 @@ def test_G7_no_verify_path_is_unchanged(tmp_path, monkeypatch, capsys):
 
 # ---------------------------------------------------------------- static
 #: Owner/name-shaped constants in cli.py that are not a repository, each with its reason.
-NOT_A_REPOSITORY = {"telperion.prove/3": "the prove output's schema id"}
+NOT_A_REPOSITORY = {"telperion.prove/4": "the prove output's schema id"}
 
 
 def test_G8_no_owner_name_constant_in_cli():

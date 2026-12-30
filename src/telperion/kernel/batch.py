@@ -68,7 +68,7 @@ from .render_ref import r2_witness
 from .sections import Section, WitnessedS3Section, view_of
 from .verdict import RungFacts, RungVerdict, bad_axioms, judge
 
-EXIT_ORDER = (9, 10, 11, 5, 6, 7, 12, 8, 2, 3, 4)
+EXIT_ORDER = (9, 10, 16, 11, 5, 6, 7, 12, 8, 14, 2, 3, 4)    # R2-1a a-1: 16 and 14 placed; 15 is reserved (raises)
 
 
 def batch_exit(codes) -> int:
@@ -315,7 +315,7 @@ def _next_prepared(g: _Goal, cache=None):
                 g.done = True
                 return None
             continue
-        p = P._prepare(e, g.stmt, g.ns, cache)
+        p = P._prepare(e, g.stmt, g.ns, cache, P._stated(g.out))
         if isinstance(p, P._Prepared):
             return p
         v, info = p
@@ -396,7 +396,7 @@ def _run_round(chunk, env: dict) -> dict:
                         alone[g.idx] = f"the round gave row {v.row} ({v.stage}): {v.status.name}"[:500]
     for g, p, *_x in built:                               # B-1's single re-runs, on the same rung event
         if g.idx in alone:
-            v, info = P._prove_rung(p.e, g.stmt, g.ns, **env)
+            v, info = P._prove_rung(p.e, g.stmt, g.ns, stated=p.stated, **env)
             out[g.idx] = (v, info, True, alone[g.idx], None, False)
     return out
 
@@ -408,7 +408,7 @@ def _witnessed_step(pend, vacuity, common: dict, alone: dict, shared: set, built
     for item in pend:
         g, p, builds, dirs, facts, s3, tele, view = item
         pre = judge(RungFacts(emitter=p.e.emitter, rand=p.m.rand, cert_theorem=p.full, builds=builds,
-                              cert_module=p.m.cert_module, **facts))
+                              cert_module=p.m.cert_module, **facts, **p.stated))
         if pre.row != "14":                               # q-1: only a goal that passed every row through 13 and 13v
             continue
         n = len(g.stmt.symbols)

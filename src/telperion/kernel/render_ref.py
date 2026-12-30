@@ -13,7 +13,13 @@ exponent beyond MAX_EXPONENT or an integer (or a rational's numerator or denomin
 digits (bb p-1: refused at input, not left to the build).
 
 A symbol declared positive (is_nonnegative is then True) is accepted and bound with `0 ≤ u`: the statement is then
-over the closed domain, STRONGER than a positive domain asks, which is sound (bb p-2)."""
+over the closed domain, STRONGER than a positive domain asks, which is sound (bb p-2).
+
+R2-1a a-1: `division_count` counts the negative powers rendered (the `rendered_operations` of a rendered provenance),
+and RENDER_DIGEST pins R2's renderings of a fixed corpus (p-10): the sha256 of each corpus input's text, symbols,
+prop and division_total, computed by tests/test_r2_1a_a1_render.py's `corpus_digest` over its CORPUS (the corpus is
+text, which only the parser reads, and this module may import neither the parser nor hashlib: tests/test_layers.py).
+A change to the renderings or to the corpus without the other fails that test; no version number is raised by hand."""
 from sympy.core import Add, Expr, Integer, Mul, Pow, Rational, Symbol
 
 from ..trust.names import check_name
@@ -27,13 +33,20 @@ class RenderRefused(ValueError):
     """The input is outside R2's grammar; nothing is rendered."""
 
 
+#: R2's corpus digest (p-10; R2-1a a-1): see the module docstring
+RENDER_DIGEST = "a10ab42b709b8bd6e6eb04341b758b3580e68ad4842c132ceb3e038a1c5de086"
+
+
 class RenderedStmt:
     """`prop`: the text after `def stmt : Prop :=`; `expr_text`: the rendered expression; `symbols`: the binder
-    names in declared order; `division_total`: a negative power (a Lean `/`) is present."""
-    __slots__ = ("prop", "expr_text", "symbols", "division_total")
+    names in declared order; `division_total`: a negative power (a Lean `/`) is present; `division_count` (R2-1a
+    a-1): how many negative powers are rendered."""
+    __slots__ = ("prop", "expr_text", "symbols", "division_total", "division_count")
 
-    def __init__(self, prop: str, expr_text: str, symbols: tuple[str, ...], division_total: bool):
+    def __init__(self, prop: str, expr_text: str, symbols: tuple[str, ...], division_total: bool,
+                 division_count: int = 0):
         self.prop, self.expr_text, self.symbols, self.division_total = prop, expr_text, symbols, division_total
+        self.division_count = division_count
 
     def __repr__(self) -> str:
         return f"RenderedStmt({self.prop!r}, division_total={self.division_total})"
@@ -97,7 +110,7 @@ def render_stmt(expr: Expr, symbols) -> RenderedStmt:
         prop = (f"∀ ({' '.join(names)} : ℝ), " + "".join(f"0 ≤ {n} → " for n in names) + f"(0:ℝ) ≤ {body}")
     else:
         prop = f"(0:ℝ) ≤ {body}"
-    return RenderedStmt(prop, body, names, bool(neg))
+    return RenderedStmt(prop, body, names, bool(neg), len(neg))
 
 
 def r2_witness(n: int) -> str | None:

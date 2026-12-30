@@ -68,10 +68,15 @@ def audit(verdict="PASS", main_axioms=("propext",), main=True, cert_const=True):
 
 
 def good(**kw) -> RungFacts:
+    """R2-1a a-1 (h-1): the one builder of the hand-built judge facts states a rendered provenance and found "guards",
+    as pipeline._input does; RungFacts' own defaults grant nothing (no provenance is row 1u)."""
+    from telperion.trust import provenance
     base = dict(emitter="SOSEmitter", rand=R, cert_theorem=CERT_THM,
                 builds={"stmt": ok_build("s"), "cert": ok_build("c"), "tie": ok_build("t")},
                 replay=ok_replay(), audit=audit(), tie=TieResult("MATCH"),
-                fps=Fingerprints({STMT: "f" * 64}, mode="value"))
+                fps=Fingerprints({STMT: "f" * 64}, mode="value"),
+                provenance=provenance.rendered(renderer="R2", renderer_digest="d" * 64, input_sha256="a" * 64,
+                                               typed_operations=0, rendered_operations=0), found="guards")
     base.update(kw)
     return RungFacts(**base)
 
