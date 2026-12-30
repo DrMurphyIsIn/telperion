@@ -42,7 +42,7 @@ U, W_ = (sp.Symbol(n, nonnegative=True) for n in ("u", "w"))
 # ---------------------------------------------------------------- the exit table (the user's word, now recorded)
 def test_the_exit_table_with_vacuity():
     assert KERNEL_EXIT[Status.VACUOUS] == 12 and KERNEL_EXIT[Status.VACUITY_OPEN] == 8
-    assert RESERVED_EXIT == {}
+    assert RESERVED_EXIT == {15: "DISPROVED"}                   # R2-1a a-1 (U-1): 15 reserved for DISPROVED
     assert len(set(KERNEL_EXIT.values())) == len(KERNEL_EXIT)
     assert {"vacuity", "refuted", "inconsistent"} <= set(GATE_STAGES)
 

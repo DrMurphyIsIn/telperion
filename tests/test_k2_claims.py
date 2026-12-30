@@ -27,8 +27,9 @@ WANT = {
 
 
 def test_the_statuses_in_order():
-    assert [s.value for s in Status] == ["CERTIFICATE_EMITTED", "GATE_ERROR", *NEW, "VACUOUS", "VACUITY_OPEN"]  # K3-5
-    assert set(SENTENCE) == set(Status)
+    assert [s.value for s in Status] == ["CERTIFICATE_EMITTED", "GATE_ERROR", *NEW, "VACUOUS", "VACUITY_OPEN",  # K3-5
+                                         "CONDITIONAL", "STATEMENT_UNSIGNED"]           # R2-1a a-1 (U-1)
+    assert set(SENTENCE) == set(Status) - {Status.CONDITIONAL, Status.STATEMENT_UNSIGNED}    # no door prints them yet (F-3)
 
 
 @pytest.mark.parametrize("name", NEW)
@@ -50,8 +51,9 @@ def test_kernel_checked_words_only_in_kernel_checked():
 def test_the_exit_code_table():
     assert {s.value: c for s, c in KERNEL_EXIT.items()} == {
         "KERNEL_CHECKED": 0, "KERNEL_REJECTED": 5, "NOT_TIED": 6, "AXIOMS_UNCLEAN": 7, "INFRA": 9,
-        "INPUT_REFUSED": 10, "GATE_ERROR": 11, "VACUITY_OPEN": 8, "VACUOUS": 12}      # K3-5: the user's D-4
-    assert RESERVED_EXIT == {}                                                    # K3-5: 8 is VACUITY_OPEN
+        "INPUT_REFUSED": 10, "GATE_ERROR": 11, "VACUITY_OPEN": 8, "VACUOUS": 12,      # K3-5: the user's D-4
+        "CONDITIONAL": 14, "STATEMENT_UNSIGNED": 16}                                  # R2-1a a-1 (U-1)
+    assert RESERVED_EXIT == {15: "DISPROVED"}            # K3-5: 8 is VACUITY_OPEN; R2-1a a-1: 15 reserved (U-1)
     assert len(set(KERNEL_EXIT.values())) == len(KERNEL_EXIT)
 
 

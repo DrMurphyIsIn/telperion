@@ -84,10 +84,11 @@ def test_R1_kernel_goals_are_infra(world, tmp_path, capsys):
 
 
 def test_R1_discharge_kernel_true_is_infra(world):
-    """bb z-4: discharge(kernel=True), contract version 2, the same door: INFRA, no kernel check, no build."""
+    """bb z-4: discharge(kernel=True), contract version 3 (R2-1a a-1; version 2 before), the same door: INFRA, no
+    kernel check, no build."""
     from telperion import tactic
     v = tactic.discharge("1 + u", "u", aux_name="ga", kernel=True)
-    assert v["version"] == 2 and v["verdict"] == "INFRA" and v["kernel_checked"] is False and VAR in v["detail"]
+    assert v["version"] == 3 and v["verdict"] == "INFRA" and v["kernel_checked"] is False and VAR in v["detail"]
     assert world.builds == [] and world.replays == []
 
 

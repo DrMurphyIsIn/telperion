@@ -35,7 +35,7 @@ sys.exit(MK.worker_main())
 
 def test_worker_exits_zero_after_a_successful_call(tmp_path):
     """c-3: a real worker process, its stdin HELD OPEN by the parent until the worker has exited (as the server holds
-    it): return code 0, one prove/3 line on stdout, no "Fatal Python error" on stderr."""
+    it): return code 0, one prove/4 line on stdout, no "Fatal Python error" on stderr."""
     script = tmp_path / "worker.py"
     script.write_text(textwrap.dedent(WORKER.format(tests=str(ROOT / "tests"), tmp=str(tmp_path / "world"))),
                       encoding="utf-8")
@@ -55,5 +55,5 @@ def test_worker_exits_zero_after_a_successful_call(tmp_path):
     lines = out.splitlines()
     assert "Fatal Python error" not in err, err[-600:]
     assert rc == 0, (rc, err[-600:])
-    assert len(lines) == 1 and json.loads(lines[0])["schema"] == "telperion.prove/3"
+    assert len(lines) == 1 and json.loads(lines[0])["schema"] == "telperion.prove/4"   # R2-1a a-1: prove/4
     assert json.loads(lines[0])["verdict"] == "KERNEL_CHECKED"

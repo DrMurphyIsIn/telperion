@@ -150,10 +150,12 @@ def test_T4_certifiable_exits_4(capsys, monkeypatch):
 def test_T5_claims_has_exactly_one_status_in_k0a():
     from telperion.trust.claims import SENTENCE, Status
     assert list(Status)[:2] == [Status.CERTIFICATE_EMITTED, Status.GATE_ERROR]   # K-0b C9 added GATE_ERROR
-    assert len(Status) == 10                   # K-2 K2-1 added the six --kernel statuses (tests/test_k2_claims.py);
-    #                                            K3-5 added VACUOUS and VACUITY_OPEN (tests/test_k3_kernel_vacuity.py)
+    assert len(Status) == 12                   # K-2 K2-1 added the six --kernel statuses (tests/test_k2_claims.py);
+    #                                            K3-5 added VACUOUS and VACUITY_OPEN (tests/test_k3_kernel_vacuity.py);
+    #                                            R2-1a a-1 added CONDITIONAL and STATEMENT_UNSIGNED, which no door
+    #                                            prints yet, so they have no sentence form (F-3)
     assert Status.CERTIFICATE_EMITTED.value == "CERTIFICATE_EMITTED"
-    assert set(SENTENCE) == set(Status)
+    assert set(SENTENCE) == set(Status) - {Status.CONDITIONAL, Status.STATEMENT_UNSIGNED}
     s = SENTENCE[Status.CERTIFICATE_EMITTED]
     assert "NOT kernel-checked" in s and s.isascii()
 
@@ -197,8 +199,6 @@ ALLOWED = (
      "the build sentence: it goes on to say the kernel re-proves every theorem when you run `lake build` (sheet C-4)"),
     ("src/telperion/cli.py", "0 = certificate emitted (not kernel-checked)",
      "a negation: cmd_prove's exit-code doc says the check did NOT happen (sheet C-4)"),
-    ("src/telperion/mcp_server.py", "result is kernel-checked only when kernel_checked is true",
-     "a condition on the JSON field, the K-4 sheet's required words for prove_kernel's docstring (K4_SHEET v0.4 4)"),
     ("src/telperion/emit_rayleigh_gram.py", "input, NOT kernel-checked.",
      "a negation: the emitted comment says the Gram semantics are not checked (B-4b note v0.1 1.3)"),
     ("README.md", "A green run means these 17 goals and the constant goal `0 ≤ 1/2` were kernel-checked at that "
@@ -206,6 +206,9 @@ ALLOWED = (
      "C-7's CI paragraph: the emitter-kernel workflow runs the Lean kernel on these 17 goals and the constant goal "
      "0 ≤ 1/2 in that run, and the sentence limits the claim to them (bb's c7-3; row 90, bb R-623)"),
 )
+# R2-1a a-1 (v0.2 2.9.2): prove_kernel's docstring now points at `proved` and `verdict` ("the result is an
+# unconditional answer only when proved is true"), so its "kernel-checked only when kernel_checked is true" entry
+# is gone (its K4_SHEET v0.4 4 words moved with the user's U-4).
 
 
 def _occurrences():

@@ -852,7 +852,7 @@ def test_open_process_has_pass_fds():
 @pytest.mark.parametrize("case", ["checked", "refused"])
 def test_mcp_json_matches_the_cli_json(case, door, capsys):
     """bb m-1: _cmd_prove_kernel keeps its own parse and pipeline call; kernel_prove_json (the worker's) must give the
-    same telperion.prove/3 object (no limits, so nothing differs). Each run's own values aside: the timings, the fresh
+    same telperion.prove/4 object (no limits, so nothing differs). Each run's own values aside: the timings, the fresh
     TpK_<rand> names, and the digests of what holds them (module md5s, the olean sha256)."""
     import re
 

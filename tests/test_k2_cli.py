@@ -3,8 +3,9 @@
 Without --kernel nothing changes (the K-0a goldens in test_k0a_honesty keep holding; here the pipeline is planted to
 raise). With it, a FAKE pipeline (no Lean) gives each status: stdout is the single-file re-assembly on
 KERNEL_CHECKED and empty otherwise; stderr is one status line from trust.claims (plus the division note and the
-earlier-rungs suffix) and a detail line; the exit is the status's; --json is `telperion.prove/3` (/2 before K3-6). The
-fail-closed rows run the REAL pipeline, which stops before any Lean: no trusted env gives 9, --namespace gives 10."""
+earlier-rungs suffix) and a detail line; the exit is the status's; --json is `telperion.prove/4` (/3 before R2-1a
+a-1, /2 before K3-6). The fail-closed rows run the REAL pipeline, which stops before any Lean: no trusted env gives
+9, --namespace gives 10."""
 from __future__ import annotations
 
 import json
@@ -31,8 +32,9 @@ KERNEL_KEYS = ("toolchain", "env_digest", "policy_digest", "statement_text", "st
                "checked_modules", "ledger_errors",       # K2-9b r-3
                "vacuity",                                # K3-6
                "memory_mb",                              # K4-2 (bb p-3): the bound the run used
-               "cache")                                  # K4-3: the build cache's state
-CLAIM = re.compile(r"kernel[- ]checked", re.IGNORECASE)
+               "cache",                                  # K4-3: the build cache's state
+               "provenance", "hypotheses", "conditional")   # R2-1a a-1: prove/4
+CLAIM =re.compile(r"kernel[- ]checked", re.IGNORECASE)
 
 
 def rv(status, row, stage, detail="", emitter="SOSEmitter", attributed=None, axioms=None):
@@ -173,7 +175,7 @@ def test_json_v2_checked(capsys, fake):
     rc, resp, _err = j(capsys, ["prove", "1 + u", "--kernel", "--json"])
     assert rc == 0
     assert set(resp) == {*V1_KEYS, *K0_KEYS, "schema", "lean_block", "kernel"}
-    assert resp["schema"] == "telperion.prove/3" and resp["proved"] is True and resp["verdict"] == "KERNEL_CHECKED"
+    assert resp["schema"] == "telperion.prove/4" and resp["proved"] is True and resp["verdict"] == "KERNEL_CHECKED"   # R2-1a a-1: prove/4
     assert resp["kernel_checked"] is True and resp["certificate_emitted"] is True and resp["kernel_stage"] == "checked"
     assert resp["label"] == "KERNEL_CHECKED; vacuity not examined"
     assert resp["lean_block"] == BLOCK == resp["aux_lemma"] and resp["emitter"] == "SOSEmitter"
@@ -190,7 +192,7 @@ def test_json_v2_checked(capsys, fake):
 def test_json_v2_failures(capsys, fake, final, _line, rc):
     fake(outcome(final))
     got, resp, _err = j(capsys, ["prove", "1 + u", "--kernel", "--json"])
-    assert got == rc and resp["schema"] == "telperion.prove/3"            # K3-6: the user's Q-2
+    assert got == rc and resp["schema"] == "telperion.prove/4"            # K3-6: the user's Q-2; R2-1a a-1: /4
     assert resp["proved"] is False and resp["kernel_checked"] is False and resp["lean_block"] is None
     assert resp["aux_lemma"] is None and resp["verdict"] == final.status.value and resp["label"] == final.status.value
     f = resp["kernel"]["failure"]

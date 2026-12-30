@@ -516,7 +516,7 @@ subgoal, Telperion returns either a discharge as emitted Lean, which the Lean ke
 and it never fabricates a proof — so the certificate-shaped fraction of the
 model's reasoning inherits the no-false-theorem guarantee for free. The
 integration seam is one JSON request/response (`telperion.tactic::discharge`);
-with `kernel=True` (contract version 2) it also runs the Lean kernel check of the
+with `kernel=True` (contract version 3) it also runs the Lean kernel check of the
 goal, and only `kernel_checked: true` in its answer is a kernel result. The
 lift harness (`telperion.lift`) and certifiable benchmark (`telperion.benchmark`)
 measure what the backend adds. The worked integration example

@@ -18,6 +18,8 @@ Policy digest (`policy_digest()`): `195f8f6cfb78e9a9a30feb8b22db78f8376c8b3f3c1c
 | `INPUT_REFUSED` | 10 | `why` | the input was refused before anything ran ({why}) |
 | `VACUOUS` | 12 | `kind`, `digest` | the Lean kernel accepted a proof, but the statement is vacuous ({kind}); it says nothing about any value; no Lean on stdout: the re-assembly is in --json's lean_block (olean digest {digest}) |
 | `VACUITY_OPEN` | 8 | `cols`, `digest` | the Lean kernel accepted a proof under clean axioms; vacuity is not settled ({cols}) and --strict-vacuity was given; no Lean on stdout: the re-assembly is in --json's lean_block (olean digest {digest}) |
+| `CONDITIONAL` | 14 | none | none |
+| `STATEMENT_UNSIGNED` | 16 | none | none |
 
 `status_line()` for `CERTIFICATE_EMITTED` with the emitter `<Emitter>`:
 
@@ -27,7 +29,7 @@ telperion: CERTIFICATE_EMITTED via <Emitter> - Lean text emitted, NOT kernel-che
 
 ## `GATE_STAGES` and `STAGE_SENTENCE`
 
-`GATE_STAGES`: `family`, `certify`, `emit`, `validate`, `build_stmt`, `build_cert`, `build_tie`, `replay`, `tie`, `axioms`, `audit`, `fingerprint`, `reassemble`, `vacuity`, `refuted`, `inconsistent`
+`GATE_STAGES`: `family`, `certify`, `emit`, `validate`, `build_stmt`, `build_cert`, `build_tie`, `replay`, `tie`, `axioms`, `audit`, `fingerprint`, `reassemble`, `vacuity`, `refuted`, `inconsistent`, `hypotheses`, `provenance`
 
 | stage | sentence |
 |---|---|
@@ -52,7 +54,7 @@ telperion: CERTIFICATE_EMITTED via <Emitter> - Lean text emitted, NOT kernel-che
 
 ## `RESERVED_EXIT`
 
-none
+- 15: DISPROVED
 
 ## The trust policy (telperion.trust.policy)
 

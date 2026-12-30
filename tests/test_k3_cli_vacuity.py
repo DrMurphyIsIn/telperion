@@ -4,9 +4,9 @@ e6ac8d30, Q-1, u-1..u-5; the user's Q-2 and Q-3 of 2026-12-05), with no Lean.
 - `--strict-vacuity` (with --kernel): row 14o gives VACUITY_OPEN, 8. Without --kernel: exit 10 (the --kernel table's
   INPUT_REFUSED on a non-kernel call), stdout empty, nothing run (u-1); plain `prove` is byte-identical.
 - stdout is non-empty only on exit 0 (Q-3, D-1): nothing on 12 or 8; the Lean is in --json's lean_block.
-- JSON schema telperion.prove/3 (Q-2); kernel.vacuity{label_version, outcome, label, columns (every column label v3
-  read, Q-1), examined, witness, counterexample}, null when the stage did not run (u-5); `proved` false on VACUOUS and
-  VACUITY_OPEN; kernel_stage "open" on 14o without strict (u-2).
+- JSON schema telperion.prove/4 (prove/3 at Q-2); kernel.vacuity{label_version, outcome, label, columns (every column
+  label v3 read, Q-1), examined, witness, counterexample}, null when the stage did not run (u-5); `proved` false on
+  VACUOUS and VACUITY_OPEN; kernel_stage "open" on 14o without strict (u-2).
 - stderr: the status line (the first `telperion: ` line) names the vacuity outcome (t-3); the time line follows the
   status lines. K3-8 e-1: with real rungs, emitter progress lines can come before it (the K-3 block: line 4); these
   tests' rungs are faked, so here it is line 0.
@@ -168,7 +168,7 @@ def _json(monkeypatch, tmp_path, argv=(), **world):
 
 def test_json_schema_is_3(monkeypatch, tmp_path):
     rc, resp = _json(monkeypatch, tmp_path)
-    assert resp["schema"] == "telperion.prove/3"
+    assert resp["schema"] == "telperion.prove/4"   # R2-1a a-1: prove/4
 
 
 def test_json_full(monkeypatch, tmp_path):

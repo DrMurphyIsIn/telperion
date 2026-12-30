@@ -31,8 +31,9 @@ TSV = RECORDS / "census_twins_51522136285.tsv"
 MAP = RECORDS / "census_map_51522136285.json"
 CLEAN = {"Classical.choice", "Quot.sound", "propext"}
 FORBIDDEN = re.compile(r"judge|kernel-check", re.IGNORECASE)
-#: R-1: md5 of the json of the tables that existed before the rung (taken at 98d51fe4)
-FROZEN_TABLES_MD5 = "105bd49e625c8443122852c412b63175"
+#: R-1: md5 of the json of the tables that existed before the rung (R-1; taken at 98d51fe4; moved at S1A1 for a-1's
+#: [BC] tables)
+FROZEN_TABLES_MD5 = "a171ae1a9150afe14f66f26bbd56b8ea"
 COLUMNS = ["row", "emitter_or_example", "kind", "text_md5", "bytes", "outcome", "class", "first_error", "claim",
            "masked_output_md5", "wall_s", "note", "axioms", "axioms_query_md5", "refusals"]
 

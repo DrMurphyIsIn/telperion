@@ -5,7 +5,7 @@ FILE is JSON lines, each exactly {"expression", "symbols", "name"} (all strings;
 Refused with exit 10 before anything runs (one INPUT_REFUSED status line on stderr, nothing on stdout): --goals without
 --kernel or --json, with an expression or --namespace; an unreadable or empty file; a line that is not such an object
 (a blank line included, n-5); a name repeated in the file. A per-line expression that does not parse is that goal's
-INPUT_REFUSED, and the others run. Output: one telperion.prove/3 line per goal, in file order, each with a `batch`
+INPUT_REFUSED, and the others run. Output: one telperion.prove/4 line per goal, in file order, each with a `batch`
 object; the one-goal output has no `batch` key (n-4). The exit is batch_exit of the goals' exits."""
 from __future__ import annotations
 
@@ -92,7 +92,7 @@ def test_goals_one_bad_expression_only_that_goal_refused(world, tmp_path, capsys
 def test_goals_output_one_line_per_goal_in_order(world, tmp_path, capsys):
     rc = cli.main(["prove", "--kernel", "--goals", goals_file(tmp_path, [row(n) for n in ("ga", "gb", "gc")]), "--json"])
     lines = [json.loads(x) for x in capsys.readouterr().out.splitlines()]
-    assert rc == 0 and len(lines) == 3 and all(j["schema"] == "telperion.prove/3" for j in lines)
+    assert rc == 0 and len(lines) == 3 and all(j["schema"] == "telperion.prove/4" for j in lines)   # R2-1a a-1: prove/4
     assert [set(j["batch"]) for j in lines] == [{"round", "size", "fell_back", "why", "round_olean_sha256",
                                                   "witnessed_shared", "round_max"}] * 3  # K4-1 j-3, K4-2 p-3
     assert [j["batch"]["size"] for j in lines] == [3, 3, 3]
@@ -118,4 +118,4 @@ def test_one_goal_json_has_no_batch_key(world, capsys):
     """bb n-4: the batch key is additive and only under --goals; the one-goal output is unchanged."""
     rc = cli.main(["prove", "1 + u", "--symbols", "u", "--name", "ga", "--kernel", "--json"])
     j = json.loads(capsys.readouterr().out)
-    assert rc == 0 and "batch" not in j and j["schema"] == "telperion.prove/3"
+    assert rc == 0 and "batch" not in j and j["schema"] == "telperion.prove/4"   # R2-1a a-1: prove/4

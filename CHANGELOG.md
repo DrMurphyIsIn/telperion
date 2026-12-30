@@ -16,6 +16,18 @@
 - s-6: no behaviour change in TB-1 beyond two help sentences (s-5, Q-5: `telperion verify` and `telperion status`
   now say they run the project's scripts unconfined); B-2 names each routing change, with its kind.
 
+## Unreleased -- prove/4: who wrote the statement, and what it assumes (R1C Stage 1 (a)-1, R2-1a a-1, 2026-12-29)
+
+- [BC] `prove --kernel --json` writes `telperion.prove/4` in place of `telperion.prove/3`. The object says the
+  statement's provenance (rendered, card, benchmark or unsigned), the registry hypotheses it assumes, and, for a
+  conditional result, the records not run yet. kernel/prove_json.py is its strict reader; it refuses an older
+  object unless asked for a display copy.
+- [BC] Two statuses, CONDITIONAL (exit 14) and STATEMENT_UNSIGNED (exit 16), and exit 15 reserved for DISPROVED. No
+  door produces either status yet, so neither has a sentence. The judge gains the rows that keep an unbound or
+  conditional statement from ever reading KERNEL_CHECKED.
+- [BC] `discharge(kernel=True)` and `discharge_json` are tactic contract version 3 (version 2 before).
+- docs/TRUST.md is regenerated with the two statuses, the reserved exit and the two new gate stages.
+
 ## Unreleased -- CI: a third fingerprint shard in lean-checks (R1C, fp rebalance, 2026-12-29)
 
 - lean-checks runs tests/test_fingerprint.py in three shards, not two (fingerprint-1's median pytest time was over

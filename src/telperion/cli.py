@@ -635,7 +635,7 @@ def _cmd_prove_kernel(args) -> int:
     12 VACUOUS. stdout is the single-file re-assembly on exit 0 and empty otherwise (D-1; K3-6, the user's Q-3: also
     on 8 and 12, where the Lean is in --json's lean_block); stderr is one status line from trust.claims, naming the
     vacuity outcome on a checked result (t-3), a detail line on a refusal, and the time line; --json is the
-    `telperion.prove/3` object (K3-6, the user's Q-2: proved is false on VACUOUS and VACUITY_OPEN, though the kernel
+    `telperion.prove/4` object (K3-6, the user's Q-2: proved is false on VACUOUS and VACUITY_OPEN, though the kernel
     accepted the proof). With no rung that emitted Lean, the triage is K-0b's, as without the flag."""
     import json as _json
 
@@ -713,7 +713,7 @@ def _kernel_outcome(expression: str, symbols: str, name: str, namespace, strict_
 
 def kernel_prove_json(expression: str, symbols: str, name: str, *, limits: dict | None = None, lock=None,
                       trials: int = 400) -> dict:
-    """K4-4: prove's kernel door as one `telperion.prove/3` object, for the MCP worker (mcp_kernel): the same parse
+    """K4-4: prove's kernel door as one `telperion.prove/4` object, for the MCP worker (mcp_kernel): the same parse
     step and pipeline call as `prove --kernel --json`, with MCP's tighter `limits` and (in the worker) no lock of its
     own, because the worker already holds the description its server took."""
     from .prove import _triage
@@ -724,7 +724,7 @@ def kernel_prove_json(expression: str, symbols: str, name: str, *, limits: dict 
 
 
 def kernel_infra_json(why: str) -> str:
-    """K4-4: an INFRA (exit 9) `telperion.prove/3` object as text, for the MCP door's own refusals (busy, unusable
+    """K4-4: an INFRA (exit 9) `telperion.prove/4` object as text, for the MCP door's own refusals (busy, unusable
     lock, deadline, a bad worker output)."""
     import json as _json
 
@@ -769,7 +769,7 @@ def _cmd_prove_goals(args) -> int:
     10 before anything runs: --goals without --kernel or --json, with an expression or --namespace; an unreadable or
     empty file; a line that is not a JSON object with exactly the string keys expression, symbols and name (a blank
     line included); a name repeated in the file. A line whose expression does not parse is that goal's INPUT_REFUSED;
-    the others run. stdout: one telperion.prove/3 line per goal, in file order, each `_kernel_json` plus `batch`; the
+    the others run. stdout: one telperion.prove/4 line per goal, in file order, each `_kernel_json` plus `batch`; the
     exit is kernel.batch.batch_exit of the goals' exits."""
     import json as _json
 
@@ -905,17 +905,33 @@ def _kernel_status_line(out) -> str:
 from .trust.policy import BATCH_MAX as _BATCH_MAX, DEFAULT_MEMORY_MB as _MEMORY_MB  # noqa: E402  K4-2 help
 
 
+def render_digest() -> str:
+    """R2's corpus digest (kernel/render_ref.RENDER_DIGEST), for mcp_kernel's same-run check (R2-1a a-1, h-2); its
+    imports are pinned to cli, checks and kernel_lock."""
+    from .kernel.render_ref import RENDER_DIGEST
+    return RENDER_DIGEST
+
+
+#: R2-1a a-1 (C-2, Q-3): a CONDITIONAL result's three records; none is run in a-1
+_NOT_RUN_RECORDS = ("refutation_attempts", "decidable_instances", "unused_hypothesis_check")
+
+
 def _kernel_json(out, res) -> dict:
-    """The `telperion.prove/3` object (K3-6, the user's Q-2; /2 before): every v1 key, K-0a's and K-0b's, plus schema,
-    lean_block and kernel{}, kernel.vacuity included. `proved` is true only on KERNEL_CHECKED; `kernel_checked` is true
-    whenever the kernel accepted the proof (KERNEL_CHECKED, VACUOUS, VACUITY_OPEN); lean_block carries the re-assembly
-    on all three.
+    """The `telperion.prove/4` object (R2-1a a-1; /3 at K3-6, the user's Q-2; /2 before): every v1 key, K-0a's and
+    K-0b's, plus schema, lean_block and kernel{}, kernel.vacuity included, and kernel.provenance, kernel.hypotheses and
+    kernel.conditional (a-1). `proved` is true only on KERNEL_CHECKED (U-4); `kernel_checked` is true whenever the
+    kernel accepted the proof (KERNEL_CHECKED, VACUOUS, VACUITY_OPEN, CONDITIONAL), and so is `kernel.tie` "MATCH"
+    (N-2); lean_block carries the re-assembly on all four, and `aux_lemma` only on KERNEL_CHECKED (N-3, U-3).
+    STATEMENT_UNSIGNED carries no statement text or fingerprint (an unsigned text does not sit where trusted
+    statements do). `kernel.provenance` is null when no statement was rendered (the input refused, or the door's own
+    INFRA); `kernel.hypotheses` is {"registry_digest": null, "names": []} when the list is empty (always, in a-1).
     `over_all_reals` is always false under --kernel (bb s-1): the checked claim is R2's statement on the nonnegative
     domain, kernel.statement_text, whatever the emitter's certificate states."""
     from .trust.policy import policy_digest
     v = out.final
     checked = v is not None and v.status.value == "KERNEL_CHECKED"
-    accepted = v is not None and v.status.value in ("KERNEL_CHECKED", "VACUOUS", "VACUITY_OPEN")
+    accepted = v is not None and v.status.value in ("KERNEL_CHECKED", "VACUOUS", "VACUITY_OPEN", "CONDITIONAL")
+    unsigned = v is not None and v.status.value == "STATEMENT_UNSIGNED"
     block = out.reassembly[1] if accepted and out.reassembly else None
     attempts = list(out.attempts)
     if v is None:
@@ -925,10 +941,10 @@ def _kernel_json(out, res) -> dict:
               "hints": list(res.hints), "detail": res.detail}
         k0 = {"certificate_emitted": False, "kernel_checked": False, "kernel_stage": "not_run", "label": res.verdict}
     else:
-        v1 = {"proved": checked, "verdict": v.status.value, "aux_lemma": block, "emitter": v.emitter or None,
-              "over_all_reals": False, "counterexample": None, "hints": [],
+        v1 = {"proved": checked, "verdict": v.status.value, "aux_lemma": block if checked else None,
+              "emitter": v.emitter or None, "over_all_reals": False, "counterexample": None, "hints": [],
               "detail": v.detail}
-        k0 = {"certificate_emitted": any(a.row not in ("1", "2") and a.stage != "setup" for a in attempts),
+        k0 = {"certificate_emitted": any(a.row not in ("1", "1u", "2") and a.stage != "setup" for a in attempts),
               "kernel_checked": accepted, "kernel_stage": v.stage, "label": v.label}
     k0["refusals"] = [{"rung": r, "type": t} for r, t in out.refusals]
     k0["gate_errors"] = [{"rung": a.emitter, "stage": _gate_stage(a), "detail": a.detail} for a in attempts
@@ -937,17 +953,25 @@ def _kernel_json(out, res) -> dict:
     if v is not None and not checked:
         failure = {"cls": v.status.value, "stage": v.stage, "detail": v.detail, "telperion_bug": v.telperion_bug,
                    "row": v.row}
+    prov = getattr(out, "provenance", None)
+    hyps = tuple(getattr(out, "hypotheses", ()) or ())
     kernel = {"toolchain": out.toolchain, "env_digest": out.trusted_env_sha256, "policy_digest": policy_digest(),
-              "statement_text": out.statement_text, "statement_fingerprint": out.statement_fingerprint,
-              "tie": "MATCH" if checked else None, "attributed": v.attributed if v is not None else None,
-              "division_total": out.division_total,
+              "statement_text": None if unsigned else out.statement_text,
+              "statement_fingerprint": None if unsigned else out.statement_fingerprint,
+              "tie": "MATCH" if accepted else None, "attributed": v.attributed if v is not None else None,
+              "division_total": None if unsigned else out.division_total,
               "axioms": list(v.axioms) if v is not None and v.axioms is not None else None, "failure": failure,
               "attempts": [a.to_json() for a in attempts], "timings": out.timings, "olean_sha256": out.olean_sha256,
               "checked_modules": out.checked_modules, "ledger_errors": list(out.ledger_errors),
               "vacuity": _vacuity_json(out.vacuity),
               "memory_mb": out.memory_mb,                              # K4-2 (bb p-3): the bound this run used
-              "cache": {"state": out.cache_state, "why": out.cache_why, "cert": out.cache}}   # K4-3
-    return {**v1, **k0, "schema": "telperion.prove/3", "lean_block": block, "kernel": kernel}
+              "cache": {"state": out.cache_state, "why": out.cache_why, "cert": out.cache},   # K4-3
+              # R2-1a a-1: who wrote the statement, what it assumes, and a conditional result's records
+              "provenance": prov.to_json() if prov is not None else None,
+              "hypotheses": {"registry_digest": None, "names": [{"name": n, "fingerprint": None} for n in hyps]},
+              "conditional": ({r: {"state": "not_run"} for r in _NOT_RUN_RECORDS}
+                              if v is not None and v.status.value == "CONDITIONAL" else None)}
+    return {**v1, **k0, "schema": "telperion.prove/4", "lean_block": block, "kernel": kernel}
 
 
 def _vacuity_json(vac) -> dict | None:
@@ -4408,7 +4432,7 @@ def main(argv=None) -> int:
                    help="opt in: have the Lean kernel check the certificate against the statement rendered from "
                         "your input (needs TELPERION_LEAN_ENV, the pinned trusted env; exits 5-12 (8 only with "
                         "--strict-vacuity); "
-                        "--json gives telperion.prove/3). The namespace is fixed to TelperionK.<name>. Attempts the "
+                        "--json gives telperion.prove/4). The namespace is fixed to TelperionK.<name>. Attempts the "
                         "kernel rejects or cannot tie, with your input, are appended to "
                         "$TELPERION_HOME/kernel_ledger.jsonl (default ~/.telperion); the ledger stays on this "
                         "machine and nothing sends it anywhere; TELPERION_KERNEL_LEDGER=off turns it off. Vacuity: "
@@ -4443,7 +4467,7 @@ def main(argv=None) -> int:
                         "through this door), with one composite replay and one witnessed replay per round; "
                         "a goal that "
                         "does not pass in its round is re-run alone. stdout is one "
-                        "telperion.prove/3 line per goal, in file order, each with a batch object; the exit is the "
+                        "telperion.prove/4 line per goal, in file order, each with a batch object; the exit is the "
                         "first of 9, 10, 11, 5, 6, 7, 12, 8, 2, 3, 4 among the goals' exits, else 0. Refused (exit "
                         "10, nothing runs): without --kernel or --json, with an expression or --namespace, an empty "
                         "or unreadable file, a line that is not such an object (a blank line included), a repeated "
