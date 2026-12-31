@@ -924,7 +924,9 @@ def _kernel_json(out, res) -> dict:
     (N-2); lean_block carries the re-assembly on all four, and `aux_lemma` only on KERNEL_CHECKED (N-3, U-3).
     STATEMENT_UNSIGNED carries no statement text or fingerprint (an unsigned text does not sit where trusted
     statements do). `kernel.provenance` is null when no statement was rendered (the input refused, or the door's own
-    INFRA); `kernel.hypotheses` is {"registry_digest": null, "names": []} when the list is empty (always, in a-1).
+    INFRA); `kernel.hypotheses` is {"registry_digest": null, "names": []} when the list is empty (always for R2), and
+    otherwise the pinned registry's digest and each name's fingerprint for this run's env (R2-1a a-2, bb's A1-6 n-1:
+    trust/registry.resolve; a list that does not resolve keeps its nulls, which the strict reader refuses).
     `over_all_reals` is always false under --kernel (bb s-1): the checked claim is R2's statement on the nonnegative
     domain, kernel.statement_text, whatever the emitter's certificate states."""
     from .trust.policy import policy_digest
@@ -968,10 +970,23 @@ def _kernel_json(out, res) -> dict:
               "cache": {"state": out.cache_state, "why": out.cache_why, "cert": out.cache},   # K4-3
               # R2-1a a-1: who wrote the statement, what it assumes, and a conditional result's records
               "provenance": prov.to_json() if prov is not None else None,
-              "hypotheses": {"registry_digest": None, "names": [{"name": n, "fingerprint": None} for n in hyps]},
+              "hypotheses": _hypotheses_json(hyps, out.trusted_env_sha256),
               "conditional": ({r: {"state": "not_run"} for r in _NOT_RUN_RECORDS}
                               if v is not None and v.status.value == "CONDITIONAL" else None)}
     return {**v1, **k0, "schema": "telperion.prove/4", "lean_block": block, "kernel": kernel}
+
+
+def _hypotheses_json(hyps: tuple, env_digest) -> dict:
+    """kernel.hypotheses (R2-1a a-2, bb's A1-6 n-1): the door resolves the names at the pinned registry, in the same
+    run, never a caller. A list that does not resolve is written with null digest and fingerprints, which the strict
+    reader refuses: no well-formed object names a hypothesis the registry does not hold."""
+    if not hyps:
+        return {"registry_digest": None, "names": []}
+    from .trust import registry as _registry
+    try:
+        return _registry.resolve(hyps, env_digest)
+    except _registry.RegistryRefused:
+        return {"registry_digest": None, "names": [{"name": n, "fingerprint": None} for n in hyps]}
 
 
 def _vacuity_json(vac) -> dict | None:
@@ -3604,6 +3619,32 @@ def cmd_kernel_policy_check(args) -> int:
     return 0
 
 
+def cmd_hypothesis_add(args) -> int:
+    """`hypothesis add` (R2-1a a-2, v0.2 1.3): an unelaborated, unsigned entry from a draft folder, into a git
+    checkout's src/telperion/hypotheses/ (s-3). Exit 10 when refused; nothing is written then."""
+    from .trust import registry as _registry
+    try:
+        print(_registry.add_entry(args.root, args.draft), end="")
+    except _registry.RegistryRefused as exc:
+        print(f"telperion: hypothesis add: refused: {exc}", file=sys.stderr)
+        return 10
+    return 0
+
+
+def cmd_hypothesis_sign(args) -> int:
+    """`hypothesis sign` (R2-1a a-2, v0.2 2.2): one signature binding the entry's current card, text, env and
+    fingerprint, appended in a git checkout (s-3); it prints what it binds and that the line will be published.
+    Exit 10 when refused; nothing is written then."""
+    from .trust import registry as _registry
+    try:
+        print(_registry.sign(args.root, args.name, signer=args.signer, line=args.line, env_digest=args.env,
+                             date=args.date), end="")
+    except _registry.RegistryRefused as exc:
+        print(f"telperion: hypothesis sign: refused: {exc}", file=sys.stderr)
+        return 10
+    return 0
+
+
 def cmd_island_list(args) -> int:
     """`island list`: one line per island under <root>/islands/ with its status. Exit 1 only when the registry
     itself has a problem (`islands/` a symlink or not a directory, a stale staging directory in it); an invalid
@@ -4999,6 +5040,24 @@ def main(argv=None) -> int:
                    help="base git ref; also enforce that the exception list only shrinks "
                         "relative to this ref (read via `git show REF:<path>` in --root)")
     p.set_defaults(fn=cmd_kernel_policy_check)
+
+    hyp = sub.add_parser("hypothesis", help="the hypothesis registry (src/telperion/hypotheses/): add an entry, sign "
+                                            "a card; both write into a git checkout only")
+    hyp_sub = hyp.add_subparsers(dest="hypothesis_cmd", required=True)
+    p = hyp_sub.add_parser("add", help="add an unelaborated, unsigned entry from a draft folder (hypothesis.toml and "
+                                       "card.md); a known name or text is refused")
+    p.add_argument("draft", help="the draft folder")
+    p.add_argument("--root", required=True, help="the git checkout to write into")
+    p.set_defaults(fn=cmd_hypothesis_add)
+    p = hyp_sub.add_parser("sign", help="append one signature binding the entry's current card, text, env and "
+                                        "fingerprint; the line will be published when the repository is pushed")
+    p.add_argument("name", help="the entry's name, NAME.vN")
+    p.add_argument("--signer", required=True, help="role:user (the one signer word for now)")
+    p.add_argument("--line", required=True, help="the published line, at most 500 characters")
+    p.add_argument("--env", required=True, help="the trusted env digest whose [[envs]] pair is signed")
+    p.add_argument("--root", required=True, help="the git checkout to write into")
+    p.add_argument("--date", default=None, help="YYYY-MM-DD (default: today, UTC)")
+    p.set_defaults(fn=cmd_hypothesis_sign)
 
     isp = sub.add_parser("island", help="the island registry (islands/<name>/): external Lean libraries Telperion "
                                         "has replayed itself")

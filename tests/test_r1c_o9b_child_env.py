@@ -41,6 +41,10 @@ EXCEPTIONS = {
     ("tests/test_o8_lazy_init.py", "_version_in", "pythonpath_write"): (
         "C-4's sourceless-install row: the child must import a TEMPORARY copy of the package (tmp/src), so its "
         "PYTHONPATH is that copy's src on purpose, not this tree's", "no: the copy holds telperion/__init__.py only"),
+    ("tests/test_r2_1a_a2_registry.py", "_probe", "isolated"): (
+        "A2-21 and A2-23's installed-copy probe: the child imports an installed-layout copy of the package (a tmp "
+        "site, given as its argument) and nothing of this tree, so it runs -I on purpose",
+        "no: the modules the copy loads import only the standard library and each other"),
 }
 OPTIONAL = ("mcp", "anyio")
 

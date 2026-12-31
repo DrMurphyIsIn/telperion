@@ -14,6 +14,7 @@ import re
 
 import pytest
 
+from a2_registry_fixtures import LIT, Entry, digest_of, pin_to
 from telperion import cli, mcp_kernel
 from telperion.trust.claims import Status
 from test_k2_cli import BLOCK, CHECKED, REASM, outcome, rv
@@ -70,7 +71,7 @@ def _p4(status="KERNEL_CHECKED", *, prov=None, names=(), fp="f" * 64, env="e" * 
 
 def _card():
     return {"kind": "card", "card_sha256": "c" * 64, "text_sha256": "b" * 64, "fingerprint": "f" * 64,
-            "env_digest": "e" * 64, "signer": "role:test"}
+            "env_digest": "e" * 64, "signer": "role:user"}          # a-2 (bb's Q-4): D-c's one signer word
 
 
 # ---------------------------------------------------------------- R-9, R-14: the input hash (p-4, p-11)
@@ -97,18 +98,25 @@ def test_R9_the_hypothesis_names_are_inside_the_input_hash():
 
 
 # ---------------------------------------------------------------- R-10: the registry's names and env (p-5, Q-6)
-FAKE_REGISTRY = {NAME: [("e" * 64, "2" * 64)]}
+# a-2 (row 8, moved with a-2's GREEN): a-1's dict registry is gone; the rows run through a-2's loader over a fixture
+# registry, pinned, so no test keeps a second registry shape. LIT is a generic fixture entry with a pair for env "e".
+def _loaded_pairs(tmp_path, monkeypatch) -> dict:
+    from telperion.trust import registry
+    root = tmp_path / "reg"
+    Entry(pairs=(("e" * 64, "2" * 64),), signed=(("e" * 64, "2" * 64),)).write(root)
+    pin_to(monkeypatch, root)
+    return registry.load_registry().pairs()
 
 
-@pytest.mark.parametrize("names,env,needle", [(("NOPE.v1",), "e" * 64, "NOPE.v1"), ((NAME,), "0" * 64, NAME)],
+@pytest.mark.parametrize("names,env,needle", [(("NOPE.v1",), "e" * 64, "NOPE.v1"), ((LIT,), "0" * 64, LIT)],
                          ids=["unknown-name", "other-env"])
-def test_R10_an_unknown_name_or_another_envs_entry_is_refused(names, env, needle):
-    why = _P().check_hypotheses(names, FAKE_REGISTRY, env)
+def test_R10_an_unknown_name_or_another_envs_entry_is_refused(tmp_path, monkeypatch, names, env, needle):
+    why = _P().check_hypotheses(names, _loaded_pairs(tmp_path, monkeypatch), env)
     assert isinstance(why, str) and needle in why, why
 
 
-def test_R10_control_the_registrys_name_in_its_env():
-    assert _P().check_hypotheses((NAME,), FAKE_REGISTRY, "e" * 64) is None
+def test_R10_control_the_registrys_name_in_its_env(tmp_path, monkeypatch):
+    assert _P().check_hypotheses((LIT,), _loaded_pairs(tmp_path, monkeypatch), "e" * 64) is None
 
 
 # ---------------------------------------------------------------- R-16 (Q-5, A-5): older objects
@@ -239,9 +247,15 @@ def test_R18_control_one_more_full_with_a_new_fingerprint_adds_one():
     assert P.count([_p4(fp="1" * 64), _p4(fp="6" * 64)])[("rendered", f"R2@{D}", "e" * 64)]["FULL"] == 2
 
 
-def test_R19_the_record_makers_keep_conditional_and_unconditional_apart():
+def test_R19_the_record_makers_keep_conditional_and_unconditional_apart(tmp_path, monkeypatch):
+    # a-2 (moved with a-2's GREEN; the user's entries 25 and 26): the conditional record takes only names that resolve
+    # at the pinned registry, so the object names LIT of a fixture registry, pinned, with that registry's digest
     P = _P()
-    kc, cond = _p4(), _p4("CONDITIONAL", prov=_card(), names=(NAME,))
+    root = tmp_path / "reg"
+    Entry(pairs=(("e" * 64, "2" * 64),), signed=(("e" * 64, "2" * 64),)).write(root)
+    pin_to(monkeypatch, root)
+    kc, cond = _p4(), _p4("CONDITIONAL", prov=_card(), names=(LIT,))
+    cond["kernel"]["hypotheses"]["registry_digest"] = digest_of(root)
     assert P.unconditional_record_ok(kc) and not P.unconditional_record_ok(cond)
     assert P.conditional_record_ok(cond) and not P.conditional_record_ok(kc)
 

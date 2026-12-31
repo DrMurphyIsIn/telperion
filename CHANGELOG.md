@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased -- the hypothesis registry, empty and pinned; one signer word (R1C Stage 1 (a)-2, R2-1a a-2, 2026-12-30)
+
+- [BC] A hypothesis registry lives inside the package, at src/telperion/hypotheses/, and every door reads it through
+  the package's own resources: never from the current directory, an argument or an environment variable. On main it
+  holds no file. `load_registry` refuses a registry whose digest, over every file there, is not
+  trust/registry_pin.REGISTRY_PIN; on main the pin is the digest of no file, and it moves only by a reviewed diff.
+- [BC] Two new commands, `telperion hypothesis add` and `telperion hypothesis sign`. Both write into a git checkout
+  only, never into an installed copy, and exit 10 when refused, writing nothing. add makes an unelaborated, unsigned
+  entry from a draft folder and refuses a known name or a known text; sign appends one signature binding the
+  entry's current card, text, env and fingerprint, only on a COMPLETE card, and prints that the line will be
+  published.
+- [BC] The signer is role:user only: one rule in trust/provenance, used by the card constructor, the strict reader
+  and the registry. key: is refused for now.
+- [BC] A prove/4 object that names hypotheses now carries the pinned registry's digest and each name's fingerprint
+  for its env. A list that does not resolve keeps its nulls, which the strict reader refuses. The conditional record
+  takes only names that resolve at the pinned digest.
+- Tests: three a-2 files, 191 rows; 6 of them are registered and not run, and each says where it runs. A new guard
+  reads every unconditional skip mark in tests/test_*.py and asks that it say so and name its plan place. a-1's R10
+  and R19 move to a fixture registry.
+
 ## Unreleased -- the door for foreign Lean, and an inventory of every process start (Track B, TB-1, 2026-12-29)
 
 - Kind: a door and an inventory; nothing is routed yet. `src/telperion/confine.py` adds `run_confined`, the one
