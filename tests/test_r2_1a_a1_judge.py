@@ -40,7 +40,7 @@ def _rendered():
 
 def _card(fingerprint=FP_STMT, env=ENV):
     return _P().card(card_sha256="c" * 64, text_sha256="b" * 64, fingerprint=fingerprint, env_digest=env,
-                     signer="role:test")
+                     signer="role:user")                        # a-2 (bb's Q-4): D-c's one signer word
 
 
 def _facts(prov=None, hyps=(), found="guards", **kw):

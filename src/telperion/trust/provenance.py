@@ -21,6 +21,9 @@ THE HYPOTHESES. A statement's registry hypotheses are a list of names (a-2's reg
 R2) are not among them. `v9_of(names)` is label v3's V9 derived from the list. `check_hypotheses` refuses, before
 anything runs, a name the registry does not hold or one with no entry for the door's env.
 
+THE SIGNER (a-2; the user's D-c; bb's Q-4). SIGNERS is the one list and signer_problem the one rule: the card kind's
+field rule and trust/registry's signatures both use it.
+
 THE COUNT AND THE RECORDS (predicates only; no file is written here). `count(objects)` counts KERNEL_CHECKED results
 with vacuity FULL, as distinct statement fingerprints, per (kind, source, env); OPEN in a column of its own, never added
 in; it reads the verdict, the provenance kind and the vacuity outcome, and nothing else of the result.
@@ -39,7 +42,12 @@ KINDS = BOUND + ("unsigned", "not_recorded")
 CONDITIONAL_RECORDS = ("refutation_attempts", "decidable_instances", "unused_hypothesis_check")
 NOT_RUN = {"state": "not_run"}
 _HEX64 = re.compile(r"[0-9a-f]{64}")
-_SIGNER = re.compile(r"(?:role:[a-z][a-z0-9_-]*|key:[0-9a-f]{16,128})")
+
+#: R2-1a a-2 (the user's D-c, entry 7: "Yes, role word for now"; bb's Q-4 on a-2's RED, 1430d62f): the ONE signer
+#: list. A signer is recorded as a role word, never a personal name, and `key:` is refused until a later step adds keys
+#: or signed commits. One rule in one place: the card kind's field rule below (so the constructor and the strict
+#: reader) and the registry (trust/registry, its signatures) both use signer_problem.
+SIGNERS = ("role:user",)
 
 #: each kind's fields, besides "kind" (the strict reader and the constructors use the same table)
 FIELDS: dict[str, tuple[str, ...]] = {
@@ -73,6 +81,14 @@ def count_ok(x) -> bool:
     return type(x) is int and x >= 0
 
 
+def signer_problem(signer) -> str | None:
+    """Why `signer` is not on SIGNERS (D-c), or None. The message names no signer: it may be text typed by anyone."""
+    if not isinstance(signer, str) or signer not in SIGNERS:
+        return ("the signer is not role:user (D-c: one role word for now; key: is refused until a later step; never a "
+                "personal name)")
+    return None
+
+
 def field_problem(kind: str, data: dict) -> str | None:
     """Why `data` (a provenance object's fields, "kind" excluded) is not well-formed for `kind`, or None."""
     if kind not in KINDS:
@@ -92,8 +108,9 @@ def field_problem(kind: str, data: dict) -> str | None:
         for k in ("card_sha256", "text_sha256", "fingerprint", "env_digest"):
             if not hex64(data[k]):
                 return f"provenance card: {k} is not 64 lowercase hex"
-        if not isinstance(data["signer"], str) or not _SIGNER.fullmatch(data["signer"]):
-            return "provenance card: the signer is not role:<word> or key:<hex> (never a personal name)"
+        why = signer_problem(data["signer"])
+        if why is not None:
+            return f"provenance card: {why}"
     elif kind == "benchmark":
         if not isinstance(data["benchmark"], str) or not data["benchmark"] or not isinstance(data["item"], str):
             return "provenance benchmark: benchmark and item must be names"
@@ -222,12 +239,28 @@ def unconditional_record_ok(obj) -> bool:
             and k.get("conditional") is None)
 
 
+def _names_resolve(k: dict) -> bool:
+    """R2-1a a-2 (v0.4 3.4, the user's entries 25 and 26): every name the object prints resolves, at the PINNED
+    registry digest, to an entry of that name with that fingerprint for the object's env (trust/registry.resolve). A
+    name not in the registry, a digest that is not the pin, another fingerprint or an env with no pair: no record."""
+    from . import registry                              # lazy: registry imports this module's signer rule
+    names = _names(k)
+    if not names or not all(isinstance(n, dict) for n in names):
+        return False
+    try:
+        got = registry.resolve([n.get("name") for n in names], k.get("env_digest"))
+    except registry.RegistryRefused:
+        return False
+    return got == {"registry_digest": (k.get("hypotheses") or {}).get("registry_digest"), "names": names}
+
+
 def conditional_record_ok(obj) -> bool:
-    """A result the conditional record takes: CONDITIONAL, a bound kind, a non-empty hypothesis list, its records."""
+    """A result the conditional record takes: CONDITIONAL, a bound kind, a non-empty hypothesis list whose names
+    resolve at the pinned registry (a-2), its records."""
     try:
         k = _kernel(obj)
     except RecordRefused:
         return False
     c = k.get("conditional")
     return (obj.get("verdict") == "CONDITIONAL" and k["provenance"]["kind"] in BOUND and bool(_names(k))
-            and isinstance(c, dict) and set(c) == set(CONDITIONAL_RECORDS))
+            and isinstance(c, dict) and set(c) == set(CONDITIONAL_RECORDS) and _names_resolve(k))
