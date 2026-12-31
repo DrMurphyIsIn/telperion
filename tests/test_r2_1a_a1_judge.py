@@ -234,7 +234,7 @@ def test_dependent_count_the_judge_tests_build_their_facts_through_one_builder()
             if not p.name.startswith("test_r2_1a_a1_") and (n := kernel_judge_calls(p.read_text()))}
     print("judge( calls per test file:", hits)
     assert set(hits) == {"test_k2_10.py", "test_k2_9d.py", "test_k2_pipeline_prove.py", "test_k2_verdict.py",
-                         "test_k3_kernel_vacuity.py"}, hits
+                         "test_k3_kernel_vacuity.py", "test_standard.py"}, hits
 
 
 def kernel_judge_calls(text: str) -> int:

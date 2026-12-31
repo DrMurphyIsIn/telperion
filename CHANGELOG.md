@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased -- the standard v0: what a "proved" result carries, and its red rows (R1C plan v1.2 (b), 2026-12-31)
+
+- `src/telperion/trust/standard.py` holds the tables of the standard v0: seven clauses that a "proved" result must
+  carry, each with the judge rows that refuse a result without it, where it has one, and the functions that enforce
+  it; the parts not enforced yet, by name; the rows that give no verdict; and the limits of the standard v0.
+  docs/STANDARD.md is generated from it (`python -m telperion.trust.standard > docs/STANDARD.md`) and is not edited
+  by hand.
+- tests/test_standard.py holds every judge row in exactly one place, each clause to a judge row and a red row,
+  each named function to the code, and docs/STANDARD.md to the generator. Its red rows R-1 to R-22 run without
+  Lean, each with its expected status, row and exit; the rows that need Lean are registered, not run.
+- No door, status or exit code changes.
+
 ## Unreleased -- the scaled-interval v2 mirrors and b-1's Lean texts (R2 (a)-3, a4-intervals, 2026-12-31)
 
 - Kind: new modules; no existing behaviour changes. `telperion.interval_ops_v2` adds exact-integer Python mirrors of

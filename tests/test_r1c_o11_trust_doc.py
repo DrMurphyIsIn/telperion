@@ -30,6 +30,8 @@ def is_claim(line: str) -> bool:
 EXCLUDED = {
     "CHANGELOG.md": "a history file: B-4 put dated corrections beside its old words, which stay as first written",
     "docs/TRUST.md": "generated from the claims tables themselves; D-1 holds it equal to the generator",
+    "docs/STANDARD.md": "generated from telperion.trust.standard's tables; tests/test_standard.py holds it equal to "
+                        "render()",
 }
 EXCLUDED_DIRS = {
     "docs/superpowers/": "design specs and plans of 2026-09, working records kept as written",
