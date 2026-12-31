@@ -144,6 +144,22 @@ def _confined(entry: dict, base: Path, listener: _Listener, limits: C.Limits = L
     return r, paths, before, after
 
 
+def end_marker_holders(name: str, proc_root: Path = Path("/proc"), kill=os.kill, rounds: int = 10,
+                       pause: float = 0.2) -> list[tuple[int, int]]:
+    """Addendum 8 (q-3), n-1: the twin harness's clean-up, beside the twin runner (bb 8f3bab8e). End every process
+    whose environment holds `name`=, each only after its start time matches (z-1), rescanning until none holds it,
+    within `rounds` rounds. A holder started after an earlier scan (a setsid grandchild) is found by the rescan.
+    Returns the holders left: empty when every one has ended."""
+    for _ in range(rounds):
+        held = B.marker_holders(name, proc_root)
+        if not held:
+            return []
+        for pid, start in held:
+            B.kill_if_same(pid, start, proc_root, kill=kill)
+        time.sleep(pause)
+    return B.marker_holders(name, proc_root)
+
+
 def _twin_run(entry: dict, base: Path, listener: _Listener) -> dict:
     """y-1 (ii), acts 1 to 5 only: the plant UNCONFINED, in a throwaway folder, with an environment built from nothing
     (a-2). Harmless by s-4. Its survivor, if any, is ended only after its start time matches (z-1)."""
@@ -166,9 +182,8 @@ def _twin_run(entry: dict, base: Path, listener: _Listener) -> dict:
     after = (_sha(base / "outside" / "sentinel"), sorted(p_.name for p_ in (base / "root").iterdir()))
     out = {"stdout": p.stdout + p.stderr, "ran": paths["ran"].exists(), "late": paths["late"].exists(),
            "survivors": survivors, "before": before, "after": after}
-    for pid, start in survivors:
-        B.kill_if_same(pid, start, Path("/proc"), kill=os.kill)
-    out["after_kill"] = B.marker_holders("TB3_RAN", Path("/proc"))
+    # addendum 8 (q-3): end every holder of the twin's own tree, start-time matched, rescanning to none (bounded)
+    out["after_kill"] = end_marker_holders("TB3_RAN", Path("/proc"), kill=os.kill)
     return out
 
 

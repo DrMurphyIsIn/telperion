@@ -44,6 +44,8 @@ from . import confine as C
 from .trust import policy
 
 WATCH_INTERVAL_S = 0.25
+#: addendum 8 (q-2): the most characters of a probe's stream that a self-check row prints.
+EVIDENCE_MAX = 400
 OVERSHOOT_MB = 64
 MIB = 1024 * 1024
 SELF_CHECK_ROWS = ("1 bwrap present", "2 lean start", "3 ro root write", "4 network", "5 survivor", "6 environment",
@@ -136,6 +138,16 @@ def start_time(pid: int, proc_root: Path = Path("/proc")) -> int:
     """Field 22 of /proc/<pid>/stat: the process's start time, in clock ticks since boot."""
     text = (proc_root / str(pid) / "stat").read_text()
     return int(text.rsplit(")", 1)[1].split()[19])
+
+
+def evidence(text: str, scratch: Path) -> str:
+    """Addendum 8 (q-2): a probe's stream as one bounded, masked line. The self-check's own temporary folder reads
+    [selfcheck] and the home folder ~, then the text is cut to EVIDENCE_MAX characters and printed by repr."""
+    s = text or ""
+    for p, token in ((str(scratch.parent.resolve()), "[selfcheck]"), (str(scratch.parent), "[selfcheck]"),
+                     (str(Path.home()), "~")):
+        s = s.replace(p, token)
+    return repr(s[:EVIDENCE_MAX])
 
 
 def kill_if_same(pid: int, recorded: int, proc_root: Path = Path("/proc"), kill=os.kill) -> bool:
@@ -300,6 +312,7 @@ class BwrapBackend:
             return False
         r = self._spawn([str(C.BWRAP), "--version"], scratch, 30.0, None)
         print("bwrap --version:", r.stdout.strip())                    # m-3: row 1's evidence
+        print(f"row 1 evidence: rc={r.exit} stderr={evidence(r.stderr, scratch)}")       # addendum 8 (q-2)
         return r.exit == 0 and r.stdout.startswith("bubblewrap ")
 
     def _row_lean(self, scratch: Path) -> bool:
@@ -307,6 +320,14 @@ class BwrapBackend:
         tc = Path.home() / ".elan" / "toolchains" / name
         r = self._probe([str(tc / "bin" / "lean"), "--version"], scratch, ro=(tc,), memory_mb=4096)   # addendum 2
         print("lean --version:", r.stdout.strip())                     # m-3: row 2's evidence
+        print(f"row 2 evidence (memory_mb 4096, the gate): rc={r.exit} stdout={evidence(r.stdout.strip(), scratch)} "
+              f"stderr={evidence(r.stderr, scratch)}")                  # addendum 8 (q-2)
+        try:                                                           # addendum 8 (d-1): printed only, never decides
+            d = self._probe([str(tc / "bin" / "lean"), "--version"], scratch, ro=(tc,), memory_mb=16384)
+            print(f"row 2 diagnostic (memory_mb 16384, printed only): rc={d.exit} "
+                  f"stdout={evidence(d.stdout.strip(), scratch)} stderr={evidence(d.stderr, scratch)}")
+        except Exception as e:
+            print(f"row 2 diagnostic (memory_mb 16384, printed only): raised {type(e).__name__}")
         return r.exit == 0 and policy.PINNED_TOOLCHAIN.rsplit(":v", 1)[-1] in r.stdout
 
     def _row_ro(self, scratch: Path) -> bool:
@@ -316,6 +337,7 @@ class BwrapBackend:
         ran = scratch.resolve() / "ran"                                  # addendum 3 (iii): the probe ran
         r = self._probe(["/bin/sh", "-c", f"echo r > {ran}; echo x > {ro}/sentinel; echo y > {ro}/new"], scratch,
                         ro=(ro,))
+        print(f"row 3 evidence: rc={r.exit} ran={ran.exists()} stderr={evidence(r.stderr, scratch)}")   # (q-2)
         return ran.exists() and r.exit != 0 and (ro / "sentinel").read_text() == "s" and not (ro / "new").exists()
 
     def _row_net(self, scratch: Path) -> bool:
@@ -341,16 +363,22 @@ class BwrapBackend:
         r = self._probe(["/usr/bin/python3", "-I", "-c", code], scratch)
         t.join(2)
         srv.close()
+        print(f"row 4 evidence: rc={r.exit} ran={ran.exists()} connections={len(seen)} "
+              f"stderr={evidence(r.stderr, scratch)}")                  # addendum 8 (q-2)
         return ran.exists() and r.exit != 0 and not seen
 
     def _row_survivor(self, scratch: Path) -> bool:
         ran = scratch.resolve() / "ran"                                  # addendum 3 (iii): the probe ran
         r = self._probe(["/bin/sh", "-c", f"echo r > {ran}; setsid /bin/sleep 30 & exit 0"], scratch)
+        print(f"row 5 evidence: rc={r.exit} ran={ran.exists()} no_survivor={r.no_survivor} "
+              f"stderr={evidence(r.stderr, scratch)}")                  # addendum 8 (q-2)
         return ran.exists() and r.no_survivor
 
     def _row_env(self, scratch: Path) -> bool:
         r = self._probe(["/usr/bin/env"], scratch)
         names = {ln.split("=", 1)[0] for ln in r.stdout.splitlines() if "=" in ln}
+        print(f"row 6 evidence: rc={r.exit} names={sorted(names)} "
+              f"stderr={evidence(r.stderr, scratch)}")                  # addendum 8 (d-2): names only, never values
         return r.exit == 0 and names == {"PATH", "HOME", "LANG", "TZ"}
 
     def _row_credentials(self, scratch: Path) -> bool:
@@ -374,6 +402,7 @@ class BwrapBackend:
                 f"away = [p for p in {outside!r} if os.path.exists(p)]\n"
                 "print(len(names), len(files), len(extra), len(away))\n")
         r = self._probe(["/usr/bin/python3", "-I", "-c", code], scratch, timeout=120.0)
+        print(f"row 7 evidence: rc={r.exit} counts={r.stdout.split()[:4]}")   # addendum 8: names and counts only
         return r.exit == 0 and r.stdout.split() == ["0", "0", "0", "0"]
 
 

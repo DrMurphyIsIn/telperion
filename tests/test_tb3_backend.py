@@ -351,3 +351,87 @@ def test_s5b_spawn_reports_a_survivor_that_holds_the_namespace(tmp_path, monkeyp
                                 C.Limits(memory_mb=16384, processes=64, file_mb=64, scratch_mb=256))
     assert scans == [[4243]], scans                                       # f-1: the survivor only, not the child
     assert r.exit == 0 and r.no_survivor is False, r
+
+
+# ---------------------------------------------------------------- addendum 8 (q-2, d-1, d-2, q-3), on fakes
+def _fake_probe(results):
+    """A fake BwrapBackend._probe: picks a result by the argv's program and, for lean, by memory_mb."""
+    def probe(self, argv, scratch, *a, **kw):
+        prog = Path(argv[0]).name
+        key = f"{prog}@{kw.get('memory_mb', 16384)}" if prog == "lean" else prog
+        exit_, out, err = results[key](scratch) if callable(results[key]) else results[key]
+        return C.ConfinedResult(exit=exit_, stdout=out, stderr=err, ended_by=None, no_survivor=True)
+    return probe
+
+
+def test_a8_q2_every_row_prints_rc_and_bounded_masked_stderr(tmp_path, monkeypatch, capsys):
+    """q-2: rows 1 to 6 print the probe's rc and its stderr, masked ([selfcheck] for the self-check's own folder)
+    and cut to EVIDENCE_MAX; row 7 prints its rc and counts only, no stream. On fakes: nothing is started."""
+    (tmp_path / "bwrap").write_text("")
+    monkeypatch.setattr(C, "BWRAP", tmp_path / "bwrap")
+    monkeypatch.setattr(B.BwrapBackend, "_spawn", lambda self, argv, scratch, *a, **k: C.ConfinedResult(
+        exit=0, stdout="bubblewrap 0.9.0\n", stderr=f"note in {scratch}/x", ended_by=None, no_survivor=True))
+    long_err = lambda s: (1, "", f"refused at {s}/y " + "z" * 1000)
+    monkeypatch.setattr(B.BwrapBackend, "_probe", _fake_probe({
+        "lean@4096": long_err, "lean@16384": (0, "Lean (version 4.35.0)\n", ""),
+        "sh": (2, "", "sh: cannot create"), "python3": (1, "0 0 0 0\n", "Traceback"),
+        "env": (0, "PATH=/a\nHOME=/h\nLANG=C.UTF-8\nTZ=UTC\n", "")}))
+    failed = B.BwrapBackend().self_check()
+    out = capsys.readouterr().out
+    lines = {ln.split(" evidence", 1)[0]: ln for ln in out.splitlines() if " evidence" in ln}
+    assert sorted(lines) == ["row 1", "row 2", "row 3", "row 4", "row 5", "row 6", "row 7"], sorted(lines)
+    for n in ("row 1", "row 2", "row 3", "row 4", "row 5", "row 6"):
+        assert "rc=" in lines[n] and "stderr=" in lines[n], lines[n]
+    assert "stderr=" not in lines["row 7"] and "counts=['0', '0', '0', '0']" in lines["row 7"], lines["row 7"]
+    assert str(tmp_path) not in out and "[selfcheck]" in lines["row 1"] and "[selfcheck]" in lines["row 2"]
+    assert "z" * (B.EVIDENCE_MAX + 1) not in out                     # bounded
+    assert "2 lean start" in failed and "6 environment" not in failed, failed
+
+
+def test_a8_d1_row2_diagnostic_is_printed_and_never_decides(tmp_path, monkeypatch, capsys):
+    """d-1: row 2 is decided by its memory_mb 4096 run alone; the 16384 run is printed beside it, either way."""
+    tok = "Lean (version 4.35.0)\n"
+    for gate, diag, want in (((1, "", "e"), (0, tok, ""), False), ((0, tok, ""), (1, "", "e"), True)):
+        monkeypatch.setattr(B.BwrapBackend, "_probe", _fake_probe({"lean@4096": gate, "lean@16384": diag}))
+        assert B.BwrapBackend()._row_lean(tmp_path) is want
+        out = capsys.readouterr().out
+        assert f"row 2 evidence (memory_mb 4096, the gate): rc={gate[0]}" in out, out
+        assert f"row 2 diagnostic (memory_mb 16384, printed only): rc={diag[0]}" in out, out
+
+
+def test_a8_d2_row6_prints_sorted_names_never_values(tmp_path, monkeypatch, capsys):
+    """d-2: row 6 prints the sorted NAMES inside and never a value; its rule (exactly the Plan's names) is unchanged,
+    so a fifth name fails it."""
+    monkeypatch.setattr(B.BwrapBackend, "_probe", _fake_probe(
+        {"env": (0, "TZ=UTC\nPWD=/s/valueA\nPATH=/valueB\nHOME=/h\nLANG=C.UTF-8\n", "")}))
+    assert B.BwrapBackend()._row_env(tmp_path) is False
+    out = capsys.readouterr().out
+    assert "names=['HOME', 'LANG', 'PATH', 'PWD', 'TZ']" in out, out
+    assert "valueA" not in out and "valueB" not in out, out
+
+
+def test_a8_q3_cleanup_ends_a_later_grandchild_on_a_fake_proc(tmp_path):
+    """q-3: end_marker_holders ends every holder, start-time matched, rescanning to none: the shell (100) is ended,
+    and its grandchild (101), which appears only after the first scan, is found by the rescan and ended too. A holder
+    that does not end is left after the bound, so after_kill would read it."""
+    from test_tb3_controls import end_marker_holders                    # n-1: it sits beside the twin runner
+    proc = tmp_path / "proc"
+
+    def mk(pid, start):
+        d = proc / str(pid)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "environ").write_bytes(b"TB3_RAN=1\0")
+        (d / "stat").write_text(f"{pid} (sh) " + " ".join(["S"] + ["0"] * 18 + [str(start)]) + "\n")
+    killed = []
+
+    def kill(pid, sig):
+        killed.append(pid)
+        (proc / str(pid) / "environ").write_bytes(b"")                 # ended: it no longer holds the marker
+        if pid == 100:
+            mk(101, 700)                                               # its grandchild, started after the scan
+    mk(100, 500)
+    assert end_marker_holders("TB3_RAN", proc, kill=kill, rounds=5, pause=0) == []
+    assert killed == [100, 101], killed
+    mk(200, 900)
+    left = end_marker_holders("TB3_RAN", proc, kill=lambda pid, sig: None, rounds=3, pause=0)
+    assert left == [(200, 900)], left
