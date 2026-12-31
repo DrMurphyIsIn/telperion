@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased -- the scaled-interval v2 mirrors and b-1's Lean texts (R2 (a)-3, a4-intervals, 2026-12-31)
+
+- Kind: new modules; no existing behaviour changes. `telperion.interval_ops_v2` adds exact-integer Python mirrors of
+  inv, sqrt, pi and log on scaled intervals, refused for anything but a pair of exact integers of at most 4096 bits.
+  `telperion.interval_widths` tables the log boxes' widths for fixed generic arguments.
+  `telperion.scaled_interval_v2_prelude` holds the ScaledIntervalV2 Lean prelude text, over the unchanged
+  ScaledInterval prelude. `telperion.interval_v2_texts` writes b-1's Lean texts, and a refutation for each of its
+  20 forgeries, into a new folder outside the repository (`python -m telperion.interval_v2_texts <folder>`).
+- Every Lean text these modules return passes `lean_lint.gated_text` unchanged.
+- These modules and their tests run no Lean. Whether a text builds is a Lean block's to measure, not the suite's.
+
 ## Unreleased -- the hypothesis registry, empty and pinned; one signer word (R1C Stage 1 (a)-2, R2-1a a-2, 2026-12-30)
 
 - [BC] A hypothesis registry lives inside the package, at src/telperion/hypotheses/, and every door reads it through

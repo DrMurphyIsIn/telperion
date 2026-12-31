@@ -424,6 +424,8 @@ EXCLUDED_W = {**{(f, n): r for (f, n), r in EXCLUDED.items()}, **{
     ("islands.py", "read_inner"): _PARSE,
     ("port_match.py", "decl_kind"): _PARSE,
     ("port_match.py", "statement_text"): _PARSE,
+    ("scaled_interval_v2_prelude.py", "scaled_interval_v2_statement_blocks"):
+        _PARSE + " (the prelude's statement blocks, PIN-1)",
     ("lean_lint.py", "lint_lean_text"): _PARSE + " (its issue messages; it holds 'sorry' as a pattern)",
     ("cilog.py", "CATALOG"): "data: notes of CI lessons, prose",
     ("vacuity_probes.py", "ZOO"): "data: probe statements compiled by the vacuity harness (holds sorry on purpose)",
@@ -484,7 +486,7 @@ _READER = {
     ("port_match.py", "decl_kind"), ("port_match.py", "statement_text"), ("lean_lint.py", "lint_lean_text"),
     ("cli.py", "cmd_lint_lean"), ("mcp_server.py", "audit_lean"), ("normalize.py", "normalize_lean"),
     ("kernel/composite.py", "split_sections"), ("kernel/validate.py", "require_cert_theorem"),
-    ("kernel/validate.py", "validate_module"),
+    ("kernel/validate.py", "validate_module"), ("scaled_interval_v2_prelude.py", "scaled_interval_v2_statement_blocks"),
 }
 KIND_W = {k: ("term" if r == _TERM else "replay" if k in REPLAY_CONTROLS else "writer-excluded" if k in _WRITER_EXCLUDED
               else "reader" if k in _READER else "none") for k, r in EXCLUDED_W.items()}
