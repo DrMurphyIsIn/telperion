@@ -1,9 +1,9 @@
 """The door for foreign Lean (Track B, TB-1; the sandbox note v0.1, FIT by bb with s-1 to s-7).
 
 Every build or replay of FOREIGN input (text, a lakefile, a project or a module Telperion did not render itself) is to
-go through `run_confined`. TB-1 adds the door alone, with no backend: on every machine it refuses, and nothing in src
-calls it yet (the routing is B-2; the bubblewrap backend is B-3). Until both land, foreign Lean is not confined by
-this module.
+go through `run_confined`. TB-1 added the door; B-3 adds its bubblewrap backend on Linux (confine_bwrap), chosen only
+when the bwrap executable is at BWRAP. Nothing in src calls the door yet (the routing is B-2), so until B-2 lands,
+foreign Lean is not confined by this module.
 
 What the door does, in this order:
 - F-OWN: our own text is refused here. It runs on its own measured path (bb's Q-5 on the note).
@@ -11,8 +11,8 @@ What the door does, in this order:
 - F-ENV: a variable the caller asks to pass is refused unless it is in ENV_ALLOW. A TELPERION_ name, or a name that
   holds TOKEN, KEY or SECRET in any case, is refused by name.
 - F-ROOT: each root must exist, be a directory, and resolve inside its declared place. The scratch must not lie inside
-  a read-only root. Each entry of a path-valued name (PATH_VALUED: LEAN_PATH) must lie inside a declared root, by its
-  text and again once resolved.
+  a read-only root, and no root may lie inside the scratch (B-3 addendum 4 (xi)). Each entry of a path-valued name
+  (PATH_VALUED: LEAN_PATH) must lie inside a declared root, by its text and again once resolved.
 - F-NOBACKEND and F-SELFCHECK: a backend must exist for the platform and pass its own self-check.
 Then a Plan is built from nothing: the roots, the scratch as the one writable place, and an environment of PATH (the
 toolchain's bin, then the system's), HOME (the scratch), fixed LANG and TZ, and the allowed names. The backend's
@@ -50,6 +50,10 @@ ENV_ALLOW: frozenset[str] = frozenset({"LEAN_PATH"})
 PATH_VALUED: frozenset[str] = frozenset({"LEAN_PATH"})
 FIXED_ENV: dict[str, str] = {"LANG": "C.UTF-8", "TZ": "UTC"}
 SYSTEM_PATH = "/usr/bin:/bin"
+#: B-3: the bubblewrap executable, at a fixed path (the door reads no PATH or other variable).
+BWRAP = Path("/usr/bin/bwrap")
+#: B-3 (y-4): the fixed set of F-NOBACKEND's `what`, with no path and no interpolation.
+WHAT_SET: frozenset[str] = frozenset({"the bubblewrap package is not installed", "none for this platform"})
 _SECRET_LIKE = ("TOKEN", "KEY", "SECRET")
 
 
@@ -107,7 +111,10 @@ class ConfinedResult:
 
 
 def _backend_for(system: str):
-    """The confinement backend for `system`, or None. TB-1 has none on any system; B-3 adds bubblewrap on Linux."""
+    """The confinement backend for `system`, or None: bubblewrap on Linux when BWRAP exists (B-3), else None."""
+    if system == "Linux" and BWRAP.exists():
+        from .confine_bwrap import BwrapBackend
+        return BwrapBackend()
     return None
 
 
@@ -140,6 +147,8 @@ def _check_roots(roots: Roots, scratch: Path) -> None:
     for r in roots.all():
         if s.is_relative_to(r.path.resolve()):
             raise ConfineRefused("F-ROOT", name="scratch", why=f"it lies inside the read-only root {r.name}")
+        if r.path.resolve().is_relative_to(s):                    # B-3 addendum 4 (xi): the other direction
+            raise ConfineRefused("F-ROOT", name=r.name, why="it lies inside the scratch")
 
 
 def _check_path_values(env_allow: Mapping[str, str], roots: Roots) -> None:
@@ -172,7 +181,8 @@ def run_confined(argv: Sequence[str], *, roots: Roots, scratch: Path, env_allow:
     _check_path_values(env_allow, roots)
     backend = _backend_for(system)
     if backend is None:
-        raise ConfineRefused("F-NOBACKEND", what=f"none for {system} (the bubblewrap backend comes with B-3)")
+        what = "the bubblewrap package is not installed" if system == "Linux" else "none for this platform"
+        raise ConfineRefused("F-NOBACKEND", what=what)
     failed = backend.self_check()
     if failed:
         raise ConfineRefused("F-SELFCHECK", part=", ".join(failed))

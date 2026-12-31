@@ -97,6 +97,7 @@ def test_F_MAC_foreign_lean_on_macos_is_refused(monkeypatch, tmp_path):
 def test_F_NOBACKEND_linux_with_no_backend_is_refused(monkeypatch, tmp_path):
     C = _door()
     _linux(monkeypatch, C)                                            # the real lookup: no backend exists in TB-1
+    monkeypatch.setattr(C, "BWRAP", tmp_path / "absent-bwrap")
     reason = _refused(C, "F-NOBACKEND", lambda: _call(C, tmp_path))
     assert reason.startswith("no confinement backend: ") and "bubblewrap" in reason, reason
 
@@ -131,6 +132,9 @@ def _bad_root(C, tmp_path, case):
     elif case == "scratch_inside_a_root":
         scratch = base / "env" / "scratch"
         scratch.mkdir()
+    elif case == "root_inside_the_scratch":                          # B-3 addendum 4 (xi)
+        (scratch / "proj").mkdir()
+        good["project"] = C.Root("project", scratch / "proj", tmp_path)
     return C.Roots(**good), scratch
 
 
@@ -149,7 +153,7 @@ def _lean_path(tmp_path, case):
 
 
 @pytest.mark.parametrize("case", ["missing", "not_a_directory", "symlink_escape", "scratch_inside_a_root",
-                                  "lean_path_outside", "lean_path_symlink_out"])
+                                  "root_inside_the_scratch", "lean_path_outside", "lean_path_symlink_out"])
 def test_F_ROOT_refused(case, monkeypatch, tmp_path):
     C = _door()
     fake = _Fake(C)
@@ -231,6 +235,7 @@ def test_no_off_switch_by_any_variable(monkeypatch, tmp_path):
     for name in ("TELPERION_CONFINE", "TELPERION_UNCONFINED", "TELPERION_NO_SANDBOX", "TELPERION_CONFINE_OFF",
                  "CONFINE", "NO_CONFINE", "UNSAFE"):
         monkeypatch.setenv(name, "0" if name.endswith("CONFINE") else "1")
+    monkeypatch.setattr(C, "BWRAP", tmp_path / "absent-bwrap")
     for system, code in (("Linux", "F-NOBACKEND"), ("Darwin", "F-MAC")):
         monkeypatch.setattr(C.platform, "system", lambda s=system: s)
         _refused(C, code, lambda: _call(C, tmp_path))

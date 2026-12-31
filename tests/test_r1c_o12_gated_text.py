@@ -662,6 +662,7 @@ def test_G4w_control_a_declaration_literal_in_a_term_renderer_is_flagged():
 #: Private holders of Lean literals excluded by name, each with its kind and reason (as EXCLUDED_W). Read one by one
 #: (C9_C2_GREEN2 console); the rest of the 59 are gated or held by the caller read.
 _PMSG = "a message or problem text: its line only begins with a Lean word"
+_PROBE = "a Python probe text for a self-check row, run by python3 inside the confinement; writes no Lean"
 PRIVATE_EXCLUDED: dict = {
     **{k: {"kind": "none", "reason": _PMSG} for k in (
         ("certificates.py", "CertifiedFamily.__post_init__"),   # R1C C-2c moved the class from certify.py
@@ -703,6 +704,9 @@ PRIVATE_EXCLUDED: dict = {
     ("kernel/pipeline.py", "_prepare"): {"kind": "reader", "reason": (
         "rewrites one import line of the Tie text assemble() built, so that validate_module reads the module the cache "
         "names; writes no Lean of its own (kernel/pipeline.py :780-784)")},
+    # B-3 (bb 270d6649, o-1): two self-check rows of the bubblewrap backend, by file and qualified name
+    ("confine_bwrap.py", "BwrapBackend._row_credentials"): {"kind": "none", "reason": _PROBE},
+    ("confine_bwrap.py", "BwrapBackend._row_net"): {"kind": "none", "reason": _PROBE},
 }
 
 

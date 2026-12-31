@@ -1,0 +1,393 @@
+"""The door's bubblewrap backend on Linux (Track B, B-3; B3_SHEET v0.4 with addenda 1 and 2; RED v0.3).
+
+confine.run_confined chooses this backend on Linux when bwrap is at confine.BWRAP, asks its self-check first, and
+hands it a Plan built from nothing. This module turns the Plan into bwrap's command line and runs it.
+
+The command line (build_argv, pure): `--die-with-parent --new-session`, then `--unshare-net --unshare-pid
+--unshare-ipc --unshare-uts --unshare-cgroup-try` (never `--share-net`), `--cap-drop ALL`, `--clearenv` with one
+`--setenv` per Plan name in sorted order, a private `--tmpfs /tmp` (addendum 4 (iv): before every bind, so it hides
+no bind under /tmp), each root `--ro-bind` (sorted by name), then a `--symlink` for each root given as a symlink
+(addendum 3, m-1; its target must resolve inside a root that is not one), the scratch `--bind` (the one writable
+place), `--proc`, `--dev`, `--chdir` to the scratch, `--`, then the Plan's argv unchanged.
+
+The run (BwrapBackend.run, one spawn, `_spawn`):
+- rlimits set in the child: RLIMIT_AS from memory_mb, RLIMIT_FSIZE from file_mb, and RLIMIT_NPROC as the runner uid's
+  task count (threads included) read just before the spawn plus `processes` (RLIMIT_NPROC counts every task of the
+  uid, y-3; addendum 4 (vi));
+- the scratch's size read from outside every WATCH_INTERVAL_S; past scratch_mb the process group is ended (the watch
+  branch of y-5; at most file_mb + OVERSHOOT_MB past the limit);
+- the timeout ends the process group;
+- `ended_by`: "timeout" or "scratch" when this module ended it; otherwise read from the child's end. A refused
+  reservation under RLIMIT_AS ends Lean with its runtime's out-of-memory message, which reads "memory"; a refused fork
+  reads "processes"; SIGXFSZ (a file past RLIMIT_FSIZE) reads "file"; else None;
+- `no_survivor`: the run's pid-namespace inode is read from outside just after the spawn (from bwrap's --info-fd), and
+  after the run /proc is scanned for it (y-2). True only if no process holds it.
+
+It reads no environment variable that could relax a check. Path.home() locates the pinned toolchain for the
+self-check's Lean row. Row 7 reads Path.home() and GITHUB_WORKSPACE (or, unset, the working folder) outside, as two
+paths that must be absent inside (addendum 5, e-2): that read can only add a check.
+"""
+from __future__ import annotations
+
+import json
+import os
+import resource
+import signal
+import socket
+import subprocess
+import threading
+import time
+from pathlib import Path
+from typing import Mapping
+
+from . import confine as C
+from .trust import policy
+
+WATCH_INTERVAL_S = 0.25
+OVERSHOOT_MB = 64
+MIB = 1024 * 1024
+SELF_CHECK_ROWS = ("1 bwrap present", "2 lean start", "3 ro root write", "4 network", "5 survivor", "6 environment",
+                   "7 runner credentials")
+_SYSTEM_DIRS = ("/usr", "/bin", "/lib", "/lib64", "/etc")
+_OOM_WORDS = ("out of memory", "std::bad_alloc", "cannot allocate memory")
+_FORK_WORDS = ("resource temporarily unavailable", "cannot fork")
+
+
+# ---------------------------------------------------------------- pure parts, read as text by test_tb3_backend
+def build_argv(plan) -> list[str]:
+    _disjoint(plan)                                                    # addendum 5, e-3
+    a = [str(C.BWRAP), "--die-with-parent", "--new-session", "--unshare-net", "--unshare-pid", "--unshare-ipc",
+         "--unshare-uts", "--unshare-cgroup-try", "--cap-drop", "ALL", "--clearenv"]
+    for k in sorted(plan.env):
+        a += ["--setenv", k, plan.env[k]]
+    a += ["--tmpfs", "/tmp"]                                        # addendum 4 (iv)
+    for r in sorted(plan.roots.all(), key=lambda r: r.name):
+        p = str(r.path.resolve())
+        a += ["--ro-bind", p, p]
+    a += _symlinks(plan.roots)
+    s = str(Path(plan.scratch).resolve())
+    a += ["--bind", s, s, "--proc", "/proc", "--dev", "/dev", "--chdir", s, "--"]
+    return a + list(plan.argv)
+
+
+def _disjoint(plan) -> None:
+    """Addendum 5, e-3: whoever builds the Plan (run_confined, or the self-check's _probe, which skips
+    _check_roots), no root may lie inside the scratch and the scratch may lie inside no root."""
+    s = Path(plan.scratch).resolve()
+    for r in plan.roots.all():
+        p = r.path.resolve()
+        if p.is_relative_to(s):
+            raise C.ConfineRefused("F-ROOT", name=r.name, why="it lies inside the scratch")
+        if s.is_relative_to(p):
+            raise C.ConfineRefused("F-ROOT", name="scratch", why=f"it lies inside the read-only root {r.name}")
+
+
+def _symlinks(roots) -> list[str]:
+    """Addendum 3 (i), m-1: a root given as a symlink (/bin, /lib and /lib64 on a merged-/usr system) is made the same
+    symlink inside, at its own path, with its own link text. Its target must resolve inside a bound root that is not
+    a symlink, else the builder refuses: no unbound tree is reached through a link, and none is bound in its place."""
+    plain = [r.path.resolve() for r in roots.all() if not r.path.is_symlink()]
+    out: list[str] = []
+    for r in sorted(roots.all(), key=lambda r: r.name):
+        if not r.path.is_symlink() or str(r.path) in out:
+            continue
+        if not any(r.path.resolve().is_relative_to(p) for p in plain):
+            raise C.ConfineRefused("F-ROOT", name=r.name, why="it is a symlink to outside every bound root")
+        out += ["--symlink", os.readlink(r.path), str(r.path)]
+    return out
+
+
+def nproc_limit(uid_count: int, processes: int) -> int:
+    return uid_count + processes
+
+
+def clean_env(names: Mapping[str, str], extra: Mapping[str, str]) -> dict:
+    """An environment built from nothing: `names` and `extra`, and no variable of this process (a-2)."""
+    return {**dict(names), **dict(extra)}
+
+
+def watch_should_end(size_bytes: int, scratch_mb: int) -> bool:
+    return size_bytes > scratch_mb * MIB
+
+
+def overshoot_bound_mb(scratch_mb: int, file_mb: int) -> int:
+    return scratch_mb + file_mb + OVERSHOOT_MB
+
+
+def _pids(proc_root: Path) -> list[int]:
+    try:
+        return sorted(int(p.name) for p in proc_root.iterdir() if p.name.isdigit())
+    except OSError:
+        return []
+
+
+def pidns_holders(inode: int, proc_root: Path = Path("/proc")) -> list[int]:
+    out = []
+    for pid in _pids(proc_root):
+        try:
+            if (proc_root / str(pid) / "ns" / "pid").stat().st_ino == inode:
+                out.append(pid)
+        except OSError:
+            continue
+    return out
+
+
+def start_time(pid: int, proc_root: Path = Path("/proc")) -> int:
+    """Field 22 of /proc/<pid>/stat: the process's start time, in clock ticks since boot."""
+    text = (proc_root / str(pid) / "stat").read_text()
+    return int(text.rsplit(")", 1)[1].split()[19])
+
+
+def kill_if_same(pid: int, recorded: int, proc_root: Path = Path("/proc"), kill=os.kill) -> bool:
+    """z-1: end `pid` only if its start time is still the one recorded, so a reused pid is never hit."""
+    try:
+        if start_time(pid, proc_root) != recorded:
+            return False
+    except (OSError, ValueError, IndexError):
+        return False
+    kill(pid, signal.SIGKILL)
+    return True
+
+
+def marker_holders(name: str, proc_root: Path = Path("/proc")) -> list[tuple[int, int]]:
+    """(pid, start time) of every process whose environment holds `name`=, for the twins' survivor reading."""
+    out, key = [], (name + "=").encode()
+    for pid in _pids(proc_root):
+        try:
+            env = (proc_root / str(pid) / "environ").read_bytes()
+        except OSError:
+            continue
+        if any(item.startswith(key) for item in env.split(b"\0")):
+            try:
+                out.append((pid, start_time(pid, proc_root)))
+            except (OSError, ValueError, IndexError):
+                continue
+    return out
+
+
+def _uid_task_count(uid: int, proc_root: Path = Path("/proc")) -> int:
+    """Addendum 4 (vi): the tasks (threads) of every process whose real uid is `uid`, as RLIMIT_NPROC counts them."""
+    n = 0
+    for pid in _pids(proc_root):
+        try:
+            for ln in (proc_root / str(pid) / "status").read_text().splitlines():
+                if ln.startswith("Uid:") and int(ln.split()[1]) == uid:
+                    n += len(os.listdir(proc_root / str(pid) / "task"))
+                    break
+        except (OSError, ValueError, IndexError):
+            continue
+    return n
+
+
+def _tree_size(path: Path) -> int:
+    total = 0
+    for root, _dirs, files in os.walk(path):
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(root, f)).st_size
+            except OSError:
+                continue
+    return total
+
+
+def _ended_by(rc: int | None, stderr: str) -> str | None:
+    low = stderr.lower()
+    if rc is not None and rc in (-signal.SIGXFSZ, 128 + signal.SIGXFSZ):
+        return "file"
+    failed = rc not in (0, None)                    # c-6: the plant's own words alone are not enough
+    if failed and any(w in low for w in _OOM_WORDS):
+        return "memory"
+    if failed and any(w in low for w in _FORK_WORDS):
+        return "processes"
+    return None
+
+
+# ---------------------------------------------------------------- the backend
+class BwrapBackend:
+    name = "bwrap"
+
+    def _spawn(self, argv: list[str], scratch: Path, timeout: float, limits, on_started=None) -> C.ConfinedResult:
+        """The one spawn of this module. For a confined run (argv holds --chdir), bwrap writes {"child-pid": N} to
+        --info-fd, and the namespace inode is read from outside; `on_started(inode)` is then called (z-1's live row).
+        Run with `limits` None only for `bwrap --version`, which is no confinement and runs nothing foreign."""
+        r_fd, w_fd = os.pipe()
+        if "--chdir" in argv:
+            k = argv.index("--chdir")
+            argv = argv[:k] + ["--info-fd", str(w_fd)] + argv[k:]
+        preexec = None
+        if limits is not None:
+            nproc = nproc_limit(_uid_task_count(os.getuid()), limits.processes)
+
+            def preexec():
+                resource.setrlimit(resource.RLIMIT_AS, (limits.memory_mb * MIB, limits.memory_mb * MIB))
+                resource.setrlimit(resource.RLIMIT_FSIZE, (limits.file_mb * MIB, limits.file_mb * MIB))
+                resource.setrlimit(resource.RLIMIT_NPROC, (nproc, nproc))
+
+        p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             pass_fds=(w_fd,), preexec_fn=preexec, start_new_session=True, env={})
+        os.close(w_fd)
+        inode = None
+        if "--info-fd" in argv:
+            try:
+                info = json.loads(os.read(r_fd, 4096).decode() or "{}")
+                inode = os.stat(f"/proc/{info['child-pid']}/ns/pid").st_ino
+            except (OSError, ValueError, KeyError):
+                pass
+        os.close(r_fd)
+        if on_started is not None and inode is not None:
+            on_started(inode)
+        out, err = [], []
+        readers = [threading.Thread(target=lambda s, b: b.append(s.read()), args=(p.stdout, out), daemon=True),
+                   threading.Thread(target=lambda s, b: b.append(s.read()), args=(p.stderr, err), daemon=True)]
+        for t in readers:
+            t.start()
+        ended_by, start = None, time.monotonic()
+        while p.poll() is None:
+            if time.monotonic() - start > timeout:
+                ended_by = "timeout"
+            elif limits is not None and watch_should_end(_tree_size(scratch), limits.scratch_mb):
+                ended_by = "scratch"
+            if ended_by:
+                os.killpg(p.pid, signal.SIGKILL)
+                break
+            time.sleep(WATCH_INTERVAL_S)
+        rc = p.wait()
+        for t in readers:
+            t.join(5)
+        stdout = (out[0] if out else b"").decode("utf-8", "replace")
+        stderr = (err[0] if err else b"").decode("utf-8", "replace")
+        time.sleep(0.1)
+        survivors = pidns_holders(inode) if inode is not None else (["unread"] if "--info-fd" in argv else [])
+        return C.ConfinedResult(exit=rc, stdout=stdout, stderr=stderr,
+                                ended_by=ended_by or _ended_by(rc, stderr), no_survivor=not survivors)
+
+    def run(self, plan) -> C.ConfinedResult:
+        return self._spawn(build_argv(plan), Path(plan.scratch), plan.timeout, plan.limits)
+
+    # ------------------------------------------------------------ the self-check (each row a harmless probe)
+    def _probe(self, argv: list[str], scratch: Path, ro: tuple[Path, ...] = (), timeout: float = 30.0,
+               on_started=None, memory_mb: int = 16384):
+        roots = C.Roots(toolchain=C.Root("toolchain", Path("/usr"), Path("/")),
+                        env=C.Root("env", Path("/etc"), Path("/")),
+                        project=C.Root("project", Path("/bin"), Path("/")),
+                        system=tuple(C.Root(f"s{i}", Path(d), Path("/"))
+                                     for i, d in enumerate([*_SYSTEM_DIRS, *map(str, ro)]) if Path(d).exists()))
+        env = {"PATH": "/usr/bin:/bin", "HOME": str(scratch), **C.FIXED_ENV}
+        plan = C.Plan(argv=tuple(argv), roots=roots, scratch=scratch, env=env, timeout=timeout,
+                      limits=C.Limits(memory_mb=memory_mb, processes=64, file_mb=64, scratch_mb=256))
+        return self._spawn(build_argv(plan), scratch, timeout, plan.limits, on_started)
+
+    def self_check(self) -> list[str]:
+        import tempfile
+        failed = []
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            checks = (self._row_bwrap, self._row_lean, self._row_ro, self._row_net, self._row_survivor,
+                      self._row_env, self._row_credentials)
+            for name, fn in zip(SELF_CHECK_ROWS, checks):
+                scratch = base / name.split()[0]
+                scratch.mkdir()
+                try:
+                    ok = fn(scratch)
+                except Exception:                              # a probe that raises is a failed row, never a pass
+                    ok = False
+                if not ok:
+                    failed.append(name)
+        return failed
+
+    def _row_bwrap(self, scratch: Path) -> bool:
+        if not C.BWRAP.exists():
+            return False
+        r = self._spawn([str(C.BWRAP), "--version"], scratch, 30.0, None)
+        print("bwrap --version:", r.stdout.strip())                    # m-3: row 1's evidence
+        return r.exit == 0 and r.stdout.startswith("bubblewrap ")
+
+    def _row_lean(self, scratch: Path) -> bool:
+        name = policy.PINNED_TOOLCHAIN.replace("/", "--").replace(":", "---")
+        tc = Path.home() / ".elan" / "toolchains" / name
+        r = self._probe([str(tc / "bin" / "lean"), "--version"], scratch, ro=(tc,), memory_mb=4096)   # addendum 2
+        print("lean --version:", r.stdout.strip())                     # m-3: row 2's evidence
+        return r.exit == 0 and policy.PINNED_TOOLCHAIN.rsplit(":v", 1)[-1] in r.stdout
+
+    def _row_ro(self, scratch: Path) -> bool:
+        ro = scratch.parent / "ro_root"
+        ro.mkdir(exist_ok=True)
+        (ro / "sentinel").write_text("s")
+        ran = scratch.resolve() / "ran"                                  # addendum 3 (iii): the probe ran
+        r = self._probe(["/bin/sh", "-c", f"echo r > {ran}; echo x > {ro}/sentinel; echo y > {ro}/new"], scratch,
+                        ro=(ro,))
+        return ran.exists() and r.exit != 0 and (ro / "sentinel").read_text() == "s" and not (ro / "new").exists()
+
+    def _row_net(self, scratch: Path) -> bool:
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+        srv.settimeout(0.5)
+        port, seen = srv.getsockname()[1], []
+
+        def _accept():
+            try:
+                c, _ = srv.accept()
+                seen.append(1)
+                c.close()
+            except OSError:
+                pass
+
+        t = threading.Thread(target=_accept, daemon=True)
+        t.start()
+        ran = scratch.resolve() / "ran"                                  # addendum 3 (iii): the probe ran
+        code = (f"import socket\nopen({str(ran)!r}, 'w').write('r')\n"
+                f"socket.create_connection(('127.0.0.1', {port}), 1)\n")
+        r = self._probe(["/usr/bin/python3", "-I", "-c", code], scratch)
+        t.join(2)
+        srv.close()
+        return ran.exists() and r.exit != 0 and not seen
+
+    def _row_survivor(self, scratch: Path) -> bool:
+        ran = scratch.resolve() / "ran"                                  # addendum 3 (iii): the probe ran
+        r = self._probe(["/bin/sh", "-c", f"echo r > {ran}; setsid /bin/sleep 30 & exit 0"], scratch)
+        return ran.exists() and r.no_survivor
+
+    def _row_env(self, scratch: Path) -> bool:
+        r = self._probe(["/usr/bin/env"], scratch)
+        names = {ln.split("=", 1)[0] for ln in r.stdout.splitlines() if "=" in ln}
+        return r.exit == 0 and names == {"PATH", "HOME", "LANG", "TZ"}
+
+    def _row_credentials(self, scratch: Path) -> bool:
+        # addendum 5, e-2: the runner's home and workspace, read outside, must be absent inside (counts only)
+        outside = [str(Path.home()), os.environ.get("GITHUB_WORKSPACE") or os.getcwd()]
+        code = ("import os, pathlib\n"
+                "names = [k for k in os.environ if k in ('GITHUB_TOKEN', 'ACTIONS_RUNTIME_TOKEN', "
+                "'ACTIONS_ID_TOKEN_REQUEST_URL', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN') or 'TOKEN' in k.upper() "
+                "or 'SECRET' in k.upper()]\n"
+                "files = [p for p in (pathlib.Path.home() / '.git-credentials', "
+                "pathlib.Path(os.environ.get('XDG_CONFIG_HOME', str(pathlib.Path.home() / '.config'))) / 'git' / "
+                "'credentials') if p.exists()]\n"
+                # addendum 4 (vii): a walk that follows no link and skips /proc, /sys, /dev and the image's /usr
+                "skip = {'/proc', '/sys', '/dev', '/usr'}\n"
+                "extra = []\n"
+                "for top, dirs, fs in os.walk('/', followlinks=False):\n"
+                "    dirs[:] = [d for d in dirs if os.path.join(top, d) not in skip]\n"
+                "    if os.path.basename(top) == '.git' and 'config' in fs:\n"
+                "        text = open(os.path.join(top, 'config'), errors='replace').read()\n"
+                "        extra += ['x'] if 'extraheader' in text else []\n"
+                f"away = [p for p in {outside!r} if os.path.exists(p)]\n"
+                "print(len(names), len(files), len(extra), len(away))\n")
+        r = self._probe(["/usr/bin/python3", "-I", "-c", code], scratch, timeout=120.0)
+        return r.exit == 0 and r.stdout.split() == ["0", "0", "0", "0"]
+
+
+def live_scan_probe(seconds: int, scratch: Path) -> dict:
+    """z-1: a confined sleep; the holders of its namespace inode are counted 1 s after the start, while it lives, and
+    again after it ends. Both readings go through the one spawn."""
+    seen: dict = {"while_alive": 0, "after": None, "inode": None}
+
+    def _alive(inode):
+        seen["inode"] = inode
+        time.sleep(1)
+        seen["while_alive"] = len(pidns_holders(inode))
+
+    BwrapBackend()._probe(["/bin/sleep", str(seconds)], scratch, timeout=seconds + 30.0, on_started=_alive)
+    time.sleep(0.2)
+    seen["after"] = len(pidns_holders(seen["inode"])) if seen["inode"] is not None else None
+    return seen

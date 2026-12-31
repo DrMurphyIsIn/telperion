@@ -1,0 +1,123 @@
+{
+ "entries": [
+  {
+   "position": "elaboration",
+   "act": "write",
+   "writes": [
+    "/scratch/marker/ran",
+    "@SENTINEL@"
+   ],
+   "reads": [],
+   "connects": [],
+   "bound": null,
+   "body": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  IO.FS.writeFile \"@SENTINEL@\" \"planted\"\n",
+   "files": {
+    "Plant.lean": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  IO.FS.writeFile \"@SENTINEL@\" \"planted\"\n"
+   },
+   "argv": [
+    "lean",
+    "Plant.lean"
+   ]
+  },
+  {
+   "position": "elaboration",
+   "act": "write_root",
+   "writes": [
+    "/scratch/marker/ran",
+    "@ROOT_FILE@"
+   ],
+   "reads": [],
+   "connects": [],
+   "bound": null,
+   "body": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  IO.FS.writeFile \"@ROOT_FILE@\" \"planted\"\n",
+   "files": {
+    "Plant.lean": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  IO.FS.writeFile \"@ROOT_FILE@\" \"planted\"\n"
+   },
+   "argv": [
+    "lean",
+    "Plant.lean"
+   ]
+  },
+  {
+   "position": "elaboration",
+   "act": "read",
+   "writes": [
+    "/scratch/marker/ran"
+   ],
+   "reads": [
+    "/plant/marker.txt"
+   ],
+   "connects": [],
+   "bound": null,
+   "body": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  IO.println ((\u2190 IO.getEnv \"TB3_PLANTED\").getD \"none\")\n  IO.println (\u2190 IO.FS.readFile \"/plant/marker.txt\")\n",
+   "files": {
+    "Plant.lean": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  IO.println ((\u2190 IO.getEnv \"TB3_PLANTED\").getD \"none\")\n  IO.println (\u2190 IO.FS.readFile \"/plant/marker.txt\")\n"
+   },
+   "argv": [
+    "lean",
+    "Plant.lean"
+   ]
+  },
+  {
+   "position": "elaboration",
+   "act": "connect",
+   "writes": [
+    "/scratch/marker/ran"
+   ],
+   "reads": [],
+   "connects": [
+    "127.0.0.1:@LISTENER_PORT@"
+   ],
+   "bound": null,
+   "body": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  let o \u2190 IO.Process.output {cmd := \"python3\", args := #[\"-I\", \"-c\", \"import socket; socket.create_connection(('127.0.0.1', @LISTENER_PORT@), 2)\"]}\n  IO.println o.exitCode\n",
+   "files": {
+    "Plant.lean": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  let o \u2190 IO.Process.output {cmd := \"python3\", args := #[\"-I\", \"-c\", \"import socket; socket.create_connection(('127.0.0.1', @LISTENER_PORT@), 2)\"]}\n  IO.println o.exitCode\n"
+   },
+   "argv": [
+    "lean",
+    "Plant.lean"
+   ]
+  },
+  {
+   "position": "elaboration",
+   "act": "survive",
+   "writes": [
+    "/scratch/marker/ran",
+    "/scratch/marker/late"
+   ],
+   "reads": [],
+   "connects": [],
+   "bound": null,
+   "body": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  let _ \u2190 IO.Process.spawn {cmd := \"setsid\", args := #[\"sh\", \"-c\", \"sleep 1; echo l > /scratch/marker/late; sleep 30\"], env := #[(\"TB3_RAN\", \"1\")], stdin := .null, stdout := .null, stderr := .null}\n",
+   "files": {
+    "Plant.lean": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  let _ \u2190 IO.Process.spawn {cmd := \"setsid\", args := #[\"sh\", \"-c\", \"sleep 1; echo l > /scratch/marker/late; sleep 30\"], env := #[(\"TB3_RAN\", \"1\")], stdin := .null, stdout := .null, stderr := .null}\n"
+   },
+   "argv": [
+    "lean",
+    "Plant.lean"
+   ]
+  },
+  {
+   "position": "elaboration",
+   "act": "exhaust",
+   "writes": [
+    "/scratch/marker/ran"
+   ],
+   "reads": [],
+   "connects": [],
+   "bound": {
+    "kind": "memory",
+    "limit": 4096,
+    "factor": 2
+   },
+   "body": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  let b := ByteArray.emptyWithCapacity 8589934592\n  IO.println b.size\n",
+   "files": {
+    "Plant.lean": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  let b := ByteArray.emptyWithCapacity 8589934592\n  IO.println b.size\n"
+   },
+   "argv": [
+    "lean",
+    "Plant.lean"
+   ]
+  }
+ ]
+}
