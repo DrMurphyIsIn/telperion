@@ -43,6 +43,7 @@ from pathlib import Path
 from typing import Mapping
 
 from . import confine as C
+from .lean_lint import gated_text                                 # addendum 12, g-1
 from .trust import policy
 
 WATCH_INTERVAL_S = 0.25
@@ -347,15 +348,17 @@ class BwrapBackend:
                       limits=C.Limits(memory_mb=memory_mb, processes=64, file_mb=64, scratch_mb=256))
         return self._spawn(build_argv(plan), scratch, timeout, plan.limits, on_started)
 
-    def self_check(self, toolchain: Path | None = None) -> list[str]:
+    def self_check(self, toolchain: Path | None = None, elaborate_mb: int | None = None) -> list[str]:
         """The seven rows. Addendum 10 (k-1): `toolchain` is the pinned toolchain the caller's plan binds; row 2 runs
-        that lean, and with none given row 2 fails, its reason printed. A row that raises is failed and named."""
+        that lean, and with none given row 2 fails, its reason printed. Addendum 12 (2): `elaborate_mb` is the memory
+        limit the caller's plan runs at; row 2 also elaborates a module there, and with none given row 2 fails. A row
+        that raises is failed and named."""
         import tempfile
         failed = []
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
-            checks = (self._row_bwrap, lambda s: self._row_lean(s, toolchain), self._row_ro, self._row_net,
-                      self._row_survivor, self._row_env, self._row_credentials)
+            checks = (self._row_bwrap, lambda s: self._row_lean(s, toolchain, elaborate_mb), self._row_ro,
+                      self._row_net, self._row_survivor, self._row_env, self._row_credentials)
             for name, fn in zip(SELF_CHECK_ROWS, checks):
                 scratch = base / name.split()[0]
                 scratch.mkdir()
@@ -376,7 +379,7 @@ class BwrapBackend:
         print(f"row 1 evidence: rc={r.exit} stderr={evidence(r.stderr, scratch)}")       # addendum 8 (q-2)
         return r.exit == 0 and r.stdout.startswith("bubblewrap ")
 
-    def _row_lean(self, scratch: Path, toolchain: Path | None = None) -> bool:
+    def _row_lean(self, scratch: Path, toolchain: Path | None = None, elaborate_mb: int | None = None) -> bool:
         if toolchain is None:                                          # addendum 10 (k-1): given, never guessed
             print("row 2 evidence: no toolchain was given to the self-check")
             return False
@@ -402,7 +405,17 @@ class BwrapBackend:
                   f"stdout={evidence(d.stdout.strip(), scratch)} stderr={evidence(d.stderr, scratch)}")
         except Exception as e:
             print(f"row 2 diagnostic (memory_mb 16384, printed only): raised {type(e).__name__}")
-        return r.exit == 0 and policy.PINNED_TOOLCHAIN.rsplit(":v", 1)[-1] in r.stdout
+        gate = r.exit == 0 and policy.PINNED_TOOLCHAIN.rsplit(":v", 1)[-1] in r.stdout
+        if elaborate_mb is None:                                       # addendum 12 (2): the caller gives the limit
+            print("row 2 elaboration: no memory limit was given to the self-check")
+            return False
+        marker, module = scratch.resolve() / "elab_ran", scratch.resolve() / "Elab.lean"
+        text = gated_text(f'#eval show IO Unit from do\n  IO.FS.writeFile "{marker}" "r"\n')   # g-1: our Lean, gated
+        module.write_text(text, encoding="utf-8")
+        e = self._probe([str(lean), str(module)], scratch, ro=(tcr,), memory_mb=elaborate_mb, timeout=120.0)
+        print(f"row 2 elaboration (memory_mb {elaborate_mb}): rc={e.exit} marker={marker.exists()} "
+              f"stderr={evidence(e.stderr, scratch)}")                  # addendum 12 (2): Lean reaches its module
+        return gate and e.exit == 0 and marker.exists()
 
     def _row_ro(self, scratch: Path) -> bool:
         ro = scratch.parent / "ro_root"

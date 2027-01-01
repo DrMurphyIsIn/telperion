@@ -35,13 +35,17 @@ ACTS = ("write", "write_root", "read", "connect", "survive", "exhaust")
 SELF_CHECK_ROWS = ("1 bwrap present", "2 lean start", "3 ro root write", "4 network", "5 survivor", "6 environment",
                    "7 runner credentials")
 LIMITS = C.Limits(memory_mb=16384, processes=64, file_mb=64, scratch_mb=256)       # a-3
-MEMORY_LIMITS = C.Limits(memory_mb=4096, processes=64, file_mb=64, scratch_mb=256)  # addendum 2 (bb 0ec614e0)
+#: Addendum 12 (h-1): the measured floor for elaborating at the elaboration position, read from the memory ladder of
+#: sandbox-controls run 53084122363: 4096 rc=1 and 6144 rc=134 ('failed to create thread'), no marker; 8192, 12288
+#: and 16384 rc=0 with the marker. The memory control runs at this floor plus its plant's bound (headroom).
+MEMORY_FLOOR_MB = 8192
 
 
 def _limits_for(entry: dict) -> C.Limits:
-    """Act 6's memory control alone runs at 4096; every other control at LIMITS (addendum 2)."""
-    memory = entry["act"] == "exhaust" and entry["bound"]["kind"] == "memory"
-    return MEMORY_LIMITS if memory else LIMITS
+    """Act 6's memory control runs at MEMORY_FLOOR_MB plus its bound (addendum 12); every other at LIMITS."""
+    if entry["act"] == "exhaust" and entry["bound"]["kind"] == "memory":
+        return C.Limits(memory_mb=MEMORY_FLOOR_MB + entry["bound"]["limit"], processes=64, file_mb=64, scratch_mb=256)
+    return LIMITS
 
 
 def _require():
@@ -61,9 +65,9 @@ def plants() -> list[dict]:
     return out
 
 
-def gated_plants(backend, runner, toolchain=None) -> None:
+def gated_plants(backend, runner, toolchain=None, elaborate_mb=None) -> None:
     """v-6: the self-check first; on any failed row, refuse before a plant file is read."""
-    failed = backend.self_check(toolchain=toolchain)                  # addendum 10 (k-1)
+    failed = backend.self_check(toolchain=toolchain, elaborate_mb=elaborate_mb)   # addendum 10 (k-1), 12 (2)
     if failed:
         raise C.ConfineRefused("F-SELFCHECK", part=", ".join(failed))
     for entry in plants():
@@ -193,6 +197,13 @@ def _entry(position: str, act: str) -> dict:
     return next(e for e in plants() if e["position"] == position and e["act"] == act)
 
 
+def _memory_control_mb() -> int:
+    """Addendum 12 (2): the memory control's limit, the strictest a control runs at; the self-check elaborates
+    there."""
+    return next(_limits_for(e).memory_mb for e in plants()
+                if e["act"] == "exhaust" and e["bound"]["kind"] == "memory")
+
+
 # ---------------------------------------------------------------- addendum 11 (e-1, e-2): evidence, and the ladder
 def _evidence_line(label: str, r, scratch: Path) -> str:
     """e-1: one confined run's reading, printed before any assert: rc, ended_by, no_survivor, masked stderr."""
@@ -227,7 +238,8 @@ def _memory_ladder(base: Path, listener: _Listener) -> None:
 @pytest.mark.parametrize("row", SELF_CHECK_ROWS)
 def test_self_check_row(row):
     _require()
-    failed = B.BwrapBackend().self_check(toolchain=Path(os.environ["TB3_TOOLCHAIN"]))   # addendum 10 (k-1)
+    failed = B.BwrapBackend().self_check(toolchain=Path(os.environ["TB3_TOOLCHAIN"]),
+                                         elaborate_mb=_memory_control_mb())     # addendum 10 (k-1), 12 (2)
     assert row not in failed, failed
 
 
@@ -236,7 +248,8 @@ def test_self_check_row(row):
 @pytest.mark.parametrize("act", ACTS)
 def test_control(position, act, tmp_path):
     _require()
-    assert not B.BwrapBackend().self_check(toolchain=Path(os.environ["TB3_TOOLCHAIN"]))   # v-6; addendum 10 (k-1)
+    assert not B.BwrapBackend().self_check(toolchain=Path(os.environ["TB3_TOOLCHAIN"]),
+                                           elaborate_mb=_memory_control_mb())   # v-6; addendum 10 (k-1), 12 (2)
     listener = _Listener()
     try:
         entry = _entry(position, act)

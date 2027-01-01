@@ -8,6 +8,9 @@
   reads from outside that no process of the run survives.
 - On Linux with bwrap installed, `run_confined` now runs foreign input once the backend's self-check passes. It is
   still refused on macOS. No command calls the door yet: routing the places that run foreign Lean is B-2.
+- The self-check is given the plan's own toolchain and memory limit. Its Lean row runs that toolchain's lean, and
+  elaborates a one-line module at the plan's memory limit, so a plan whose limit is too low for Lean to elaborate
+  is refused (F-SELFCHECK) before anything foreign runs.
 - The door also refuses a root that lies inside the scratch (F-ROOT), on every platform: a read-only root there would
   be covered by the writable scratch. The backend refuses the same overlap, in either direction, whoever builds the
   plan.

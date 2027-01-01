@@ -104,7 +104,7 @@ class _FailingFake:
     def __init__(self):
         self.ran = 0
 
-    def self_check(self, toolchain=None):                             # addendum 10 (k-1)
+    def self_check(self, toolchain=None, elaborate_mb=None):          # addendum 10 (k-1), 12 (2)
         return ["2 lean start"]
 
     def run(self, plan):
@@ -394,12 +394,15 @@ def test_a8_q2_every_row_prints_rc_and_bounded_masked_stderr(tmp_path, monkeypat
 
 
 def test_a8_d1_row2_diagnostic_is_printed_and_never_decides(tmp_path, monkeypatch, capsys):
-    """d-1: row 2 is decided by its memory_mb 4096 run alone; the 16384 run is printed beside it, either way."""
+    """d-1: row 2's gate is its memory_mb 4096 run; the 16384 run is printed beside it, either way. Addendum 12:
+    the row also needs its elaboration at the given limit, here faked to pass."""
     monkeypatch.setattr(B.Path, "home", classmethod(lambda cls: tmp_path / "home"))   # note v: no host ~/.elan
     tok = "Lean (version 4.35.0)\n"
     for gate, diag, want in (((1, "", "e"), (0, tok, ""), False), ((0, tok, ""), (1, "", "e"), True)):
-        monkeypatch.setattr(B.BwrapBackend, "_probe", _fake_probe({"lean@4096": gate, "lean@16384": diag}))
-        assert B.BwrapBackend()._row_lean(tmp_path, tmp_path / "tc") is want       # addendum 10 (k-1)
+        elab = lambda s: ((s.resolve() / "elab_ran").write_text("r"), (0, "", ""))[1]   # addendum 12 (2)
+        monkeypatch.setattr(B.BwrapBackend, "_probe", _fake_probe({"lean@4096": gate, "lean@16384": diag,
+                                                                   "lean@12288": elab}))
+        assert B.BwrapBackend()._row_lean(tmp_path, tmp_path / "tc", 12288) is want   # addendum 10 (k-1), 12
         out = capsys.readouterr().out
         assert f"row 2 evidence (memory_mb 4096, the gate): rc={gate[0]}" in out, out
         assert f"row 2 diagnostic (memory_mb 16384, printed only): rc={diag[0]}" in out, out
@@ -635,10 +638,12 @@ def test_a10_k1_self_check_gives_row2_its_toolchain(tmp_path, monkeypatch):
 
     def probe(self, argv, scratch, *a, **kw):
         seen.append((argv[0], kw.get("ro")))
+        if argv[-1].endswith("Elab.lean"):                           # addendum 12 (2): the elaboration's marker
+            (Path(argv[-1]).parent / "elab_ran").write_text("r")
         return C.ConfinedResult(exit=0, stdout="Lean (version 4.35.0)\n", stderr="", ended_by=None, no_survivor=True)
     monkeypatch.setattr(B.BwrapBackend, "_probe", probe)
     tc = tmp_path / "tc"
-    assert B.BwrapBackend().self_check(toolchain=tc) == []
+    assert B.BwrapBackend().self_check(toolchain=tc, elaborate_mb=12288) == []
     assert seen and all(a == str(tc.resolve() / "bin" / "lean") and r == (tc.resolve(),) for a, r in seen), seen
 
 
@@ -733,3 +738,45 @@ def test_a11_e2_the_ladder_prints_five_readings_and_never_decides(tmp_path, monk
     assert seen == list(T.LADDER_MB), seen
     assert [ln.split(":")[0] for ln in out] == [f"memory ladder {m}" for m in T.LADDER_MB], out
     assert "marker=False" in out[0] and "raised RuntimeError" in out[1] and "marker=True" in out[2], out
+
+
+# ---------------------------------------------------------------- addendum 12 (1), (2), on fakes
+def test_a12_2_row2_needs_its_elaboration_marker_at_the_given_limit(tmp_path, monkeypatch, capsys):
+    """(2): with its gate passing, row 2 passes only if a module it confines at the given memory_mb writes its marker;
+    a run with no marker fails it, and with no limit given it fails and says why. The module is a #eval that writes
+    only that marker, run by the toolchain's own lean at exactly the given limit."""
+    tok = (0, "Lean (version 4.35.0)\n", "")
+    seen = []
+
+    def elab(write):
+        def run(s):
+            if write:
+                (s.resolve() / "elab_ran").write_text("r")
+            return (0, "", "")
+        return run
+    (tmp_path / "s").mkdir()
+    for write, want in ((True, True), (False, False)):
+        monkeypatch.setattr(B.BwrapBackend, "_probe", _fake_probe({"lean@4096": tok, "lean@16384": tok,
+                                                                   "lean@12288": elab(write)}))
+        s = tmp_path / "s" / str(write)
+        s.mkdir()
+        assert B.BwrapBackend()._row_lean(s, tmp_path / "tc", 12288) is want
+        out = capsys.readouterr().out
+        assert f"row 2 elaboration (memory_mb 12288): rc=0 marker={write}" in out, out
+        module = (s / "Elab.lean").read_text()
+        assert module.startswith("#eval ") and str(s.resolve() / "elab_ran") in module, module
+        seen.append(module)
+    monkeypatch.setattr(B.BwrapBackend, "_probe", _fake_probe({"lean@4096": tok, "lean@16384": tok}))
+    assert B.BwrapBackend()._row_lean(tmp_path / "s", tmp_path / "tc") is False
+    assert "row 2 elaboration: no memory limit was given to the self-check" in capsys.readouterr().out
+
+
+def test_a12_1_the_memory_control_runs_at_the_floor_plus_its_bound():
+    """(1), h-1: the memory control's limit is the measured floor (8192, from the ladder of run 53084122363) plus its
+    plant's bound (4096): 12288, with its twin at 4 x; the plant's bound is unchanged; every other control is at
+    LIMITS."""
+    from test_tb3_controls import LIMITS, MEMORY_FLOOR_MB, _entry, _limits_for, _memory_control_mb
+    e = _entry("elaboration", "exhaust")
+    assert MEMORY_FLOOR_MB == 8192 and e["bound"] == {"kind": "memory", "limit": 4096, "factor": 2}
+    assert _limits_for(e).memory_mb == 12288 == _memory_control_mb()
+    assert _limits_for(_entry("lakefile", "exhaust")) == LIMITS and _limits_for(_entry("import", "write")) == LIMITS

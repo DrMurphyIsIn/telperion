@@ -39,8 +39,8 @@ class _Fake:
         self.failed, self.plans = list(failed), []
         self.result = C.ConfinedResult(exit=0, stdout="out", stderr="err", ended_by=None, no_survivor=True)
 
-    def self_check(self, toolchain=None):                             # B-3 addendum 10 (k-1)
-        self.toolchain = toolchain
+    def self_check(self, toolchain=None, elaborate_mb=None):          # B-3 addendum 10 (k-1), 12 (2)
+        self.toolchain, self.elaborate_mb = toolchain, elaborate_mb
         return list(self.failed)
 
     def run(self, plan):
@@ -255,3 +255,13 @@ def test_a10_k1_the_door_gives_the_self_check_its_plans_toolchain(monkeypatch, t
     _call(C, tmp_path)
     assert fake.toolchain == tmp_path / "roots" / "toolchain", fake.toolchain
     assert len(fake.plans) == 1
+
+
+def test_a12_the_door_gives_the_self_check_its_plans_memory_limit(monkeypatch, tmp_path):
+    """B-3 addendum 12 (2): the door hands the self-check the plan's own memory limit, so row 2 proves Lean can
+    elaborate at the limit the plan will run at, or the door refuses before anything foreign runs."""
+    C = _door()
+    fake = _Fake(C)
+    _linux(monkeypatch, C, fake)
+    _call(C, tmp_path)
+    assert fake.elaborate_mb == 1024, fake.elaborate_mb
