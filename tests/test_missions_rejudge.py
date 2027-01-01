@@ -25,6 +25,7 @@ from telperion.missions.schema import (  # noqa: E402
 from telperion.missions.rejudge import parse_comparator_log, parse_rejudge_header  # noqa: E402
 from telperion.missions.statements import write_statement  # noqa: E402
 from telperion.missions.verify import GateError, grant_status, verify_campaign  # noqa: E402
+from telperion.confine import InputKind  # B-2b: the kind of each call's text (RED v0.3 group I)
 
 #: A miniature telperion root (tests/fixtures/missions/create_demo_root.py): campaign `demo_proved`, whose
 #: proved toy nodes live on the example island `demo_island` and carry current [rejudge] records.
@@ -326,7 +327,7 @@ def _verify_copy_without_rejudge(tmp_path, campaign, slug):
                     troot / "examples" / "demo_island" / "lean")
     p = dst / "nodes" / f"{slug}.toml"
     save_node(dataclasses.replace(load_node(p), rejudge=None), p)
-    return verify_campaign(dst).errors
+    return verify_campaign(dst, input_kind=InputKind.OWN).errors
 
 
 def test_verify_rejects_proved_heavy_node_without_rejudge(tmp_path):
@@ -528,7 +529,7 @@ def _verify_copy(tmp_path, campaign, edit):
     shutil.copytree(DEMO_ROOT / "examples" / "demo_island" / "lean",
                     troot / "examples" / "demo_island" / "lean")
     edit(dst / "nodes")
-    return verify_campaign(dst).errors
+    return verify_campaign(dst, input_kind=InputKind.OWN).errors
 
 
 _FLAGLESS = "Demo_add"   # proved, second_kernel = none, no heavy_certificates flag

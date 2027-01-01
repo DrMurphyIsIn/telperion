@@ -36,6 +36,7 @@ from telperion.missions.schema import (  # noqa: E402
 )
 from telperion.missions.statements import write_statement  # noqa: E402
 from telperion.missions.verify import GateError, grant_status, verify_campaign  # noqa: E402
+from telperion.confine import InputKind  # B-2b: the kind of each call's text (RED v0.3 group I)
 
 DEMO_FIXTURE = Path(__file__).parent / "fixtures" / "missions" / "demo"
 
@@ -248,7 +249,7 @@ def test_grant_writes_grant_block_with_digests(tmp_path):
     assert (g.identity, g.session) == (GATE["identity"], GATE["session"])
     on_disk = (croot / "nodes" / "G_one.toml").read_text()
     assert "[grant]" in on_disk and g.artifact_sha256 in on_disk
-    assert verify_campaign(croot).ok
+    assert verify_campaign(croot, input_kind=InputKind.OWN).ok
 
 
 def test_grant_requires_identity_and_session(tmp_path):
@@ -298,10 +299,10 @@ def test_verify_fails_when_artifact_changes_under_grant(tmp_path):
     stmt = "theorem v_art : 1 = 1"
     _open_with_proof(croot, "V_art", stmt, f"{stmt} := by rfl\n")
     grant_status(load_campaign(croot), "V_art", **GATE)
-    assert verify_campaign(croot).ok
+    assert verify_campaign(croot, input_kind=InputKind.OWN).ok
     # Same statement, different proof text: containment still holds, the digest does not.
     (croot / "proof" / "V_art.lean").write_text(f"{stmt} := by decide\n")
-    rep = verify_campaign(croot)
+    rep = verify_campaign(croot, input_kind=InputKind.OWN)
     assert not rep.ok
     assert any("has changed since the gate granted it" in e for e in rep.errors)
 
@@ -313,7 +314,7 @@ def test_verify_fails_when_statement_changes_under_grant(tmp_path):
     grant_status(load_campaign(croot), "V_stmt", **GATE)
     sp = croot / "lean" / "Statements" / "V_stmt.lean"
     sp.write_text(sp.read_text() + "\n-- a trailing comment\n")
-    rep = verify_campaign(croot)
+    rep = verify_campaign(croot, input_kind=InputKind.OWN)
     assert not rep.ok
     assert any("statement file has changed since the gate granted" in e for e in rep.errors)
 
@@ -327,7 +328,7 @@ def test_verify_fails_proved_self_audit(tmp_path):
     node = _open_with_proof(croot, "V_self", stmt, f"{stmt} := by rfl\n", author=author, readback=rb)
     # bypass the gate: hand-edit to proved, which is what a self-certifying session would do
     save_node(dataclasses.replace(node, status="proved"), croot / "nodes" / "V_self.toml")
-    rep = verify_campaign(croot)
+    rep = verify_campaign(croot, input_kind=InputKind.OWN)
     assert any("self-audit" in e for e in rep.errors)
 
 
@@ -343,14 +344,14 @@ def test_verify_warns_when_comparator_record_is_stale(tmp_path):
     node = load_node(croot / "nodes" / "V_cmp.toml")
     assert node.comparator.run_id == "12345"
     assert node.comparator.artifact_sha256 == node.grant.artifact_sha256
-    assert not any("stale" in w for w in verify_campaign(croot).warnings)
+    assert not any("stale" in w for w in verify_campaign(croot, input_kind=InputKind.OWN).warnings)
     # regrant after an edit would be needed; here just rewrite the artifact and the grant digest
     (croot / "proof" / "V_cmp.lean").write_text(f"{stmt} := by decide\n")
     n2 = load_node(croot / "nodes" / "V_cmp.toml")
     save_node(dataclasses.replace(n2, grant=dataclasses.replace(
         n2.grant, artifact_sha256=prov.sha256_file(croot / "proof" / "V_cmp.lean"))),
         croot / "nodes" / "V_cmp.toml")
-    rep = verify_campaign(croot)
+    rep = verify_campaign(croot, input_kind=InputKind.OWN)
     assert rep.ok
     assert any("stale" in w for w in rep.warnings)
 
@@ -404,7 +405,7 @@ def test_requires_ci_job_blocks_grant_until_a_passing_record_on_the_current_arti
     assert rec.artifact_sha256 == node.grant.artifact_sha256
     on_disk = (croot / "nodes" / "CI_one.toml").read_text()
     assert "[ci_record]" in on_disk and 'requires_ci_job = "wf.yml:kernel-ladder"' in on_disk
-    assert verify_campaign(croot).ok
+    assert verify_campaign(croot, input_kind=InputKind.OWN).ok
 
 
 def test_ci_record_on_a_stale_artifact_blocks_grant_and_fails_verify(tmp_path):
@@ -417,11 +418,11 @@ def test_ci_record_on_a_stale_artifact_blocks_grant_and_fails_verify(tmp_path):
         grant_status(load_campaign(croot), "CI_two", **GATE)
     assert _ci_record(mroot, "CI_two", run_id="4343") == 0                    # re-recorded
     grant_status(load_campaign(croot), "CI_two", **GATE)
-    assert verify_campaign(croot).ok
+    assert verify_campaign(croot, input_kind=InputKind.OWN).ok
     # a proved node whose artifact drifts under its ci_record is an error in the battery
     # (alongside the [grant] digest error)
     (croot / "proof" / "CI_two.lean").write_text(f"{stmt} := by simp\n")
-    rep = verify_campaign(croot)
+    rep = verify_campaign(croot, input_kind=InputKind.OWN)
     assert any("record" in e and "kernel-ladder" in e for e in rep.errors)
 
 
@@ -501,7 +502,7 @@ def test_heavy_node_record_must_say_lean_kernel_only(tmp_path, capsys):
                          artifact_sha256=prov.sha256_file(croot / "proof" / "HV_one.lean"),
                          verdict="pass", log_sha256="d" * 64, **_closure_fields(croot, n2))
     save_node(dataclasses.replace(n2, rejudge=rec2), croot / "nodes" / "HV_one.toml")
-    assert verify_campaign(croot).ok
+    assert verify_campaign(croot, input_kind=InputKind.OWN).ok
 
 
 def test_provenance_report_heavy_node_without_comparator_reads_lean_kernel_only(tmp_path, capsys):

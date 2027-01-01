@@ -29,6 +29,7 @@ from telperion.missions.process import (  # noqa: E402
 )
 from telperion.cli import main  # noqa: E402
 from test_missions_checks import FP_ENV, FROZEN_FP, _fps  # noqa: E402  (step 5 Task 6: the frozen statement fingerprints)
+from telperion.confine import InputKind  # B-2b: the kind of each call's text (RED v0.3 group I)
 
 
 # ---------------------------------------------------------------------------
@@ -2157,7 +2158,7 @@ def test_verify_campaign_includes_provenance_problems_post_cutoff(tmp_path):
         "-- ported from upstream/Bar.lean\n"
         "theorem bar : True := trivial\n"
     )
-    report = verify_campaign(root)
+    report = verify_campaign(root, input_kind=InputKind.OWN)
     assert any("Bad.lean" in e for e in report.errors)
 
 
@@ -2174,7 +2175,7 @@ def test_verify_campaign_excludes_provenance_problems_pre_cutoff(tmp_path):
         "-- ported from upstream/Bar.lean\n"
         "theorem bar : True := trivial\n"
     )
-    report = verify_campaign(root)
+    report = verify_campaign(root, input_kind=InputKind.OWN)
     assert not any("Bad.lean" in e for e in report.errors)
 
 
@@ -3056,7 +3057,8 @@ def _granted_post_cutoff(tmp_path: Path) -> Path:
 def _verify_errors(root: Path) -> list:
     """verify's errors, less the fixtures' known legacy one (their statement has no `import` line)."""
     from telperion.missions.verify import verify_campaign
-    return [e for e in verify_campaign(root).errors if not e.startswith("Statement import header")]
+    return [e for e in verify_campaign(root, input_kind=InputKind.OWN).errors
+            if not e.startswith("Statement import header")]
 
 
 def test_verify_green_after_a_post_cutoff_grant(tmp_path):

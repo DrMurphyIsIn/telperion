@@ -1,0 +1,5 @@
+name = "Tb2b"
+
+# B-2b: this lakefile exists to be NOT read (C-5).
+[[lean_lib]]
+name = "Statements"

@@ -3520,6 +3520,7 @@ def _blob_sha256(commit: str, path: Path):
     return hashlib.sha256(blob.stdout).hexdigest()
 
 def cmd_mission_verify(args) -> int:
+    from .confine import InputKind
     from .missions.verify import verify_campaign
 
     roots = _campaign_roots(_missions_root(args), getattr(args, "campaign", None))
@@ -3530,8 +3531,10 @@ def cmd_mission_verify(args) -> int:
     for camp_root in roots:
         deep = getattr(args, "deep_lean", False)
         try:
+            # B-2b (entry 102): a campaign is a project Telperion did not render whole, so it is FOREIGN here.
             report = verify_campaign(camp_root, deep_lean=deep,
-                                     strict_provenance=getattr(args, 'strict_provenance', False))
+                                     strict_provenance=getattr(args, 'strict_provenance', False),
+                                     input_kind=InputKind.FOREIGN)
         except Exception as exc:
             # A campaign whose records cannot even be read fails verify; it does not abort
             # the run with a traceback (step 5 fix round 4).
@@ -5020,7 +5023,8 @@ def main(argv=None) -> int:
     p = msub.add_parser("verify", help="run the full invariant battery")
     p.add_argument("campaign", nargs="?", default=None)
     p.add_argument("--deep-lean", action="store_true", dest="deep_lean",
-                   help="run lake build in lean/")
+                   help="build lean/: a campaign is foreign input, so module by module in the "
+                        "confinement, with no lake (B-2b; Linux only)")
     p.add_argument("--strict-provenance", action="store_true", dest="strict_provenance",
                    help="treat a weakly checked Comparator record (written with --no-verify, "
                         "from a supplied log, or without the artifact check at the judged "

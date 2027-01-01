@@ -23,6 +23,12 @@ Then a Plan is built from nothing: the roots, the scratch as the one writable pl
 toolchain's bin, then the system's), HOME (the scratch), fixed LANG and TZ, and the allowed names. The backend's
 result is returned as it gave it.
 
+B-2b: a run may name one output file, `stdout_to`, a plain file name in the scratch. The backend opens it with
+O_CREAT|O_EXCL|O_NOFOLLOW before the child starts and gives it to the child as its stdout (form 1). A run may also
+name an output path in its argv, inside the scratch (form 2: lean's -o and -i). Either is read back only through
+`read_output`, which walks the relative path one component at a time with no-follow, checks a regular file and its
+size by fstat on the descriptor it opened, and returns that descriptor; otherwise F-OUTPUT with a fixed why.
+
 There is no switch that turns the door off. It reads no environment variable, its signature takes no extra argument,
 and the backend is chosen by the platform alone.
 """
@@ -49,7 +55,11 @@ REFUSAL: dict[str, str] = {
     "F-ENV": "variable {name} is not passed into the confinement ({why})",
     "F-OWN": "our own text runs on its own measured path; the door is for foreign input (B-5)",
     "F-CLOSED": "this place is closed for foreign input: {place}",          # B-2a k-3
+    "F-OUTPUT": "output {name} refused: {why}",                             # B-2b
 }
+#: B-2b: the fixed set of F-OUTPUT's `why`.
+OUTPUT_WHY: frozenset[str] = frozenset({"not a relative path", "missing", "not a regular file", "a symbolic link",
+                                        "over its size limit", "unreadable"})
 #: B-2a k-3: the fixed set of F-CLOSED's `place`, with no path and no interpolation (as WHAT_SET).
 CLOSED_SET: frozenset[str] = frozenset({"the warm server", "the closure audit's direct mode"})
 #: The names a caller may ask to pass in. PATH, HOME, LANG and TZ are the door's own.
@@ -118,6 +128,7 @@ class Plan:
     env: dict
     timeout: float
     limits: Limits
+    stdout_to: Path | None = None                  # B-2b form 1: the child's stdout, a file in the scratch
 
 
 @dataclass(frozen=True)
@@ -187,9 +198,22 @@ def _check_path_values(env_allow: Mapping[str, str], roots: Roots) -> None:
                 raise ConfineRefused("F-ROOT", name=label, why=f"it resolves outside the root {home.name}")
 
 
+def _output_refused(name, why: str) -> ConfineRefused:
+    return ConfineRefused("F-OUTPUT", name=str(name), why=why)
+
+
+def read_output(scratch: Path, relpath: str, max_bytes: int):
+    """B-2b: open a run's output `relpath` under `scratch` for reading and return that open file (binary), or raise
+    F-OUTPUT. The descriptor walk lives in confine_front.read_output (bb's door-controls ruling (2)), so this module
+    still imports no os."""
+    from .confine_front import read_output as walk
+    return walk(scratch, relpath, max_bytes)
+
+
 def run_confined(argv: Sequence[str], *, roots: Roots, scratch: Path, env_allow: Mapping[str, str], timeout: float,
-                 limits: Limits, input_kind: InputKind) -> ConfinedResult:
-    """Run `argv` in the confinement, or raise ConfineRefused. See the module's docstring for the order of checks."""
+                 limits: Limits, input_kind: InputKind, stdout_to: str | None) -> ConfinedResult:
+    """Run `argv` in the confinement, or raise ConfineRefused. See the module's docstring for the order of checks.
+    B-2b (1): `stdout_to` is required and has no default; None means the child's stdout is captured as before."""
     if input_kind is not InputKind.FOREIGN:
         raise ConfineRefused("F-OWN")
     system = platform.system()
@@ -198,6 +222,12 @@ def run_confined(argv: Sequence[str], *, roots: Roots, scratch: Path, env_allow:
     env = _env(env_allow, roots, scratch)
     _check_roots(roots, scratch)
     _check_path_values(env_allow, roots)
+    out = None
+    if stdout_to is not None:                                          # B-2b form 1: one plain name in the scratch
+        from .confine_front import output_parts
+        if len(output_parts(stdout_to)) != 1:
+            raise _output_refused(stdout_to, "not a relative path")
+        out = scratch.resolve() / stdout_to
     backend = _backend_for(system)
     if backend is None:
         what = "the bubblewrap package is not installed" if system == "Linux" else "none for this platform"
@@ -206,5 +236,6 @@ def run_confined(argv: Sequence[str], *, roots: Roots, scratch: Path, env_allow:
                                 elaborate_mb=limits.memory_mb)         # B-3 addendum 12 (2): and its memory limit
     if failed:
         raise ConfineRefused("F-SELFCHECK", part=", ".join(failed))
-    plan = Plan(argv=tuple(argv), roots=roots, scratch=scratch.resolve(), env=env, timeout=timeout, limits=limits)
+    plan = Plan(argv=tuple(argv), roots=roots, scratch=scratch.resolve(), env=env, timeout=timeout, limits=limits,
+                stdout_to=out)
     return backend.run(plan)

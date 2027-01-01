@@ -41,6 +41,7 @@ from telperion.missions.schema import (  # noqa: E402
 )
 from telperion.missions.statements import write_statement  # noqa: E402
 from _helpers.nanoda_direct import _stub_run  # noqa: E402
+from telperion.confine import InputKind  # B-2b: the kind of each call's text (RED v0.3 group I)
 
 #: A miniature telperion root (tests/fixtures/missions/create_demo_root.py): campaign `demo_proved`, whose
 #: proved toy nodes live on the example island `demo_island` and carry current [rejudge] records.
@@ -167,7 +168,7 @@ def test_log_has_route_and_header(tmp_path):
     run, calls = _stub_run()
     tools = Tools(telperion_root=tel, lean4export=Path("/tools/lean4export"),
                   nanoda=Path("/tools/nanoda_bin"), nanoda_rev="f" * 40, out_dir=tmp_path / "rj")
-    log_path = run_direct(camp, node, tools=tools, run=run)
+    log_path = run_direct(camp, node, tools=tools, run=run, input_kind=InputKind.OWN)
     text = log_path.read_text()
 
     sha = sha256_file(artifact)
@@ -197,7 +198,7 @@ def test_export_target_is_node_theorem():
     with tempfile.TemporaryDirectory() as td:
         tools = Tools(telperion_root=DEMO_ROOT, lean4export=Path("/tools/lean4export"),
                       nanoda=Path("/tools/nanoda_bin"), nanoda_rev="f" * 40, out_dir=Path(td))
-        log_path = run_direct(camp, node, tools=tools, run=run)
+        log_path = run_direct(camp, node, tools=tools, run=run, input_kind=InputKind.OWN)
         text = log_path.read_text()
     export_cmd_used = calls[0][0]
     assert export_cmd_used == ["lake", "env", "/tools/lean4export", "DemoDirect",
@@ -216,7 +217,7 @@ def test_export_target_typo_fails_setup_rather_than_exporting_wrong_constant(tmp
     tools = Tools(telperion_root=tel, lean4export=Path("/tools/lean4export"),
                   nanoda=Path("/tools/nanoda_bin"), nanoda_rev="f" * 40, out_dir=tmp_path / "rj")
     with pytest.raises(NanodaDirectError):
-        run_direct(camp, node, tools=tools, run=run)
+        run_direct(camp, node, tools=tools, run=run, input_kind=InputKind.OWN)
     assert calls == []        # no export command was ever issued
 
 
@@ -226,7 +227,7 @@ def test_run_direct_bad_nanoda_output_records_fail(tmp_path):
                       nanoda_rc=1)
     tools = Tools(telperion_root=tel, lean4export=Path("/tools/lean4export"),
                   nanoda=Path("/tools/nanoda_bin"), nanoda_rev="f" * 40, out_dir=tmp_path / "rj")
-    log_path = run_direct(camp, node, tools=tools, run=run)
+    log_path = run_direct(camp, node, tools=tools, run=run, input_kind=InputKind.OWN)
     assert rejudge_log_verdict(log_path.read_text(), []) == "fail"
 
 
@@ -235,7 +236,7 @@ def test_run_direct_zero_declarations_records_fail(tmp_path):
     run, _ = _stub_run(nanoda_out="Checked 0 declarations with no errors\n")
     tools = Tools(telperion_root=tel, lean4export=Path("/tools/lean4export"),
                   nanoda=Path("/tools/nanoda_bin"), nanoda_rev="f" * 40, out_dir=tmp_path / "rj")
-    log_path = run_direct(camp, node, tools=tools, run=run)
+    log_path = run_direct(camp, node, tools=tools, run=run, input_kind=InputKind.OWN)
     assert rejudge_log_verdict(log_path.read_text(), []) == "fail"
 
 
@@ -255,7 +256,7 @@ def test_run_direct_pre_hash_matches_post_hash_passes(tmp_path):
     tools = Tools(telperion_root=tel, lean4export=Path("/tools/lean4export"),
                   nanoda=Path("/tools/nanoda_bin"), nanoda_rev="f" * 40, out_dir=tmp_path / "rj")
     log_path = run_direct(camp, node, tools=tools, run=run,
-                          pre_artifact_sha256=pre_sha, pre_closure_sha256=pre_closure)
+                          pre_artifact_sha256=pre_sha, pre_closure_sha256=pre_closure, input_kind=InputKind.OWN)
     text = log_path.read_text()
     assert f"artifact_sha256={pre_sha}" in text
     assert "sources changed" not in text
@@ -271,7 +272,7 @@ def test_run_direct_source_changed_during_run_fails(tmp_path):
     pre_sha = sha256_file(artifact)
     pre_closure = closure_digest(camp, node)
 
-    def run(cmd, *, cwd):
+    def run(cmd, *, cwd, timeout=None):
         if cmd[0] == "lake":
             artifact.write_text("theorem a_thm : True := trivial  -- edited mid-run\n")
             return 0, "<export bytes>\n", ""
@@ -280,7 +281,7 @@ def test_run_direct_source_changed_during_run_fails(tmp_path):
     tools = Tools(telperion_root=tel, lean4export=Path("/tools/lean4export"),
                   nanoda=Path("/tools/nanoda_bin"), nanoda_rev="f" * 40, out_dir=tmp_path / "rj")
     log_path = run_direct(camp, node, tools=tools, run=run,
-                          pre_artifact_sha256=pre_sha, pre_closure_sha256=pre_closure)
+                          pre_artifact_sha256=pre_sha, pre_closure_sha256=pre_closure, input_kind=InputKind.OWN)
     text = log_path.read_text()
     assert f"artifact_sha256={pre_sha}" in text   # header still binds to the PRE value
     assert "sources changed during the run" in text
@@ -296,7 +297,7 @@ def test_run_direct_closure_changed_during_run_fails(tmp_path):
     pre_sha = sha256_file(artifact)
     pre_closure = closure_digest(camp, node)
 
-    def run(cmd, *, cwd):
+    def run(cmd, *, cwd, timeout=None):
         if cmd[0] == "lake":
             artifact.write_text("import B\ntheorem a_thm : True := trivial\n")
             return 0, "<export bytes>\n", ""
@@ -305,7 +306,7 @@ def test_run_direct_closure_changed_during_run_fails(tmp_path):
     tools = Tools(telperion_root=tel, lean4export=Path("/tools/lean4export"),
                   nanoda=Path("/tools/nanoda_bin"), nanoda_rev="f" * 40, out_dir=tmp_path / "rj")
     log_path = run_direct(camp, node, tools=tools, run=run,
-                          pre_artifact_sha256=pre_sha, pre_closure_sha256=pre_closure)
+                          pre_artifact_sha256=pre_sha, pre_closure_sha256=pre_closure, input_kind=InputKind.OWN)
     text = log_path.read_text()
     assert "sources changed during the run" in text
     assert rejudge_log_verdict(text, []) == "fail"
@@ -319,7 +320,7 @@ def test_run_direct_no_pre_hash_falls_back_to_call_time_hash(tmp_path):
     run, _ = _stub_run()
     tools = Tools(telperion_root=tel, lean4export=Path("/tools/lean4export"),
                   nanoda=Path("/tools/nanoda_bin"), nanoda_rev="f" * 40, out_dir=tmp_path / "rj")
-    log_path = run_direct(camp, node, tools=tools, run=run)
+    log_path = run_direct(camp, node, tools=tools, run=run, input_kind=InputKind.OWN)
     text = log_path.read_text()
     assert f"artifact_sha256={sha256_file(artifact)}" in text
     assert rejudge_log_verdict(text, []) == "pass"
@@ -1015,7 +1016,7 @@ def _verify_copy(tmp_path, campaign, islands, edit):
     for isl in islands:
         shutil.copytree(DEMO_ROOT / "examples" / isl / "lean", troot / "examples" / isl / "lean")
     edit(dst / "nodes")
-    return verify_campaign(dst).errors
+    return verify_campaign(dst, input_kind=InputKind.OWN).errors
 
 
 def test_verify_fails_when_rejudge_deleted_from_marked_node(tmp_path):
@@ -1201,7 +1202,8 @@ def test_run_direct_writes_build_info_line(tmp_path):
     tools = Tools(telperion_root=tel, lean4export=Path("/tools/lean4export"),
                   nanoda=Path("/tools/nanoda_bin"), nanoda_rev="f" * 40, out_dir=tmp_path / "rj")
     text = run_direct(camp, node, tools=tools, run=run,
-                      build_info="exit=0 result=Build completed successfully (12 jobs).").read_text()
+                      build_info="exit=0 result=Build completed successfully (12 jobs).",
+                      input_kind=InputKind.OWN).read_text()
     pre = text.split("REJUDGE-EXPORT")[0]
     assert "REJUDGE-INFO build=exit=0 result=Build completed successfully (12 jobs)." in pre
     assert rejudge_log_verdict(text, []) == "pass"           # the line is preamble-legal

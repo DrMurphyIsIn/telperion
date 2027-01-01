@@ -37,13 +37,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import signal
 import sys
+import threading
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
 #: The only axioms any part may use (the same whitelist as every Comparator config here).
 from ..trust.policy import CLEAN_AXIOMS  # noqa: E402  (O1: one TrustPolicy; a frozenset, as before)
+from .. import confine as C  # noqa: E402  (B-2b)
+from ..confine import InputKind  # noqa: E402  (B-2b)
 
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 
@@ -177,27 +182,103 @@ def load_parts(d: Path) -> List[dict]:
 INSPECT_SCRIPT = Path(__file__).resolve().parents[3] / "missions" / "judge_tools" / "ComposeInspect.lean"
 
 
-def export_sha256(bundle: Path, module: str, constant: str, lean4export: str) -> str:
+def _kill_group(proc) -> None:
+    """B-2b f-3: end an OWN export's whole process group (it was started in a session of its own)."""
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+#: B-2b (P10): --input-kind's words, by a closed table.
+KIND_TABLE = {"own": InputKind.OWN, "foreign": InputKind.FOREIGN}
+
+
+def _foreign_roots(bundle: Path, *extra: Path):
+    """B-2b: the pinned env of `bundle` (B-2a's _foreign_setup), each of `extra` a read-only root of its own, and
+    LEAN_PATH from the pinned entries and the toolchain's lib/lean."""
+    from .. import verify as V
+    pinned, roots, _env = V._foreign_setup(bundle)
+    own = tuple(C.Root(f"extra{i}", p.resolve(), p.resolve()) for i, p in enumerate(extra))
+    roots = C.Roots(toolchain=roots.toolchain, env=roots.env, project=roots.project, system=(*roots.system, *own))
+    return pinned, roots, {"LEAN_PATH": ":".join([*pinned.entries, pinned.libdir])}
+
+
+def export_sha256(bundle: Path, module: str, constant: str, lean4export: str, *, input_kind) -> str:
     """sha256 of `lean4export <module> -- <constant>`, streamed (exports run to hundreds of MB).
     lean4export is deterministic: the same constants export to the same bytes whichever module
-    they are exported from, so equal hashes across two jobs mean equal constants."""
+    they are exported from, so equal hashes across two jobs mean equal constants.
+
+    B-2b (P10): ``input_kind`` is required. OWN runs `lake env` as before, with OWN_EXPORT_TIMEOUT. FOREIGN runs
+    lean4export in the door with the export as its named output (form 1), read back by read_output and hashed."""
     import hashlib
     import subprocess
+    import tempfile
+    from .. import verify as V
+    kind = C.kind_of(input_kind)
     h = hashlib.sha256()
+    if kind is InputKind.FOREIGN:
+        exe = Path(lean4export).resolve()
+        _pinned, roots, env_allow = _foreign_roots(Path(bundle), exe.parent)
+        cap = V.EXPORT_LIMITS.file_mb * 1024 * 1024
+        with tempfile.TemporaryDirectory(prefix="telperion_compose_") as d:
+            scratch = Path(d).resolve()
+            r = C.run_confined([str(exe), module, "--", constant], roots=roots, scratch=scratch, env_allow=env_allow,
+                               timeout=float(V.EXPORT_TIMEOUT), limits=V.EXPORT_LIMITS,
+                               input_kind=InputKind.FOREIGN, stdout_to="export.txt")
+            if r.exit != 0 or r.ended_by is not None:
+                raise RuntimeError(f"lean4export {module} -- {constant} exited {r.exit} (ended by {r.ended_by})")
+            if not r.no_survivor:                         # bb f-2: hash only from a run that left none
+                raise RuntimeError(f"lean4export {module} -- {constant}: a process survived the run")
+            with C.read_output(scratch, "export.txt", cap) as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+        return h.hexdigest()
     proc = subprocess.Popen(["lake", "env", lean4export, module, "--", constant],
-                            cwd=bundle, stdout=subprocess.PIPE)
+                            cwd=bundle, stdout=subprocess.PIPE, start_new_session=True)
     assert proc.stdout is not None
-    for chunk in iter(lambda: proc.stdout.read(1 << 20), b""):
-        h.update(chunk)
-    if proc.wait() != 0:
+    ended = threading.Event()                           # bb f-3: one deadline over the whole run, reads included
+
+    def _deadline():
+        ended.set()
+        _kill_group(proc)
+    timer = threading.Timer(V.OWN_EXPORT_TIMEOUT, _deadline)
+    timer.daemon = True
+    timer.start()
+    try:
+        for chunk in iter(lambda: proc.stdout.read(1 << 20), b""):
+            h.update(chunk)
+    finally:
+        timer.cancel()
+    if ended.is_set():
+        proc.wait(timeout=V.OWN_EXPORT_TIMEOUT)
+        raise RuntimeError(f"lean4export {module} -- {constant} was killed at its deadline "
+                           f"({V.OWN_EXPORT_TIMEOUT} s)")
+    if proc.wait(timeout=V.OWN_EXPORT_TIMEOUT) != 0:
         raise RuntimeError(f"lean4export {module} -- {constant} exited {proc.returncode}")
     return h.hexdigest()
 
 
-def inspect(bundle: Path, module: str, theorem: str) -> dict:
+def inspect(bundle: Path, module: str, theorem: str, *, input_kind) -> dict:
+    """B-2b (P10): ``input_kind`` is required. OWN runs `lake env lean --run` as before, with OWN_INSPECT_TIMEOUT.
+    FOREIGN runs the pinned lean in the door, with ComposeInspect.lean's dir as a read-only root of its own."""
     import subprocess
-    out = subprocess.run(["lake", "env", "lean", "--run", str(INSPECT_SCRIPT), module, theorem],
-                         cwd=bundle, stdout=subprocess.PIPE, check=True, text=True).stdout
+    import tempfile
+    from .. import verify as V
+    kind = C.kind_of(input_kind)
+    if kind is InputKind.FOREIGN:
+        pinned, roots, env_allow = _foreign_roots(Path(bundle), INSPECT_SCRIPT.parent)
+        with tempfile.TemporaryDirectory(prefix="telperion_inspect_") as d:
+            r = C.run_confined([pinned.lean, "--run", str(INSPECT_SCRIPT.resolve()), module, theorem], roots=roots,
+                               scratch=Path(d).resolve(), env_allow=env_allow, timeout=float(V.INSPECT_TIMEOUT),
+                               limits=V.INSPECT_LIMITS, input_kind=InputKind.FOREIGN, stdout_to=None)
+        if r.exit != 0 or r.ended_by is not None:
+            raise RuntimeError(f"inspect {module} {theorem} exited {r.exit} (ended by {r.ended_by})")
+        out = r.stdout
+    else:
+        out = subprocess.run(["lake", "env", "lean", "--run", str(INSPECT_SCRIPT), module, theorem],
+                             cwd=bundle, stdout=subprocess.PIPE, check=True, text=True,
+                             timeout=V.OWN_INSPECT_TIMEOUT).stdout
     return json.loads(out.strip().splitlines()[-1])
 
 
@@ -205,11 +286,12 @@ def cmd_part(args) -> int:
     """Write one part's JSON.  Run ONLY after that part's Comparator run passed."""
     slug = args.slug
     module = f"MissionChallenges.{slug}"
+    input_kind = KIND_TABLE[args.input_kind]
     doc = {
         "node": args.node, "part": args.part, "slug": slug, "comparator": "PASS",
         "run_id": str(args.run_id), "kernel": args.kernel, "job": args.job,
-        "inspect": inspect(args.bundle, module, bridge(slug)),
-        "statement_exports": {c: export_sha256(args.bundle, module, c, args.lean4export)
+        "inspect": inspect(args.bundle, module, bridge(slug), input_kind=input_kind),
+        "statement_exports": {c: export_sha256(args.bundle, module, c, args.lean4export, input_kind=input_kind)
                               for c in [x for x in args.exports.split(",") if x]},
     }
     Path(args.out).write_text(json.dumps(doc, indent=1) + "\n")
@@ -278,7 +360,8 @@ def cmd_island_check(args) -> int:
     if node.compose is None:
         print(f"::error::{args.node} has no [compose] table", file=sys.stderr)
         return 2
-    ins = inspect(args.lean_dir, node.compose.module, node.compose.theorem)
+    input_kind = KIND_TABLE[args.input_kind]
+    ins = inspect(args.lean_dir, node.compose.module, node.compose.theorem, input_kind=input_kind)
     errs = island_check(node.compose, ins)
     for e in errs:
         print(f"::error::{args.node} implication {node.compose.theorem}: {e}")
@@ -303,6 +386,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p.add_argument("--job", default="")
     p.add_argument("--lean4export", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("--input-kind", required=True, choices=sorted(KIND_TABLE), help="B-2b: own or foreign")
     p.set_defaults(fn=cmd_part)
     v = sub.add_parser("verify", help="glue the parts; print the verdict line or FAIL")
     v.add_argument("--telperion", type=Path, default=Path(__file__).resolve().parents[3])
@@ -316,10 +400,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     c.add_argument("--telperion", type=Path, default=Path(__file__).resolve().parents[3])
     c.add_argument("--campaign", required=True)
     c.add_argument("--node", required=True)
+    c.add_argument("--input-kind", required=True, choices=sorted(KIND_TABLE), help="B-2b: own or foreign")
     c.add_argument("--lean-dir", type=Path, required=True, help="the island's lean directory")
     c.set_defaults(fn=cmd_island_check)
     args = ap.parse_args(list(argv) if argv is not None else None)
-    return args.fn(args)
+    from ..verify import ForeignEnvRefused
+    try:
+        return args.fn(args)
+    except (C.ConfineRefused, ForeignEnvRefused) as exc:                # B-2b: the door's one line, rc 2
+        print(f"compose: refused: {exc}")
+        return 2
 
 
 if __name__ == "__main__":

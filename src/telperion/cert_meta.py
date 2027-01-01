@@ -296,7 +296,8 @@ def measure_heartbeats(
             src = scratch / "heartbeats_input.lean"
             src.write_text(body, encoding="utf-8")
             r = C.run_confined([pinned.lean, str(src)], roots=roots, scratch=scratch, env_allow=env_allow,
-                               timeout=float(timeout), limits=FOREIGN_LIMITS, input_kind=InputKind.FOREIGN)
+                               timeout=float(timeout), limits=FOREIGN_LIMITS, input_kind=InputKind.FOREIGN,
+                               stdout_to=None)
         m = _HEARTBEATS_RE.search((r.stdout or "") + (r.stderr or ""))
         return int(m.group(1)) if m else None
 

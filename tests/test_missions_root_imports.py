@@ -41,6 +41,7 @@ from telperion.missions.statements import (  # noqa: E402
 from telperion.missions.verify import verify_campaign  # noqa: E402
 
 from test_missions_cli import make_demo_root  # noqa: E402
+from telperion.confine import InputKind  # B-2b: the kind of each call's text (RED v0.3 group I)
 
 
 def _manifest() -> MissionManifest:
@@ -124,7 +125,7 @@ def test_verify_accepts_unsorted_root_with_a_warning(tmp_path):
     lines = root_module_path(campaign_root).read_text().splitlines(keepends=True)
     root_module_path(campaign_root).write_text("".join(reversed(lines)))
     assert not root_is_sorted(campaign_root)
-    report = verify_campaign(campaign_root)
+    report = verify_campaign(campaign_root, input_kind=InputKind.OWN)
     assert report.ok, report.errors
     assert any("not sorted" in w for w in report.warnings), report.warnings
 
@@ -143,7 +144,7 @@ def test_mission_add_appends_root_import(tmp_path, capsys):
     assert "Statements.New_lemma_x" in root_imports(campaign_root)
     assert root_module_path(campaign_root).read_text().endswith("import Statements.New_lemma_x\n")
     # and the fresh node passes the whole battery, root import included
-    report = verify_campaign(campaign_root)
+    report = verify_campaign(campaign_root, input_kind=InputKind.OWN)
     assert report.ok, report.errors
 
 
@@ -218,21 +219,21 @@ def _fixture_with_statement(tmp_path, stmt="import Mathlib\ntheorem demo_lemma_a
 
 def test_verify_passes_wired_fixture(tmp_path):
     campaign_root, _ = _fixture_with_statement(tmp_path)
-    report = verify_campaign(campaign_root)
+    report = verify_campaign(campaign_root, input_kind=InputKind.OWN)
     assert report.ok, report.errors
 
 
 def test_verify_fails_unimported_statement(tmp_path):
     campaign_root, node = _fixture_with_statement(tmp_path)
     _unwire(campaign_root, node.statement_module)
-    report = verify_campaign(campaign_root)
+    report = verify_campaign(campaign_root, input_kind=InputKind.OWN)
     assert not report.ok
     assert any("does not import Statements.Demo_lemma_a" in e for e in report.errors), report.errors
 
 
 def test_verify_fails_statement_without_imports(tmp_path):
     campaign_root, _ = _fixture_with_statement(tmp_path, stmt="theorem demo_lemma_a : 1 = 1")
-    report = verify_campaign(campaign_root)
+    report = verify_campaign(campaign_root, input_kind=InputKind.OWN)
     assert not report.ok
     assert any("no `import` line" in e for e in report.errors), report.errors
 
@@ -240,7 +241,7 @@ def test_verify_fails_statement_without_imports(tmp_path):
 def test_verify_fails_root_import_without_file(tmp_path):
     campaign_root, _ = _fixture_with_statement(tmp_path)
     ensure_root_import(campaign_root, "Statements.Ghost")
-    report = verify_campaign(campaign_root)
+    report = verify_campaign(campaign_root, input_kind=InputKind.OWN)
     assert not report.ok
     assert any("(no file) Statements.Ghost" in e for e in report.errors), report.errors
 
@@ -248,7 +249,7 @@ def test_verify_fails_root_import_without_file(tmp_path):
 def test_verify_fails_stray_statement_file(tmp_path):
     campaign_root, _ = _fixture_with_statement(tmp_path)
     (campaign_root / "lean" / "Statements" / "Stray.lean").write_text("import Mathlib\n")
-    report = verify_campaign(campaign_root)
+    report = verify_campaign(campaign_root, input_kind=InputKind.OWN)
     assert not report.ok
     assert any("Statements.Stray" in e for e in report.errors), report.errors
 
@@ -256,7 +257,7 @@ def test_verify_fails_stray_statement_file(tmp_path):
 def test_verify_fixture_without_lean_dir_is_vacuous(tmp_path):
     mroot, campaign_root = make_demo_root(tmp_path)
     assert not (campaign_root / "lean").exists()
-    assert verify_campaign(campaign_root).ok
+    assert verify_campaign(campaign_root, input_kind=InputKind.OWN).ok
 
 
 # ---------------------------------------------------------------------------

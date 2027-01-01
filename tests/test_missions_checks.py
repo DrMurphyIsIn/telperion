@@ -38,6 +38,7 @@ from telperion.missions.verify import GateError, grant_status  # noqa: E402
 # [checks] record is written only from `telperion check-built --json` (D-K5-1 (a)); `_write_jsons` and `_record` stay
 # for the tests that show the three-JSON form refused (exit 10).
 from k5_check_fixtures import FP_ENV, FPRINT, OLEAN, SIGNOFF, check_doc, check_record, entry  # noqa: E402
+from telperion.confine import InputKind  # B-2b: the kind of each call's text (RED v0.3 group I)
 
 
 def _fps(fps: dict, env: str = FP_ENV):
@@ -590,7 +591,7 @@ def _proved(tmp_path: Path, *, created: str, checks: bool = True) -> Path:
 
 def _checks_errors(root: Path) -> list:
     from telperion.missions.verify import verify_campaign
-    return [e for e in verify_campaign(root).errors if "[checks]" in e]
+    return [e for e in verify_campaign(root, input_kind=InputKind.OWN).errors if "[checks]" in e]
 
 
 def test_verify_post_cutoff_proved_node_with_current_checks_passes(tmp_path):

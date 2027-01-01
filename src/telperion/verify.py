@@ -241,6 +241,24 @@ def _path_required_siblings(env_dir: Path) -> list:
 #: package); the self-check's Lean row elaborates at it, so a limit too low for Lean is refused before the text runs.
 FOREIGN_LIMITS = C.Limits(memory_mb=16384, processes=64, file_mb=64, scratch_mb=256)
 
+#: B-2b (e-1): the limits of each kind of missions run, from the measurements of record: the largest export on record
+#: is 469,888,692 bytes (RH_dlvp_zero_free_region, 2026-10-28); direct node runs at most 264 s and 1,214,080 kB; module
+#: builds at most 25 s and 5,597,264 kB; the main queue's longest lake build 539 s and largest peak 11,961,360 kB.
+EXPORT_LIMITS = C.Limits(memory_mb=16384, processes=64, file_mb=1024, scratch_mb=1536)
+BUILD_LIMITS = C.Limits(memory_mb=16384, processes=64, file_mb=256, scratch_mb=512)      # per module
+NANODA_LIMITS = C.Limits(memory_mb=16384, processes=64, file_mb=64, scratch_mb=256)
+INSPECT_LIMITS = C.Limits(memory_mb=16384, processes=64, file_mb=64, scratch_mb=256)
+EXPORT_TIMEOUT = 1800
+BUILD_TIMEOUT = 600                                   # per module
+NANODA_TIMEOUT = 1800
+INSPECT_TIMEOUT = 1800
+#: B-2b: the OWN paths' timeouts, which they did not have before (P7's lake build, P10's export and inspect, and
+#: P9's `run`, which is called with timeout=OWN_RUN_DIRECT_TIMEOUT: a [BC] for its callers outside src).
+OWN_LAKE_BUILD_TIMEOUT = 3600
+OWN_EXPORT_TIMEOUT = 1800
+OWN_INSPECT_TIMEOUT = 1800
+OWN_RUN_DIRECT_TIMEOUT = 1800
+
 #: B-2a r-3 (C-14): the fixed `why`s of a refused lake-manifest.json, with no manifest text echoed.
 _MANIFEST_WHY = {
     "missing": "it is missing or unreadable",
@@ -359,7 +377,8 @@ def verify_lean(
             src.write_text(body, encoding="utf-8")
             t0 = time.time()
             r = C.run_confined([pinned.lean, str(src)], roots=roots, scratch=scratch, env_allow=env_allow,
-                               timeout=float(timeout), limits=FOREIGN_LIMITS, input_kind=InputKind.FOREIGN)
+                               timeout=float(timeout), limits=FOREIGN_LIMITS, input_kind=InputKind.FOREIGN,
+                               stdout_to=None)
             elapsed = time.time() - t0
         out = (r.stdout or "") + (r.stderr or "")
         fields = _parse_output(out, r.exit if r.exit is not None else -1, decls=decls, permitted=permitted)

@@ -23,6 +23,7 @@ REFUSAL = {
     "F-ENV": "variable {name} is not passed into the confinement ({why})",
     "F-OWN": "our own text runs on its own measured path; the door is for foreign input (B-5)",
     "F-CLOSED": "this place is closed for foreign input: {place}",          # B-2a k-3
+    "F-OUTPUT": "output {name} refused: {why}",                             # B-2b
 }
 
 
@@ -67,7 +68,7 @@ def _call(C, tmp_path, **over):
                     system=(C.Root("system", base / "system", base),))
     kw = dict(roots=roots, scratch=scratch, env_allow={"LEAN_PATH": str(base / "env")}, timeout=10.0,
               limits=C.Limits(memory_mb=1024, processes=64, file_mb=64, scratch_mb=256),
-              input_kind=C.InputKind.FOREIGN)
+              input_kind=C.InputKind.FOREIGN, stdout_to=None)      # B-2b (1): a required keyword
     kw.update(over)
     return C.run_confined(["lean", "x.lean"], **kw)
 
@@ -215,7 +216,7 @@ def test_the_result_is_the_backends(monkeypatch, tmp_path):
 def test_no_off_switch_in_the_signature():
     C = _door()
     ps = inspect.signature(C.run_confined).parameters
-    assert list(ps) == ["argv", "roots", "scratch", "env_allow", "timeout", "limits", "input_kind"]
+    assert list(ps) == ["argv", "roots", "scratch", "env_allow", "timeout", "limits", "input_kind", "stdout_to"]
     assert not any(p.kind in (p.VAR_KEYWORD, p.VAR_POSITIONAL) for p in ps.values())
     assert all(p.kind is p.KEYWORD_ONLY for n, p in ps.items() if n != "argv")
     assert all(p.default is p.empty for p in ps.values()), "no parameter has a default that could relax the door"
@@ -227,9 +228,13 @@ def test_no_off_switch_in_the_source():
     imports = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     imports |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
     assert "os" not in imports, imports
-    words = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
-    words |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
-    assert not words & {"environ", "getenv", "putenv", "environb"}, words & {"environ", "getenv", "putenv"}
+    # B-2b (2): read_output's descriptor walk lives in confine_front.py, held to the same no-environment rule
+    for f in (DOOR, DOOR.with_name("confine_front.py")):
+        tree = ast.parse(f.read_text(encoding="utf-8"))
+        words = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+        words |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+        bad = {"environ", "getenv", "putenv", "environb"}
+        assert not words & bad, (f.name, words & bad)
 
 
 def test_no_off_switch_by_any_variable(monkeypatch, tmp_path):

@@ -29,6 +29,7 @@ from telperion.missions.verify import (  # noqa: E402
     artifact_incompleteness_markers,
     verify_campaign,
 )
+from telperion.confine import InputKind  # B-2b: the kind of each call's text (RED v0.3 group I)
 
 DEMO_FIXTURE = Path(__file__).parent / "fixtures" / "missions" / "demo"
 
@@ -284,7 +285,7 @@ def test_verify_report_flags_missing_artifact_and_stale_claims(tmp_path):
     )
     save_claim(stale_claim, claims_dir / "Demo_lemma_a.toml")
 
-    report = verify_campaign(root)
+    report = verify_campaign(root, input_kind=InputKind.OWN)
 
     # Missing artifact should appear as an error
     errors_combined = "\n".join(report.errors)
@@ -409,7 +410,7 @@ def test_verify_campaign_is_readonly_stale_closure_reported_not_repaired(tmp_pat
     # Write statement file so regen_diff passes for Ro_a
     write_statement(root, node_a, stmt_a, manifest)
 
-    report = verify_campaign(root)
+    report = verify_campaign(root, input_kind=InputKind.OWN)
 
     # The stale closure_clean flag must appear as an error
     errors_combined = "\n".join(report.errors)
@@ -670,7 +671,7 @@ def test_verify_campaign_flags_proved_node_with_sorry_artifact(tmp_path):
     # state the read-only battery has to be able to catch.
     save_node(dataclasses.replace(node, status="proved"), root / "nodes" / "Test_stub2.toml")
 
-    report = verify_campaign(root)
+    report = verify_campaign(root, input_kind=InputKind.OWN)
     assert not report.ok
     assert any("sorry" in e for e in report.errors)
 
@@ -1078,7 +1079,7 @@ def test_verify_campaign_flags_proved_node_with_opaque_artifact(tmp_path):
     )
     save_node(dataclasses.replace(node, status="proved"), root / "nodes" / "Test_esc.toml")
 
-    report = verify_campaign(root)
+    report = verify_campaign(root, input_kind=InputKind.OWN)
     assert not report.ok
     joined = " ".join(report.errors)
     assert "debug.skipKernelTC" in joined and "implemented_by" in joined
