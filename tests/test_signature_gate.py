@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from telperion.signature_gate import (  # noqa: E402
     SignatureResult, build_sig_guards, check_signatures, forall_type, sig_guard_name,
 )
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 
 def test_forall_type_wraps_binders():
@@ -61,7 +62,7 @@ def test_check_signatures_short_circuits_when_base_fails(monkeypatch):
 
     monkeypatch.setattr(SG, "verify_lean", fake_verify)
     res = check_signatures("theorem foo : P := by sorry",
-                           env_dir="/nonexistent", expected={"foo": "P"})
+                           env_dir="/nonexistent", expected={"foo": "P"}, input_kind=InputKind.OWN)
     assert isinstance(res, SignatureResult)
     assert res.okay is False and res.all_match is False
     assert res.matches["foo"].matches is None            # not reached

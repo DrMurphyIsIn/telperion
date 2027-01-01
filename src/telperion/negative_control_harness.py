@@ -35,6 +35,11 @@ conjecture1_proved = False.
 """
 from __future__ import annotations
 
+try:
+    from .confine import InputKind, kind_of  # B-2a: the kind of each call's text
+except ImportError:                          # run as a script
+    from telperion.confine import InputKind, kind_of
+
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
 
@@ -73,7 +78,7 @@ except ImportError:  # run directly
 # ---------------------------------------------------------------------------
 
 def assert_kernel_accepts(
-    content, name, *, env_dir, prelude="", allow_axioms=()
+    content, name, *, env_dir, input_kind, prelude="", allow_axioms=()
 ) -> bool:
     """Confirm the Lean KERNEL ACCEPTS the proof of theorem ``name`` CLEAN.
 
@@ -89,8 +94,9 @@ def assert_kernel_accepts(
     prelude splicing, identical clean-axiom gate) decides both directions; there
     is no second, subtly-different notion of "compiles".
     """
+    kind_of(input_kind)                      # B-2a f-2: the caller's kind, passed on
     return not assert_kernel_rejects(
-        content, name, env_dir=env_dir, prelude=prelude, allow_axioms=allow_axioms
+        content, name, env_dir=env_dir, prelude=prelude, allow_axioms=allow_axioms, input_kind=input_kind
     )
 
 
@@ -274,7 +280,7 @@ class GenericNegativeControlResult:
 
 
 def generic_negative_control(
-    adapter: NegativeControlAdapter, *, env_dir,
+    adapter: NegativeControlAdapter, *, env_dir, input_kind,
     false_name: str = "negctrl_forged_false",
     true_name: str = "negctrl_true_twin",
 ) -> GenericNegativeControlResult:
@@ -291,13 +297,14 @@ def generic_negative_control(
     ``kernel_rejects and true_compiles``.  Requires a real Lean env — callers must
     guard with ``tests/lean_env.py::lean_env_ready``.
     """
+    kind_of(input_kind)                      # B-2a f-2: the adapter may be a caller's (register is public)
     # (a) NEGATIVE: forge a false cert, emit, confirm the kernel rejects it.
     false_cert = adapter.make_false_cert()
     false_body = adapter.emit_call(false_cert, false_name)
     false_content = f"{adapter.imports_line}\n{false_body}\n"
     kernel_rejects = assert_kernel_rejects(
         false_content, false_name, env_dir=env_dir,
-        prelude=adapter.prelude, allow_axioms=adapter.allow_axioms,
+        prelude=adapter.prelude, allow_axioms=adapter.allow_axioms, input_kind=input_kind,
     )
 
     # (b) POSITIVE INVARIANT: emit the TRUE twin, confirm the kernel accepts it.
@@ -306,7 +313,7 @@ def generic_negative_control(
     true_content = f"{adapter.imports_line}\n{true_body}\n"
     true_compiles = assert_kernel_accepts(
         true_content, true_name, env_dir=env_dir,
-        prelude=adapter.prelude, allow_axioms=adapter.allow_axioms,
+        prelude=adapter.prelude, allow_axioms=adapter.allow_axioms, input_kind=input_kind,
     )
 
     neg = ("kernel REJECTED the forged FALSE proof" if kernel_rejects

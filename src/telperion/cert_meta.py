@@ -25,6 +25,8 @@ cost to a cert.  It degrades gracefully to ``None`` when the count can't be pars
 """
 from __future__ import annotations
 
+from .confine import InputKind, kind_of  # B-2a: the kind of each call's text
+
 import hashlib
 import json
 import os
@@ -250,6 +252,7 @@ def measure_heartbeats(
     *,
     env_dir,
     name: str,
+    input_kind,
     prelude: str = "",
     lean_path_bin=None,
     timeout: int = 600,
@@ -264,11 +267,12 @@ def measure_heartbeats(
 
     Returns the integer heartbeat count, or ``None`` if it can't be parsed (missing
     env, elaboration error, or no such info message) — never raises for that case.
-    """
-    env_dir = Path(env_dir)
-    if not env_dir.exists():
-        return None
 
+    ``input_kind`` (B-2a, required): InputKind.OWN takes the path below, unchanged. InputKind.FOREIGN runs the
+    pinned lean through the door, as verify_lean does, and every refusal (F-MAC, F-ROOT, the manifest's, pinned_env's,
+    a missing env_dir included) RAISES: the "never raises" above is for OWN only (C-11b, C-11c).
+    """
+    kind = kind_of(input_kind)
     # `#count_heartbeats in` (Mathlib.Util.CountHeartbeats) emits the info message
     # "Used N heartbeats".  It needs Mathlib imported; imports must be the FIRST lines
     # of the file, so we synthesize an `import Mathlib` when the caller's prelude /
@@ -280,6 +284,25 @@ def measure_heartbeats(
     if header:
         header += "\n"
     body = header + "#count_heartbeats in\n" + theorem_text.rstrip() + "\n"
+
+    # B-2a: FOREIGN before the missing-env `return None` and outside the `except Exception` below, so a refusal is
+    # never read as "could not be parsed".
+    if kind is InputKind.FOREIGN:
+        from . import confine as C
+        from .verify import FOREIGN_LIMITS, _foreign_setup
+        pinned, roots, env_allow = _foreign_setup(env_dir)
+        with tempfile.TemporaryDirectory(prefix="telperion_heartbeats_") as d:
+            scratch = Path(d).resolve()
+            src = scratch / "heartbeats_input.lean"
+            src.write_text(body, encoding="utf-8")
+            r = C.run_confined([pinned.lean, str(src)], roots=roots, scratch=scratch, env_allow=env_allow,
+                               timeout=float(timeout), limits=FOREIGN_LIMITS, input_kind=InputKind.FOREIGN)
+        m = _HEARTBEATS_RE.search((r.stdout or "") + (r.stderr or ""))
+        return int(m.group(1)) if m else None
+
+    env_dir = Path(env_dir)
+    if not env_dir.exists():
+        return None
 
     # Round One C-10 (bb Q-1): the measurement file goes in a private temporary directory (0700), never inside
     # env_dir; `lake env lean` still runs with cwd=env_dir.

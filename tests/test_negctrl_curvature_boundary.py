@@ -21,6 +21,7 @@ from telperion.negative_control_harness import (  # noqa: E402
     generic_negative_control,
     registered_adapters,
 )
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 _ENV = Path(__file__).resolve().parents[1] / "examples" / "curvature_boundary" / "lean"
 
@@ -47,5 +48,5 @@ def test_twins_differ_only_in_the_claimed_value():
 @pytest.mark.lean
 @pytest.mark.skipif(not lean_env_ready(_ENV), reason="no built curvature_boundary Lean env")
 def test_kink_kernel_control_holds():
-    res = generic_negative_control(_ad(), env_dir=str(_ENV))
+    res = generic_negative_control(_ad(), env_dir=str(_ENV), input_kind=InputKind.OWN)
     assert res.kernel_rejects and res.true_compiles and res.okay, res.detail

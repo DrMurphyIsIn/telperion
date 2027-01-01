@@ -25,6 +25,8 @@ conjecture1_proved = False.
 """
 from __future__ import annotations
 
+from .confine import InputKind, kind_of  # B-2a: the kind of each call's text
+
 import json
 import logging
 import re
@@ -157,7 +159,7 @@ def collect_rename_candidates(verify_result_or_text) -> List[str]:
     return candidates
 
 
-def verify_with_repair(content, *, env_dir, decls=(), allow_axioms=()):
+def verify_with_repair(content, *, env_dir, input_kind, decls=(), allow_axioms=()):
     """Verify; on failure apply repair passes and re-verify.
 
     Returns ``(result, final_content, applied)``.  Repair is a FALLBACK only - a
@@ -165,13 +167,14 @@ def verify_with_repair(content, *, env_dir, decls=(), allow_axioms=()):
     known rename (no pass fired), the original result is returned unchanged; the
     caller may then use :func:`collect_rename_candidates` on it.
     """
+    kind_of(input_kind)                      # B-2a: the caller's kind, passed on to both verifies
     from .verify import verify_lean
 
-    r = verify_lean(content, env_dir=env_dir, decls=decls, allow_axioms=allow_axioms)
+    r = verify_lean(content, env_dir=env_dir, decls=decls, allow_axioms=allow_axioms, input_kind=input_kind)
     if r.okay and r.axioms_clean:
         return r, content, []
     repaired, applied = repair_lean(content)
     if not applied:
         return r, content, []
-    r2 = verify_lean(repaired, env_dir=env_dir, decls=decls, allow_axioms=allow_axioms)
+    r2 = verify_lean(repaired, env_dir=env_dir, decls=decls, allow_axioms=allow_axioms, input_kind=input_kind)
     return r2, repaired, applied

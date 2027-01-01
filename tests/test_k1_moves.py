@@ -104,7 +104,32 @@ def test_what_stays_is_unchanged_and_nothing_is_left_behind(pre, src, names):
     now = _defs((ROOT / src).read_text(encoding="utf-8"), "telperion")
     assert not set(names) & set(now)                # no copy left behind
     assert set(now) == set(old) - set(names)
-    assert [n for n in now if now[n] != old[n]] == []
+    assert [n for n in now if now[n] != old[n] and not _changed_later_as_pinned(src, n, now[n])] == []
+
+
+#: A definition that stayed and that a LATER item changed on purpose, by (src, name), each pinned to the md5 of its
+#: `_defs` text as that item leaves it, so any further edit is red again (bb y-1).
+CHANGED_LATER = {
+    ("src/telperion/closure_audit.py", "run_closure_audit"): "3be486dc94f32ba4ff958f07c6378a47",   # B-2a k-3
+}
+
+
+def _changed_later_as_pinned(src: str, name: str, text: str) -> bool:
+    pin = CHANGED_LATER.get((src, name))
+    return pin is not None and hashlib.md5(text.encode()).hexdigest() == pin
+
+
+def test_changed_later_entries_differ_from_the_fixture_and_equal_their_pin():
+    """bb y-1: each CHANGED_LATER entry stands for a real change (it differs from the pre-move fixture) and is held
+    to its pinned text (its md5 equals the pin), so no entry hides an unchanged definition or an unpinned edit."""
+    fixtures = {"src/telperion/closure_audit.py": "closure_audit_at_b512765.py",
+                "src/telperion/vacuity_probes.py": "vacuity_probes_at_b512765.py"}
+    for (src, name), pin in CHANGED_LATER.items():
+        old = _defs((PRE / fixtures[src]).read_text(encoding="utf-8"), "telperion")
+        now = _defs((ROOT / src).read_text(encoding="utf-8"), "telperion")
+        assert name in old and name in now, (src, name)
+        assert now[name] != old[name], (src, name, "does not differ from the fixture")
+        assert hashlib.md5(now[name].encode()).hexdigest() == pin, (src, name, "differs from its pin")
 
 
 def test_the_moved_modules_import_only_stdlib_trust_and_checks():

@@ -38,6 +38,7 @@ from telperion.closure_audit import (  # noqa: E402
     run_closure_audit_replayed,
 )
 from telperion.comparator import CLEAN_AXIOMS  # noqa: E402
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 NONCE = "N" + "ab" * 8
 
@@ -327,19 +328,20 @@ def test_cli_audit_closure_replays_by_default(tmp_path, monkeypatch, capsys):
     assert "NOT ISOLATED" not in capsys.readouterr().err
 
 
-def test_cli_legacy_import_warns_not_isolated(tmp_path, monkeypatch, capsys):
+def test_cli_legacy_import_is_refused_closed_for_foreign(tmp_path, monkeypatch, capsys):
+    """B-2a [BC] (RED v0.4 N-1): `--legacy-import` imports a project the command cannot know to be ours, so it passes
+    FOREIGN and run_closure_audit refuses it with F-CLOSED before any spawn or file. Neither audit is faked here: the
+    real run_closure_audit is reached, and a spawn fails the row."""
+    from telperion import confine as C
     from telperion.cli import main
     monkeypatch.setattr(closure_audit, "run_closure_audit_replayed",
                         lambda *a, **k: pytest.fail("the replayed path ran under --legacy-import"))
-    monkeypatch.setattr(closure_audit, "run_closure_audit",
-                        lambda spec, project, **kw: parse_audit_output("@@N\tprotocol\tx\n@@N\tverdict\tPASS\n",
-                                                                       nonce="N"))
-    js = tmp_path / "c.json"
+    monkeypatch.setattr(closure_audit.subprocess, "run",
+                        lambda *a, **k: pytest.fail("the direct audit spawned under --legacy-import"))
     assert main(["audit-closure", "--legacy-import", "--project", str(tmp_path), "--import", "Foo.Bar",
-                 "--target", "Foo.main", "--json", str(js)]) == 0
-    err = capsys.readouterr().err
-    assert "NOT ISOLATED" in err and "checks-record" in err
-    assert json.loads(js.read_text())["isolated"] is False
+                 "--target", "Foo.main"]) == 2
+    assert C.REFUSAL["F-CLOSED"].format(place="the closure audit's direct mode") in capsys.readouterr().out
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_cli_script_path_needs_legacy_import(tmp_path, capsys):
@@ -409,7 +411,8 @@ def _replayed(lib: Path, manifest: Path, spec: AuditSpec) -> AuditResult:
 
 def _legacy(lib: Path, spec: AuditSpec) -> AuditResult:
     from test_lean_replay import _wrapper
-    return run_closure_audit(spec, LEAN_ENV, wrapper=_wrapper(lib), script_path=lib / "LegacyAudit.lean")
+    return run_closure_audit(spec, LEAN_ENV, wrapper=_wrapper(lib), script_path=lib / "LegacyAudit.lean",
+                             input_kind=InputKind.OWN)
 
 
 def _sha(path: Path) -> str:

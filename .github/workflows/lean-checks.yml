@@ -22,6 +22,11 @@ on:
       # Imported by the checks (lean_name_literal, DEFAULT_LIBRARY_ROOTS, CLEAN_AXIOMS).
       - "src/telperion/closure_audit.py"
       - "src/telperion/comparator.py"
+      # The door and its backend (B-2a, bb's TB-1 sheet review): verify_lean and measure_heartbeats route foreign
+      # input through them, so a change there shapes Lean results.
+      - "src/telperion/confine.py"
+      - "src/telperion/confine_bwrap.py"
+      - "src/telperion/confine_front.py"
       # Not src/telperion/cli.py (F-4; G7-path, b089bc49 R2): it changes with almost every step, and each trigger here
       # is a two-hour job of eight shards; the Monday run covers it, and the Python suite (ci.yml) covers CLI edits.
       # This reduces coverage: a cli.py change that breaks a Lean-reaching CLI path (check-built's body,
@@ -65,6 +70,11 @@ on:
       # Imported by the checks (lean_name_literal, DEFAULT_LIBRARY_ROOTS, CLEAN_AXIOMS).
       - "src/telperion/closure_audit.py"
       - "src/telperion/comparator.py"
+      # The door and its backend (B-2a, bb's TB-1 sheet review): verify_lean and measure_heartbeats route foreign
+      # input through them, so a change there shapes Lean results.
+      - "src/telperion/confine.py"
+      - "src/telperion/confine_bwrap.py"
+      - "src/telperion/confine_front.py"
       # Not src/telperion/cli.py (F-4; G7-path, b089bc49 R2): it changes with almost every step, and each trigger here
       # is a two-hour job of eight shards; the Monday run covers it, and the Python suite (ci.yml) covers CLI edits.
       # This reduces coverage: a cli.py change that breaks a Lean-reaching CLI path (check-built's body,

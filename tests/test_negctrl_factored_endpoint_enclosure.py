@@ -46,6 +46,7 @@ from telperion.negative_control_harness import (  # noqa: E402
 from telperion.negctrl_adapters.adapter_factored_endpoint_enclosure import (  # noqa: E402
     TWO_VAR_ADAPTER,
 )
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 _ENV = Path(__file__).resolve().parents[1] / "examples" / "factored_endpoint_enclosure" / "lean"
 mp.mp.dps = 40
@@ -116,7 +117,7 @@ def _ready() -> bool:
 @pytest.mark.parametrize("which", ["one_variable", "two_variable"])
 def test_kernel_rejects_forgery_and_accepts_twin(which):
     ad = _adapter() if which == "one_variable" else TWO_VAR_ADAPTER
-    res = generic_negative_control(ad, env_dir=str(_ENV))
+    res = generic_negative_control(ad, env_dir=str(_ENV), input_kind=InputKind.OWN)
     assert res.kernel_rejects is True, res.detail
     assert res.true_compiles is True, res.detail
     assert res.okay is True

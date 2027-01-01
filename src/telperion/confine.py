@@ -2,8 +2,13 @@
 
 Every build or replay of FOREIGN input (text, a lakefile, a project or a module Telperion did not render itself) is to
 go through `run_confined`. TB-1 added the door; B-3 adds its bubblewrap backend on Linux (confine_bwrap), chosen only
-when the bwrap executable is at BWRAP. Nothing in src calls the door yet (the routing is B-2), so until B-2 lands,
-foreign Lean is not confined by this module.
+when the bwrap executable is at BWRAP. B-2a routes two places through it (below); the other places that start Lean,
+lake or Comparator on foreign input are not yet routed (B-2b, B-2c, B-4), so foreign Lean there is not confined by
+this module.
+
+B-2a: every place that starts Lean on its caller's text takes a required `input_kind`, read by `kind_of`, which fails
+closed. FOREIGN at verify_lean and measure_heartbeats comes here; FOREIGN at the warm server and at the closure
+audit's direct mode is refused with F-CLOSED before any spawn. Other places are not yet routed (B-2b, B-2c, B-4).
 
 What the door does, in this order:
 - F-OWN: our own text is refused here. It runs on its own measured path (bb's Q-5 on the note).
@@ -43,7 +48,10 @@ REFUSAL: dict[str, str] = {
     "F-ROOT": "root {name} refused: {why}",
     "F-ENV": "variable {name} is not passed into the confinement ({why})",
     "F-OWN": "our own text runs on its own measured path; the door is for foreign input (B-5)",
+    "F-CLOSED": "this place is closed for foreign input: {place}",          # B-2a k-3
 }
+#: B-2a k-3: the fixed set of F-CLOSED's `place`, with no path and no interpolation (as WHAT_SET).
+CLOSED_SET: frozenset[str] = frozenset({"the warm server", "the closure audit's direct mode"})
 #: The names a caller may ask to pass in. PATH, HOME, LANG and TZ are the door's own.
 ENV_ALLOW: frozenset[str] = frozenset({"LEAN_PATH"})
 #: The allowed names whose value is a list of paths (colon-separated): each entry must lie inside a declared root.
@@ -55,6 +63,17 @@ BWRAP = Path("/usr/bin/bwrap")
 #: B-3 (y-4): the fixed set of F-NOBACKEND's `what`, with no path and no interpolation.
 WHAT_SET: frozenset[str] = frozenset({"the bubblewrap package is not installed", "none for this platform"})
 _SECRET_LIKE = ("TOKEN", "KEY", "SECRET")
+
+
+def kind_of(input_kind) -> InputKind:
+    """B-2a k-1a (f-1): InputKind.OWN only on `is InputKind.OWN`, InputKind.FOREIGN only on `is InputKind.FOREIGN`.
+    Anything else raises TypeError, a str of either value included: InputKind is a str Enum, so "foreign" equals
+    FOREIGN but is not it, and a place that compared by value could send it down the open path."""
+    if input_kind is InputKind.OWN:
+        return InputKind.OWN
+    if input_kind is InputKind.FOREIGN:
+        return InputKind.FOREIGN
+    raise TypeError(f"input_kind must be InputKind.OWN or InputKind.FOREIGN, got {type(input_kind)!r}")
 
 
 class ConfineRefused(Exception):

@@ -50,6 +50,8 @@ contract shared with the cold path.
 """
 from __future__ import annotations
 
+from .confine import ConfineRefused, InputKind, kind_of  # B-2a: the kind of each call's text
+
 import json
 import os
 import subprocess
@@ -280,8 +282,8 @@ class LeanServer:
             self._probed = False
             return False
         try:
-            out, rc = self.elaborate(
-                "theorem _telperion_probe : True := trivial\n", timeout=timeout)
+            out, rc = self.elaborate(                                     # B-2a: a literal of this module
+                "theorem _telperion_probe : True := trivial\n", timeout=timeout, input_kind=InputKind.OWN)
             self._probed = (rc == 0) and ("error:" not in out)
         except Exception as e:  # pragma: no cover - env dependent
             self._start_error = repr(e)
@@ -294,7 +296,7 @@ class LeanServer:
         step.  Use :meth:`warm` to tell whether the fast LSP path is active."""
         return self._probed is True
 
-    def elaborate(self, body: str, *, env_dir=None, timeout: float = 600.0):
+    def elaborate(self, body: str, *, input_kind, env_dir=None, timeout: float = 600.0):
         """Elaborate ``body`` against the built env; return ``(text, rc)`` in the
         shared ``<file>:L:C: sev:`` textual contract (:func:`telperion.verify._parse_output`
         parses errors AND ``#print axioms`` info lines from it).
@@ -304,7 +306,12 @@ class LeanServer:
         calls are sub-second (validated on 4.32.0 — completion detected via
         ``$/lean/fileProgress`` emptying).  On any LSP failure this falls back to the
         SINGLE-SHOT ``--stdin`` contract (correct but re-imports Mathlib each call —
-        the validated fallback), so a broken warm path never changes a verdict."""
+        the validated fallback), so a broken warm path never changes a verdict.
+
+        B-2a (P6, CLOSED): ``input_kind`` is required. One worker keeps every body in one process, so it can never
+        be one confinement per input: InputKind.FOREIGN is refused with F-CLOSED before anything starts."""
+        if kind_of(input_kind) is InputKind.FOREIGN:
+            raise ConfineRefused("F-CLOSED", place="the warm server")
         if self.use_lsp:
             try:
                 if self._lsp_start():

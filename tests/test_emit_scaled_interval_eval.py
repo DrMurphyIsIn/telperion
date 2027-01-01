@@ -45,6 +45,7 @@ from telperion.emit_scaled_interval_eval import (  # noqa: E402
     sie_taylor,
 )
 from telperion.lean_lint import lint_lean_text  # noqa: E402
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 mpmath.mp.dps = 120
 x = sp.Symbol("x")
@@ -321,7 +322,7 @@ def test_lean_end_to_end_three_instances_axiom_clean():
     ]
     for name, expr, vs in cases:
         txt = _emit_text(expr, name=name, vars=vs, scale=S30)
-        r = verify_lean(txt, env_dir=_ENV, decls=[f"ScaledIntervalEvalTest.{name}"])
+        r = verify_lean(txt, env_dir=_ENV, decls=[f"ScaledIntervalEvalTest.{name}"], input_kind=InputKind.OWN)
         assert r.okay and r.axioms_clean, (name, r.summary(), r.errors[:2])
         assert set(r.axioms[f"ScaledIntervalEvalTest.{name}"]) <= {
             "propext", "Classical.choice", "Quot.sound"}
@@ -333,7 +334,7 @@ def test_lean_negative_control_one_ulp():
     from telperion.negative_control_harness import (
         generic_negative_control, registered_adapters)
     res = generic_negative_control(registered_adapters()["ScaledIntervalEvalEmitter"],
-                                   env_dir=str(_ENV))
+                                   env_dir=str(_ENV), input_kind=InputKind.OWN)
     assert res.kernel_rejects and res.true_compiles and res.okay, res.detail
 
 
@@ -355,4 +356,4 @@ def test_lean_rejects_a_genuinely_false_enclosure():
         ScaledIntervalEvalEmitter(), lean_name="sie_false_hi",
         instance_kwargs={"payload": forged})
     assert assert_kernel_rejects(f"import Mathlib\nimport ScaledInterval\n{body}\n",
-                                 "sie_false_hi", env_dir=_ENV)
+                                 "sie_false_hi", env_dir=_ENV, input_kind=InputKind.OWN)

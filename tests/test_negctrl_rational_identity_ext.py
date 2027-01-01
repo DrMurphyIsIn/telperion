@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lean_env import lean_env_ready  # noqa: E402
 from telperion.negative_control_harness import generic_negative_control  # noqa: E402
 from telperion.negctrl_adapters import adapter_rational_identity as A  # noqa: E402
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 _ENV = Path(__file__).resolve().parents[1] / "examples" / "rational_identity" / "lean"
 
@@ -42,5 +43,5 @@ def test_true_twins_are_identities():
 @pytest.mark.skipif(not lean_env_ready(_ENV), reason="no built rational_identity Lean env")
 @pytest.mark.parametrize("which", ["MULTIVARIATE_ADAPTER", "MODULAR_ADAPTER"])
 def test_extension_kernel_controls_hold(which):
-    res = generic_negative_control(getattr(A, which), env_dir=str(_ENV))
+    res = generic_negative_control(getattr(A, which), env_dir=str(_ENV), input_kind=InputKind.OWN)
     assert res.kernel_rejects and res.true_compiles and res.okay, res.detail

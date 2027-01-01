@@ -24,6 +24,11 @@ conjecture1_proved = False.
 """
 from __future__ import annotations
 
+try:
+    from .confine import InputKind, kind_of  # B-2a: the kind of each call's text
+except ImportError:                          # run as a script
+    from telperion.confine import InputKind, kind_of
+
 from dataclasses import dataclass
 
 import sympy as sp
@@ -99,7 +104,7 @@ def _splice_prelude(content: str, prelude: str) -> str:
 
 
 def assert_kernel_rejects(
-    content, name, *, env_dir, prelude="", allow_axioms=()
+    content, name, *, env_dir, input_kind, prelude="", allow_axioms=()
 ) -> bool:
     """Confirm the Lean KERNEL rejects a proof attempt of theorem ``name``.
 
@@ -117,9 +122,13 @@ def assert_kernel_rejects(
     ``prelude`` (e.g. the ``FSTAR`` def) is spliced in AFTER any leading ``import``
     lines — Lean requires ``import`` at the very top of the file, so the prelude
     (which itself may reference Mathlib) must follow the imports, not precede them.
+
+    ``input_kind`` (B-2a f-2, required): the kind of ``content``, passed on to verify_lean; this function renders
+    nothing itself.
     """
+    kind_of(input_kind)
     body = _splice_prelude(content, prelude)
-    r = verify_lean(body, env_dir=env_dir, decls=[name], allow_axioms=allow_axioms)
+    r = verify_lean(body, env_dir=env_dir, decls=[name], allow_axioms=allow_axioms, input_kind=input_kind)
     verified_clean = bool(r.okay and r.axioms_clean)
     return not verified_clean
 
@@ -199,6 +208,7 @@ def log_combination_negative_control(
                          path="negative_control.log_combination_negative_control content")
     kernel_rejects = assert_kernel_rejects(
         content, name, env_dir=env_dir, prelude=FSTAR_PRELUDE,
+        input_kind=InputKind.OWN,               # B-2a f-2: this function renders the whole text itself (gated above)
     )
 
     okay = selfcheck_refused or bool(kernel_rejects)

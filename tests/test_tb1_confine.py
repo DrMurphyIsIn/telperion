@@ -22,6 +22,7 @@ REFUSAL = {
     "F-ROOT": "root {name} refused: {why}",
     "F-ENV": "variable {name} is not passed into the confinement ({why})",
     "F-OWN": "our own text runs on its own measured path; the door is for foreign input (B-5)",
+    "F-CLOSED": "this place is closed for foreign input: {place}",          # B-2a k-3
 }
 
 

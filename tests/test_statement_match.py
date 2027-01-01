@@ -25,6 +25,7 @@ from telperion.statement_match import (  # noqa: E402
     statement_match_check, def_identity_check, statement_match_example,
 )
 from lean_env import lean_env_ready  # noqa: E402
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 _ENV = Path(__file__).resolve().parents[1] / "examples" / "log_combination" / "lean"
 # Guard on lean_env_ready (lake on PATH AND Mathlib actually built), NOT just the tracked
@@ -65,7 +66,7 @@ def test_signature_gate_catches_weakening():
             "bar": "∀ (x : ℝ), 0 ≤ x^2",            # exactly what bar proves -> MATCH
         },
         env_dir=str(_ENV), imports=("import Mathlib",), prelude=prelude,
-    )
+     input_kind=InputKind.OWN)
     assert not res.all_match
     assert res.matched == ["bar"]
     assert "foo" in res.mismatched
@@ -78,7 +79,7 @@ def test_signature_gate_accepts_exact():
     res = statement_match_check(
         intended={"exact_thm": "∀ (x : ℝ), 0 ≤ x^2 + 1"},
         env_dir=str(_ENV), imports=("import Mathlib",), prelude=prelude,
-    )
+     input_kind=InputKind.OWN)
     assert res.all_match and res.matched == ["exact_thm"]
 
 
@@ -90,7 +91,7 @@ def test_batch_fast_path_all_match():
                "theorem a2 (x : ℝ) : 0 ≤ x^2 + 1 := by positivity")
     res = statement_match_check(
         intended={"a1": "∀ (x : ℝ), 0 ≤ x^2", "a2": "∀ (x : ℝ), 0 ≤ x^2 + 1"},
-        env_dir=str(_ENV), imports=("import Mathlib",), prelude=prelude, batch=True)
+        env_dir=str(_ENV), imports=("import Mathlib",), prelude=prelude, batch=True, input_kind=InputKind.OWN)
     assert res.all_match and set(res.matched) == {"a1", "a2"}
 
 
@@ -101,10 +102,10 @@ def test_def_identity_catches_divergence():
     # correct body -> MATCH
     ok, _ = def_identity_check(
         "myprop", "(x : ℝ)", "0 ≤ x^2 + 1",
-        env_dir=str(_ENV), imports=("import Mathlib",), prelude=prelude)
+        env_dir=str(_ENV), imports=("import Mathlib",), prelude=prelude, input_kind=InputKind.OWN)
     assert ok
     # wrong body -> MISMATCH
     bad, _ = def_identity_check(
         "myprop", "(x : ℝ)", "0 ≤ x^2",
-        env_dir=str(_ENV), imports=("import Mathlib",), prelude=prelude)
+        env_dir=str(_ENV), imports=("import Mathlib",), prelude=prelude, input_kind=InputKind.OWN)
     assert not bad

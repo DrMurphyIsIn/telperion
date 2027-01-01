@@ -46,6 +46,7 @@ from telperion.emit_anchored_monotone_extension import (  # noqa: E402
 )
 from telperion.family import GridSpec  # noqa: E402
 from telperion.lean import LeanProfile  # noqa: E402
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 _EX = Path(__file__).resolve().parents[1] / "examples" / "anchored_monotone_extension"
 mp.mp.dps = 30
@@ -369,5 +370,5 @@ def test_split_cells_compile():
     tac = _tree_tactic(mc.tree, "t", (0, 1), "  ")
     src = ("import Mathlib\n\ntheorem split_probe (x a : ℝ) (hx : (0 : ℝ) ≤ x) (ha0 : 0 ≤ a) "
            "(ha1 : a ≤ 1) :\n    0 < (a - 1 / 2) ^ 2 + 1 / 100 := by\n" + tac + "\n")
-    res = verify_lean(src, env_dir=str(_EX / "lean"), decls=("split_probe",))
+    res = verify_lean(src, env_dir=str(_EX / "lean"), decls=("split_probe",), input_kind=InputKind.OWN)
     assert res.okay and res.axioms_clean, res

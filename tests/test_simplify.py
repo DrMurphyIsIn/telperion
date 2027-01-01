@@ -42,6 +42,7 @@ from telperion.simplify import (  # noqa: E402
     unused_have_steps,
 )
 from telperion.simplify import _referenced, _delete_step, _leading_width  # noqa: E402
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 
 EXAMPLE_ENV = (Path(__file__).resolve().parents[1]
@@ -223,7 +224,7 @@ def test_simplify_returns_input_unchanged_when_not_verifiable(tmp_path):
         "  have dead : True := this_identifier_does_not_exist\n"
         "  trivial\n"
     )
-    res = simplify_proof(proof, env_dir=tmp_path, decls=["foo"])
+    res = simplify_proof(proof, env_dir=tmp_path, decls=["foo"], input_kind=InputKind.OWN)
     assert isinstance(res, SimplifyResult)
     assert res.applied == []
     assert res.content == proof
@@ -251,7 +252,7 @@ def test_e2e_removes_genuinely_unused_have_and_still_verifies():
         "  have dead_fact : (2 : Real) = 2 := by norm_num\n"
         "  norm_num\n"
     )
-    res = simplify_proof(src, env_dir=EXAMPLE_ENV, decls=["simp_probe"])
+    res = simplify_proof(src, env_dir=EXAMPLE_ENV, decls=["simp_probe"], input_kind=InputKind.OWN)
     assert res.changed is True, res.summary()
     assert [s.name for s in res.applied] == ["dead_fact"]
     assert "dead_fact" not in res.content
@@ -273,7 +274,7 @@ def test_e2e_keeps_context_used_have_via_rollback():
         "  have hkey : x < 2 := by nlinarith [hsq, hpos]\n"
         "  linarith\n"
     )
-    res = simplify_proof(src, env_dir=EXAMPLE_ENV, decls=["simp_ctx"])
+    res = simplify_proof(src, env_dir=EXAMPLE_ENV, decls=["simp_ctx"], input_kind=InputKind.OWN)
     assert res.applied == [], res.summary()
     assert "hkey" in res.content
     assert res.result is not None
@@ -287,7 +288,7 @@ def test_e2e_noop_on_already_minimal_proof():
         "import Mathlib\n"
         "theorem simp_min : (1 : Real) = 1 := by norm_num\n"
     )
-    res = simplify_proof(src, env_dir=EXAMPLE_ENV, decls=["simp_min"])
+    res = simplify_proof(src, env_dir=EXAMPLE_ENV, decls=["simp_min"], input_kind=InputKind.OWN)
     assert res.applied == []
     assert res.result is not None and res.result.okay and res.result.axioms_clean
 

@@ -29,6 +29,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -87,7 +88,7 @@ def test_R1a_cold_path_writes_nothing_under_env_dir(monkeypatch, env_dir):
     from telperion import verify as V
     w = _Watcher(env_dir, [_Proc("'t' does not depend on any axioms\n")])
     monkeypatch.setattr(V.subprocess, "run", w)
-    r = V.verify_lean("theorem t : True := trivial", env_dir=env_dir, decls=["t"])
+    r = V.verify_lean("theorem t : True := trivial", env_dir=env_dir, decls=["t"], input_kind=InputKind.OWN)
     assert r.okay, r.summary()
     assert len(w.calls) == 1 and w.calls[0]["cmd"][:3] == ["lake", "env", "lean"]
     _assert_private(w, env_dir)
@@ -98,7 +99,7 @@ def test_R1b_e2big_path_writes_nothing_under_env_dir(monkeypatch, env_dir):
     w = _Watcher(env_dir, [_Proc("could not execute external process 'lean'\n", returncode=1),
                            _Proc("'t' does not depend on any axioms\n")])
     monkeypatch.setattr(V.subprocess, "run", w)
-    r = V.verify_lean("theorem t : True := trivial", env_dir=env_dir, decls=["t"])
+    r = V.verify_lean("theorem t : True := trivial", env_dir=env_dir, decls=["t"], input_kind=InputKind.OWN)
     assert r.okay, r.summary()
     assert [c["cmd"][0] for c in w.calls] == ["lake", "lean"]
     _assert_private(w, env_dir)
@@ -109,7 +110,8 @@ def test_R1c_timeout_leaves_no_file_and_no_private_dir(monkeypatch, env_dir):
     w = _Watcher(env_dir, raise_exc=subprocess.TimeoutExpired(["lake"], 1))
     monkeypatch.setattr(V.subprocess, "run", w)
     with pytest.raises(subprocess.TimeoutExpired):
-        V.verify_lean("theorem t : True := trivial", env_dir=env_dir, decls=["t"], timeout=1)
+        V.verify_lean("theorem t : True := trivial", env_dir=env_dir, decls=["t"], timeout=1,
+                      input_kind=InputKind.OWN)
     _assert_private(w, env_dir)
 
 
@@ -120,13 +122,14 @@ def test_R1d_warm_path_writes_nothing_and_runs_no_subprocess(monkeypatch, env_di
         def available(self):
             return True
 
-        def elaborate(self, body, *, env_dir=None, timeout=600):
+        def elaborate(self, body, *, input_kind, env_dir=None, timeout=600):   # B-2a: as LeanServer.elaborate
             return "'t' does not depend on any axioms\n", 0
 
     def refuse(*a, **k):
         raise AssertionError("the warm path ran a subprocess")
     monkeypatch.setattr(V.subprocess, "run", refuse)
-    r = V.verify_lean("theorem t : True := trivial", env_dir=env_dir, decls=["t"], server=Server())
+    r = V.verify_lean("theorem t : True := trivial", env_dir=env_dir, decls=["t"], server=Server(),
+                      input_kind=InputKind.OWN)
     assert r.okay, r.summary()
     assert _listing(env_dir) == []
 
@@ -135,7 +138,8 @@ def test_R1e_measure_heartbeats_writes_nothing_under_env_dir(monkeypatch, env_di
     from telperion import cert_meta as CM
     w = _Watcher(env_dir, [_Proc("info: Used 1234 heartbeats\n")])
     monkeypatch.setattr(CM.subprocess, "run", w)
-    assert CM.measure_heartbeats("theorem t : True := trivial", env_dir=env_dir, name="t") == 1234
+    assert CM.measure_heartbeats("theorem t : True := trivial", env_dir=env_dir, name="t",
+                                 input_kind=InputKind.OWN) == 1234
     _assert_private(w, env_dir)
 
 
@@ -143,7 +147,8 @@ def test_R1f_measure_heartbeats_failure_leaves_no_file_and_no_private_dir(monkey
     from telperion import cert_meta as CM
     w = _Watcher(env_dir, raise_exc=subprocess.TimeoutExpired(["lake"], 1))
     monkeypatch.setattr(CM.subprocess, "run", w)
-    assert CM.measure_heartbeats("theorem t : True := trivial", env_dir=env_dir, name="t", timeout=1) is None
+    assert CM.measure_heartbeats("theorem t : True := trivial", env_dir=env_dir, name="t", timeout=1,
+                                 input_kind=InputKind.OWN) is None
     _assert_private(w, env_dir)
 
 
@@ -252,5 +257,5 @@ def test_RP_verify_lean_through_the_package(monkeypatch, env_dir):
     from telperion import VerifyResult, verify_lean
     assert verify_lean is V.verify_lean
     monkeypatch.setattr(V.subprocess, "run", lambda cmd, **k: _Proc("'t' does not depend on any axioms\n"))
-    r = verify_lean("theorem t : True := trivial", env_dir=env_dir, decls=["t"])
+    r = verify_lean("theorem t : True := trivial", env_dir=env_dir, decls=["t"], input_kind=InputKind.OWN)
     assert isinstance(r, VerifyResult) and r.okay

@@ -23,6 +23,7 @@ from telperion.bundle import (  # noqa: E402
 )
 from lean_env import lean_env_ready  # noqa: E402
 import pytest
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 # --- Small hardcoded theorem strings (BG-flavoured enclosure atoms) -----------
 # Round One C-9 (commit 2): merge_bundle's output now goes through lean_lint.gated_text, which refuses `sorry`,
@@ -264,7 +265,7 @@ def test_merged_file_verifies_optional():
 
     r = verify_lean(merged, env_dir=env_dir,
                     decls=["BundleCheck.bundle_shared", "BundleCheck.bundle_a",
-                           "BundleCheck.bundle_b"])
+                           "BundleCheck.bundle_b"], input_kind=InputKind.OWN)
     assert r.okay, r.summary()
     assert r.axioms_clean, r.summary()
 
