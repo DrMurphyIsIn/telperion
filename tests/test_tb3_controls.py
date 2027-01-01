@@ -386,8 +386,10 @@ def test_b2b_h3_a_confined_run_writes_its_stdout_to_a_named_file(tmp_path):
     from telperion import verify as V
     tc, proj, scratch, roots = _b2b_roots(tmp_path)
     n = 2 * 1024 * 1024
-    (proj / "H3.lean").write_text(f"def main : IO Unit := IO.print (String.mk (List.replicate {n} 'a'))\n",
-                                  encoding="utf-8")
+    # lean --run prints its own diagnostics to stdout, so the program must raise none (branch CI 53216060634: a
+    # deprecated name's warning came first in the file)
+    (proj / "H3.lean").write_text(f"def main : IO Unit := IO.print (String.ofList (List.replicate {n} 'a'))\n",
+                                  encoding="utf-8")                  # the name Lean's own warning gave
     r = C.run_confined([str(tc / "bin" / "lean"), "--run", str(proj / "H3.lean")], roots=roots, scratch=scratch,
                        env_allow={}, timeout=600.0, limits=V.EXPORT_LIMITS, input_kind=C.InputKind.FOREIGN,
                        stdout_to="out.txt")
@@ -397,18 +399,25 @@ def test_b2b_h3_a_confined_run_writes_its_stdout_to_a_named_file(tmp_path):
 
 
 def test_b2b_h4_a_confined_build_writes_its_olean_to_a_named_path(tmp_path):
-    """Form 2 on Linux: the pinned lean builds one module of ours with -o and -i inside the scratch."""
+    """Form 2 on Linux, in build_foreign's own argv shape: the source written into scratch/src, lean run with
+    -R scratch/src and -o/-i under scratch/out (with -o, lean requires its input under the root; branch CI
+    53216060634 showed a source outside the scratch refused)."""
     _require()
     from telperion import verify as V
     tc, proj, scratch, roots = _b2b_roots(tmp_path)
-    (proj / "H4.lean").write_text("theorem b2b_h4 : True := trivial\n", encoding="utf-8")
-    (scratch / "Tb").mkdir()
-    r = C.run_confined([str(tc / "bin" / "lean"), "-o", str(scratch / "Tb" / "H4.olean"), "-i",
-                        str(scratch / "Tb" / "H4.ilean"), str(proj / "H4.lean")], roots=roots, scratch=scratch,
-                       env_allow={}, timeout=600.0, limits=V.BUILD_LIMITS, input_kind=C.InputKind.FOREIGN,
-                       stdout_to=None)
+    src = scratch / "src" / "Tb" / "H4.lean"
+    src.parent.mkdir(parents=True)
+    src.write_text("theorem b2b_h4 : True := trivial\n", encoding="utf-8")
+    (scratch / "out" / "Tb").mkdir(parents=True)
+    r = C.run_confined([str(tc / "bin" / "lean"), "-R", str(scratch / "src"), "-o",
+                        str(scratch / "out" / "Tb" / "H4.olean"), "-i", str(scratch / "out" / "Tb" / "H4.ilean"),
+                        str(src)], roots=roots, scratch=scratch, env_allow={}, timeout=600.0,
+                       limits=V.BUILD_LIMITS, input_kind=C.InputKind.FOREIGN, stdout_to=None)
     assert r.exit == 0, r.stderr[-500:]
-    with C.read_output(scratch, "Tb/H4.olean", V.BUILD_LIMITS.file_mb * 1024 * 1024) as f:
-        data = f.read()
-    print("H-4 olean bytes:", len(data))
-    assert len(data) > 0
+    cap = V.BUILD_LIMITS.file_mb * 1024 * 1024
+    sizes = {}
+    for name in ("out/Tb/H4.olean", "out/Tb/H4.ilean"):                  # bb h-1: both outputs read back
+        with C.read_output(scratch, name, cap) as f:
+            sizes[name] = len(f.read())
+    print("H-4 output bytes (the first Linux olean measure):", sizes)
+    assert all(n > 0 for n in sizes.values()), sizes
