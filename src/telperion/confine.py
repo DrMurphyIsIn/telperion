@@ -183,7 +183,7 @@ def run_confined(argv: Sequence[str], *, roots: Roots, scratch: Path, env_allow:
     if backend is None:
         what = "the bubblewrap package is not installed" if system == "Linux" else "none for this platform"
         raise ConfineRefused("F-NOBACKEND", what=what)
-    failed = backend.self_check()
+    failed = backend.self_check(toolchain=roots.toolchain.path)        # B-3 addendum 10 (k-1): the plan's toolchain
     if failed:
         raise ConfineRefused("F-SELFCHECK", part=", ".join(failed))
     plan = Plan(argv=tuple(argv), roots=roots, scratch=scratch.resolve(), env=env, timeout=timeout, limits=limits)

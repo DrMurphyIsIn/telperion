@@ -61,9 +61,9 @@ def plants() -> list[dict]:
     return out
 
 
-def gated_plants(backend, runner) -> None:
+def gated_plants(backend, runner, toolchain=None) -> None:
     """v-6: the self-check first; on any failed row, refuse before a plant file is read."""
-    failed = backend.self_check()
+    failed = backend.self_check(toolchain=toolchain)                  # addendum 10 (k-1)
     if failed:
         raise C.ConfineRefused("F-SELFCHECK", part=", ".join(failed))
     for entry in plants():
@@ -195,7 +195,7 @@ def _entry(position: str, act: str) -> dict:
 @pytest.mark.parametrize("row", SELF_CHECK_ROWS)
 def test_self_check_row(row):
     _require()
-    failed = B.BwrapBackend().self_check()
+    failed = B.BwrapBackend().self_check(toolchain=Path(os.environ["TB3_TOOLCHAIN"]))   # addendum 10 (k-1)
     assert row not in failed, failed
 
 
@@ -204,7 +204,7 @@ def test_self_check_row(row):
 @pytest.mark.parametrize("act", ACTS)
 def test_control(position, act, tmp_path):
     _require()
-    assert not B.BwrapBackend().self_check()                          # v-6: before any plant
+    assert not B.BwrapBackend().self_check(toolchain=Path(os.environ["TB3_TOOLCHAIN"]))   # v-6; addendum 10 (k-1)
     listener = _Listener()
     try:
         entry = _entry(position, act)

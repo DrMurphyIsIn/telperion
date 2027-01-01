@@ -39,7 +39,8 @@ class _Fake:
         self.failed, self.plans = list(failed), []
         self.result = C.ConfinedResult(exit=0, stdout="out", stderr="err", ended_by=None, no_survivor=True)
 
-    def self_check(self):
+    def self_check(self, toolchain=None):                             # B-3 addendum 10 (k-1)
+        self.toolchain = toolchain
         return list(self.failed)
 
     def run(self, plan):
@@ -243,3 +244,14 @@ def test_no_off_switch_by_any_variable(monkeypatch, tmp_path):
 
 def test_the_refusal_sentences_are_fixed():
     assert _door().REFUSAL == REFUSAL
+
+
+def test_a10_k1_the_door_gives_the_self_check_its_plans_toolchain(monkeypatch, tmp_path):
+    """B-3 addendum 10 (k-1): the door hands the backend's self-check the plan's own toolchain root, so the Lean row
+    checks the toolchain the plan binds, never one found from the home."""
+    C = _door()
+    fake = _Fake(C)
+    _linux(monkeypatch, C, fake)
+    _call(C, tmp_path)
+    assert fake.toolchain == tmp_path / "roots" / "toolchain", fake.toolchain
+    assert len(fake.plans) == 1

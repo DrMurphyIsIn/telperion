@@ -104,7 +104,7 @@ class _FailingFake:
     def __init__(self):
         self.ran = 0
 
-    def self_check(self):
+    def self_check(self, toolchain=None):                             # addendum 10 (k-1)
         return ["2 lean start"]
 
     def run(self, plan):
@@ -381,7 +381,7 @@ def test_a8_q2_every_row_prints_rc_and_bounded_masked_stderr(tmp_path, monkeypat
         "lean@4096": long_err, "lean@16384": (0, "Lean (version 4.35.0)\n", ""),
         "sh": (2, "", "sh: cannot create"), "python3": (1, "0 0 0 0\n", "Traceback"),
         "python3:env": (0, "N:HOME\nN:LANG\nN:PATH\nN:TZ\nPWD=absent\n", "")}))      # addendum 9 (r-3)
-    failed = B.BwrapBackend().self_check()
+    failed = B.BwrapBackend().self_check(toolchain=tmp_path / "tc")   # addendum 10 (k-1)
     out = capsys.readouterr().out
     lines = {ln.split(" evidence", 1)[0]: ln for ln in out.splitlines() if " evidence" in ln}
     assert sorted(lines) == ["row 1", "row 2", "row 3", "row 4", "row 5", "row 6", "row 7"], sorted(lines)
@@ -399,7 +399,7 @@ def test_a8_d1_row2_diagnostic_is_printed_and_never_decides(tmp_path, monkeypatc
     tok = "Lean (version 4.35.0)\n"
     for gate, diag, want in (((1, "", "e"), (0, tok, ""), False), ((0, tok, ""), (1, "", "e"), True)):
         monkeypatch.setattr(B.BwrapBackend, "_probe", _fake_probe({"lean@4096": gate, "lean@16384": diag}))
-        assert B.BwrapBackend()._row_lean(tmp_path) is want
+        assert B.BwrapBackend()._row_lean(tmp_path, tmp_path / "tc") is want       # addendum 10 (k-1)
         out = capsys.readouterr().out
         assert f"row 2 evidence (memory_mb 4096, the gate): rc={gate[0]}" in out, out
         assert f"row 2 diagnostic (memory_mb 16384, printed only): rc={diag[0]}" in out, out
@@ -485,7 +485,7 @@ def test_a9_r1_row2_execs_the_resolved_path_and_prints_its_facts(tmp_path, monke
         return C.ConfinedResult(exit=1, stdout="", stderr="e", ended_by=None, no_survivor=True)
     monkeypatch.setattr(B.BwrapBackend, "_probe", probe)
     (tmp_path / "s").mkdir()
-    assert B.BwrapBackend()._row_lean(tmp_path / "s") is False
+    assert B.BwrapBackend()._row_lean(tmp_path / "s", home / ".elan" / "toolchains" / name) is False   # a-10 k-1
     want = str((real / "toolchains" / name / "bin" / "lean").resolve())
     assert [a[0][0] for a in seen] == [want, want], seen                  # the gate and the diagnostic
     assert all(a[1] == ((real / "toolchains" / name).resolve(),) for a in seen), seen
@@ -614,3 +614,76 @@ def test_a9_r3_row6_admits_pwd_only_when_it_is_the_scratch(tmp_path, monkeypatch
     assert str(tmp_path) not in out, out
     assert "[selfcheck]" in out, out                                      # w-1: its stderr printed masked
     assert all(repr(str(tmp_path.resolve())) in code for code in seen)    # compared inside, by the probe
+
+
+# ---------------------------------------------------------------- addendum 10 (k-1, k-2, k-3, (3)), on fakes
+def test_a10_k1_row2_with_no_toolchain_fails_with_its_reason(tmp_path, monkeypatch, capsys):
+    """k-1: row 2 is given its toolchain and never guesses one from the home; given none, it fails, says why, and
+    probes nothing."""
+    calls = []
+    monkeypatch.setattr(B.BwrapBackend, "_probe", lambda self, *a, **k: calls.append(a))
+    assert B.BwrapBackend()._row_lean(tmp_path, None) is False
+    assert "row 2 evidence: no toolchain was given to the self-check" in capsys.readouterr().out
+    assert calls == []
+
+
+def test_a10_k1_self_check_gives_row2_its_toolchain(tmp_path, monkeypatch):
+    """k-1: self_check(toolchain=...) runs that toolchain's bin/lean (resolved), and no other."""
+    for row in ("_row_bwrap", "_row_ro", "_row_net", "_row_survivor", "_row_env", "_row_credentials"):
+        monkeypatch.setattr(B.BwrapBackend, row, lambda self, scratch: True)
+    seen = []
+
+    def probe(self, argv, scratch, *a, **kw):
+        seen.append((argv[0], kw.get("ro")))
+        return C.ConfinedResult(exit=0, stdout="Lean (version 4.35.0)\n", stderr="", ended_by=None, no_survivor=True)
+    monkeypatch.setattr(B.BwrapBackend, "_probe", probe)
+    tc = tmp_path / "tc"
+    assert B.BwrapBackend().self_check(toolchain=tc) == []
+    assert seen and all(a == str(tc.resolve() / "bin" / "lean") and r == (tc.resolve(),) for a, r in seen), seen
+
+
+def test_a10_k2_probe_names_skipped_dirs_and_refuses_a_missing_asked_root(tmp_path, monkeypatch, capsys):
+    """k-2: an absent system folder is skipped and NAMED; a root the caller asks for that does not exist is refused
+    (F-ROOT, the door's own sentence), never dropped; and a row that raises is failed and named by self_check."""
+    absent = tmp_path / "nosuch"
+    monkeypatch.setattr(B, "_SYSTEM_DIRS", ("/usr", str(absent)))
+    plans = []
+    monkeypatch.setattr(B, "build_argv", lambda plan: plans.append(plan) or ["bwrap"])
+    monkeypatch.setattr(B.BwrapBackend, "_spawn", lambda self, *a, **k: C.ConfinedResult(
+        exit=0, stdout="", stderr="", ended_by=None, no_survivor=True))
+    (tmp_path / "s").mkdir()
+    B.BwrapBackend()._probe(["/bin/true"], tmp_path / "s")
+    assert f"probe evidence: absent system dirs skipped: [{str(absent)!r}]" in capsys.readouterr().out
+    assert [r.path for r in plans[0].roots.system] == [Path("/usr")], plans[0].roots.system
+    with pytest.raises(C.ConfineRefused) as e:
+        B.BwrapBackend()._probe(["/bin/true"], tmp_path / "s", ro=(tmp_path / "missing",))
+    assert e.value.code == "F-ROOT" and e.value.reason == "root ro0 refused: it does not exist", e.value.reason
+    for row in ("_row_bwrap", "_row_ro", "_row_net", "_row_survivor", "_row_env", "_row_credentials"):
+        monkeypatch.setattr(B.BwrapBackend, row, lambda self, scratch: True)
+    assert B.BwrapBackend().self_check(toolchain=tmp_path / "absent_tc") == ["2 lean start"]
+    assert "row 2 raised: ConfineRefused: 'F-ROOT: root ro0 refused: it does not exist'" in capsys.readouterr().out
+
+
+def test_a10_k3_row6_prints_a_one_letter_pwd_code(tmp_path, monkeypatch, capsys):
+    """k-3: row 6 also prints pwd_code, S (scratch), O (other) or A (absent), so a log that masks pwd= still reads."""
+    four = "N:HOME\nN:LANG\nN:PATH\nN:TZ\n"
+    for text, code in ((four + "N:PWD\nPWD=scratch\n", "S"), (four + "N:PWD\nPWD=other\n", "O"),
+                       (four + "PWD=absent\n", "A")):
+        monkeypatch.setattr(B.BwrapBackend, "_probe", _fake_probe({"python3:env": (0, text, "")}))
+        B.BwrapBackend()._row_env(tmp_path)
+        assert f"pwd_code={code} " in capsys.readouterr().out, code
+
+
+def test_a10_3_row2_tells_an_unreadable_lean_from_one_that_names_no_interpreter(tmp_path, monkeypatch, capsys):
+    """(3): row 2 prints interp as 'unreadable (<error class>)' when lean cannot be read, and 'none named' when it
+    is read and names no PT_INTERP, so the two are never one empty reading."""
+    monkeypatch.setattr(B.BwrapBackend, "_probe",
+                        _fake_probe({"lean@4096": (1, "", "e"), "lean@16384": (1, "", "e")}))
+    gone, plain = tmp_path / "gone", tmp_path / "plain"
+    (plain / "bin").mkdir(parents=True)
+    (plain / "bin" / "lean").write_bytes(b"#!/bin/sh\n")
+    (tmp_path / "s").mkdir()
+    B.BwrapBackend()._row_lean(tmp_path / "s", gone)
+    assert "interp='unreadable (FileNotFoundError)'" in capsys.readouterr().out
+    B.BwrapBackend()._row_lean(tmp_path / "s", plain)
+    assert "interp='none named'" in capsys.readouterr().out

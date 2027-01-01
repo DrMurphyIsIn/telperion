@@ -23,9 +23,10 @@ The run (BwrapBackend.run, one spawn, `_spawn`):
 - `no_survivor`: the run's pid-namespace inode is read from outside just after the spawn (from bwrap's --info-fd), and
   after the run /proc is scanned for it (y-2). True only if no process holds it.
 
-It reads no environment variable that could relax a check. Path.home() locates the pinned toolchain for the
-self-check's Lean row. Row 7 reads Path.home() and GITHUB_WORKSPACE (or, unset, the working folder) outside, as two
-paths that must be absent inside (addendum 5, e-2): that read can only add a check.
+It reads no environment variable that could relax a check. The self-check's Lean row runs the toolchain its caller
+gives (the plan's pinned toolchain; addendum 10, k-1), never one found from the home. Row 7 reads Path.home() and
+GITHUB_WORKSPACE (or, unset, the working folder) outside, as two paths that must be absent inside (addendum 5, e-2):
+that read can only add a check.
 """
 from __future__ import annotations
 
@@ -330,29 +331,38 @@ class BwrapBackend:
     # ------------------------------------------------------------ the self-check (each row a harmless probe)
     def _probe(self, argv: list[str], scratch: Path, ro: tuple[Path, ...] = (), timeout: float = 30.0,
                on_started=None, memory_mb: int = 16384):
+        skipped = [d for d in _SYSTEM_DIRS if not Path(d).exists()]
+        if skipped:                                                    # addendum 10 (k-2): skipped, and named
+            print(f"probe evidence: absent system dirs skipped: {skipped}")
+        for i, p in enumerate(ro):                                     # addendum 10 (k-2): an asked-for root exists
+            if not Path(p).exists():
+                raise C.ConfineRefused("F-ROOT", name=f"ro{i}", why="it does not exist")
         roots = C.Roots(toolchain=C.Root("toolchain", Path("/usr"), Path("/")),
                         env=C.Root("env", Path("/etc"), Path("/")),
                         project=C.Root("project", Path("/bin"), Path("/")),
-                        system=tuple(C.Root(f"s{i}", Path(d), Path("/"))
-                                     for i, d in enumerate([*_SYSTEM_DIRS, *map(str, ro)]) if Path(d).exists()))
+                        system=tuple(C.Root(f"s{i}", Path(d), Path("/")) for i, d in
+                                     enumerate([*(d for d in _SYSTEM_DIRS if Path(d).exists()), *map(str, ro)])))
         env = {"PATH": "/usr/bin:/bin", "HOME": str(scratch), **C.FIXED_ENV}
         plan = C.Plan(argv=tuple(argv), roots=roots, scratch=scratch, env=env, timeout=timeout,
                       limits=C.Limits(memory_mb=memory_mb, processes=64, file_mb=64, scratch_mb=256))
         return self._spawn(build_argv(plan), scratch, timeout, plan.limits, on_started)
 
-    def self_check(self) -> list[str]:
+    def self_check(self, toolchain: Path | None = None) -> list[str]:
+        """The seven rows. Addendum 10 (k-1): `toolchain` is the pinned toolchain the caller's plan binds; row 2 runs
+        that lean, and with none given row 2 fails, its reason printed. A row that raises is failed and named."""
         import tempfile
         failed = []
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
-            checks = (self._row_bwrap, self._row_lean, self._row_ro, self._row_net, self._row_survivor,
-                      self._row_env, self._row_credentials)
+            checks = (self._row_bwrap, lambda s: self._row_lean(s, toolchain), self._row_ro, self._row_net,
+                      self._row_survivor, self._row_env, self._row_credentials)
             for name, fn in zip(SELF_CHECK_ROWS, checks):
                 scratch = base / name.split()[0]
                 scratch.mkdir()
                 try:
                     ok = fn(scratch)
-                except Exception:                              # a probe that raises is a failed row, never a pass
+                except Exception as e:                         # a probe that raises is a failed row, never a pass
+                    print(f"row {name.split()[0]} raised: {type(e).__name__}: {evidence(str(e), scratch)}")  # a-10
                     ok = False
                 if not ok:
                     failed.append(name)
@@ -366,19 +376,22 @@ class BwrapBackend:
         print(f"row 1 evidence: rc={r.exit} stderr={evidence(r.stderr, scratch)}")       # addendum 8 (q-2)
         return r.exit == 0 and r.stdout.startswith("bubblewrap ")
 
-    def _row_lean(self, scratch: Path) -> bool:
-        name = policy.PINNED_TOOLCHAIN.replace("/", "--").replace(":", "---")
-        tc = Path.home() / ".elan" / "toolchains" / name
+    def _row_lean(self, scratch: Path, toolchain: Path | None = None) -> bool:
+        if toolchain is None:                                          # addendum 10 (k-1): given, never guessed
+            print("row 2 evidence: no toolchain was given to the self-check")
+            return False
+        tc = Path(toolchain)
         tcr = tc.resolve()                                             # addendum 9 (r-1): exec the path that is bound
         lean = tcr / "bin" / "lean"
         try:
             interp = elf_interpreter(lean)                             # read from the header bytes, never run
-        except OSError:
-            interp = None
+            interp_text = interp if interp is not None else "none named"
+        except OSError as e:                                           # addendum 10 (3): unreadable, said so
+            interp, interp_text = None, f"unreadable ({type(e).__name__})"
         bound = [Path(d).resolve() for d in _SYSTEM_DIRS if Path(d).exists()] + [tcr]
         interp_bound = interp is not None and any(Path(interp).resolve().is_relative_to(b) for b in bound)
         print(f"row 2 path: tc_resolved_equal={tc == tcr} lean_is_link={lean.is_symlink()} "
-              f"interp={evidence(interp or '', scratch)} interp_bound={interp_bound}")   # addendum 9 (r-1)
+              f"interp={evidence(interp_text, scratch)} interp_bound={interp_bound}")   # addendum 9 (r-1), 10 (3)
         r = self._probe([str(lean), "--version"], scratch, ro=(tcr,), memory_mb=4096)   # addendum 2: the gate
         print("lean --version:", r.stdout.strip())                     # m-3: row 2's evidence
         print(f"row 2 evidence (memory_mb 4096, the gate): rc={r.exit} stdout={evidence(r.stdout.strip(), scratch)} "
@@ -449,7 +462,8 @@ class BwrapBackend:
         lines = r.stdout.splitlines()
         names = {ln[2:] for ln in lines if ln.startswith("N:")}
         pwd = next((ln for ln in lines if ln.startswith("PWD=")), "PWD=unread")
-        print(f"row 6 evidence: rc={r.exit} names={sorted(names)} pwd={pwd} "
+        pwd_code = {"PWD=scratch": "S", "PWD=other": "O", "PWD=absent": "A"}.get(pwd, "U")   # addendum 10 (k-3)
+        print(f"row 6 evidence: rc={r.exit} names={sorted(names)} pwd={pwd} pwd_code={pwd_code} "
               f"stderr={evidence(r.stderr, scratch)}")                  # addendum 8 (d-2), 9 (r-3): no value printed
         plan = {"PATH", "HOME", "LANG", "TZ"}
         return r.exit == 0 and (names == plan or (names == plan | {"PWD"} and pwd == "PWD=scratch"))
