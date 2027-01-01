@@ -45,6 +45,8 @@ conjecture1_proved = False.
 """
 from __future__ import annotations
 
+from .confine import InputKind, kind_of  # B-2a: the kind of each call's text
+
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -217,9 +219,9 @@ def _delete_step(lines: List[str], step: HaveStep) -> List[str]:
     return lines[:step.start_line] + lines[step.end_line:]
 
 
-def _verify(content: str, *, env_dir, decls, allow_axioms) -> VerifyResult:
+def _verify(content: str, *, env_dir, decls, allow_axioms, input_kind) -> VerifyResult:
     return verify_lean(
-        content, env_dir=env_dir, decls=list(decls), allow_axioms=list(allow_axioms),
+        content, env_dir=env_dir, decls=list(decls), allow_axioms=list(allow_axioms), input_kind=input_kind,
     )
 
 
@@ -234,6 +236,7 @@ def remove_unused_haves(
     *,
     env_dir,
     decls,
+    input_kind,
     allow_axioms=(),
     baseline: Optional[VerifyResult] = None,
 ) -> Tuple[str, List[SimplifyStep], VerifyResult]:
@@ -256,7 +259,8 @@ def remove_unused_haves(
     describes the returned ``content`` and is guaranteed to pass whenever the
     input passed.
     """
-    current = _verify(content, env_dir=env_dir, decls=decls, allow_axioms=allow_axioms) \
+    kind_of(input_kind)                      # B-2a: the caller's kind, passed on (k-7', Q-3)
+    current = _verify(content, env_dir=env_dir, decls=decls, allow_axioms=allow_axioms, input_kind=input_kind) \
         if baseline is None else baseline
     if not _passes(current):
         # Input does not verify -> never risk producing something worse.
@@ -280,7 +284,7 @@ def remove_unused_haves(
             trial = "\n".join(trial_lines)
             if content.endswith("\n"):
                 trial += "\n"
-            r = _verify(trial, env_dir=env_dir, decls=decls, allow_axioms=allow_axioms)
+            r = _verify(trial, env_dir=env_dir, decls=decls, allow_axioms=allow_axioms, input_kind=input_kind)
             if _passes(r):
                 content = trial
                 current = r
@@ -313,6 +317,7 @@ def simplify_proof(
     *,
     env_dir,
     decls,
+    input_kind,
     allow_axioms=(),
 ) -> SimplifyResult:
     """Mechanically minimize ``content`` against the built ``env_dir``.
@@ -331,7 +336,8 @@ def simplify_proof(
 
     Returns a :class:`SimplifyResult`.
     """
-    baseline = _verify(content, env_dir=env_dir, decls=decls, allow_axioms=allow_axioms)
+    kind_of(input_kind)                      # B-2a: the caller's kind, passed on (k-7', Q-3)
+    baseline = _verify(content, env_dir=env_dir, decls=decls, allow_axioms=allow_axioms, input_kind=input_kind)
     if not _passes(baseline):
         return SimplifyResult(content=content, applied=[], result=baseline)
 
@@ -342,7 +348,7 @@ def simplify_proof(
         for _pass_name, fn in _PASSES:
             content, pass_applied, current_result = fn(
                 content, env_dir=env_dir, decls=decls, allow_axioms=allow_axioms,
-                baseline=current_result,
+                baseline=current_result, input_kind=input_kind,
             )
             if pass_applied:
                 applied.extend(pass_applied)
@@ -370,9 +376,16 @@ def _main(argv=None) -> int:
                  "current directory)")
     print(dev_loop_line(env=a.env))
     content = Path(a.file).read_text(encoding="utf-8")
-    res = simplify_proof(
-        content, env_dir=a.env, decls=a.decl, allow_axioms=a.allow_axiom,
-    )
+    from .confine import ConfineRefused
+    from .verify import ForeignEnvRefused
+    try:
+        res = simplify_proof(
+            content, env_dir=a.env, decls=a.decl, allow_axioms=a.allow_axiom,
+            input_kind=InputKind.FOREIGN,        # B-2a k-7': a door; the file is the caller's
+        )
+    except (ConfineRefused, ForeignEnvRefused) as exc:
+        print(f"simplify: refused: {exc}")
+        return 2
     print(res.summary())
     for st in res.applied:
         print(f"  - removed have {st.name} ({st.removed_lines} line(s)) at line {st.start_line + 1}")

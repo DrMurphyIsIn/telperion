@@ -40,6 +40,7 @@ from telperion.negative_control import assert_kernel_rejects  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lean_env import lean_env_ready  # noqa: E402
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 _ENV = Path(__file__).resolve().parents[1] / "examples" / "gap_budget_multiplicity" / "lean"
 
@@ -128,4 +129,4 @@ def test_cap_forgery_keeps_every_bound_honest():
 @pytest.mark.skipif(not lean_env_ready(_ENV), reason="no built Lean env for the dogfood")
 def test_cap_forgery_is_kernel_rejected():
     txt = "import Mathlib\n" + _adapter().emit_call(make_false_cert_cap(), "gb_cap") + "\n"
-    assert assert_kernel_rejects(txt, "gb_cap", env_dir=str(_ENV))
+    assert assert_kernel_rejects(txt, "gb_cap", env_dir=str(_ENV), input_kind=InputKind.OWN)

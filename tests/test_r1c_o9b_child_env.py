@@ -48,6 +48,11 @@ EXCEPTIONS = {
     ("tests/test_tb3_backend.py", "_link_plan", "built_from_nothing"): (
         "B-3 m-1's two rows: a Plan's environment for build_argv, which is pure; no child process is started",
         "no: nothing is run"),
+    ("tests/test_tb3_controls.py", "test_b2a_h2_the_built_search_path_equals_lakes_for_an_env_with_no_package",
+     "built_from_nothing"): (
+        "B-2a v-2's equality row: lake build and lake env on an env of ours, with an environment built from "
+        "nothing so nothing of the runner's reaches lake; in the sandbox-controls job only",
+        "no: lake needs nothing of this tree"),
 }
 OPTIONAL = ("mcp", "anyio")
 

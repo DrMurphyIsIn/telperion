@@ -43,6 +43,7 @@ from telperion.emit_bohr_mollerup_gamma_ratio import (  # noqa: E402
 )
 from telperion.lean_lint import lint_lean_text  # noqa: E402
 from telperion.negative_control_harness import emit_via_single_instance_family  # noqa: E402
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 mpmath.mp.dps = 60
 F = Fraction
@@ -357,7 +358,7 @@ lean = pytest.mark.skipif(not _env_ready(),
 def test_lean_end_to_end_small_instance_axiom_clean():
     from telperion.verify import verify_lean
     txt = _emit_text([("bmgr_test_1_3", dict(x1="1/3", x2="2/3", n=200))])
-    r = verify_lean(txt, env_dir=_ENV, decls=["BohrMollerupGammaRatioTest.bmgr_test_1_3"])
+    r = verify_lean(txt, env_dir=_ENV, decls=["BohrMollerupGammaRatioTest.bmgr_test_1_3"], input_kind=InputKind.OWN)
     assert r.okay and r.axioms_clean, (r.summary(), r.errors[:2])
     assert set(r.axioms["BohrMollerupGammaRatioTest.bmgr_test_1_3"]) <= {
         "propext", "Classical.choice", "Quot.sound"}
@@ -371,7 +372,7 @@ def test_lean_negative_control_witness_forgery():
     from telperion.negative_control_harness import (
         generic_negative_control, registered_adapters)
     res = generic_negative_control(registered_adapters()["BohrMollerupGammaRatioEmitter"],
-                                   env_dir=str(_ENV))
+                                   env_dir=str(_ENV), input_kind=InputKind.OWN)
     assert res.kernel_rejects and res.true_compiles and res.okay, res.detail
 
 
@@ -387,4 +388,4 @@ def test_lean_negative_control_claim_forgery():
         BohrMollerupGammaRatioEmitter(decide_rec_depth=REC_DEPTH), lean_name="bmgr_false_lo",
         instance_kwargs={"payload": make_false_claim_cert()})
     assert assert_kernel_rejects(f"import Mathlib\nimport BohrMollerupPrelude\n{body}\n",
-                                 "bmgr_false_lo", env_dir=_ENV)
+                                 "bmgr_false_lo", env_dir=_ENV, input_kind=InputKind.OWN)

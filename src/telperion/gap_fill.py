@@ -19,6 +19,11 @@ conjecture1_proved = False.
 """
 from __future__ import annotations
 
+try:
+    from .confine import InputKind, kind_of  # B-2a: the kind of each call's text
+except ImportError:                          # run as a script
+    from telperion.confine import InputKind, kind_of
+
 import re
 from dataclasses import dataclass
 
@@ -115,15 +120,16 @@ def extract_gaps(content: str, *, include_haves: bool = False):
     return gaps
 
 
-def extract_sorry_goals(content: str, *, env_dir):
+def extract_sorry_goals(content: str, *, env_dir, input_kind):
     """Recover the GOAL at each *bare* ``sorry`` (no explicit type) by elaborating a
     copy with every ``sorry`` replaced by ``?_`` and parsing Lean's ``unsolved
     goals`` report — the AXLE ``extract_proof_states`` lesson, Lean-backed (needs a
     built ``env_dir``).  Returns the list of goal strings (the RHS of each ``⊢``).
     For standalone/`have` gaps with explicit types, prefer ``extract_gaps`` (no build)."""
+    kind_of(input_kind)                      # B-2a: the caller's kind, passed on
     from .verify import verify_lean
     probed = re.sub(r"\bsorry\b", "?_", content)
-    r = verify_lean(probed, env_dir=env_dir)
+    r = verify_lean(probed, env_dir=env_dir, input_kind=input_kind)
     return [m.strip() for m in _GOAL.findall(r.raw)]
 
 
@@ -479,12 +485,13 @@ def _log_enclosure_filler(gap: Gap, spec: EnclosureSpec):
 register_matcher("log_enclosure", _log_enclosure_recognizer, _log_enclosure_filler)
 
 
-def fill_gap(gap: Gap, *, env_dir=None, prelude=None, repair=True,
+def fill_gap(gap: Gap, *, input_kind, env_dir=None, prelude=None, repair=True,
              allow_axioms=()) -> FillResult:
     """Extract -> match (registry) -> route-select -> emit, then optionally VERIFY
     (and repair) against a built Lean env.  Returns a :class:`FillResult`.  Raises
     ``ValueError`` if no registered family matches (or a matched family cannot fill).
     """
+    kind_of(input_kind)                    # B-2a: the caller's kind; its file is in the verified text (k-7')
     refused = []                           # (matcher, reason): a statement a matcher could not read (gap_fill F-1)
     for name, recognizer, filler in _MATCHERS:
         why: list = []
@@ -503,14 +510,14 @@ def fill_gap(gap: Gap, *, env_dir=None, prelude=None, repair=True,
             if repair:
                 from .repair import verify_with_repair
                 r, final, applied = verify_with_repair(
-                    content, env_dir=env_dir, decls=[gap.name], allow_axioms=allow_axioms)
+                    content, env_dir=env_dir, decls=[gap.name], allow_axioms=allow_axioms, input_kind=input_kind)
                 res.repaired = applied
                 if applied and r.okay and r.axioms_clean:
                     res.proof = _extract_theorem(final, gap.name)
             else:
                 from .verify import verify_lean
                 r = verify_lean(content, env_dir=env_dir, decls=[gap.name],
-                                allow_axioms=allow_axioms)
+                                allow_axioms=allow_axioms, input_kind=input_kind)
             res.verified = r.okay
             res.axioms_clean = r.axioms_clean
         return res
@@ -537,10 +544,15 @@ def _main(argv=None) -> int:
     if not gaps:
         print("no `:= by sorry` gaps found")
         return 0
+    from .confine import ConfineRefused
+    from .verify import ForeignEnvRefused
     ok = True
     for g in gaps:
         try:
-            res = fill_gap(g, env_dir=a.env)
+            res = fill_gap(g, env_dir=a.env, input_kind=InputKind.FOREIGN)   # B-2a k-7': a door
+        except (ConfineRefused, ForeignEnvRefused) as e:                    # a refusal, never a "[skip]"
+            print(f"gap_fill: refused: {e}")
+            return 2
         except ValueError as e:
             print(f"[skip] {g.name}: {e}")
             continue

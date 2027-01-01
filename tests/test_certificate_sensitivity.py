@@ -48,6 +48,7 @@ from telperion.negative_control_harness import (  # noqa: E402
     registered_adapters,
 )
 from lean_env import lean_env_ready  # noqa: E402
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 # Import the adapter modules so their register(...) calls populate ADAPTERS.
 # (Adapter modules live under telperion; importing telperion above triggers the
@@ -173,7 +174,7 @@ def test_generic_negative_control_holds(emitter_name):
     the adapter itself (`adapter.prelude`)."""
     adapter = registered_adapters()[emitter_name]
     env_dir = _env_for(emitter_name)
-    res = generic_negative_control(adapter, env_dir=str(env_dir))
+    res = generic_negative_control(adapter, env_dir=str(env_dir), input_kind=InputKind.OWN)
     assert res.kernel_rejects is True, (
         f"{emitter_name}: forged FALSE proof was NOT rejected — {res.detail}")
     assert res.true_compiles is True, (

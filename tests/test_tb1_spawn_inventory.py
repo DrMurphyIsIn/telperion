@@ -8,6 +8,9 @@ starter, n-th in that scope), each with one class:
 - OPEN-B2: starts Lean, lake or Comparator on input that can be foreign, and is not yet routed through the door. It is
   the exact remainder of "every such place goes through the door or is closed" (bb Q-2): B-2 and B-4 empty it, and it
   may only shrink. While it is not empty, no text of ours says foreign Lean is confined (r-2).
+- ROUTED (B-2a): the spawn is reached only for OWN input; FOREIGN goes to run_confined. GUARDS names the scope
+  whose kind_of branch holds it (G-1).
+- CLOSED (B-2a): FOREIGN input is refused with F-CLOSED before the spawn; GUARDS names the refusal's scope (G-1).
 - FOREIGN-PYTHON (s-5): runs a project's listed scripts; the user's own project only, called by the CLI alone, and the
   help says so (Q-5).
 - NOT-LEAN: git or gh.
@@ -33,9 +36,9 @@ ANYIO = frozenset({"open_process", "run_process"})
 RUNNER_PARAMS = frozenset({"run", "runner", "_runner"})
 RUNNER_TYPES = frozenset({"RunFn", "Runner"})
 HELPERS = frozenset({"run_lean"})
-CLASSES = frozenset({"DOOR", "OWN-TEXT", "SEAM", "OPEN-B2", "FOREIGN-PYTHON", "NOT-LEAN"})
+CLASSES = frozenset({"DOOR", "OWN-TEXT", "SEAM", "OPEN-B2", "ROUTED", "CLOSED", "FOREIGN-PYTHON", "NOT-LEAN"})
 #: bb Q-2: the OPEN-B2 remainder may only shrink. B-2 lowers this number in the commit that routes or closes a place.
-OPEN_B2_LEN = 18
+OPEN_B2_LEN = 12
 HELP_SENTENCE = ("This runs every script the project's manifest lists, as you and with no confinement: use it only "
                  "on a project you trust.")
 
@@ -125,7 +128,7 @@ def inventory(src: Path = SRC) -> dict:
 
 
 TABLE = {
-    ('cert_meta.py', 'measure_heartbeats', 'subprocess.run', 1): 'OPEN-B2',
+    ('cert_meta.py', 'measure_heartbeats', 'subprocess.run', 1): 'ROUTED',
     ('checks/build.py', 'build_module', 'param:runner', 1): 'OWN-TEXT',
     ('checks/fingerprint.py', '_read_decl_ranges', 'helper:run_lean', 1): 'OPEN-B2',
     ('checks/lean_replay.py', 'run_replay.run', 'helper:run_lean', 1): 'OWN-TEXT',
@@ -137,7 +140,7 @@ TABLE = {
     ('cli.py', 'cmd_mission_rejudge_backfill_closure', 'subprocess.run', 3): 'NOT-LEAN',
     ('cli.py', '_run_ok', 'subprocess.run', 1): 'NOT-LEAN',
     ('cli.py', 'cmd_kernel_policy_check', 'subprocess.run', 1): 'NOT-LEAN',
-    ('closure_audit.py', 'run_closure_audit', 'subprocess.run', 1): 'OPEN-B2',
+    ('closure_audit.py', 'run_closure_audit', 'subprocess.run', 1): 'CLOSED',
     ('confine_bwrap.py', 'BwrapBackend._spawn', 'subprocess.Popen', 1): 'DOOR',
     ('evolve/kernel.py', 'kernel_check_family', 'subprocess.run', 1): 'OPEN-B2',
     ('freeze_manifest.py', '_git', 'subprocess.run', 1): 'NOT-LEAN',
@@ -154,8 +157,8 @@ TABLE = {
     ('kernel/identity.py', 'check_signatures', 'param:run', 1): 'SEAM',
     ('kernel/identity.py', 'check_signatures', 'param:run', 2): 'SEAM',
     ('kernel/identity.py', 'check_signatures', 'param:run', 3): 'SEAM',
-    ('lean_server.py', 'LeanServer._lsp_start', 'subprocess.Popen', 1): 'OPEN-B2',
-    ('lean_server.py', 'LeanServer._elaborate_stdin', 'subprocess.run', 1): 'OPEN-B2',
+    ('lean_server.py', 'LeanServer._lsp_start', 'subprocess.Popen', 1): 'CLOSED',
+    ('lean_server.py', 'LeanServer._elaborate_stdin', 'subprocess.run', 1): 'CLOSED',
     ('mcp_kernel.py', 'call', 'anyio.open_process', 1): 'OWN-TEXT',
     ('missions/compose.py', 'export_sha256', 'subprocess.Popen', 1): 'OPEN-B2',
     ('missions/compose.py', 'inspect', 'subprocess.run', 1): 'OPEN-B2',
@@ -172,13 +175,13 @@ TABLE = {
     ('prove2me/workspace.py', 'Workspace.sync_official', 'subprocess.run', 2): 'NOT-LEAN',
     ('source_mining_challenges.py', 'run_comparator_check', 'subprocess.run', 1): 'OPEN-B2',
     ('status.py', 'generate_status', 'subprocess.run', 1): 'FOREIGN-PYTHON',
-    ('verify.py', 'verify_lean', 'subprocess.run', 1): 'OPEN-B2',
-    ('verify.py', 'verify_lean', 'subprocess.run', 2): 'OPEN-B2',
+    ('verify.py', 'verify_lean', 'subprocess.run', 1): 'ROUTED',
+    ('verify.py', 'verify_lean', 'subprocess.run', 2): 'ROUTED',
 }
 #: Why each (file, scope) has its class, with its H-7 number where it has one.
 NOTES = {
     ('cert_meta.py', 'measure_heartbeats'):
-        "P5: cert_meta's copy of the dev loop; foreign callers",
+        "P5: cert_meta's copy of the dev loop; FOREIGN goes to the door (B-2a)",
     ('checks/build.py', 'build_module'):
         'P11: our rendered text, through run_lean',
     ('checks/fingerprint.py', '_read_decl_ranges'):
@@ -198,7 +201,7 @@ NOTES = {
     ('cli.py', 'cmd_verify'):
         "s-5: the user's own project only; help says so (Q-5)",
     ('closure_audit.py', 'run_closure_audit'):
-        'P13: direct mode; B-2 closes it for foreign projects',
+        "P13: direct mode; closed for FOREIGN (B-2a)",
     ('confine_bwrap.py', 'BwrapBackend._spawn'):
         "the door's bubblewrap backend: its one spawn (B-3)",
     ('evolve/kernel.py', 'kernel_check_family'):
@@ -222,9 +225,9 @@ NOTES = {
     ('kernel/identity.py', 'statement_match_check'):
         "a text runner: its caller's verify_lean (P5) or the judge's own",
     ('lean_server.py', 'LeanServer._elaborate_stdin'):
-        'P6: B-2 closes the warm server for foreign text',
+        "P6: the warm server; closed for FOREIGN in LeanServer.elaborate (B-2a)",
     ('lean_server.py', 'LeanServer._lsp_start'):
-        'P6: B-2 closes the warm server for foreign text',
+        "P6: the warm server; closed for FOREIGN in LeanServer.elaborate (B-2a)",
     ('mcp_kernel.py', 'call'):
         'the MCP kernel worker: our own rendered text',
     ('missions/compose.py', 'export_sha256'):
@@ -250,7 +253,7 @@ NOTES = {
     ('status.py', 'generate_status'):
         "s-5: the user's own project only; help says so (Q-5)",
     ('verify.py', 'verify_lean'):
-        'P5: the dev loop; foreign callers',
+        "P5: the dev loop; FOREIGN goes to the door (B-2a)",
 }
 
 
@@ -271,6 +274,53 @@ def test_S_open_b2_is_exact_and_shrink_only():
     open_b2 = sorted(k for k, c in TABLE.items() if c == "OPEN-B2")
     assert len(open_b2) == OPEN_B2_LEN, (len(open_b2), open_b2)
     assert all(NOTES[(k[0], k[1])].startswith("P") for k in open_b2), "each OPEN-B2 place names its H-7 number"
+
+
+#: B-2a (RED v0.4 G-1): for each ROUTED or CLOSED row, the scope that holds its guard. P6's spawns sit in _lsp_start
+#: and _elaborate_stdin, while its refusal is in LeanServer.elaborate, the one entry that reaches both.
+GUARDS = {
+    ('cert_meta.py', 'measure_heartbeats'): ('cert_meta.py', 'measure_heartbeats'),
+    ('verify.py', 'verify_lean'): ('verify.py', 'verify_lean'),
+    ('lean_server.py', 'LeanServer._lsp_start'): ('lean_server.py', 'LeanServer.elaborate'),
+    ('lean_server.py', 'LeanServer._elaborate_stdin'): ('lean_server.py', 'LeanServer.elaborate'),
+    ('closure_audit.py', 'run_closure_audit'): ('closure_audit.py', 'run_closure_audit'),
+}
+
+
+def _scope(file: str, qual: str):
+    tree = ast.parse((SRC / file).read_text(encoding="utf-8"))
+    parts = qual.split(".")
+    body = tree.body
+    node = None
+    for part in parts:
+        node = next(n for n in body if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name == part)
+        body = node.body
+    return node
+
+
+def _calls_named(node, name):
+    for n in ast.walk(node):
+        if isinstance(n, ast.Call):
+            f = n.func
+            if (f.id if isinstance(f, ast.Name) else (f.attr if isinstance(f, ast.Attribute) else "")) == name:
+                yield n
+
+
+def test_S_G1_each_routed_or_closed_label_has_its_guard_in_code():
+    """The inventory's only label-versus-code check (bb, RED v0.4 N-2): in GUARDS' scope, kind_of is called; a CLOSED
+    row's scope raises ConfineRefused("F-CLOSED", ...); a ROUTED row's scope refers to run_confined."""
+    labelled = {(k[0], k[1]): c for k, c in TABLE.items() if c in ("ROUTED", "CLOSED")}
+    assert set(labelled) == set(GUARDS), (sorted(labelled), sorted(GUARDS))
+    for row, cls in sorted(labelled.items()):
+        scope = _scope(*GUARDS[row])
+        assert list(_calls_named(scope, "kind_of")), f"{row}: no kind_of call in {GUARDS[row]}"
+        if cls == "CLOSED":
+            assert any(c.args and isinstance(c.args[0], ast.Constant) and c.args[0].value == "F-CLOSED"
+                       for c in _calls_named(scope, "ConfineRefused")), f"{row}: no F-CLOSED raise"
+        else:
+            assert any(isinstance(n, ast.Attribute) and n.attr == "run_confined" or
+                       isinstance(n, ast.Name) and n.id == "run_confined" for n in ast.walk(scope)), \
+                f"{row}: no run_confined in {GUARDS[row]}"
 
 
 def test_S_foreign_python_is_called_only_by_the_cli():

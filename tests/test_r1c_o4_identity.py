@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "telperion"
@@ -156,7 +157,7 @@ def test_I3_signature_gate_wrapper_reads_its_runner_at_call_time(monkeypatch):
     from telperion import signature_gate as SG
     run = FakeRun()
     monkeypatch.setattr(SG, "verify_lean", run)
-    r = SG.check_signatures("theorem foo : P := p", env_dir="/e", expected={"foo": "P"})
+    r = SG.check_signatures("theorem foo : P := p", env_dir="/e", expected={"foo": "P"}, input_kind=InputKind.OWN)
     assert r.okay and len(run.calls) == 2
 
 
@@ -165,8 +166,8 @@ def test_I3_statement_match_wrappers_reach_identity_with_the_dev_loop_runner(mon
     from telperion import statement_match as SM
     run = FakeRun()
     monkeypatch.setattr(v, "verify_lean", run)
-    r = SM.statement_match_check({"x": "P"}, env_dir="/e")
-    ok, err = SM.def_identity_check("foo", "", "P", env_dir="/e")
+    r = SM.statement_match_check({"x": "P"}, env_dir="/e", input_kind=InputKind.OWN)
+    ok, err = SM.def_identity_check("foo", "", "P", env_dir="/e", input_kind=InputKind.OWN)
     assert r.all_match and ok and err is None and len(run.calls) == 2
     assert SM.statement_match_check is not _I().statement_match_check
 

@@ -37,6 +37,7 @@ from telperion.closure_audit import (  # noqa: E402
     run_closure_audit,
 )
 from telperion.comparator import CLEAN_AXIOMS  # noqa: E402
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "closure_audit"
 NONCE = "FIXTURENONCE"
@@ -287,7 +288,7 @@ def test_run_closure_audit_parses_fake_lake_output_with_its_own_nonce(tmp_path, 
     proj.mkdir()
     env = _fake_lake(tmp_path, _canned(tmp_path, "audit_pass_v4341.txt"))
     monkeypatch.setenv("PATH", env["PATH"])
-    res = run_closure_audit(_spec(), proj)
+    res = run_closure_audit(_spec(), proj, input_kind=InputKind.OWN)
     assert res.ok and res.lean_exit_code == 0 and res.closure_size == 630
     assert len(res.nonce) == 32 and res.nonce != NONCE
     # the temp script is removed afterwards
@@ -302,7 +303,7 @@ def test_run_closure_audit_ignores_output_tagged_with_a_foreign_nonce(tmp_path, 
     (tmp_path / "canned.txt").write_text(_fixture("audit_pass_v4341.txt"), encoding="utf-8")
     env = _fake_lake(tmp_path, f'cat "{tmp_path / "canned.txt"}"')
     monkeypatch.setenv("PATH", env["PATH"])
-    res = run_closure_audit(_spec(), proj)
+    res = run_closure_audit(_spec(), proj, input_kind=InputKind.OWN)
     assert res.verdict == "" and not res.ok and res.closure_size == 0
 
 
@@ -316,7 +317,7 @@ def test_run_closure_audit_keeps_named_script_and_passes_wrapper(tmp_path, monke
     # cwd = project, so the runner must hand it an absolute path
     monkeypatch.chdir(tmp_path)
     script = Path("proj") / "Audit.lean"
-    res = run_closure_audit(_spec(), proj, script_path=script, wrapper=["env", "X=1"])
+    res = run_closure_audit(_spec(), proj, script_path=script, wrapper=["env", "X=1"], input_kind=InputKind.OWN)
     assert res.verdict == "PASS" and res.ok
     assert script.is_file() and "def targets" in script.read_text()
     argv = (tmp_path / "argv.txt").read_text().split()
@@ -328,7 +329,7 @@ def test_run_closure_audit_records_lean_failure_without_verdict(tmp_path, monkey
     proj.mkdir()
     env = _fake_lake(tmp_path, 'echo "error: unknown constant" ; exit 1')
     monkeypatch.setenv("PATH", env["PATH"])
-    res = run_closure_audit(_spec(), proj)
+    res = run_closure_audit(_spec(), proj, input_kind=InputKind.OWN)
     assert not res.ok and res.verdict == "" and res.lean_exit_code == 1
     assert res.failures == ["lean exited 1 before a verdict"]
     assert "unknown constant" in res.raw_tail
@@ -336,7 +337,7 @@ def test_run_closure_audit_records_lean_failure_without_verdict(tmp_path, monkey
 
 def test_run_closure_audit_missing_project_raises(tmp_path):
     with pytest.raises(ClosureAuditError):
-        run_closure_audit(_spec(), tmp_path / "nope")
+        run_closure_audit(_spec(), tmp_path / "nope", input_kind=InputKind.OWN)
 
 
 # ---------------------------------------------------------------- CLI
@@ -372,29 +373,29 @@ def test_cli_requires_targets_or_spec(tmp_path, capsys):
 
 
 def test_cli_exit_codes_follow_the_verdict(tmp_path, monkeypatch, capsys):
+    """B-2a: `--legacy-import` is refused (F-CLOSED; tests/test_closure_audit_replay.py), so the exit codes are read
+    on the default, replayed mode, its run replaced by the same fixtures' parse."""
+    from telperion import closure_audit
     from telperion.cli import main
 
     proj = tmp_path / "proj"
     proj.mkdir()
-    env = _fake_lake(tmp_path, _canned(tmp_path, "audit_fail_missing_targets.txt"))
-    monkeypatch.setenv("PATH", env["PATH"])
+    fixture = {"name": "audit_fail_missing_targets.txt"}
+    monkeypatch.setattr(closure_audit, "run_closure_audit_replayed",
+                        lambda spec, project, **kw: parse_audit_output(_fixture(fixture["name"]), nonce=NONCE))
     js = tmp_path / "r.json"
-    # the fake `lake` stands in for the import path (`--legacy-import`)
-    rc = main(["audit-closure", "--legacy-import", "--project", str(proj), "--import", "A",
+    rc = main(["audit-closure", "--project", str(proj), "--import", "A",
                "--target", "A.t", "--json", str(js)])
     assert rc == 1
     d = json.loads(js.read_text())
     assert d["verdict"] == "FAIL" and d["closure_size"] == 629
     assert "closure audit: FAIL" in capsys.readouterr().out
 
-    two = tmp_path / "two"
-    two.mkdir()
-    env = _fake_lake(two, _canned(two, "audit_pass_v4341.txt"))
-    monkeypatch.setenv("PATH", env["PATH"])
-    assert main(["audit-closure", "--legacy-import", "--project", str(proj), "--import", "A",
+    fixture["name"] = "audit_pass_v4341.txt"
+    assert main(["audit-closure", "--project", str(proj), "--import", "A",
                  "--target", "A.t"]) == 0
     # scan hits are informational unless asked to fail on them
-    assert main(["audit-closure", "--legacy-import", "--project", str(proj), "--import", "A",
+    assert main(["audit-closure", "--project", str(proj), "--import", "A",
                  "--target", "A.t", "--fail-on-scan-hit"]) == 1
 
 
@@ -451,7 +452,7 @@ def test_live_example_audits():
     def run(spec_name):
         raw = json.loads((EXAMPLE / spec_name).read_text())
         spec = AuditSpec(**{k: (tuple(v) if isinstance(v, list) else v) for k, v in raw.items()})
-        return run_closure_audit(spec, proj, wrapper=wrapper)
+        return run_closure_audit(spec, proj, wrapper=wrapper, input_kind=InputKind.OWN)
 
     clean = run("audit.spec.json")
     assert clean.ok, clean.failures

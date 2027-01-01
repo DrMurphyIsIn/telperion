@@ -26,6 +26,7 @@ import pytest
 
 from telperion import gap_fill
 from telperion.gap_fill import Gap, fill_gap, match_log_enclosure
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 ROOT = Path(__file__).resolve().parents[1]
 GAP_FILL = ROOT / "src" / "telperion" / "gap_fill.py"
@@ -55,7 +56,7 @@ def outcome(statement: str):
 def fill_reason(statement: str) -> str:
     """The text of fill_gap's refusal for this statement (its ValueError), or a description of what else happened."""
     try:
-        fill_gap(Gap("g", statement))
+        fill_gap(Gap("g", statement), input_kind=InputKind.OWN)
     except ValueError as exc:
         return str(exc)
     except Exception as exc:  # noqa: BLE001
@@ -302,7 +303,7 @@ def test_TAG_1_the_command_says_what_was_verified(tmp_path, monkeypatch):
     that reports a verified fill, so no Lean runs."""
     lean = tmp_path / "cell.lean"
     lean.write_text("theorem g7 : Real.log (7/4 : ℝ) ≤ 4 * FSTAR := by sorry\n", encoding="utf-8")
-    monkeypatch.setattr(gap_fill, "fill_gap", lambda g, env_dir=None: gap_fill.FillResult(
+    monkeypatch.setattr(gap_fill, "fill_gap", lambda g, *, input_kind, env_dir=None: gap_fill.FillResult(
         name=g.name, proof="theorem g7 : True := trivial", matcher="log_enclosure", route="monotone",
         verified=True, axioms_clean=True, repaired=[]))
     out = io.StringIO()

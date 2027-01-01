@@ -33,6 +33,7 @@ from telperion.negative_control_harness import (  # noqa: E402
     generic_negative_control,
     registered_adapters,
 )
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 R = sp.Rational
 _ENV = Path(__file__).resolve().parents[1] / "examples" / "log_combination" / "lean"
@@ -142,7 +143,7 @@ def test_false_cert_is_false_and_refused_by_layer_one():
 @pytest.mark.lean
 @pytest.mark.skipif(not lean_env_ready(_ENV), reason="Lean env not built")
 def test_kernel_negative_control():
-    res = generic_negative_control(_adapter(), env_dir=str(_ENV))
+    res = generic_negative_control(_adapter(), env_dir=str(_ENV), input_kind=InputKind.OWN)
     assert res.kernel_rejects is True, res.detail
     assert res.true_compiles is True, res.detail
     assert res.okay

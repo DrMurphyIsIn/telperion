@@ -30,6 +30,7 @@ from telperion.verify import (  # noqa: E402
     verify_lean,
 )
 from lean_env import lean_env_ready  # noqa: E402
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 
 # --------------------------------------------------------------------------- #
@@ -109,7 +110,7 @@ def test_collect_error_blocks_none():
 def test_returncode_backstop_synthesizes_error(fake_lean, tmp_path):
     # Nonzero exit, but NO parseable ':L:C: error:' line -> must NOT be okay.
     fake_lean(stdout="lean: fatal: something opaque went wrong\n", returncode=1)
-    r = verify_lean("theorem t : True := trivial", env_dir=tmp_path, decls=["t"])
+    r = verify_lean("theorem t : True := trivial", env_dir=tmp_path, decls=["t"], input_kind=InputKind.OWN)
     assert r.okay is False
     assert r.returncode == 1
     assert len(r.errors) == 1
@@ -118,7 +119,7 @@ def test_returncode_backstop_synthesizes_error(fake_lean, tmp_path):
 
 def test_returncode_zero_with_no_errors_is_okay(fake_lean, tmp_path):
     fake_lean(stdout="'t' does not depend on any axioms\n", returncode=0)
-    r = verify_lean("theorem t : True := trivial", env_dir=tmp_path, decls=["t"])
+    r = verify_lean("theorem t : True := trivial", env_dir=tmp_path, decls=["t"], input_kind=InputKind.OWN)
     assert r.okay is True
     assert r.axioms_clean is True
     assert r.axioms_checked is True
@@ -142,7 +143,7 @@ def test_parsed_error_with_nonzero_not_double_reported():
 def test_no_decls_is_unchecked_not_clean(fake_lean, tmp_path):
     # Compiles fine but names NO decl -> axioms_checked False, axioms_clean False.
     fake_lean(stdout="", returncode=0)
-    r = verify_lean("theorem t : True := trivial", env_dir=tmp_path)  # no decls
+    r = verify_lean("theorem t : True := trivial", env_dir=tmp_path, input_kind=InputKind.OWN)  # no decls
     assert r.okay is True
     assert r.axioms_checked is False
     assert r.axioms_clean is False   # <- the old vacuous-True is now False
@@ -151,14 +152,14 @@ def test_no_decls_is_unchecked_not_clean(fake_lean, tmp_path):
 
 def test_decls_clean_sets_axioms_clean(fake_lean, tmp_path):
     fake_lean(stdout="'t' does not depend on any axioms\n", returncode=0)
-    r = verify_lean("theorem t : True := trivial", env_dir=tmp_path, decls=["t"])
+    r = verify_lean("theorem t : True := trivial", env_dir=tmp_path, decls=["t"], input_kind=InputKind.OWN)
     assert r.axioms_checked is True
     assert r.axioms_clean is True
 
 
 def test_disallowed_axiom_is_dirty(fake_lean, tmp_path):
     fake_lean(stdout="'t' depends on axioms: [propext, sorryAx]\n", returncode=0)
-    r = verify_lean("theorem t : True := trivial", env_dir=tmp_path, decls=["t"])
+    r = verify_lean("theorem t : True := trivial", env_dir=tmp_path, decls=["t"], input_kind=InputKind.OWN)
     assert r.axioms_checked is True
     assert r.axioms_clean is False
     assert r.disallowed == {"t": ["sorryAx"]}
@@ -167,7 +168,7 @@ def test_disallowed_axiom_is_dirty(fake_lean, tmp_path):
 def test_allow_axioms_widens_permitted(fake_lean, tmp_path):
     fake_lean(stdout="'t' depends on axioms: [propext, sorryAx]\n", returncode=0)
     r = verify_lean("theorem t : True := trivial", env_dir=tmp_path,
-                    decls=["t"], allow_axioms=["sorryAx"])
+                    decls=["t"], allow_axioms=["sorryAx"], input_kind=InputKind.OWN)
     assert r.axioms_clean is True
     assert r.disallowed == {}
 
@@ -178,7 +179,7 @@ def test_sorry_marks_unclean_even_with_decls(fake_lean, tmp_path):
                "'t' does not depend on any axioms\n",
         returncode=0,
     )
-    r = verify_lean("theorem t : True := by sorry", env_dir=tmp_path, decls=["t"])
+    r = verify_lean("theorem t : True := by sorry", env_dir=tmp_path, decls=["t"], input_kind=InputKind.OWN)
     assert r.sorries is True
     assert r.axioms_clean is False
 
@@ -198,7 +199,7 @@ class _FakeServer:
     def available(self):
         return self._avail
 
-    def elaborate(self, body, *, env_dir=None, timeout=600):
+    def elaborate(self, body, *, input_kind, env_dir=None, timeout=600):   # B-2a: as LeanServer.elaborate
         self.elaborate_calls += 1
         if self._raise:
             raise RuntimeError("worker died")
@@ -211,7 +212,7 @@ def test_server_used_when_available(fake_lean, tmp_path):
     fake_lean(stdout="'t' does not depend on any axioms\n", returncode=0)
     srv = _FakeServer(avail=True, out="f.lean:1:0: error: server-detected\n", rc=1)
     r = verify_lean("theorem t : True := trivial", env_dir=tmp_path,
-                    decls=["t"], server=srv)
+                    decls=["t"], server=srv, input_kind=InputKind.OWN)
     assert srv.elaborate_calls == 1
     assert r.okay is False
     assert "server-detected" in r.errors[0]
@@ -221,7 +222,7 @@ def test_unavailable_server_falls_back_to_cold(fake_lean, tmp_path):
     fake_lean(stdout="'t' does not depend on any axioms\n", returncode=0)
     srv = _FakeServer(avail=False)
     r = verify_lean("theorem t : True := trivial", env_dir=tmp_path,
-                    decls=["t"], server=srv)
+                    decls=["t"], server=srv, input_kind=InputKind.OWN)
     assert srv.elaborate_calls == 0     # never asked to elaborate
     assert r.okay is True and r.axioms_clean is True   # cold verdict
 
@@ -230,7 +231,7 @@ def test_raising_server_falls_back_to_cold(fake_lean, tmp_path):
     fake_lean(stdout="'t' does not depend on any axioms\n", returncode=0)
     srv = _FakeServer(avail=True, raise_on_elab=True)
     r = verify_lean("theorem t : True := trivial", env_dir=tmp_path,
-                    decls=["t"], server=srv)
+                    decls=["t"], server=srv, input_kind=InputKind.OWN)
     assert srv.elaborate_calls == 1     # tried once
     assert r.okay is True and r.axioms_clean is True   # then fell back, cold verdict
 
@@ -280,7 +281,7 @@ def test_verify_against_built_env_trivial_true():
     if not lean_env_ready(env_dir):
         pytest.skip("log_combination Mathlib env not built (guard prevents rebuild)")
     src = "import Mathlib\ntheorem tv_probe : (1:Real) = 1 := by norm_num\n"
-    r = verify_lean(src, env_dir=env_dir, decls=["tv_probe"])
+    r = verify_lean(src, env_dir=env_dir, decls=["tv_probe"], input_kind=InputKind.OWN)
     assert r.okay, r.summary()
     assert r.axioms_checked is True
     assert r.axioms_clean, r.summary()
@@ -294,7 +295,7 @@ def test_verify_against_built_env_catches_error():
         pytest.skip("log_combination Mathlib env not built (guard prevents rebuild)")
     # False statement: must fail to elaborate.
     src = "import Mathlib\ntheorem tv_bad : (1:Real) = 2 := by norm_num\n"
-    r = verify_lean(src, env_dir=env_dir, decls=["tv_bad"])
+    r = verify_lean(src, env_dir=env_dir, decls=["tv_bad"], input_kind=InputKind.OWN)
     assert r.okay is False, r.summary()
     assert len(r.errors) >= 1
 
@@ -332,5 +333,5 @@ def test_e2big_fallback_lean_path_has_the_path_required_sibling_islands(monkeypa
         return _FakeProc(returncode=0)
 
     monkeypatch.setattr(V.subprocess, "run", _run)
-    verify_lean("theorem t : True := trivial\n", env_dir=env_dir)
+    verify_lean("theorem t : True := trivial\n", env_dir=env_dir, input_kind=InputKind.OWN)
     assert seen[-1].split(V.os.pathsep) == [pkg, dep, own]

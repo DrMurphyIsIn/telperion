@@ -34,6 +34,7 @@ from telperion.emit_range_completeness import (  # noqa: E402
     render_instance,
 )
 from telperion.lean_lint import lint_lean_text  # noqa: E402
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 HEEGNER_NINE = (1, 2, 3, 7, 11, 19, 43, 67, 163)
 
@@ -302,7 +303,7 @@ def test_lean_example_compiles_axiom_clean():
     decls = [f"RangeCompletenessDecide.{d}" for d in (
         "sqf_lt_200", "sqf_lt_200_of_squarefree", "sqf_lt_200_length", "sqf_lt_200_nodup",
         "sqf_lt_200_sound", "sqf_3mod4_lt_60_of_squarefree")]
-    r = verify_lean(txt, env_dir=_ENV, decls=decls)
+    r = verify_lean(txt, env_dir=_ENV, decls=decls, input_kind=InputKind.OWN)
     assert r.okay and r.axioms_clean, (r.summary(), r.errors[:2])
     for d in decls:
         assert set(r.axioms[d]) <= {"propext", "Classical.choice", "Quot.sound"}, (d, r.axioms[d])
@@ -314,5 +315,5 @@ def test_lean_negative_control_dropped_element():
     from telperion.negative_control_harness import (
         generic_negative_control, registered_adapters)
     res = generic_negative_control(registered_adapters()["RangeCompletenessEmitter"],
-                                   env_dir=str(_ENV))
+                                   env_dir=str(_ENV), input_kind=InputKind.OWN)
     assert res.kernel_rejects and res.true_compiles and res.okay, res.detail

@@ -318,3 +318,49 @@ def test_z1_live_scan_sees_a_running_namespace(tmp_path):
     _require()
     seen = B.live_scan_probe(seconds=5, scratch=tmp_path)
     assert seen["while_alive"] >= 1 and seen["after"] == 0, seen
+
+
+# ------------------------------------------------------------------ B-2a (RED v0.4 H): a confined verify_lean, live
+def _b2a_env(tmp_path: Path) -> Path:
+    """A minimal env of ours: the pinned toolchain, a lakefile we write, a manifest with no package."""
+    env = tmp_path / "b2a_env"
+    env.mkdir()
+    (env / "lean-toolchain").write_text("leanprover/lean4:v4.35.0\n", encoding="utf-8")
+    (env / "lakefile.toml").write_text('name = "b2a"\n\n[[lean_lib]]\nname = "B2a"\n', encoding="utf-8")
+    (env / "B2a.lean").write_text("theorem b2a_own : True := trivial\n", encoding="utf-8")
+    (env / "lake-manifest.json").write_text(json.dumps({"version": "1.1.0", "packagesDir": ".lake/packages",
+                                                        "packages": [], "name": "b2a", "lakeDir": ".lake"}),
+                                            encoding="utf-8")
+    return env
+
+
+def test_b2a_h1_a_confined_verify_lean_reads_a_result_back(tmp_path, monkeypatch):
+    _require()
+    # tests/conftest.py's no-lake guard points HOME and ELAN_HOME at its own shim folder (run 53180439739's red), so
+    # pinned_env is given the job's own elan, whose toolchain TB3_TOOLCHAIN names.
+    monkeypatch.setenv("ELAN_HOME", str(Path(os.environ["TB3_TOOLCHAIN"]).parent.parent))
+    from telperion import verify
+    env = _b2a_env(tmp_path)
+    r = verify.verify_lean("theorem b2a_probe : True := trivial", env_dir=str(env), decls=["b2a_probe"],
+                           input_kind=C.InputKind.FOREIGN)
+    assert r.path == "confined", r
+    assert r.okay and r.axioms_clean, r.raw
+
+
+def test_b2a_h2_the_built_search_path_equals_lakes_for_an_env_with_no_package(tmp_path):
+    """v-2's equality row. Its bound (r-4): the search path's equality is shown for an env with no package."""
+    _require()
+    from telperion.checks.lean_replay import pinned_env
+    env = _b2a_env(tmp_path)
+    tc = Path(os.environ["TB3_TOOLCHAIN"])
+    e = {"PATH": f"{tc / 'bin'}:/usr/bin:/bin", "HOME": str(tmp_path), "LANG": "C.UTF-8"}
+    b = subprocess.run([str(tc / "bin" / "lake"), "build"], cwd=env, env=e, capture_output=True, text=True,
+                       timeout=600)
+    assert b.returncode == 0, b.stdout + b.stderr
+    out = subprocess.run([str(tc / "bin" / "lake"), "env", "printenv", "LEAN_PATH"], cwd=env, env=e,
+                         capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr
+    libdir = os.path.realpath(tc / "lib" / "lean")
+    lakes = {os.path.realpath(p) for p in out.stdout.strip().split(":") if p and os.path.isdir(p)} - {libdir}
+    p = pinned_env(trusted_env=str(env), elan_home=str(tc.parent.parent))
+    assert lakes == set(p.entries), (sorted(lakes), p.entries)

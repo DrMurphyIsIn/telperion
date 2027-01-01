@@ -108,6 +108,8 @@ recursors, because a recursor is a genuine kernel constant the inductive brings 
 """
 from __future__ import annotations
 
+from .confine import ConfineRefused, InputKind, kind_of  # B-2a: the kind of each call's text
+
 import os
 import re
 import secrets
@@ -403,6 +405,7 @@ def run_closure_audit(
     spec: AuditSpec,
     project_dir: str | Path,
     *,
+    input_kind,
     wrapper: str | Sequence[str] | None = None,
     timeout: int = 3600,
     script_path: str | Path | None = None,
@@ -416,7 +419,13 @@ def run_closure_audit(
     written to ``script_path`` (default: a temp file inside the project, removed afterwards
     unless ``keep_script``).  A non-zero Lean exit is recorded, not raised; a missing
     ``lake`` raises :class:`ClosureAuditError`.
+
+    B-2a (P13, CLOSED): ``input_kind`` is required. This mode imports the submission with `lake env lean`, so its
+    lakefile, initializers and elaborators run here: InputKind.FOREIGN is refused with F-CLOSED before any file is
+    written or anything starts. The replayed mode (run_closure_audit_replayed) is the form for a foreign project.
     """
+    if kind_of(input_kind) is InputKind.FOREIGN:
+        raise ConfineRefused("F-CLOSED", place="the closure audit's direct mode")
     project_dir = Path(project_dir)
     if not project_dir.is_dir():
         raise ClosureAuditError(f"project directory {project_dir} does not exist")

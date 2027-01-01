@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 
 import pytest
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -94,7 +95,7 @@ def test_V0_control_the_spy_and_the_walk_see_a_planted_root_file(tmp_path):
 @needs_env
 def test_V1_verify_lean_true_text_is_okay_and_clean():
     from telperion.verify import verify_lean
-    r = verify_lean(TRUE_TEXT, env_dir=LEAN_ENV, decls=["c10_true"])
+    r = verify_lean(TRUE_TEXT, env_dir=LEAN_ENV, decls=["c10_true"], input_kind=InputKind.OWN)
     _line(TRUE_TEXT + "#print axioms c10_true\n", r.summary())
     assert r.okay and r.axioms_checked and r.axioms_clean, r.summary() + "\n" + r.raw
 
@@ -103,7 +104,7 @@ def test_V1_verify_lean_true_text_is_okay_and_clean():
 @needs_env
 def test_V2_verify_lean_false_twin_is_not_okay():
     from telperion.verify import verify_lean
-    r = verify_lean(FALSE_TEXT, env_dir=LEAN_ENV, decls=["c10_false"])
+    r = verify_lean(FALSE_TEXT, env_dir=LEAN_ENV, decls=["c10_false"], input_kind=InputKind.OWN)
     _line(FALSE_TEXT + "#print axioms c10_false\n", r.summary())
     assert r.okay is False and len(r.errors) >= 1, r.summary() + "\n" + r.raw
 
@@ -112,7 +113,7 @@ def test_V2_verify_lean_false_twin_is_not_okay():
 @needs_env
 def test_V3_measure_heartbeats_returns_a_number():
     from telperion.cert_meta import measure_heartbeats
-    n = measure_heartbeats(HEART_TEXT, env_dir=LEAN_ENV, name="c10_heart")
+    n = measure_heartbeats(HEART_TEXT, env_dir=LEAN_ENV, name="c10_heart", input_kind=InputKind.OWN)
     _line("import Mathlib\n#count_heartbeats in\n" + HEART_TEXT, f"heartbeats {n}")
     assert isinstance(n, int) and n > 0, n
 
@@ -123,9 +124,12 @@ def test_V4_no_file_under_the_env_during_or_after_each_call():
     from telperion import cert_meta, verify
     assert verify.subprocess is cert_meta.subprocess is subprocess          # one module: one spy covers both
     root = Path(LEAN_ENV)
-    calls = (("verify_lean true", lambda: verify.verify_lean(TRUE_TEXT, env_dir=root, decls=["c10_true"])),
-             ("verify_lean false", lambda: verify.verify_lean(FALSE_TEXT, env_dir=root, decls=["c10_false"])),
-             ("measure_heartbeats", lambda: cert_meta.measure_heartbeats(HEART_TEXT, env_dir=root, name="c10_heart")))
+    calls = (("verify_lean true", lambda: verify.verify_lean(TRUE_TEXT, env_dir=root, decls=["c10_true"],
+                                                                input_kind=InputKind.OWN)),
+             ("verify_lean false", lambda: verify.verify_lean(FALSE_TEXT, env_dir=root, decls=["c10_false"],
+                                                                 input_kind=InputKind.OWN)),
+             ("measure_heartbeats", lambda: cert_meta.measure_heartbeats(HEART_TEXT, env_dir=root, name="c10_heart",
+                                                                        input_kind=InputKind.OWN)))
     prev, s = walk(root)
     print(f"C-10 WALK before: {len(prev)} files in {s:.2f} s", flush=True)
     walks, found, changed = [s], [], []

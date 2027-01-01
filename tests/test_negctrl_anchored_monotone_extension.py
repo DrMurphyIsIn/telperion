@@ -34,6 +34,7 @@ from telperion.negative_control_harness import (  # noqa: E402
     generic_negative_control,
     registered_adapters,
 )
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 _ENV = Path(__file__).resolve().parents[1] / "examples" / "anchored_monotone_extension" / "lean"
 
@@ -93,7 +94,7 @@ def _ready() -> bool:
 @pytest.mark.lean
 @pytest.mark.skipif(not _ready(), reason="anchored_monotone_extension Lean env not built")
 def test_kernel_rejects_forgery_and_accepts_twin():
-    res = generic_negative_control(_adapter(), env_dir=str(_ENV))
+    res = generic_negative_control(_adapter(), env_dir=str(_ENV), input_kind=InputKind.OWN)
     assert res.kernel_rejects is True, res.detail
     assert res.true_compiles is True, res.detail
     assert res.okay is True

@@ -15,6 +15,7 @@ from telperion.cert_meta import (  # noqa: E402
     measure_heartbeats,
 )
 from lean_env import lean_env_ready  # noqa: E402
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 # A real emitted block (from examples/log_combination/lean/LogCombination.lean).
 LOG74 = """theorem log74_le_4fstar : Real.log (7/4 : ℝ) ≤ (4 * FSTAR : ℝ) := by
@@ -234,7 +235,7 @@ def test_index_json_roundtrip_old_record_missing_proof_hash():
 def test_measure_heartbeats_int_or_none():
     """measure_heartbeats returns an int > 0 or None gracefully (guarded on env)."""
     trivial = "theorem cert_meta_hb_probe : (1 : ℝ) + 1 = 2 := by norm_num"
-    hb = measure_heartbeats(trivial, env_dir=ENV_DIR, name="cert_meta_hb_probe")
+    hb = measure_heartbeats(trivial, env_dir=ENV_DIR, name="cert_meta_hb_probe", input_kind=InputKind.OWN)
     # Must never raise; either a positive int (env available + parsed) or None.
     assert hb is None or (isinstance(hb, int) and hb > 0)
     # When the env is actually BUILT (not merely a `.lake` dir present), `#count_heartbeats
@@ -250,7 +251,7 @@ def test_measure_heartbeats_missing_env_returns_none():
         "theorem t : (1 : ℝ) = 1 := by norm_num",
         env_dir=Path("/nonexistent/telperion/env"),
         name="t",
-    )
+     input_kind=InputKind.OWN)
     assert hb is None
 
 

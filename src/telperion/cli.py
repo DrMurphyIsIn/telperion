@@ -1153,6 +1153,7 @@ def cmd_audit_closure(args) -> int:
     import shlex
 
     from . import closure_audit
+    from .confine import ConfineRefused, InputKind
     from .closure_audit import (AuditSpec, ClosureAuditError, DEFAULT_ABSENT_CONSTANTS,
                                 DEFAULT_LIBRARY_ROOTS, PLACEHOLDER_NONCE, render_audit_callback,
                                 render_audit_script)
@@ -1206,12 +1207,13 @@ def cmd_audit_closure(args) -> int:
                   "--legacy-import for the kernel-replayed audit.", file=sys.stderr)
             res = closure_audit.run_closure_audit(spec, args.project, wrapper=args.wrapper, timeout=args.timeout,
                                                   script_path=args.script_path,
-                                                  keep_script=bool(args.script_path))
+                                                  keep_script=bool(args.script_path),
+                                                  input_kind=InputKind.FOREIGN)   # B-2a N-1: whose project is unknown
         else:
             res = closure_audit.run_closure_audit_replayed(
                 spec, Path(args.project), wrapper=_wrapper_arg(args.wrapper),
                 timeout=args.timeout, **_trust_kwargs(args))
-    except (ClosureAuditError, ValueError) as exc:      # r-1: a bad wrapper setting too
+    except (ClosureAuditError, ValueError, ConfineRefused) as exc:  # r-1: a bad wrapper; B-2a: F-CLOSED
         print(f"audit-closure: {exc}")
         return 2
     if args.fail_on_scan_hit and (res.scan_hits or res.scan_module_hits):

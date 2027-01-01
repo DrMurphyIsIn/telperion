@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased -- the kind of input is declared, and two places route or refuse foreign input (Track B, B-2a, 2027-01-01)
+
+- Every place that starts Lean on its caller's text now takes a required `input_kind`: `InputKind.OWN` for text
+  Telperion rendered whole, `InputKind.FOREIGN` for anything a caller handed in. `confine.kind_of` reads it and fails
+  closed: anything but the two members, a plain string "foreign" or "own" included, is a TypeError.
+- [BC] `verify_lean`, `measure_heartbeats`, `LeanServer.elaborate`, `run_closure_audit`, `assert_kernel_rejects`,
+  `assert_kernel_accepts`, `generic_negative_control`, `check_signatures`, `statement_match_check`,
+  `def_identity_check`, `simplify_proof`, `remove_unused_haves`, `verify_with_repair`, `fill_gap` and
+  `extract_sorry_goals` take that keyword, with no default.
+- `verify_lean` and `measure_heartbeats` send FOREIGN text to the door (`run_confined`): the pinned lean with no lake,
+  LEAN_PATH built from the pinned env's own packages, and nothing of the caller's environment. On macOS the door
+  refuses it. [BC] A user's own project counts as FOREIGN (the user's word), so on macOS `python -m telperion.verify`,
+  `simplify` and `gap_fill` refuse it, printing one "refused" line and exiting 2.
+- [BC] FOREIGN text is refused when the env's lake-manifest.json lists a package the search path cannot hold (a path
+  package, an unbuilt one, or one whose build dir lies outside the env); the search path's equality with lake's is
+  shown for an env with no package.
+- [BC] The warm server refuses FOREIGN text, and so does the closure audit's direct mode (`audit-closure
+  --legacy-import` now exits 2). The replayed audit is unchanged. `VerifyResult.path` records the path a text took.
+- The other places that start Lean, lake or Comparator on foreign input are not yet routed (B-2b, B-2c, B-4).
+
 ## Unreleased -- the confinement's Linux backend, and its hostile controls in CI (Track B, B-3, 2026-12-31)
 
 - `src/telperion/confine_bwrap.py` is the door's bubblewrap backend on Linux. It builds bwrap's command line itself:

@@ -55,6 +55,7 @@ Three hardening properties this module guarantees (previously bugs):
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -64,6 +65,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 # Axioms Mathlib itself is built on -- always permitted.
+from . import confine as C  # noqa: E402  (B-2a: the door and its kind)
+from .confine import InputKind  # noqa: E402
 from .trust.policy import CLEAN_AXIOMS as _MATHLIB_AXIOMS  # noqa: E402  (O1: one TrustPolicy; a frozenset, as before)
 
 # A diagnostic HEADER: `<file>:<line>:<col>: <severity>:`  We anchor on the
@@ -101,6 +104,9 @@ class VerifyResult:
     returncode: int = 0                          # subprocess exit code (backstop signal)
     elapsed_s: float = 0.0
     raw: str = ""
+    #: B-2a k-6: the path the text took: "cold" (lake env lean), "warm" (the server) or "confined" (the door). A
+    #: record of the path, not a trust claim.
+    path: str = "cold"
 
     def summary(self) -> str:
         if self.kernel_rejected:
@@ -231,10 +237,83 @@ def _path_required_siblings(env_dir: Path) -> list:
     return out
 
 
+#: B-2a: the limits of a FOREIGN run. The memory limit is not measured for a Mathlib-sized env (named in B-2a's
+#: package); the self-check's Lean row elaborates at it, so a limit too low for Lean is refused before the text runs.
+FOREIGN_LIMITS = C.Limits(memory_mb=16384, processes=64, file_mb=64, scratch_mb=256)
+
+#: B-2a r-3 (C-14): the fixed `why`s of a refused lake-manifest.json, with no manifest text echoed.
+_MANIFEST_WHY = {
+    "missing": "it is missing or unreadable",
+    "form": "it is not the expected form",
+    "dir": "its packages dir is not .lake/packages",
+    "path": "a path package is not under .lake/packages",
+    "name": "a package name is not a plain name",
+    "built": "a package is not built under .lake/packages",
+}
+
+
+def _manifest_refused(key: str):
+    return C.ConfineRefused("F-ROOT", name="lake-manifest", why=_MANIFEST_WHY[key])
+
+
+def _check_manifest(root: Path) -> None:
+    """B-2a r-3: every package env_dir's lake-manifest.json lists must be one pinned_env's glob finds, so the search
+    path holds it; otherwise Lean would fail the import and the caller would read a failing proof, not a refusal."""
+    try:
+        text = (root / "lake-manifest.json").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        raise _manifest_refused("missing") from None
+    try:
+        data = json.loads(text)
+    except ValueError:
+        raise _manifest_refused("form") from None
+    if not isinstance(data, dict) or not isinstance(data.get("packages"), list):
+        raise _manifest_refused("form")
+    if "packagesDir" in data and data["packagesDir"] != ".lake/packages":
+        raise _manifest_refused("dir")
+    for pkg in data["packages"]:
+        if not isinstance(pkg, dict) or not isinstance(pkg.get("name"), str):
+            raise _manifest_refused("form")
+        if pkg.get("type") == "path":
+            raise _manifest_refused("path")
+        name = pkg["name"]
+        if name in ("", ".", "..") or any(c in name for c in ("/", "\\", "\0")):
+            raise _manifest_refused("name")
+        if not (root / ".lake" / "packages" / name / ".lake" / "build" / "lib" / "lean").is_dir():
+            raise _manifest_refused("built")
+
+
+class ForeignEnvRefused(ValueError):
+    """B-2a: pinned_env refused a FOREIGN run's env (v-7). A ValueError, as pinned_env's own, so a caller that caught
+    ValueError still does; a door that also reads ValueError as something else (gap_fill's "no family") can tell it
+    apart."""
+
+
+def _foreign_setup(env_dir):
+    """B-2a k-2 (b): what a FOREIGN run of the pinned lean needs, built by us and never by lake. pinned_env is called
+    with env_dir as its argument, never its $TELPERION_LEAN_ENV default (v-6); its refusals reach the caller (v-7).
+    Returns (pinned, roots, env_allow)."""
+    from .checks.lean_replay import pinned_env
+    from .confine_bwrap import _SYSTEM_DIRS
+    try:
+        pinned = pinned_env(trusted_env=str(env_dir))
+    except ValueError as exc:
+        raise ForeignEnvRefused(str(exc)) from None
+    root = Path(pinned.root)
+    _check_manifest(root)
+    tc = Path(pinned.lean).parent.parent                      # <elan>/toolchains/<name>: not the elan tree whole
+    roots = C.Roots(toolchain=C.Root("toolchain", tc, tc.parent), env=C.Root("env", root, root),
+                    project=C.Root("project", root, root),
+                    system=tuple(C.Root(Path(d).name, Path(d), Path("/")) for d in _SYSTEM_DIRS if Path(d).exists()))
+    env_allow = {"LEAN_PATH": ":".join(pinned.entries)} if pinned.entries else {}
+    return pinned, roots, env_allow
+
+
 def verify_lean(
     content: str,
     *,
     env_dir,
+    input_kind,
     decls=(),
     allow_axioms=(),
     lean_path_bin=None,
@@ -257,8 +336,12 @@ def verify_lean(
     ``lake env lean`` startup); if it is ``None`` or reports itself unavailable,
     this transparently falls back to the cold path.  See ``lean_server`` for the
     validated-vs-unvalidated-on-4.32.0 caveats.
+    ``input_kind`` (B-2a, required): InputKind.OWN for text Telperion rendered whole, which takes the path above;
+    InputKind.FOREIGN for anything a caller handed in, which runs the pinned lean through the door (run_confined),
+    with no lake and LEAN_PATH built from pinned_env, and never through ``server``. On macOS the door refuses it.
     Returns a :class:`VerifyResult`.
     """
+    kind = C.kind_of(input_kind)
     env_dir = Path(env_dir)
     permitted = _MATHLIB_AXIOMS | frozenset(allow_axioms)
 
@@ -266,16 +349,35 @@ def verify_lean(
     for d in decls:
         body += f"#print axioms {d}\n"
 
+    # B-2a: FOREIGN goes to the door here, before the warm path's `except Exception` (n-1), so no refusal is swallowed
+    # and the server is never touched.
+    if kind is InputKind.FOREIGN:
+        pinned, roots, env_allow = _foreign_setup(env_dir)
+        with tempfile.TemporaryDirectory(prefix="telperion_verify_") as d:
+            scratch = Path(d).resolve()
+            src = scratch / "verify_input.lean"
+            src.write_text(body, encoding="utf-8")
+            t0 = time.time()
+            r = C.run_confined([pinned.lean, str(src)], roots=roots, scratch=scratch, env_allow=env_allow,
+                               timeout=float(timeout), limits=FOREIGN_LIMITS, input_kind=InputKind.FOREIGN)
+            elapsed = time.time() - t0
+        out = (r.stdout or "") + (r.stderr or "")
+        fields = _parse_output(out, r.exit if r.exit is not None else -1, decls=decls, permitted=permitted)
+        if r.ended_by is not None:
+            fields["okay"] = False
+            fields["errors"] = [*fields["errors"], f"the confined run was ended by {r.ended_by}"]
+        return VerifyResult(elapsed_s=elapsed, path="confined", **fields)
+
     # (#5) Warm-server fast path -- fully fallback-guarded.  Any failure to obtain
     # output from the server drops us to the cold path below.
     if server is not None:
         try:
             if server.available():
                 t0 = time.time()
-                out, returncode = server.elaborate(body, env_dir=env_dir, timeout=timeout)
+                out, returncode = server.elaborate(body, env_dir=env_dir, timeout=timeout, input_kind=input_kind)
                 elapsed = time.time() - t0
                 fields = _parse_output(out, returncode, decls=decls, permitted=permitted)
-                return VerifyResult(elapsed_s=elapsed, **fields)
+                return VerifyResult(elapsed_s=elapsed, path="warm", **fields)
         except Exception:
             # Defensive: a broken warm path must never fail a verification that the
             # cold path could complete.  Fall through.
@@ -347,7 +449,12 @@ def _main(argv=None) -> int:
                  "current directory)")
     print(dev_loop_line(env=a.env))
     content = Path(a.file).read_text(encoding="utf-8")
-    r = verify_lean(content, env_dir=a.env, decls=a.decl, allow_axioms=a.allow_axiom)
+    try:
+        r = verify_lean(content, env_dir=a.env, decls=a.decl, allow_axioms=a.allow_axiom,
+                        input_kind=InputKind.FOREIGN)   # B-2a k-7': a door; the file is the caller's
+    except (C.ConfineRefused, ForeignEnvRefused) as exc:
+        print(f"verify: refused: {exc}")
+        return 2
     print(r.summary())
     if r.axioms:
         for d, axs in r.axioms.items():

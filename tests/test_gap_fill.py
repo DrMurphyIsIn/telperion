@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from telperion.gap_fill import (  # noqa: E402
     Gap, extract_gaps, fill_gap, match_log_enclosure, pick_route,
 )
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 # The six real BG enclosure atoms and the route each was proved with BY HAND.
 _BG_CASES = {
@@ -76,7 +77,7 @@ def test_extract_gaps_handles_implicit_and_instance_binders():
 
 def test_fill_emits_full_theorem_block():
     res = fill_gap(Gap("log79_add_fstar",
-                       "Real.log (7/9 : ℝ) + FSTAR + 1/24 ≤ 0"))
+                       "Real.log (7/9 : ℝ) + FSTAR + 1/24 ≤ 0"), input_kind=InputKind.OWN)
     assert res.matcher == "log_enclosure" and res.route == "tight"
     assert res.verified is None  # no env_dir -> fill-only
     proof = res.proof
@@ -91,7 +92,7 @@ def test_non_enclosure_gap_is_refused():
     spec = match_log_enclosure("(1:ℝ) + 1 = 2")
     assert spec is None
     try:
-        fill_gap(Gap("nope", "(1:ℝ) + 1 = 2"))
+        fill_gap(Gap("nope", "(1:ℝ) + 1 = 2"), input_kind=InputKind.OWN)
         assert False, "should have refused a non-enclosure gap"
     except ValueError:
         pass
@@ -128,6 +129,6 @@ def test_registry_is_extensible():
     register_matcher("dummy", lambda s: None, lambda g, spec: ("", ""))
     assert len(_MATCHERS) == before + 1
     # a None-returning recognizer is skipped; the log_enclosure matcher still wins.
-    res = fill_gap(Gap("log74_le_4fstar", "Real.log (7/4 : ℝ) ≤ 4 * FSTAR"))
+    res = fill_gap(Gap("log74_le_4fstar", "Real.log (7/4 : ℝ) ≤ 4 * FSTAR"), input_kind=InputKind.OWN)
     assert res.matcher == "log_enclosure"
     _MATCHERS.pop()  # cleanup

@@ -38,6 +38,7 @@ from telperion.emit_log_combination import (  # noqa: E402
     LogCombinationEmitter,
 )
 from lean_env import lean_env_ready  # noqa: E402
+from telperion.confine import InputKind  # B-2a: the kind of each call's text (RED v0.4 section 3)
 
 _ENV = Path(__file__).resolve().parents[1] / "examples" / "log_combination" / "lean"
 # Layer-2 (kernel) controls need a usable Lean env — lake on PATH AND a built
@@ -101,6 +102,6 @@ def test_assert_kernel_rejects_no_false_positive_on_true_theorem():
 
     rejected = assert_kernel_rejects(
         content, name, env_dir=str(_ENV), prelude=FSTAR_PRELUDE,
-    )
+     input_kind=InputKind.OWN)
     # TRUE statement, valid proof -> kernel accepts -> NOT rejected.
     assert rejected is False
