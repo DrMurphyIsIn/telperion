@@ -334,8 +334,11 @@ def _b2a_env(tmp_path: Path) -> Path:
     return env
 
 
-def test_b2a_h1_a_confined_verify_lean_reads_a_result_back(tmp_path):
+def test_b2a_h1_a_confined_verify_lean_reads_a_result_back(tmp_path, monkeypatch):
     _require()
+    # tests/conftest.py's no-lake guard points HOME and ELAN_HOME at its own shim folder (run 53180439739's red), so
+    # pinned_env is given the job's own elan, whose toolchain TB3_TOOLCHAIN names.
+    monkeypatch.setenv("ELAN_HOME", str(Path(os.environ["TB3_TOOLCHAIN"]).parent.parent))
     from telperion import verify
     env = _b2a_env(tmp_path)
     r = verify.verify_lean("theorem b2a_probe : True := trivial", env_dir=str(env), decls=["b2a_probe"],
