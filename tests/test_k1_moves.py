@@ -108,15 +108,24 @@ def test_what_stays_is_unchanged_and_nothing_is_left_behind(pre, src, names):
 
 
 #: A definition that stayed and that a LATER item changed on purpose, by (src, name), each pinned to the md5 of its
-#: `_defs` text as that item leaves it, so any further edit is red again (bb y-1).
+#: exact source text (ast.get_source_segment) as that item leaves it, so any further edit is red again (bb y-1). The
+#: pin is of the source, not of `_defs`' ast.dump, whose text differs between Python versions (branch run
+#: 53180439751).
 CHANGED_LATER = {
-    ("src/telperion/closure_audit.py", "run_closure_audit"): "3be486dc94f32ba4ff958f07c6378a47",   # B-2a k-3
+    ("src/telperion/closure_audit.py", "run_closure_audit"): "72ed4d8e17fc0bb48b31138128d13318",   # B-2a k-3
 }
 
 
-def _changed_later_as_pinned(src: str, name: str, text: str) -> bool:
+def _source_segment(src: str, name: str) -> str:
+    text = (ROOT / src).read_text(encoding="utf-8")
+    node = next(n for n in ast.parse(text).body
+                if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name == name)
+    return ast.get_source_segment(text, node)
+
+
+def _changed_later_as_pinned(src: str, name: str, _text: str) -> bool:
     pin = CHANGED_LATER.get((src, name))
-    return pin is not None and hashlib.md5(text.encode()).hexdigest() == pin
+    return pin is not None and hashlib.md5(_source_segment(src, name).encode()).hexdigest() == pin
 
 
 def test_changed_later_entries_differ_from_the_fixture_and_equal_their_pin():
@@ -129,7 +138,8 @@ def test_changed_later_entries_differ_from_the_fixture_and_equal_their_pin():
         now = _defs((ROOT / src).read_text(encoding="utf-8"), "telperion")
         assert name in old and name in now, (src, name)
         assert now[name] != old[name], (src, name, "does not differ from the fixture")
-        assert hashlib.md5(now[name].encode()).hexdigest() == pin, (src, name, "differs from its pin")
+        got = hashlib.md5(_source_segment(src, name).encode()).hexdigest()
+        assert got == pin, (src, name, "differs from its pin")
 
 
 def test_the_moved_modules_import_only_stdlib_trust_and_checks():
