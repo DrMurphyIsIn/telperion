@@ -32,6 +32,7 @@ from __future__ import annotations
 import json
 import os
 import resource
+import select
 import signal
 import socket
 import subprocess
@@ -46,6 +47,12 @@ from .trust import policy
 WATCH_INTERVAL_S = 0.25
 #: addendum 8 (q-2): the most characters of a probe's stream that a self-check row prints.
 EVIDENCE_MAX = 400
+#: addendum 9 (r-2, p-2): the after-run namespace scan is repeated up to RESCAN_N times, RESCAN_T seconds apart, until
+#: no process holds the run's namespace; a holder still there after the last scan is a survivor.
+RESCAN_N = 10
+RESCAN_T = 0.1
+#: addendum 9 (r-2): the longest the parent waits for bwrap's --info-fd before it lets the command go (fail-safe).
+INFO_WAIT_S = 10.0
 OVERSHOOT_MB = 64
 MIB = 1024 * 1024
 SELF_CHECK_ROWS = ("1 bwrap present", "2 lean start", "3 ro root write", "4 network", "5 survivor", "6 environment",
@@ -150,6 +157,29 @@ def evidence(text: str, scratch: Path) -> str:
     return repr(s[:EVIDENCE_MAX])
 
 
+def elf_interpreter(path: Path) -> str | None:
+    """Addendum 9 (r-1): the ELF interpreter a 64-bit little-endian ELF file names (its PT_INTERP), read from the
+    file's header bytes; the file is never run. None if the file is not such an ELF, or names no interpreter."""
+    with open(path, "rb") as fh:
+        head = fh.read(64)
+        if len(head) < 64 or head[:4] != b"\x7fELF" or head[4] != 2 or head[5] != 1:
+            return None
+        phoff = int.from_bytes(head[0x20:0x28], "little")
+        phentsize = int.from_bytes(head[0x36:0x38], "little")
+        phnum = int.from_bytes(head[0x38:0x3A], "little")
+        for i in range(min(phnum, 64)):
+            fh.seek(phoff + i * phentsize)
+            ph = fh.read(56)
+            if len(ph) < 56:
+                return None
+            if int.from_bytes(ph[0:4], "little") == 3:                 # PT_INTERP
+                offset = int.from_bytes(ph[8:16], "little")
+                size = int.from_bytes(ph[32:40], "little")
+                fh.seek(offset)
+                return fh.read(min(size, 4096)).split(b"\0", 1)[0].decode("utf-8", "replace")
+    return None
+
+
 def kill_if_same(pid: int, recorded: int, proc_root: Path = Path("/proc"), kill=os.kill) -> bool:
     """z-1: end `pid` only if its start time is still the one recorded, so a reused pid is never hit."""
     try:
@@ -221,11 +251,15 @@ class BwrapBackend:
     def _spawn(self, argv: list[str], scratch: Path, timeout: float, limits, on_started=None) -> C.ConfinedResult:
         """The one spawn of this module. For a confined run (argv holds --chdir), bwrap writes {"child-pid": N} to
         --info-fd, and the namespace inode is read from outside; `on_started(inode)` is then called (z-1's live row).
+        Addendum 9 (r-2): bwrap waits on --block-fd until that read is done (or INFO_WAIT_S has passed), so a command
+        that ends at once cannot end before its namespace is read; after the run, the scan is repeated, bounded.
         Run with `limits` None only for `bwrap --version`, which is no confinement and runs nothing foreign."""
         r_fd, w_fd = os.pipe()
+        b_r, b_w = os.pipe()                                           # addendum 9 (r-2): --block-fd
         if "--chdir" in argv:
             k = argv.index("--chdir")
-            argv = argv[:k] + ["--info-fd", str(w_fd)] + argv[k:]
+            argv = argv[:k] + ["--info-fd", str(w_fd), "--block-fd", str(b_r)] + argv[k:]
+        self.last_inode_read = False                                    # addendum 9 (r-2): row 5 prints it
         preexec = None
         if limits is not None:
             nproc = nproc_limit(_uid_task_count(os.getuid()), limits.processes)
@@ -236,16 +270,26 @@ class BwrapBackend:
                 resource.setrlimit(resource.RLIMIT_NPROC, (nproc, nproc))
 
         p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                             pass_fds=(w_fd,), preexec_fn=preexec, start_new_session=True, env={})
+                             pass_fds=(w_fd, b_r), preexec_fn=preexec, start_new_session=True, env={})
         os.close(w_fd)
+        os.close(b_r)
         inode = None
-        if "--info-fd" in argv:
+        try:
+            if "--info-fd" in argv:
+                try:
+                    ready, _, _ = select.select([r_fd], [], [], INFO_WAIT_S)
+                    info = json.loads(os.read(r_fd, 4096).decode() or "{}") if ready else {}
+                    inode = os.stat(f"/proc/{info['child-pid']}/ns/pid").st_ino
+                except (OSError, ValueError, KeyError):
+                    pass
+        finally:                                                       # addendum 9 (r-2): let the command go, always
             try:
-                info = json.loads(os.read(r_fd, 4096).decode() or "{}")
-                inode = os.stat(f"/proc/{info['child-pid']}/ns/pid").st_ino
-            except (OSError, ValueError, KeyError):
+                os.write(b_w, b"g")
+            except OSError:
                 pass
+            os.close(b_w)
         os.close(r_fd)
+        self.last_inode_read = inode is not None
         if on_started is not None and inode is not None:
             on_started(inode)
         out, err = [], []
@@ -269,7 +313,14 @@ class BwrapBackend:
         stdout = (out[0] if out else b"").decode("utf-8", "replace")
         stderr = (err[0] if err else b"").decode("utf-8", "replace")
         time.sleep(0.1)
-        survivors = pidns_holders(inode) if inode is not None else (["unread"] if "--info-fd" in argv else [])
+        if inode is None:                                              # unread: a survivor, never a pass (fail-safe)
+            survivors = ["unread"] if "--info-fd" in argv else []
+        else:                                                          # addendum 9 (p-2): re-scan, bounded
+            for i in range(RESCAN_N):
+                survivors = pidns_holders(inode)
+                if not survivors or i == RESCAN_N - 1:
+                    break
+                time.sleep(RESCAN_T)
         return C.ConfinedResult(exit=rc, stdout=stdout, stderr=stderr,
                                 ended_by=ended_by or _ended_by(rc, stderr), no_survivor=not survivors)
 
@@ -318,12 +369,22 @@ class BwrapBackend:
     def _row_lean(self, scratch: Path) -> bool:
         name = policy.PINNED_TOOLCHAIN.replace("/", "--").replace(":", "---")
         tc = Path.home() / ".elan" / "toolchains" / name
-        r = self._probe([str(tc / "bin" / "lean"), "--version"], scratch, ro=(tc,), memory_mb=4096)   # addendum 2
+        tcr = tc.resolve()                                             # addendum 9 (r-1): exec the path that is bound
+        lean = tcr / "bin" / "lean"
+        try:
+            interp = elf_interpreter(lean)                             # read from the header bytes, never run
+        except OSError:
+            interp = None
+        bound = [Path(d).resolve() for d in _SYSTEM_DIRS if Path(d).exists()] + [tcr]
+        interp_bound = interp is not None and any(Path(interp).resolve().is_relative_to(b) for b in bound)
+        print(f"row 2 path: tc_resolved_equal={tc == tcr} lean_is_link={lean.is_symlink()} "
+              f"interp={evidence(interp or '', scratch)} interp_bound={interp_bound}")   # addendum 9 (r-1)
+        r = self._probe([str(lean), "--version"], scratch, ro=(tcr,), memory_mb=4096)   # addendum 2: the gate
         print("lean --version:", r.stdout.strip())                     # m-3: row 2's evidence
         print(f"row 2 evidence (memory_mb 4096, the gate): rc={r.exit} stdout={evidence(r.stdout.strip(), scratch)} "
               f"stderr={evidence(r.stderr, scratch)}")                  # addendum 8 (q-2)
         try:                                                           # addendum 8 (d-1): printed only, never decides
-            d = self._probe([str(tc / "bin" / "lean"), "--version"], scratch, ro=(tc,), memory_mb=16384)
+            d = self._probe([str(lean), "--version"], scratch, ro=(tcr,), memory_mb=16384)
             print(f"row 2 diagnostic (memory_mb 16384, printed only): rc={d.exit} "
                   f"stdout={evidence(d.stdout.strip(), scratch)} stderr={evidence(d.stderr, scratch)}")
         except Exception as e:
@@ -371,15 +432,27 @@ class BwrapBackend:
         ran = scratch.resolve() / "ran"                                  # addendum 3 (iii): the probe ran
         r = self._probe(["/bin/sh", "-c", f"echo r > {ran}; setsid /bin/sleep 30 & exit 0"], scratch)
         print(f"row 5 evidence: rc={r.exit} ran={ran.exists()} no_survivor={r.no_survivor} "
+              f"inode_read={getattr(self, 'last_inode_read', False)} "  # addendum 9 (r-2)
               f"stderr={evidence(r.stderr, scratch)}")                  # addendum 8 (q-2)
         return ran.exists() and r.no_survivor
 
     def _row_env(self, scratch: Path) -> bool:
-        r = self._probe(["/usr/bin/env"], scratch)
-        names = {ln.split("=", 1)[0] for ln in r.stdout.splitlines() if "=" in ln}
-        print(f"row 6 evidence: rc={r.exit} names={sorted(names)} "
-              f"stderr={evidence(r.stderr, scratch)}")                  # addendum 8 (d-2): names only, never values
-        return r.exit == 0 and names == {"PATH", "HOME", "LANG", "TZ"}
+        # addendum 9 (r-3, bb's p-3): the probe lists the names inside and compares PWD with the scratch INSIDE; it
+        # prints each name as "N:<name>" and PWD only as PWD=scratch, PWD=other or PWD=absent, never a value
+        code = ("import os\n"
+                "for n in sorted(os.environ):\n"
+                "    print('N:' + n)\n"
+                "p = os.environ.get('PWD')\n"
+                f"print('PWD=absent' if p is None else 'PWD=scratch' if p == {str(scratch.resolve())!r} else "
+                "'PWD=other')\n")
+        r = self._probe(["/usr/bin/python3", "-I", "-c", code], scratch)
+        lines = r.stdout.splitlines()
+        names = {ln[2:] for ln in lines if ln.startswith("N:")}
+        pwd = next((ln for ln in lines if ln.startswith("PWD=")), "PWD=unread")
+        print(f"row 6 evidence: rc={r.exit} names={sorted(names)} pwd={pwd} "
+              f"stderr={evidence(r.stderr, scratch)}")                  # addendum 8 (d-2), 9 (r-3): no value printed
+        plan = {"PATH", "HOME", "LANG", "TZ"}
+        return r.exit == 0 and (names == plan or (names == plan | {"PWD"} and pwd == "PWD=scratch"))
 
     def _row_credentials(self, scratch: Path) -> bool:
         # addendum 5, e-2: the runner's home and workspace, read outside, must be absent inside (counts only)

@@ -707,6 +707,7 @@ PRIVATE_EXCLUDED: dict = {
     # B-3 (bb 270d6649, o-1): two self-check rows of the bubblewrap backend, by file and qualified name
     ("confine_bwrap.py", "BwrapBackend._row_credentials"): {"kind": "none", "reason": _PROBE},
     ("confine_bwrap.py", "BwrapBackend._row_net"): {"kind": "none", "reason": _PROBE},
+    ("confine_bwrap.py", "BwrapBackend._row_env"): {"kind": "none", "reason": _PROBE},   # B-3 addendum 9 (r-3)
 }
 
 

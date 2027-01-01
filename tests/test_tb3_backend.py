@@ -10,6 +10,7 @@ import ast
 import io
 import json
 import os
+import select
 from pathlib import Path
 
 import pytest
@@ -345,20 +346,23 @@ def test_s5b_spawn_reports_a_survivor_that_holds_the_namespace(tmp_path, monkeyp
 
     monkeypatch.setattr(B.subprocess, "Popen", _Proc)
     monkeypatch.setattr(B.os, "stat", fake_stat)
+    monkeypatch.setattr(B, "RESCAN_T", 0.0)                                # addendum 9 (p-2): no wait on the fake
     monkeypatch.setattr(B, "pidns_holders", lambda inode, proc_root=None: scans.append(real_holders(inode, after))
                         or scans[-1])
     r = B.BwrapBackend()._spawn(["bwrap", "--chdir", str(tmp_path), "--", "true"], tmp_path, 5.0,
                                 C.Limits(memory_mb=16384, processes=64, file_mb=64, scratch_mb=256))
-    assert scans == [[4243]], scans                                       # f-1: the survivor only, not the child
+    assert scans == [[4243]] * B.RESCAN_N, scans          # f-1: the survivor only; addendum 9: each bounded re-scan
     assert r.exit == 0 and r.no_survivor is False, r
 
 
 # ---------------------------------------------------------------- addendum 8 (q-2, d-1, d-2, q-3), on fakes
 def _fake_probe(results):
-    """A fake BwrapBackend._probe: picks a result by the argv's program and, for lean, by memory_mb."""
+    """A fake BwrapBackend._probe: picks a result by the argv's program and, for lean, by memory_mb; row 6's python3
+    probe (addendum 9, r-3) is told from rows 4 and 7 by its PWD line."""
     def probe(self, argv, scratch, *a, **kw):
         prog = Path(argv[0]).name
         key = f"{prog}@{kw.get('memory_mb', 16384)}" if prog == "lean" else prog
+        key = "python3:env" if prog == "python3" and "'PWD=" in argv[-1] else key
         exit_, out, err = results[key](scratch) if callable(results[key]) else results[key]
         return C.ConfinedResult(exit=exit_, stdout=out, stderr=err, ended_by=None, no_survivor=True)
     return probe
@@ -367,6 +371,7 @@ def _fake_probe(results):
 def test_a8_q2_every_row_prints_rc_and_bounded_masked_stderr(tmp_path, monkeypatch, capsys):
     """q-2: rows 1 to 6 print the probe's rc and its stderr, masked ([selfcheck] for the self-check's own folder)
     and cut to EVIDENCE_MAX; row 7 prints its rc and counts only, no stream. On fakes: nothing is started."""
+    monkeypatch.setattr(B.Path, "home", classmethod(lambda cls: tmp_path / "home"))   # note v: no host ~/.elan
     (tmp_path / "bwrap").write_text("")
     monkeypatch.setattr(C, "BWRAP", tmp_path / "bwrap")
     monkeypatch.setattr(B.BwrapBackend, "_spawn", lambda self, argv, scratch, *a, **k: C.ConfinedResult(
@@ -375,7 +380,7 @@ def test_a8_q2_every_row_prints_rc_and_bounded_masked_stderr(tmp_path, monkeypat
     monkeypatch.setattr(B.BwrapBackend, "_probe", _fake_probe({
         "lean@4096": long_err, "lean@16384": (0, "Lean (version 4.35.0)\n", ""),
         "sh": (2, "", "sh: cannot create"), "python3": (1, "0 0 0 0\n", "Traceback"),
-        "env": (0, "PATH=/a\nHOME=/h\nLANG=C.UTF-8\nTZ=UTC\n", "")}))
+        "python3:env": (0, "N:HOME\nN:LANG\nN:PATH\nN:TZ\nPWD=absent\n", "")}))      # addendum 9 (r-3)
     failed = B.BwrapBackend().self_check()
     out = capsys.readouterr().out
     lines = {ln.split(" evidence", 1)[0]: ln for ln in out.splitlines() if " evidence" in ln}
@@ -390,6 +395,7 @@ def test_a8_q2_every_row_prints_rc_and_bounded_masked_stderr(tmp_path, monkeypat
 
 def test_a8_d1_row2_diagnostic_is_printed_and_never_decides(tmp_path, monkeypatch, capsys):
     """d-1: row 2 is decided by its memory_mb 4096 run alone; the 16384 run is printed beside it, either way."""
+    monkeypatch.setattr(B.Path, "home", classmethod(lambda cls: tmp_path / "home"))   # note v: no host ~/.elan
     tok = "Lean (version 4.35.0)\n"
     for gate, diag, want in (((1, "", "e"), (0, tok, ""), False), ((0, tok, ""), (1, "", "e"), True)):
         monkeypatch.setattr(B.BwrapBackend, "_probe", _fake_probe({"lean@4096": gate, "lean@16384": diag}))
@@ -400,14 +406,14 @@ def test_a8_d1_row2_diagnostic_is_printed_and_never_decides(tmp_path, monkeypatc
 
 
 def test_a8_d2_row6_prints_sorted_names_never_values(tmp_path, monkeypatch, capsys):
-    """d-2: row 6 prints the sorted NAMES inside and never a value; its rule (exactly the Plan's names) is unchanged,
-    so a fifth name fails it."""
+    """d-2: row 6 prints the sorted NAMES inside and never a value. Addendum 9 (r-3): PWD passes only when the probe
+    inside reads it equal to the scratch, so a PWD read as other fails the row."""
     monkeypatch.setattr(B.BwrapBackend, "_probe", _fake_probe(
-        {"env": (0, "TZ=UTC\nPWD=/s/valueA\nPATH=/valueB\nHOME=/h\nLANG=C.UTF-8\n", "")}))
+        {"python3:env": (0, "N:HOME\nN:LANG\nN:PATH\nN:PWD\nN:TZ\nPWD=other\n", "")}))
     assert B.BwrapBackend()._row_env(tmp_path) is False
     out = capsys.readouterr().out
-    assert "names=['HOME', 'LANG', 'PATH', 'PWD', 'TZ']" in out, out
-    assert "valueA" not in out and "valueB" not in out, out
+    assert "names=['HOME', 'LANG', 'PATH', 'PWD', 'TZ']" in out and "pwd=PWD=other" in out, out
+    assert str(tmp_path) not in out, out
 
 
 def test_a8_q3_cleanup_ends_a_later_grandchild_on_a_fake_proc(tmp_path):
@@ -435,3 +441,176 @@ def test_a8_q3_cleanup_ends_a_later_grandchild_on_a_fake_proc(tmp_path):
     mk(200, 900)
     left = end_marker_holders("TB3_RAN", proc, kill=lambda pid, sig: None, rounds=3, pause=0)
     assert left == [(200, 900)], left
+
+
+# ---------------------------------------------------------------- addendum 9 (r-1, r-2, r-3), on fakes
+def _elf(interp: bytes | None) -> bytes:
+    """A minimal 64-bit little-endian ELF image: one PT_INTERP program header naming `interp`, or none."""
+    head = bytearray(64)
+    head[0:4], head[4], head[5], head[6] = b"\x7fELF", 2, 1, 1
+    head[0x20:0x28] = (64).to_bytes(8, "little")                          # e_phoff
+    head[0x36:0x38] = (56).to_bytes(2, "little")                          # e_phentsize
+    head[0x38:0x3A] = (1 if interp else 0).to_bytes(2, "little")          # e_phnum
+    if not interp:
+        return bytes(head)
+    ph = bytearray(56)
+    ph[0:4] = (3).to_bytes(4, "little")                                   # PT_INTERP
+    ph[8:16] = (120).to_bytes(8, "little")                                # p_offset
+    ph[32:40] = (len(interp) + 1).to_bytes(8, "little")                   # p_filesz
+    return bytes(head) + bytes(ph) + interp + b"\0"
+
+
+def test_a9_r1_elf_interpreter_is_read_from_the_header(tmp_path):
+    """r-1: the interpreter comes from the header bytes; a non-ELF file and an ELF with no PT_INTERP give None."""
+    for name, data, want in (("a", _elf(b"/lib64/ld-linux-x86-64.so.2"), "/lib64/ld-linux-x86-64.so.2"),
+                             ("b", _elf(None), None), ("c", b"#!/bin/sh\necho x\n", None)):
+        (tmp_path / name).write_bytes(data)
+        assert B.elf_interpreter(tmp_path / name) == want, name
+
+
+def test_a9_r1_row2_execs_the_resolved_path_and_prints_its_facts(tmp_path, monkeypatch, capsys):
+    """r-1: with a link on the toolchain's path (here the home's .elan), row 2 execs the RESOLVED bin/lean, the path
+    build_argv binds, and prints tc_resolved_equal, lean_is_link, the interpreter and interp_bound."""
+    home, real = tmp_path / "home", tmp_path / "real_elan"
+    name = B.policy.PINNED_TOOLCHAIN.replace("/", "--").replace(":", "---")
+    (real / "toolchains" / name / "bin").mkdir(parents=True)
+    (real / "toolchains" / name / "bin" / "lean").write_bytes(_elf(b"/lib64/ld-linux-x86-64.so.2"))
+    home.mkdir()
+    (home / ".elan").symlink_to(real)
+    monkeypatch.setattr(B.Path, "home", classmethod(lambda cls: home))
+    seen = []
+
+    def probe(self, argv, scratch, *a, **kw):
+        seen.append((list(argv), kw.get("ro")))
+        return C.ConfinedResult(exit=1, stdout="", stderr="e", ended_by=None, no_survivor=True)
+    monkeypatch.setattr(B.BwrapBackend, "_probe", probe)
+    (tmp_path / "s").mkdir()
+    assert B.BwrapBackend()._row_lean(tmp_path / "s") is False
+    want = str((real / "toolchains" / name / "bin" / "lean").resolve())
+    assert [a[0][0] for a in seen] == [want, want], seen                  # the gate and the diagnostic
+    assert all(a[1] == ((real / "toolchains" / name).resolve(),) for a in seen), seen
+    out = capsys.readouterr().out
+    assert "tc_resolved_equal=False" in out and "lean_is_link=False" in out, out
+    assert "interp='/lib64/ld-linux-x86-64.so.2'" in out, out
+    assert "interp_bound=True" in out or "interp_bound=False" in out, out
+
+
+class _InfoProc:
+    """A fake bwrap Popen for addendum 9: writes `info` to the --info-fd (or nothing), keeps its own reader of the
+    --block-fd, and ends 0 at once."""
+    def __init__(self, argv, **kw):
+        self.argv, self.pid = list(argv), 4242
+        self.block = os.dup(int(argv[argv.index("--block-fd") + 1])) if "--block-fd" in argv else None
+        if type(self).info is not None:
+            os.write(kw["pass_fds"][0], json.dumps(type(self).info).encode())
+        self.stdout, self.stderr = io.BytesIO(b""), io.BytesIO(b"")
+        type(self).made.append(self)
+
+    def poll(self):
+        return 0
+
+    def wait(self):
+        return 0
+
+
+def _fake_ns(tmp_path, monkeypatch):
+    proc = tmp_path / "proc"
+    (proc / "4242" / "ns").mkdir(parents=True)
+    (proc / "4242" / "ns" / "pid").write_text("")
+    real_stat = os.stat
+
+    def fake_stat(path, *a, **k):
+        s = str(path)
+        return real_stat(str(proc) + s[len("/proc"):] if s.startswith("/proc/") else path, *a, **k)
+    monkeypatch.setattr(B.os, "stat", fake_stat)
+    return proc
+
+
+def test_a9_r2_block_fd_holds_the_command_until_the_inode_is_read(tmp_path, monkeypatch):
+    """r-2: _spawn passes --info-fd then --block-fd before --chdir, and lets the command go (one byte on the block
+    pipe) only after it has read the namespace inode: the pipe is still empty when the inode is read."""
+    _fake_ns(tmp_path, monkeypatch)
+    proc_cls = type("P", (_InfoProc,), {"info": {"child-pid": 4242}, "made": []})
+    held = []
+    real_stat = B.os.stat
+
+    def stat_then_look(path, *a, **k):
+        if str(path).startswith("/proc/") and proc_cls.made:
+            held.append(not select.select([proc_cls.made[0].block], [], [], 0)[0])
+        return real_stat(path, *a, **k)
+    monkeypatch.setattr(B.subprocess, "Popen", proc_cls)
+    monkeypatch.setattr(B.os, "stat", stat_then_look)
+    monkeypatch.setattr(B, "pidns_holders", lambda inode, proc_root=None: [])
+    b = B.BwrapBackend()
+    r = b._spawn(["bwrap", "--chdir", str(tmp_path), "--", "true"], tmp_path, 5.0,
+                 C.Limits(memory_mb=16384, processes=64, file_mb=64, scratch_mb=256))
+    argv = proc_cls.made[0].argv
+    assert argv.index("--info-fd") < argv.index("--block-fd") < argv.index("--chdir"), argv
+    assert held == [True], held                                           # nothing written before the inode read
+    assert os.read(proc_cls.made[0].block, 1) == b"g"                     # and the command let go after it
+    assert b.last_inode_read is True and r.no_survivor is True, r
+
+
+def test_a9_r2_rescan_is_bounded_on_a_fake_proc(tmp_path, monkeypatch):
+    """p-2: the after-run scan repeats, up to RESCAN_N times: a holder that leaves within the bound reads
+    no_survivor True; one still there after the last scan reads False."""
+    _fake_ns(tmp_path, monkeypatch)
+    with_h, without = tmp_path / "with", tmp_path / "without"
+    (with_h / "4243" / "ns").mkdir(parents=True)
+    os.link(tmp_path / "proc" / "4242" / "ns" / "pid", with_h / "4243" / "ns" / "pid")
+    without.mkdir()
+    real_holders = B.pidns_holders
+    monkeypatch.setattr(B, "RESCAN_T", 0.0)
+    for roots, want in (([with_h, with_h, without], True), ([with_h] * B.RESCAN_N, False)):
+        calls = []
+        monkeypatch.setattr(B, "pidns_holders", lambda inode, proc_root=None, rs=roots, c=calls: c.append(1) or
+                            real_holders(inode, rs[min(len(c), len(rs)) - 1]))
+        fake = type("P", (_InfoProc,), {"info": {"child-pid": 4242}, "made": []})
+        monkeypatch.setattr(B.subprocess, "Popen", fake)
+        r = B.BwrapBackend()._spawn(["bwrap", "--chdir", str(tmp_path), "--", "true"], tmp_path, 5.0,
+                                    C.Limits(memory_mb=16384, processes=64, file_mb=64, scratch_mb=256))
+        assert r.no_survivor is want and len(calls) == len(roots), (want, len(calls))
+
+
+def test_a9_r2_an_unread_inode_stays_a_survivor_and_row5_prints_it(tmp_path, monkeypatch, capsys):
+    """r-2: with no --info-fd answer, the inode is unread, so _spawn reads no_survivor False and inode_read False
+    (fail-safe); and row 5 prints inode_read=False. On fakes only: _spawn with a fixed argv, then _row_survivor with
+    a fake _probe (bb 3ce584d4)."""
+    monkeypatch.setattr(B.subprocess, "Popen", type("P", (_InfoProc,), {"info": None, "made": []}))
+    b = B.BwrapBackend()
+    r = b._spawn(["bwrap", "--chdir", str(tmp_path), "--", "true"], tmp_path, 5.0,
+                 C.Limits(memory_mb=16384, processes=64, file_mb=64, scratch_mb=256))
+    assert r.no_survivor is False and b.last_inode_read is False, r
+
+    def probe(self, argv, scratch, *a, **kw):
+        self.last_inode_read = False
+        (scratch.resolve() / "ran").write_text("r")
+        return C.ConfinedResult(exit=0, stdout="", stderr="", ended_by=None, no_survivor=False)
+    monkeypatch.setattr(B.BwrapBackend, "_probe", probe)
+    (tmp_path / "5").mkdir()
+    assert B.BwrapBackend()._row_survivor(tmp_path / "5") is False
+    out = capsys.readouterr().out
+    assert "no_survivor=False" in out and "inode_read=False" in out, out
+
+
+def test_a9_r3_row6_admits_pwd_only_when_it_is_the_scratch(tmp_path, monkeypatch, capsys):
+    """r-3 (bb's p-3): the Plan's four names pass; with PWD a fifth, only when the probe inside reads it equal to the
+    scratch; PWD read as other, or any other fifth name, fails. The scratch path is in the probe's text and never in
+    the printed line."""
+    four = "N:HOME\nN:LANG\nN:PATH\nN:TZ\n"
+    seen = []
+    w1_err = f'Traceback (most recent call last):\n  File "<string>", line 1\nOSError: {tmp_path.resolve()}/x\n'
+    for exit_, out_text, err, want in ((0, four + "PWD=absent\n", "", True),
+                                       (0, four + "N:PWD\nPWD=scratch\n", "", True),
+                                       (0, four + "N:PWD\nPWD=other\n", "", False),
+                                       (0, four + "N:FOO\nPWD=absent\n", "", False),
+                                       (1, four + "PWD=absent\n", w1_err, False)):    # w-1: a failing probe
+        def probe(self, argv, scratch, *a, _o=out_text, _e=err, _x=exit_, **kw):
+            seen.append(argv[-1])
+            return C.ConfinedResult(exit=_x, stdout=_o, stderr=_e, ended_by=None, no_survivor=True)
+        monkeypatch.setattr(B.BwrapBackend, "_probe", probe)
+        assert B.BwrapBackend()._row_env(tmp_path) is want, out_text
+    out = capsys.readouterr().out
+    assert str(tmp_path) not in out, out
+    assert "[selfcheck]" in out, out                                      # w-1: its stderr printed masked
+    assert all(repr(str(tmp_path.resolve())) in code for code in seen)    # compared inside, by the probe
