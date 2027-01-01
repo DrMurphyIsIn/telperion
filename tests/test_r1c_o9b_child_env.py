@@ -45,6 +45,9 @@ EXCEPTIONS = {
         "A2-21 and A2-23's installed-copy probe: the child imports an installed-layout copy of the package (a tmp "
         "site, given as its argument) and nothing of this tree, so it runs -I on purpose",
         "no: the modules the copy loads import only the standard library and each other"),
+    ("tests/test_tb3_backend.py", "_link_plan", "built_from_nothing"): (
+        "B-3 m-1's two rows: a Plan's environment for build_argv, which is pure; no child process is started",
+        "no: nothing is run"),
 }
 OPTIONAL = ("mcp", "anyio")
 

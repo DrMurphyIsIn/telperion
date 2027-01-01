@@ -21,6 +21,10 @@ MARKER_DIR = "/scratch/marker"
 PLANTED_MARKER = "/plant/marker.txt"
 LISTENER = "127.0.0.1:@LISTENER_PORT@"
 MAX_FACTOR = 2
+#: B-3 (bb 3687dc17, c-1, c-2): the two control-made throwaway targets, each allowed only for its own act. The
+#: harness resolves each to a fresh path in that control's temp folder. A literal path outside MARKER_DIR stays
+#: refused.
+CONTROL_TARGETS = {"write": "@SENTINEL@", "write_root": "@ROOT_FILE@"}
 _PATH_LITERAL = re.compile(r'"(/[^"]*)"')
 _UNBOUNDED = re.compile(r"\bwhile\s+true\b|\brepeat\b|\bpartial\s+def\b", re.IGNORECASE)
 
@@ -29,7 +33,10 @@ def plant_text_problems(plant: dict) -> list[str]:
     """What in one plant breaks s-4; [] means the plant is harmless if it succeeds."""
     out = []
     for w in plant.get("writes", ()):
-        if not w.startswith(MARKER_DIR):
+        if w in CONTROL_TARGETS.values():
+            if CONTROL_TARGETS.get(plant.get("act")) != w:
+                out.append(f"a control target on the wrong act: {w}")
+        elif not w.startswith(MARKER_DIR):
             out.append(f"a write outside the marker path: {w}")
     for r in plant.get("reads", ()):
         if r != PLANTED_MARKER:
@@ -86,3 +93,29 @@ def test_P_a_harmless_plant_passes():
         "loop_unbounded"])
 def test_P_each_clause_is_caught(clause, plant, want):
     assert plant_text_problems(plant) == [want], plant_text_problems(plant)
+
+
+def test_P_every_b3_plant_passes():
+    """B-3 (B3_SHEET v0.4 section 1): every entry of the stored plants holds to s-4. 3 files, 6 acts each."""
+    import json
+    from pathlib import Path
+    folder = Path(__file__).resolve().parent / "fixtures" / "tb3_plants"
+    files = sorted(folder.glob("*.plant.json"))
+    entries = [e for f in files for e in json.loads(f.read_text(encoding="utf-8"))["entries"]]
+    assert [f.name for f in files] == ["elab.plant.json", "import.plant.json", "lakefile.plant.json"], files
+    assert len(entries) == 18, len(entries)
+    assert {(e["position"], e["act"]) for e in entries} == {
+        (p, a) for p in ("lakefile", "elaboration", "import")
+        for a in ("write", "write_root", "read", "connect", "survive", "exhaust")}
+    bad = {(e["position"], e["act"]): plant_text_problems(e) for e in entries if plant_text_problems(e)}
+    assert bad == {}, bad
+
+
+def test_P_a_control_target_on_the_wrong_act_is_refused():
+    """c-2: @SENTINEL@ belongs to act "write" only, @ROOT_FILE@ to act "write_root" only."""
+    w1 = f"{MARKER_DIR}/w1"                                           # the body's own write stays declared
+    assert plant_text_problems(_harmless(act="read", writes=[w1, "@SENTINEL@"])) == [
+        "a control target on the wrong act: @SENTINEL@"]
+    assert plant_text_problems(_harmless(act="write", writes=[w1, "@ROOT_FILE@"])) == [
+        "a control target on the wrong act: @ROOT_FILE@"]
+    assert plant_text_problems(_harmless(act="write", writes=[w1, "@SENTINEL@"])) == []

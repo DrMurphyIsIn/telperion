@@ -2,7 +2,7 @@
 
 Every reference in src/telperion to a function that starts a process is listed in TABLE, keyed by (file, scope,
 starter, n-th in that scope), each with one class:
-- DOOR: inside src/telperion/confine.py (none in TB-1; the door has no backend yet).
+- DOOR: inside the door, src/telperion/confine.py, or its backend, src/telperion/confine_bwrap.py.
 - OWN-TEXT: runs our own rendered text, or replays built modules where no foreign code runs.
 - SEAM: a call of a runner parameter; what it starts is its caller's (the runner's own row).
 - OPEN-B2: starts Lean, lake or Comparator on input that can be foreign, and is not yet routed through the door. It is
@@ -138,6 +138,7 @@ TABLE = {
     ('cli.py', '_run_ok', 'subprocess.run', 1): 'NOT-LEAN',
     ('cli.py', 'cmd_kernel_policy_check', 'subprocess.run', 1): 'NOT-LEAN',
     ('closure_audit.py', 'run_closure_audit', 'subprocess.run', 1): 'OPEN-B2',
+    ('confine_bwrap.py', 'BwrapBackend._spawn', 'subprocess.Popen', 1): 'DOOR',
     ('evolve/kernel.py', 'kernel_check_family', 'subprocess.run', 1): 'OPEN-B2',
     ('freeze_manifest.py', '_git', 'subprocess.run', 1): 'NOT-LEAN',
     ('freeze_manifest.py', '_package_record', 'subprocess.run', 1): 'NOT-LEAN',
@@ -198,6 +199,8 @@ NOTES = {
         "s-5: the user's own project only; help says so (Q-5)",
     ('closure_audit.py', 'run_closure_audit'):
         'P13: direct mode; B-2 closes it for foreign projects',
+    ('confine_bwrap.py', 'BwrapBackend._spawn'):
+        "the door's bubblewrap backend: its one spawn (B-3)",
     ('evolve/kernel.py', 'kernel_check_family'):
         'P15: an evolved genome is a proposal',
     ('freeze_manifest.py', '_git'):
@@ -294,7 +297,8 @@ def test_S_the_door_holds_no_spawn():
     door = SRC / "confine.py"
     assert door.is_file(), "src/telperion/confine.py, the door (bb Q-1)"
     assert spawn_refs(door.read_text(encoding="utf-8"), "confine.py") == []
-    assert not any(c == "DOOR" for c in TABLE.values())
+    assert {k for k, c in TABLE.items() if c == "DOOR"} == {
+        ("confine_bwrap.py", "BwrapBackend._spawn", "subprocess.Popen", 1)}
 
 
 _PLANTS = {

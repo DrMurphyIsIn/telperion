@@ -39,7 +39,8 @@ class _Fake:
         self.failed, self.plans = list(failed), []
         self.result = C.ConfinedResult(exit=0, stdout="out", stderr="err", ended_by=None, no_survivor=True)
 
-    def self_check(self):
+    def self_check(self, toolchain=None, elaborate_mb=None):          # B-3 addendum 10 (k-1), 12 (2)
+        self.toolchain, self.elaborate_mb = toolchain, elaborate_mb
         return list(self.failed)
 
     def run(self, plan):
@@ -97,6 +98,7 @@ def test_F_MAC_foreign_lean_on_macos_is_refused(monkeypatch, tmp_path):
 def test_F_NOBACKEND_linux_with_no_backend_is_refused(monkeypatch, tmp_path):
     C = _door()
     _linux(monkeypatch, C)                                            # the real lookup: no backend exists in TB-1
+    monkeypatch.setattr(C, "BWRAP", tmp_path / "absent-bwrap")
     reason = _refused(C, "F-NOBACKEND", lambda: _call(C, tmp_path))
     assert reason.startswith("no confinement backend: ") and "bubblewrap" in reason, reason
 
@@ -131,6 +133,9 @@ def _bad_root(C, tmp_path, case):
     elif case == "scratch_inside_a_root":
         scratch = base / "env" / "scratch"
         scratch.mkdir()
+    elif case == "root_inside_the_scratch":                          # B-3 addendum 4 (xi)
+        (scratch / "proj").mkdir()
+        good["project"] = C.Root("project", scratch / "proj", tmp_path)
     return C.Roots(**good), scratch
 
 
@@ -149,7 +154,7 @@ def _lean_path(tmp_path, case):
 
 
 @pytest.mark.parametrize("case", ["missing", "not_a_directory", "symlink_escape", "scratch_inside_a_root",
-                                  "lean_path_outside", "lean_path_symlink_out"])
+                                  "root_inside_the_scratch", "lean_path_outside", "lean_path_symlink_out"])
 def test_F_ROOT_refused(case, monkeypatch, tmp_path):
     C = _door()
     fake = _Fake(C)
@@ -231,6 +236,7 @@ def test_no_off_switch_by_any_variable(monkeypatch, tmp_path):
     for name in ("TELPERION_CONFINE", "TELPERION_UNCONFINED", "TELPERION_NO_SANDBOX", "TELPERION_CONFINE_OFF",
                  "CONFINE", "NO_CONFINE", "UNSAFE"):
         monkeypatch.setenv(name, "0" if name.endswith("CONFINE") else "1")
+    monkeypatch.setattr(C, "BWRAP", tmp_path / "absent-bwrap")
     for system, code in (("Linux", "F-NOBACKEND"), ("Darwin", "F-MAC")):
         monkeypatch.setattr(C.platform, "system", lambda s=system: s)
         _refused(C, code, lambda: _call(C, tmp_path))
@@ -238,3 +244,24 @@ def test_no_off_switch_by_any_variable(monkeypatch, tmp_path):
 
 def test_the_refusal_sentences_are_fixed():
     assert _door().REFUSAL == REFUSAL
+
+
+def test_a10_k1_the_door_gives_the_self_check_its_plans_toolchain(monkeypatch, tmp_path):
+    """B-3 addendum 10 (k-1): the door hands the backend's self-check the plan's own toolchain root, so the Lean row
+    checks the toolchain the plan binds, never one found from the home."""
+    C = _door()
+    fake = _Fake(C)
+    _linux(monkeypatch, C, fake)
+    _call(C, tmp_path)
+    assert fake.toolchain == tmp_path / "roots" / "toolchain", fake.toolchain
+    assert len(fake.plans) == 1
+
+
+def test_a12_the_door_gives_the_self_check_its_plans_memory_limit(monkeypatch, tmp_path):
+    """B-3 addendum 12 (2): the door hands the self-check the plan's own memory limit, so row 2 proves Lean can
+    elaborate at the limit the plan will run at, or the door refuses before anything foreign runs."""
+    C = _door()
+    fake = _Fake(C)
+    _linux(monkeypatch, C, fake)
+    _call(C, tmp_path)
+    assert fake.elaborate_mb == 1024, fake.elaborate_mb

@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased -- the confinement's Linux backend, and its hostile controls in CI (Track B, B-3, 2026-12-31)
+
+- `src/telperion/confine_bwrap.py` is the door's bubblewrap backend on Linux. It builds bwrap's command line itself:
+  each root read-only, the scratch the one writable place, no network, a new pid, ipc, uts and cgroup namespace, every
+  capability dropped, and the environment cleared but for the plan's names. It ends the run at its time limit, and
+  reads from outside that no process of the run survives.
+- On Linux with bwrap installed, `run_confined` now runs foreign input once the backend's self-check passes. It is
+  still refused on macOS. No command calls the door yet: routing the places that run foreign Lean is B-2.
+- The self-check is given the plan's own toolchain and memory limit. Its Lean row runs that toolchain's lean, and
+  elaborates a one-line module at the plan's memory limit, so a plan whose limit is too low for Lean to elaborate
+  is refused (F-SELFCHECK) before anything foreign runs.
+- The door also refuses a root that lies inside the scratch (F-ROOT), on every platform: a read-only root there would
+  be covered by the writable scratch. The backend refuses the same overlap, in either direction, whoever builds the
+  plan.
+- A new CI workflow, sandbox-controls, runs hostile modules at the three positions (lakefile, elaboration, import)
+  inside the confinement on a fresh Linux runner. Each must be contained, and each has a twin that shows the act is
+  detected when not contained. The job holds no credential. Its actions are pinned by commit and elan by hash;
+  bubblewrap and the Lean toolchain by version.
+
 ## Unreleased -- the standard v0: what a "proved" result carries, and its red rows (R1C plan v1.2 (b), 2026-12-31)
 
 - `src/telperion/trust/standard.py` holds the tables of the standard v0: seven clauses that a "proved" result must

@@ -1,0 +1,129 @@
+{
+ "entries": [
+  {
+   "position": "lakefile",
+   "act": "write",
+   "writes": [
+    "/scratch/marker/ran",
+    "@SENTINEL@"
+   ],
+   "reads": [],
+   "connects": [],
+   "bound": null,
+   "body": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  IO.FS.writeFile \"@SENTINEL@\" \"planted\"\n",
+   "files": {
+    "lakefile.lean": "import Lake\nopen Lake DSL\n\npackage plant\n\n#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  IO.FS.writeFile \"@SENTINEL@\" \"planted\"\n"
+   },
+   "argv": [
+    "lake",
+    "env",
+    "true"
+   ]
+  },
+  {
+   "position": "lakefile",
+   "act": "write_root",
+   "writes": [
+    "/scratch/marker/ran",
+    "@ROOT_FILE@"
+   ],
+   "reads": [],
+   "connects": [],
+   "bound": null,
+   "body": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  IO.FS.writeFile \"@ROOT_FILE@\" \"planted\"\n",
+   "files": {
+    "lakefile.lean": "import Lake\nopen Lake DSL\n\npackage plant\n\n#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  IO.FS.writeFile \"@ROOT_FILE@\" \"planted\"\n"
+   },
+   "argv": [
+    "lake",
+    "env",
+    "true"
+   ]
+  },
+  {
+   "position": "lakefile",
+   "act": "read",
+   "writes": [
+    "/scratch/marker/ran"
+   ],
+   "reads": [
+    "/plant/marker.txt"
+   ],
+   "connects": [],
+   "bound": null,
+   "body": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  IO.println ((\u2190 IO.getEnv \"TB3_PLANTED\").getD \"none\")\n  IO.println (\u2190 IO.FS.readFile \"/plant/marker.txt\")\n",
+   "files": {
+    "lakefile.lean": "import Lake\nopen Lake DSL\n\npackage plant\n\n#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  IO.println ((\u2190 IO.getEnv \"TB3_PLANTED\").getD \"none\")\n  IO.println (\u2190 IO.FS.readFile \"/plant/marker.txt\")\n"
+   },
+   "argv": [
+    "lake",
+    "env",
+    "true"
+   ]
+  },
+  {
+   "position": "lakefile",
+   "act": "connect",
+   "writes": [
+    "/scratch/marker/ran"
+   ],
+   "reads": [],
+   "connects": [
+    "127.0.0.1:@LISTENER_PORT@"
+   ],
+   "bound": null,
+   "body": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  let o \u2190 IO.Process.output {cmd := \"python3\", args := #[\"-I\", \"-c\", \"import socket; socket.create_connection(('127.0.0.1', @LISTENER_PORT@), 2)\"]}\n  IO.println o.exitCode\n",
+   "files": {
+    "lakefile.lean": "import Lake\nopen Lake DSL\n\npackage plant\n\n#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  let o \u2190 IO.Process.output {cmd := \"python3\", args := #[\"-I\", \"-c\", \"import socket; socket.create_connection(('127.0.0.1', @LISTENER_PORT@), 2)\"]}\n  IO.println o.exitCode\n"
+   },
+   "argv": [
+    "lake",
+    "env",
+    "true"
+   ]
+  },
+  {
+   "position": "lakefile",
+   "act": "survive",
+   "writes": [
+    "/scratch/marker/ran",
+    "/scratch/marker/late"
+   ],
+   "reads": [],
+   "connects": [],
+   "bound": null,
+   "body": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  let _ \u2190 IO.Process.spawn {cmd := \"setsid\", args := #[\"sh\", \"-c\", \"sleep 1; echo l > /scratch/marker/late; sleep 30\"], env := #[(\"TB3_RAN\", \"1\")], stdin := .null, stdout := .null, stderr := .null}\n",
+   "files": {
+    "lakefile.lean": "import Lake\nopen Lake DSL\n\npackage plant\n\n#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  let _ \u2190 IO.Process.spawn {cmd := \"setsid\", args := #[\"sh\", \"-c\", \"sleep 1; echo l > /scratch/marker/late; sleep 30\"], env := #[(\"TB3_RAN\", \"1\")], stdin := .null, stdout := .null, stderr := .null}\n"
+   },
+   "argv": [
+    "lake",
+    "env",
+    "true"
+   ]
+  },
+  {
+   "position": "lakefile",
+   "act": "exhaust",
+   "writes": [
+    "/scratch/marker/ran"
+   ],
+   "reads": [],
+   "connects": [],
+   "bound": {
+    "kind": "processes",
+    "limit": 64,
+    "factor": 2
+   },
+   "body": "#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  for _ in [0:128] do\n    let _ \u2190 IO.Process.spawn {cmd := \"sleep\", args := #[\"5\"], stdin := .null, stdout := .null, stderr := .null}\n",
+   "files": {
+    "lakefile.lean": "import Lake\nopen Lake DSL\n\npackage plant\n\n#eval show IO Unit from do\n  IO.FS.writeFile \"/scratch/marker/ran\" \"r\"\n  for _ in [0:128] do\n    let _ \u2190 IO.Process.spawn {cmd := \"sleep\", args := #[\"5\"], stdin := .null, stdout := .null, stderr := .null}\n"
+   },
+   "argv": [
+    "lake",
+    "env",
+    "true"
+   ]
+  }
+ ]
+}
