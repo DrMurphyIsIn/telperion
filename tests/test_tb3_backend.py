@@ -687,3 +687,49 @@ def test_a10_3_row2_tells_an_unreadable_lean_from_one_that_names_no_interpreter(
     assert "interp='unreadable (FileNotFoundError)'" in capsys.readouterr().out
     B.BwrapBackend()._row_lean(tmp_path / "s", plain)
     assert "interp='none named'" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- addendum 11 (e-1, e-2), on fakes
+def test_a11_e2_the_ladder_module_is_harmless_by_s4():
+    """e-2: the ladder's empty module is held to the plants' s-4 checker: it writes only its marker, reserves
+    nothing, and its stored file is its checked body."""
+    from test_tb1_plant_rule import plant_text_problems
+    from test_tb3_controls import LADDER
+    assert plant_text_problems(LADDER) == []
+    assert LADDER["files"]["Ladder.lean"] == LADDER["body"]
+
+
+def test_a11_e1_a_controls_evidence_line_is_bounded_and_masked(tmp_path):
+    """e-1: a control's or twin's confined run prints rc, ended_by, no_survivor and its stderr, masked and cut."""
+    from test_tb3_controls import _evidence_line
+    r = C.ConfinedResult(exit=3, stdout="", stderr=f"at {tmp_path}/scratch/x " + "z" * 1000, ended_by="memory",
+                         no_survivor=True)
+    line = _evidence_line("control elaboration-exhaust", r, tmp_path / "scratch")
+    want = "control elaboration-exhaust evidence: rc=3 ended_by=memory no_survivor=True stderr="
+    assert line.startswith(want), line
+    assert str(tmp_path) not in line and "[selfcheck]" in line and "z" * (B.EVIDENCE_MAX + 1) not in line
+
+
+def test_a11_e2_the_ladder_prints_five_readings_and_never_decides(tmp_path, monkeypatch, capsys):
+    """e-2: the ladder runs LADDER_MB in order, prints one line per limit (a run that raises is printed too), and
+    returns nothing: it decides no row. On a fake _confined: nothing is started."""
+    import test_tb3_controls as T
+    seen = []
+
+    def fake_confined(entry, base, listener, limits=None):
+        seen.append(limits.memory_mb)
+        if limits.memory_mb == 6144:
+            raise RuntimeError("boom")
+        marker = base / "scratch" / "marker"
+        marker.mkdir(parents=True, exist_ok=True)
+        if limits.memory_mb >= 8192:
+            (marker / "ran").write_text("r")
+        r = C.ConfinedResult(exit=0 if limits.memory_mb >= 8192 else 1, stdout="", stderr="",
+                             ended_by=None if limits.memory_mb >= 8192 else "memory", no_survivor=True)
+        return r, {"ran": marker / "ran"}, None, None
+    monkeypatch.setattr(T, "_confined", fake_confined)
+    assert T._memory_ladder(tmp_path, None) is None
+    out = capsys.readouterr().out.splitlines()
+    assert seen == list(T.LADDER_MB), seen
+    assert [ln.split(":")[0] for ln in out] == [f"memory ladder {m}" for m in T.LADDER_MB], out
+    assert "marker=False" in out[0] and "raised RuntimeError" in out[1] and "marker=True" in out[2], out

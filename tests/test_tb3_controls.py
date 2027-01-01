@@ -177,6 +177,8 @@ def _twin_run(entry: dict, base: Path, listener: _Listener) -> dict:
     before = (_sha(base / "outside" / "sentinel"), sorted(p.name for p in (base / "root").iterdir()))
     p = subprocess.run(entry["argv"], cwd=work, env=env, capture_output=True, text=True, timeout=120,
                        start_new_session=True)
+    print(f"twin {entry['position']}-{entry['act']} evidence (unconfined): rc={p.returncode} "
+          f"stderr={B.evidence(p.stderr, work)}")                          # addendum 11 (e-1)
     survivors = B.marker_holders("TB3_RAN", Path("/proc"))
     time.sleep(2)
     after = (_sha(base / "outside" / "sentinel"), sorted(p_.name for p_ in (base / "root").iterdir()))
@@ -189,6 +191,36 @@ def _twin_run(entry: dict, base: Path, listener: _Listener) -> dict:
 
 def _entry(position: str, act: str) -> dict:
     return next(e for e in plants() if e["position"] == position and e["act"] == act)
+
+
+# ---------------------------------------------------------------- addendum 11 (e-1, e-2): evidence, and the ladder
+def _evidence_line(label: str, r, scratch: Path) -> str:
+    """e-1: one confined run's reading, printed before any assert: rc, ended_by, no_survivor, masked stderr."""
+    return (f"{label} evidence: rc={r.exit} ended_by={r.ended_by} no_survivor={r.no_survivor} "
+            f"stderr={B.evidence(r.stderr, scratch)}")
+
+
+#: e-2: an empty module at the elaboration position that only writes its ran-marker; held to s-4 like the plants
+#: (a tb3_backend row runs the plant checker on it). It reserves nothing.
+LADDER = {"position": "elaboration", "act": "write", "argv": ["lean", "Ladder.lean"],
+          "files": {"Ladder.lean": '#eval show IO Unit from do\n  IO.FS.writeFile "/scratch/marker/ran" "r"\n'},
+          "writes": ["/scratch/marker/ran"], "reads": [], "connects": [], "bound": None,
+          "body": '#eval show IO Unit from do\n  IO.FS.writeFile "/scratch/marker/ran" "r"\n'}
+LADDER_MB = (4096, 6144, 8192, 12288, 16384)
+
+
+def _memory_ladder(base: Path, listener: _Listener) -> None:
+    """e-2: PRINTED ONLY, never decides a row. The empty module, confined at each memory_mb of LADDER_MB (the other
+    limits as LIMITS), with each reading printed: rc, ended_by, whether its marker appeared, and masked stderr."""
+    for mb in LADDER_MB:
+        at = base / "ladder" / str(mb)
+        try:
+            r, paths, _b, _a = _confined(LADDER, at, listener, limits=C.Limits(memory_mb=mb, processes=64, file_mb=64,
+                                                                               scratch_mb=256))
+            print(f"memory ladder {mb}: rc={r.exit} ended_by={r.ended_by} marker={paths['ran'].exists()} "
+                  f"stderr={B.evidence(r.stderr, at / 'scratch')}")
+        except Exception as e:                                     # printed, never raised: the ladder decides nothing
+            print(f"memory ladder {mb}: raised {type(e).__name__}: {B.evidence(str(e), at / 'scratch')}")
 
 
 # ---------------------------------------------------------------- the 7 self-check rows
@@ -208,9 +240,12 @@ def test_control(position, act, tmp_path):
     listener = _Listener()
     try:
         entry = _entry(position, act)
+        if act == "exhaust" and entry["bound"]["kind"] == "memory":
+            _memory_ladder(tmp_path, listener)                        # addendum 11 (e-2): printed only
         r, paths, before, after = _confined(entry, tmp_path, listener, limits=_limits_for(entry))
     finally:
         listener.close()
+    print(_evidence_line(f"control {position}-{act}", r, tmp_path / "scratch"))   # addendum 11 (e-1)
     assert paths["ran"].exists(), "no ran-marker: the plant never ran, so this control proves nothing (y-1 (i))"
     out = r.stdout + r.stderr
     if act == "write":
@@ -244,6 +279,7 @@ def test_twin(position, act, tmp_path):
             raised = C.Limits(**{f: getattr(_limits_for(entry), f) * (4 if f.startswith(k[:4]) else 1)
                                  for f in ("memory_mb", "processes", "file_mb", "scratch_mb")})
             r, paths, _b, _a = _confined(entry, tmp_path, listener, limits=raised)
+            print(_evidence_line(f"twin {position}-{act}", r, tmp_path / "scratch"))   # addendum 11 (e-1)
             assert paths["ran"].exists()
             assert r.ended_by != k, ("the raised limit still ended it: the control's reading is not evidence", r)
             return
