@@ -221,15 +221,21 @@ def _load_freeze(root: Path) -> dict:
 
 def _freeze_own(mroot: Path, **kw) -> dict:
     """B-2c2, Q-5 (a): `mission freeze --fingerprints` at the process level. The CLI passes FOREIGN (a campaign;
-    entry 109), which in lean-checks is refused by the door (no bwrap there); these rows write their own campaign
+    entry 109), which the door refuses only where no bwrap is present (the refusal row below plants that absence;
+    whether a FOREIGN freeze builds where bwrap is present is not read here); these rows write their own campaign
     text, which is OWN, so the statement tie stays on real Lean. What this drops is the CLI's printed lines and its
-    args-to-kwargs wiring only (tests/test_tb2c2.py's K-2 and C rows, and the refusal row below, hold those)."""
+    args-to-kwargs wiring only (tests/test_tb2c2.py's K-2 and C rows, and the refusal row below, hold those).
+    B-2c2 fix 1: after the freeze, cmd_mission_freeze prints three lines (the frozen line, the fingerprints note,
+    the commit advice) and then writes the DEVIATIONS.md template if it is missing; the helper takes that one
+    write too, which a later grant needs (the e2e row's deviations-readback)."""
     import datetime
-    from telperion.missions.process import compute_statement_fingerprints, freeze
+    from telperion.missions.process import compute_statement_fingerprints, freeze, write_deviations_template_if_missing
     root = mroot / "demo"
     fps = compute_statement_fingerprints(root, input_kind=InputKind.OWN, **kw)
-    return freeze(root, identity=GATE[0], session=GATE[1], date=datetime.date.today().isoformat(),
-                  fingerprints=fps)
+    doc = freeze(root, identity=GATE[0], session=GATE[1], date=datetime.date.today().isoformat(),
+                 fingerprints=fps)
+    write_deviations_template_if_missing(root)
+    return doc
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -274,14 +280,14 @@ def test_freeze_fingerprints_refuses_a_statement_it_cannot_fingerprint(tmp_path,
 
 
 @pytest.mark.lean
-def test_freeze_fingerprints_foreign_is_refused_by_the_door(tmp_path, capsys):
-    """B-2c2 (Q-5 (a)): the CLI passes FOREIGN, and a FOREIGN freeze builds only in the Linux confinement. lean-checks
-    installs no bwrap, so there it is F-NOBACKEND; on macOS F-MAC. One line, rc 2, nothing frozen (q-a). A host with
-    bwrap would build instead, which this row does not read."""
+def test_freeze_fingerprints_foreign_is_refused_by_the_door(tmp_path, capsys, monkeypatch):
+    """B-2c2 (Q-5 (a)): the CLI passes FOREIGN, and a FOREIGN freeze builds only in the Linux confinement. One line,
+    rc 2, nothing frozen (q-a): F-MAC on macOS; on Linux F-NOBACKEND, with the door's bwrap path planted absent
+    (fix 1: lean-checks' ubuntu-latest image holds an unpinned /usr/bin/bwrap, so the absence is planted here, not
+    assumed of the host). Whether a real FOREIGN freeze builds there is not read by this row."""
     import platform
     from telperion import confine as C
-    if platform.system() == "Linux" and C.BWRAP.exists():
-        pytest.skip("bwrap is installed here: the FOREIGN freeze would build; this row reads the refusal")
+    monkeypatch.setattr(C, "BWRAP", tmp_path / "no_bwrap")
     mroot = tmp_path / "missions"
     root = _campaign(mroot, STATEMENT, HONEST)
     rc = main(["mission", "--missions-root", str(mroot), "freeze", "demo", "--identity", GATE[0],
