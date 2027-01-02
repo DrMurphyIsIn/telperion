@@ -281,24 +281,41 @@ def test_freeze_fingerprints_refuses_a_statement_it_cannot_fingerprint(tmp_path,
 
 @pytest.mark.lean
 def test_freeze_fingerprints_foreign_is_refused_by_the_door(tmp_path, capsys, monkeypatch):
-    """B-2c2 (Q-5 (a)): the CLI passes FOREIGN, and a FOREIGN freeze builds only in the Linux confinement. One line,
-    rc 2, nothing frozen (q-a): F-MAC on macOS; on Linux F-NOBACKEND, with the door's bwrap path planted absent
-    (fix 1: lean-checks' ubuntu-latest image holds an unpinned /usr/bin/bwrap, so the absence is planted here, not
-    assumed of the host). Whether a real FOREIGN freeze builds there is not read by this row."""
-    import platform
+    """B-2c2 (Q-5 (a)): the CLI passes FOREIGN, and a FOREIGN freeze builds only in the Linux confinement. rc 2, one
+    "freeze refused:" line, nothing frozen (q-a). Which refusal depends on the env and the host (fix 2, bb's (A')):
+    the door's setup checks the trusted env's lake-manifest.json before any confined run (verify._check_manifest),
+    so an env with a listed package that has no build under .lake/packages is refused first, F-ROOT "built" (as
+    lean-checks' cache-built Mathlib env was, at 6e05b9d1); past that, on Linux, F-NOBACKEND, with the door's bwrap
+    path planted absent (lean-checks' ubuntu-latest image holds an unpinned /usr/bin/bwrap); on macOS, F-MAC. The
+    row allows exactly those three lines, each built from the door's own fixed texts, and prints which it read and,
+    for F-ROOT, the names of the listed packages with no build dir. Whether a FOREIGN freeze builds is not read."""
     from telperion import confine as C
+    from telperion import verify as V
     monkeypatch.setattr(C, "BWRAP", tmp_path / "no_bwrap")
     mroot = tmp_path / "missions"
     root = _campaign(mroot, STATEMENT, HONEST)
     rc = main(["mission", "--missions-root", str(mroot), "freeze", "demo", "--identity", GATE[0],
                "--session", GATE[1], "--fingerprints", "--trusted-env", str(LEAN_ENV)])
     out = capsys.readouterr().out
-    if platform.system() == "Darwin":
-        want = "freeze refused: ConfineRefused: F-MAC: " + C.REFUSAL["F-MAC"]
-    else:
-        want = ("freeze refused: ConfineRefused: F-NOBACKEND: "
-                + C.REFUSAL["F-NOBACKEND"].format(what="the bubblewrap package is not installed"))
-    assert rc == 2 and out.strip() == want, out
+    lines = {
+        "F-ROOT": "freeze refused: ConfineRefused: F-ROOT: " + C.REFUSAL["F-ROOT"].format(
+            name="lake-manifest", why=V._MANIFEST_WHY["built"]),
+        "F-NOBACKEND": "freeze refused: ConfineRefused: F-NOBACKEND: " + C.REFUSAL["F-NOBACKEND"].format(
+            what="the bubblewrap package is not installed"),
+        "F-MAC": "freeze refused: ConfineRefused: F-MAC: " + C.REFUSAL["F-MAC"],
+    }
+    got = out.strip().splitlines()
+    code = next((k for k, v in lines.items() if got == [v]), None)
+    with capsys.disabled():
+        print(f"\nrefusal row read: {code}")
+        if code == "F-ROOT":
+            env = Path(LEAN_ENV)
+            pkgs = json.loads((env / "lake-manifest.json").read_text(encoding="utf-8"))["packages"]
+            unbuilt = sorted(p["name"] for p in pkgs if isinstance(p, dict) and isinstance(p.get("name"), str)
+                             and not (env / ".lake" / "packages" / p["name"] / ".lake" / "build" / "lib"
+                                      / "lean").is_dir())
+            print(f"refusal row read: listed packages with no build dir: {unbuilt}")
+    assert rc == 2 and code is not None, out
     assert not (root / "FREEZE.toml").exists()
 
 
