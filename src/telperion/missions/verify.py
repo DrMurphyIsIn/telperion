@@ -18,10 +18,13 @@ from __future__ import annotations
 import dataclasses
 import re
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
+from ..confine import ConfineRefused, InputKind, kind_of
+from ..verify import OWN_LAKE_BUILD_TIMEOUT
 from .attempts import AttemptLog
 from .claims import is_stale, load_claims
 from .coverage import (
@@ -716,8 +719,16 @@ def verify_campaign(
     runner: Optional[Callable] = None,
     universe=None,
     strict_provenance: bool = False,
+    *,
+    input_kind,
 ) -> VerifyReport:
     """Full invariant battery (read-only). Returns VerifyReport(errors, warnings, ok).
+
+    B-2b (P7): ``input_kind`` is required and read by ``confine.kind_of``. With deep_lean, InputKind.OWN runs today's
+    ``lake build`` (through ``runner`` if given) with OWN_LAKE_BUILD_TIMEOUT; InputKind.FOREIGN builds the campaign
+    module by module in the door (``foreign_build.build_foreign``), with no lake and no lakefile read, into a build dir
+    of our own outside the campaign, and takes no ``runner`` (a TypeError). A refusal, on macOS included, is an error
+    of the report, never a traceback.
 
     Does NOT mutate any files. Uses _compute_closures (pure) to check closure
     coherence against the stored flags as they exist on disk.
@@ -744,6 +755,9 @@ def verify_campaign(
     6. Every deprecated node has a reason (caught by schema load).
     7. deep_lean: runs `lake build` in root/lean (never in unit tests — inject runner).
     """
+    kind = kind_of(input_kind)                                   # B-2b: fails closed, a str included
+    if kind is InputKind.FOREIGN and runner is not None:
+        raise TypeError("runner is for InputKind.OWN only: a FOREIGN deep build runs in the door")
     root = Path(root)
     errors: List[str] = []
     warnings: List[str] = []
@@ -985,8 +999,21 @@ def verify_campaign(
         except Exception as exc:
             errors.append(f"Attempts ledger parse error: {exc}")
 
-    # 7. deep_lean: run lake build (only when explicitly requested)
-    if deep_lean:
+    # 7. deep_lean: build (only when explicitly requested). B-2b: FOREIGN in the door, OWN by lake as before.
+    if deep_lean and kind is InputKind.FOREIGN:
+        from . import foreign_build as FB
+        from ..verify import ForeignEnvRefused
+        lean_dir = root / "lean"
+        try:
+            with tempfile.TemporaryDirectory(prefix="telperion_deep_") as d:
+                FB.build_foreign(lean_dir, "Statements", env_dir=lean_dir, build_dir=Path(d) / "build")
+        except ConfineRefused as exc:
+            errors.append(f"deep lean build refused: {exc}")
+        except (FB.ForeignBuildRefused, ForeignEnvRefused) as exc:
+            errors.append(f"deep lean build refused: {exc}")
+        except FB.ForeignBuildFailed as exc:
+            errors.append(f"deep lean build failed: {exc}")
+    elif deep_lean:
         lean_dir = root / "lean"
         _runner = runner if runner is not None else subprocess.run
         try:
@@ -995,6 +1022,7 @@ def verify_campaign(
                 cwd=str(lean_dir),
                 capture_output=True,
                 text=True,
+                timeout=OWN_LAKE_BUILD_TIMEOUT,
             )
             if result.returncode != 0:
                 errors.append(

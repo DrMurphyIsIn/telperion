@@ -60,6 +60,8 @@ MIB = 1024 * 1024
 SELF_CHECK_ROWS = ("1 bwrap present", "2 lean start", "3 ro root write", "4 network", "5 survivor", "6 environment",
                    "7 runner credentials")
 _SYSTEM_DIRS = ("/usr", "/bin", "/lib", "/lib64", "/etc")
+#: B-2b form 1: how the backend opens a run's stdout_to, before the child starts: a new file only, never through a link.
+_STDOUT_TO_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
 _OOM_WORDS = ("out of memory", "std::bad_alloc", "cannot allocate memory")
 _FORK_WORDS = ("resource temporarily unavailable", "cannot fork")
 
@@ -250,12 +252,22 @@ def _ended_by(rc: int | None, stderr: str) -> str | None:
 class BwrapBackend:
     name = "bwrap"
 
-    def _spawn(self, argv: list[str], scratch: Path, timeout: float, limits, on_started=None) -> C.ConfinedResult:
+    def _spawn(self, argv: list[str], scratch: Path, timeout: float, limits, on_started=None,
+               stdout_to: Path | None = None) -> C.ConfinedResult:
         """The one spawn of this module. For a confined run (argv holds --chdir), bwrap writes {"child-pid": N} to
         --info-fd, and the namespace inode is read from outside; `on_started(inode)` is then called (z-1's live row).
         Addendum 9 (r-2): bwrap waits on --block-fd until that read is done (or INFO_WAIT_S has passed), so a command
         that ends at once cannot end before its namespace is read; after the run, the scan is repeated, bounded.
-        Run with `limits` None only for `bwrap --version`, which is no confinement and runs nothing foreign."""
+        Run with `limits` None only for `bwrap --version`, which is no confinement and runs nothing foreign.
+        B-2b: with `stdout_to`, that file is opened here (_STDOUT_TO_FLAGS, mode 0600) before anything else and is the
+        child's stdout; the result's stdout is then "". A file already there is refused, and nothing starts."""
+        sink = None
+        if stdout_to is not None:
+            try:
+                sink = open(stdout_to, "wb", opener=lambda p, _f: os.open(p, _STDOUT_TO_FLAGS, 0o600))
+            except OSError:
+                raise C.ConfineRefused("F-ROOT", name="stdout_to",
+                                       why="it already exists or cannot be created as a new file") from None
         r_fd, w_fd = os.pipe()
         b_r, b_w = os.pipe()                                           # addendum 9 (r-2): --block-fd
         if "--chdir" in argv:
@@ -271,8 +283,13 @@ class BwrapBackend:
                 resource.setrlimit(resource.RLIMIT_FSIZE, (limits.file_mb * MIB, limits.file_mb * MIB))
                 resource.setrlimit(resource.RLIMIT_NPROC, (nproc, nproc))
 
-        p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                             pass_fds=(w_fd, b_r), preexec_fn=preexec, start_new_session=True, env={})
+        try:
+            p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=sink if sink is not None else subprocess.PIPE,
+                                 stderr=subprocess.PIPE, pass_fds=(w_fd, b_r), preexec_fn=preexec,
+                                 start_new_session=True, env={})
+        finally:
+            if sink is not None:
+                sink.close()                                           # the child holds its own copy
         os.close(w_fd)
         os.close(b_r)
         inode = None
@@ -295,8 +312,8 @@ class BwrapBackend:
         if on_started is not None and inode is not None:
             on_started(inode)
         out, err = [], []
-        readers = [threading.Thread(target=lambda s, b: b.append(s.read()), args=(p.stdout, out), daemon=True),
-                   threading.Thread(target=lambda s, b: b.append(s.read()), args=(p.stderr, err), daemon=True)]
+        streams = ([(p.stdout, out)] if sink is None else []) + [(p.stderr, err)]
+        readers = [threading.Thread(target=lambda s, b: b.append(s.read()), args=a, daemon=True) for a in streams]
         for t in readers:
             t.start()
         ended_by, start = None, time.monotonic()
@@ -327,7 +344,8 @@ class BwrapBackend:
                                 ended_by=ended_by or _ended_by(rc, stderr), no_survivor=not survivors)
 
     def run(self, plan) -> C.ConfinedResult:
-        return self._spawn(build_argv(plan), Path(plan.scratch), plan.timeout, plan.limits)
+        return self._spawn(build_argv(plan), Path(plan.scratch), plan.timeout, plan.limits,
+                           stdout_to=getattr(plan, "stdout_to", None))
 
     # ------------------------------------------------------------ the self-check (each row a harmless probe)
     def _probe(self, argv: list[str], scratch: Path, ro: tuple[Path, ...] = (), timeout: float = 30.0,

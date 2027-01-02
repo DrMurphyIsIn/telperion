@@ -15,7 +15,7 @@ def _stub_run(export_out="<export bytes>\n", nanoda_out="Checked 3 declarations 
     logging stderr (where a real Lean PANIC under LEAN_ABORT_ON_PANIC=1 would land)."""
     calls = []
 
-    def run(cmd, *, cwd):
+    def run(cmd, *, cwd, timeout=None):
         calls.append((list(cmd), Path(cwd)))
         if cmd[0] == "lake":
             return export_rc, export_out, export_err

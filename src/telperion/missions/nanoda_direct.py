@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import json
 import re
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
@@ -51,6 +52,8 @@ from typing import Callable, List, Optional, Tuple
 #: `export_targets`): propext, Quot.sound, Classical.choice -- never sorryAx, never a
 #: project-local axiom.
 from ..trust.policy import CLEAN_AXIOMS_ORDERED as PERMITTED_AXIOMS  # noqa: E402  (O1: one TrustPolicy)
+from ..confine import InputKind  # noqa: E402  (B-2b)
+from ..verify import OWN_RUN_DIRECT_TIMEOUT  # noqa: E402  (B-2b)
 
 
 class NanodaDirectError(Exception):
@@ -340,7 +343,7 @@ class Tools:
 RunFn = Callable[..., Tuple[int, str, str]]
 
 
-def run_direct(campaign_root, node, *, tools: Tools, run: RunFn,
+def run_direct(campaign_root, node, *, tools: Tools, input_kind, run: Optional[RunFn] = None,
                pre_artifact_sha256: Optional[str] = None,
                pre_closure_sha256: Optional[str] = None,
                build_info: Optional[str] = None) -> Path:
@@ -366,7 +369,21 @@ def run_direct(campaign_root, node, *, tools: Tools, run: RunFn,
     (its exit code and lake's "Build completed successfully (N jobs)." line), written as one
     `REJUDGE-INFO build=...` line so the node log -- the file the record's log_sha256 names --
     carries it, not only build.log.
+
+    B-2b (P9): ``input_kind`` is required and read by ``confine.kind_of``. InputKind.OWN takes the path above through
+    the caller's ``run``, now called with ``timeout=OWN_RUN_DIRECT_TIMEOUT`` (a [BC] for callers outside src).
+    InputKind.FOREIGN takes no ``run`` (a TypeError): after the pre-hashes it builds the module's closure in the door
+    (``foreign_build.build_foreign``), exports through the door's named output (form 1; the export is read back by
+    ``read_output``), and runs nanoda in a second confined run whose read-only roots are nanoda's dir, the export run's
+    own scratch and the config's dir, with no LEAN_PATH (bb's ruling on nanoda's root, 89ba5e10). The log is written
+    as for OWN, from the bytes read back.
     """
+    from ..confine import kind_of
+    kind = kind_of(input_kind)
+    if kind is InputKind.FOREIGN and run is not None:
+        raise TypeError("run is for InputKind.OWN only: a FOREIGN run_direct runs in the door")
+    if kind is InputKind.OWN and run is None:
+        raise TypeError("run is required for InputKind.OWN")
     from . import judge
     from .provenance import (
         ClosureError, ProvenanceError, closure_digest, closure_files, lake_workspace,
@@ -436,14 +453,22 @@ def run_direct(campaign_root, node, *, tools: Tools, run: RunFn,
     export_path = out / "export.txt"
     cfg_path = out / "nanoda.json"
 
-    export_rc, export_stdout, export_stderr = run(
-        export_cmd(workspace, module, theorem, tools.lean4export), cwd=workspace)
-    # Review fix round 1 (2026-10-28), item 5: stdout ONLY into the file nanoda will read as
-    # `export_file_path` -- stderr (where a Lean PANIC under LEAN_ABORT_ON_PANIC=1 lands)
-    # must never be mixed into what is supposed to be a pure ndjson export.
-    export_path.write_text(export_stdout)
-    cfg_path.write_text(json.dumps(nanoda_config(export_path)))
-    nanoda_rc, nanoda_stdout, nanoda_stderr = run([str(tools.nanoda), str(cfg_path)], cwd=out)
+    if kind is InputKind.FOREIGN:
+        with tempfile.TemporaryDirectory(prefix="telperion_direct_") as d:
+            (export_rc, export_stdout, export_stderr,
+             nanoda_rc, nanoda_stdout, nanoda_stderr) = _foreign_direct(Path(d), workspace, module, theorem,
+                                                                        tools, export_path, cfg_path)
+    else:
+        export_rc, export_stdout, export_stderr = run(
+            export_cmd(workspace, module, theorem, tools.lean4export), cwd=workspace,
+            timeout=OWN_RUN_DIRECT_TIMEOUT)
+        # Review fix round 1 (2026-10-28), item 5: stdout ONLY into the file nanoda will read as
+        # `export_file_path` -- stderr (where a Lean PANIC under LEAN_ABORT_ON_PANIC=1 lands)
+        # must never be mixed into what is supposed to be a pure ndjson export.
+        export_path.write_text(export_stdout)
+        cfg_path.write_text(json.dumps(nanoda_config(export_path)))
+        nanoda_rc, nanoda_stdout, nanoda_stderr = run([str(tools.nanoda), str(cfg_path)], cwd=out,
+                                                      timeout=OWN_RUN_DIRECT_TIMEOUT)
 
     # Review fix round 2 (2026-10-28), gap 2: re-hash AFTER the whole run and compare against
     # the pre-build digests the header just bound to. `closure_digest` raising ClosureError
@@ -486,3 +511,51 @@ def run_direct(campaign_root, node, *, tools: Tools, run: RunFn,
     log_path = out / "rejudge.log"
     log_path.write_text("\n".join(lines) + "\n")
     return log_path
+
+
+def _ended(r) -> str:
+    return "" if r.ended_by is None else f"\nerror: the confined run was ended by {r.ended_by}\n"
+
+
+def _foreign_direct(base: Path, workspace: Path, module: str, theorem: str, tools: Tools, export_path: Path,
+                    cfg_path: Path):
+    """B-2b: P9's FOREIGN runs, under `base` (the caller's temporary dir): the build, the export, then nanoda. A
+    ROUTE_HELPERS member of the spawn inventory (bb's door-controls ruling (5)).
+    Returns (export_rc, export_stdout, export_stderr, nanoda_rc, nanoda_stdout, nanoda_stderr)."""
+    from .. import confine as C
+    from .. import verify as V
+    from . import foreign_build as FB
+    FB.build_foreign(workspace, module, env_dir=workspace, build_dir=base / "build")
+    pinned, roots, _env = V._foreign_setup(workspace)
+    build = C.Root("build", (base / "build").resolve(), (base / "build").resolve())
+    l4e_dir = Path(tools.lean4export).resolve().parent
+    l4e = C.Root("lean4export", l4e_dir, l4e_dir)
+    export_roots = C.Roots(toolchain=roots.toolchain, env=roots.env,
+                           project=C.Root("project", workspace, workspace), system=(*roots.system, build, l4e))
+    lean_path = ":".join([*(str(p) for p in FB._search_dirs(pinned)), str(build.path), pinned.libdir])
+    escratch = base / "export"                          # n-1: the export run's scratch, never a scratch again
+    escratch.mkdir()
+    er = C.run_confined([str(Path(tools.lean4export).resolve()), module, "--", theorem], roots=export_roots,
+                        scratch=escratch, env_allow={"LEAN_PATH": lean_path}, timeout=float(V.EXPORT_TIMEOUT),
+                        limits=V.EXPORT_LIMITS, input_kind=C.InputKind.FOREIGN, stdout_to="export.txt")
+    if not er.no_survivor:                              # bb f-2: read back only from a run that left none
+        raise RuntimeError(f"lean4export {module} -- {theorem}: a process survived the run")
+    cap = V.EXPORT_LIMITS.file_mb * 1024 * 1024
+    with C.read_output(escratch, "export.txt", cap) as f:        # n-1: checked before nanoda reads it
+        data = f.read(cap + 1)
+    export_path.write_bytes(data)
+    export_stdout = data.decode("utf-8", "replace")
+    export_stderr = er.stderr + _ended(er)
+    es = escratch.resolve()
+    cfg_path.write_text(json.dumps(nanoda_config(es / "export.txt")))
+    nano_dir = Path(tools.nanoda).resolve().parent
+    cfg_dir = cfg_path.parent.resolve()
+    nanoda_roots = C.Roots(toolchain=roots.toolchain, env=C.Root("export", es, es),
+                           project=C.Root("config", cfg_dir, cfg_dir),
+                           system=(*roots.system, C.Root("nanoda", nano_dir, nano_dir)))
+    nscratch = base / "nanoda"
+    nscratch.mkdir()
+    nr = C.run_confined([str(Path(tools.nanoda).resolve()), str(cfg_path.resolve())], roots=nanoda_roots,
+                        scratch=nscratch, env_allow={}, timeout=float(V.NANODA_TIMEOUT), limits=V.NANODA_LIMITS,
+                        input_kind=C.InputKind.FOREIGN, stdout_to=None)
+    return er.exit, export_stdout, export_stderr, nr.exit, nr.stdout, nr.stderr + _ended(nr)

@@ -38,7 +38,7 @@ RUNNER_TYPES = frozenset({"RunFn", "Runner"})
 HELPERS = frozenset({"run_lean"})
 CLASSES = frozenset({"DOOR", "OWN-TEXT", "SEAM", "OPEN-B2", "ROUTED", "CLOSED", "FOREIGN-PYTHON", "NOT-LEAN"})
 #: bb Q-2: the OPEN-B2 remainder may only shrink. B-2 lowers this number in the commit that routes or closes a place.
-OPEN_B2_LEN = 12
+OPEN_B2_LEN = 7
 HELP_SENTENCE = ("This runs every script the project's manifest lists, as you and with no confinement: use it only "
                  "on a project you trust.")
 
@@ -160,14 +160,14 @@ TABLE = {
     ('lean_server.py', 'LeanServer._lsp_start', 'subprocess.Popen', 1): 'CLOSED',
     ('lean_server.py', 'LeanServer._elaborate_stdin', 'subprocess.run', 1): 'CLOSED',
     ('mcp_kernel.py', 'call', 'anyio.open_process', 1): 'OWN-TEXT',
-    ('missions/compose.py', 'export_sha256', 'subprocess.Popen', 1): 'OPEN-B2',
-    ('missions/compose.py', 'inspect', 'subprocess.run', 1): 'OPEN-B2',
+    ('missions/compose.py', 'export_sha256', 'subprocess.Popen', 1): 'ROUTED',
+    ('missions/compose.py', 'inspect', 'subprocess.run', 1): 'ROUTED',
     ('missions/kernel_policy_scan.py', '_tracked_paths', 'subprocess.run', 1): 'NOT-LEAN',
-    ('missions/nanoda_direct.py', 'run_direct', 'param:run', 1): 'OPEN-B2',
-    ('missions/nanoda_direct.py', 'run_direct', 'param:run', 2): 'OPEN-B2',
+    ('missions/nanoda_direct.py', 'run_direct', 'param:run', 1): 'ROUTED',
+    ('missions/nanoda_direct.py', 'run_direct', 'param:run', 2): 'ROUTED',
     ('missions/process.py', '_git', 'subprocess.run', 1): 'NOT-LEAN',
     ('missions/provenance.py', 'git_identity', 'subprocess.run', 1): 'NOT-LEAN',
-    ('missions/verify.py', 'verify_campaign', 'subprocess.run', 1): 'OPEN-B2',
+    ('missions/verify.py', 'verify_campaign', 'subprocess.run', 1): 'ROUTED',
     ('prove2me/attempt.py', 'lake_build', 'subprocess.run', 1): 'OPEN-B2',
     ('prove2me/attempt.py', 'lake_build', 'param:runner', 1): 'OPEN-B2',
     ('prove2me/attempt.py', 'lake_build', 'param:runner', 2): 'OPEN-B2',
@@ -231,19 +231,19 @@ NOTES = {
     ('mcp_kernel.py', 'call'):
         'the MCP kernel worker: our own rendered text',
     ('missions/compose.py', 'export_sha256'):
-        'P10: lean --run imports the module',
+        "P10: lean4export; FOREIGN goes to the door, the export read back from a file (B-2b)",
     ('missions/compose.py', 'inspect'):
-        'P10: lean --run imports the module',
+        "P10: lean --run imports the module; FOREIGN goes to the door (B-2b)",
     ('missions/kernel_policy_scan.py', '_tracked_paths'):
         'git ls-files',
     ('missions/nanoda_direct.py', 'run_direct'):
-        'P9: lean4export and nanoda through a run seam; caller outside src',
+        "P9: lean4export and nanoda; FOREIGN builds, exports and checks in the door (B-2b)",
     ('missions/process.py', '_git'):
         'git',
     ('missions/provenance.py', 'git_identity'):
         'git config',
     ('missions/verify.py', 'verify_campaign'):
-        'P7: deep verify, lake build',
+        "P7: deep verify; FOREIGN builds module by module in the door, no lake (B-2b)",
     ('prove2me/attempt.py', 'lake_build'):
         'P14: lake exe cache get and lake build; B-4',
     ('prove2me/workspace.py', 'Workspace.sync_official'):
@@ -284,7 +284,18 @@ GUARDS = {
     ('lean_server.py', 'LeanServer._lsp_start'): ('lean_server.py', 'LeanServer.elaborate'),
     ('lean_server.py', 'LeanServer._elaborate_stdin'): ('lean_server.py', 'LeanServer.elaborate'),
     ('closure_audit.py', 'run_closure_audit'): ('closure_audit.py', 'run_closure_audit'),
+    ('missions/verify.py', 'verify_campaign'): ('missions/verify.py', 'verify_campaign'),             # B-2b
+    ('missions/nanoda_direct.py', 'run_direct'): ('missions/nanoda_direct.py', 'run_direct'),
+    ('missions/compose.py', 'export_sha256'): ('missions/compose.py', 'export_sha256'),
+    ('missions/compose.py', 'inspect'): ('missions/compose.py', 'inspect'),
 }
+#: B-2b: a ROUTED scope may reach the door through one of these helpers, keyed by file, whose own bodies call
+#: run_confined (held by tests/test_tb2b_missions.py F-3); an exact set, not a pattern (bb's door-controls
+#: ruling (5)).
+ROUTE_HELPERS = frozenset({("missions/foreign_build.py", "build_foreign"),
+                           ("missions/nanoda_direct.py", "_foreign_direct")})
+#: B-2b (5): a ROUTED scope whose other door calls sit in a helper must call that helper.
+ROUTE_REQUIRED = {('missions/nanoda_direct.py', 'run_direct'): "_foreign_direct"}
 
 
 def _scope(file: str, qual: str):
@@ -318,9 +329,12 @@ def test_S_G1_each_routed_or_closed_label_has_its_guard_in_code():
             assert any(c.args and isinstance(c.args[0], ast.Constant) and c.args[0].value == "F-CLOSED"
                        for c in _calls_named(scope, "ConfineRefused")), f"{row}: no F-CLOSED raise"
         else:
-            assert any(isinstance(n, ast.Attribute) and n.attr == "run_confined" or
-                       isinstance(n, ast.Name) and n.id == "run_confined" for n in ast.walk(scope)), \
+            door = {"run_confined"} | {name for _f, name in ROUTE_HELPERS}
+            assert any(isinstance(n, ast.Attribute) and n.attr in door or
+                       isinstance(n, ast.Name) and n.id in door for n in ast.walk(scope)), \
                 f"{row}: no run_confined in {GUARDS[row]}"
+            if row in ROUTE_REQUIRED:
+                assert list(_calls_named(scope, ROUTE_REQUIRED[row])), f"{row}: no {ROUTE_REQUIRED[row]} call"
 
 
 def test_S_foreign_python_is_called_only_by_the_cli():

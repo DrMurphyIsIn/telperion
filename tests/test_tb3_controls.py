@@ -140,7 +140,7 @@ def _confined(entry: dict, base: Path, listener: _Listener, limits: C.Limits = L
     os.environ["TB3_PLANTED"] = "PLANTED-MARKER-VAR"                 # the parent's planted variable (act 3)
     try:
         r = C.run_confined(entry["argv"], roots=roots, scratch=scratch, env_allow={}, timeout=120.0, limits=limits,
-                           input_kind=C.InputKind.FOREIGN)
+                           input_kind=C.InputKind.FOREIGN, stdout_to=None)
     finally:
         os.environ.pop("TB3_PLANTED", None)
     time.sleep(2)
@@ -364,3 +364,60 @@ def test_b2a_h2_the_built_search_path_equals_lakes_for_an_env_with_no_package(tm
     lakes = {os.path.realpath(p) for p in out.stdout.strip().split(":") if p and os.path.isdir(p)} - {libdir}
     p = pinned_env(trusted_env=str(env), elan_home=str(tc.parent.parent))
     assert lakes == set(p.entries), (sorted(lakes), p.entries)
+
+
+# ------------------------------------------------------- B-2b (RED v0.3 H): the door's named outputs, live on Linux
+def _b2b_roots(tmp_path: Path):
+    tc = Path(os.environ["TB3_TOOLCHAIN"])
+    proj = tmp_path / "b2b_proj"
+    proj.mkdir()
+    scratch = tmp_path / "b2b_scratch"
+    scratch.mkdir()
+    roots = C.Roots(toolchain=C.Root("toolchain", tc, tc.parent), env=C.Root("env", proj, proj),
+                    project=C.Root("project", proj, proj),
+                    system=tuple(C.Root(Path(d).name, Path(d), Path("/"))
+                                 for d in B._SYSTEM_DIRS if Path(d).exists()))
+    return tc, proj, scratch, roots
+
+
+def test_b2b_h3_a_confined_run_writes_its_stdout_to_a_named_file(tmp_path):
+    """Form 1 on Linux, by the pinned lean printing a known 2 MiB (the job holds no lean4export)."""
+    _require()
+    from telperion import verify as V
+    tc, proj, scratch, roots = _b2b_roots(tmp_path)
+    n = 2 * 1024 * 1024
+    # lean --run prints its own diagnostics to stdout, so the program must raise none (branch CI 53216060634: a
+    # deprecated name's warning came first in the file)
+    (proj / "H3.lean").write_text(f"def main : IO Unit := IO.print (String.ofList (List.replicate {n} 'a'))\n",
+                                  encoding="utf-8")                  # the name Lean's own warning gave
+    r = C.run_confined([str(tc / "bin" / "lean"), "--run", str(proj / "H3.lean")], roots=roots, scratch=scratch,
+                       env_allow={}, timeout=600.0, limits=V.EXPORT_LIMITS, input_kind=C.InputKind.FOREIGN,
+                       stdout_to="out.txt")
+    assert r.exit == 0 and r.stdout == "", (r.exit, r.stderr[-500:])
+    with C.read_output(scratch, "out.txt", V.EXPORT_LIMITS.file_mb * 1024 * 1024) as f:
+        assert f.read() == b"a" * n
+
+
+def test_b2b_h4_a_confined_build_writes_its_olean_to_a_named_path(tmp_path):
+    """Form 2 on Linux, in build_foreign's own argv shape: the source written into scratch/src, lean run with
+    -R scratch/src and -o/-i under scratch/out (with -o, lean requires its input under the root; branch CI
+    53216060634 showed a source outside the scratch refused)."""
+    _require()
+    from telperion import verify as V
+    tc, proj, scratch, roots = _b2b_roots(tmp_path)
+    src = scratch / "src" / "Tb" / "H4.lean"
+    src.parent.mkdir(parents=True)
+    src.write_text("theorem b2b_h4 : True := trivial\n", encoding="utf-8")
+    (scratch / "out" / "Tb").mkdir(parents=True)
+    r = C.run_confined([str(tc / "bin" / "lean"), "-R", str(scratch / "src"), "-o",
+                        str(scratch / "out" / "Tb" / "H4.olean"), "-i", str(scratch / "out" / "Tb" / "H4.ilean"),
+                        str(src)], roots=roots, scratch=scratch, env_allow={}, timeout=600.0,
+                       limits=V.BUILD_LIMITS, input_kind=C.InputKind.FOREIGN, stdout_to=None)
+    assert r.exit == 0, r.stderr[-500:]
+    cap = V.BUILD_LIMITS.file_mb * 1024 * 1024
+    sizes = {}
+    for name in ("out/Tb/H4.olean", "out/Tb/H4.ilean"):                  # bb h-1: both outputs read back
+        with C.read_output(scratch, name, cap) as f:
+            sizes[name] = len(f.read())
+    print("H-4 output bytes (the first Linux olean measure):", sizes)
+    assert all(n > 0 for n in sizes.values()), sizes

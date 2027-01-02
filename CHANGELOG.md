@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased -- the missions route foreign input through the door (Track B, B-2b, 2027-01-01)
+
+- The door gains a named output. `run_confined` takes `stdout_to`, a required keyword with no default: None keeps the
+  child's stdout captured as before; a plain file name makes the backend open that file in the scratch (new only,
+  never through a link) as the child's stdout. A run may also name an output path in its argv (lean's `-o`). Either
+  is read back only through `confine.read_output`, which walks the path one part at a time without following a link,
+  checks a regular file and its size on the descriptor it opened, and returns that descriptor; otherwise F-OUTPUT,
+  with a fixed reason. [BC] Every caller of `run_confined` names `stdout_to`.
+- [BC] `missions.verify.verify_campaign`, `missions.nanoda_direct.run_direct`, `missions.compose.export_sha256` and
+  `missions.compose.inspect` take a required `input_kind`. A campaign is a project Telperion did not render whole, so
+  `mission verify` passes FOREIGN.
+- FOREIGN deep verify (`mission verify --deep-lean`) builds the campaign module by module with the pinned lean in the
+  door, with no lake and no lakefile read: the modules come from their own import lines, read by a bounded parser
+  (a size and count limit; no `..`, link, non-regular file, cycle or unknown import), and each is built from the
+  exact bytes parsed into a build dir of our own outside the campaign. [BC] On macOS it is refused, as one ERROR line
+  of the report (`mission verify` exits 1).
+- FOREIGN `run_direct` builds, exports (the export is the run's named output, read back and checked) and runs nanoda
+  in a second run in the door, whose read-only roots are nanoda's own dir, the export run's scratch and the config's dir,
+  with no LEAN_PATH. FOREIGN `export_sha256` and `inspect` run in the door too. No output is read back from a run
+  that left a process behind.
+- [BC] `python -m telperion.missions.compose part` and `island-check` take a required `--input-kind {own,foreign}`;
+  a refusal prints one "compose: refused:" line and exits 2. Callers outside this repository must add it.
+- [BC] The OWN paths gain time limits they did not have: deep verify's `lake build` 3600 s; compose's export and
+  inspect 1800 s each, the export under one deadline over its whole run; `run_direct` calls its caller's `run` with
+  `timeout=1800`, so a `run` must take that keyword.
+- The limits of each kind of run are set from the measurements of record (the largest export on record is 469,888,692
+  bytes): export 1 GiB per file and 1.5 GiB of scratch; a module build 256 MiB and 512 MiB, 600 s per module; nanoda
+  and inspect 64 MiB and 256 MiB, 1800 s. lean4export and nanoda have not yet run in the confinement on Linux.
+- The other places that start Lean, lake or Comparator on foreign input are not yet routed (B-2c, B-4).
+
 ## Unreleased -- the kind of input is declared, and two places route or refuse foreign input (Track B, B-2a, 2027-01-01)
 
 - Every place that starts Lean on its caller's text now takes a required `input_kind`: `InputKind.OWN` for text
