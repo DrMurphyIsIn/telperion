@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased -- the evolve kernel check and the mined repository's comparator (Track B, B-2c1, 2027-01-02)
+
+- `evolve.kernel.kernel_check_family` checks its emitted text through the writer gate (`lean_lint.gated_text`)
+  first, then with `verify_lean(..., input_kind=InputKind.OWN)`, the emitter's text being Telperion's own. It no
+  longer starts lake itself or writes a file into `lean_project`. [BC] A gate refusal raises `LeanLintError`, where
+  the text used to reach Lean. [BC] Its green is the result's `okay` (no Lean error and exit 0), where it was exit 0
+  alone, and its "stderr" field is the first 400 characters of Lean's whole output. [BC] A check now ends at
+  `verify_lean`'s 600 s default, where it had no time limit.
+- [BC] `source_mining_challenges.run_comparator_check` takes a required `input_kind`. A mined repository is foreign:
+  its lakefile and its own comparator executable would run, and nothing yet runs it in the door. So FOREIGN is
+  refused first, before the "skipped" checks, as `{"status": "refused", "reason": ...}` (F-CLOSED, "the mined
+  repository's comparator"), a new status. A repository of our own keeps today's path.
+- The places that start Lean, lake or Comparator on foreign input and are not yet routed: five, down from seven
+  (`mission freeze --fingerprints` in B-2c2; the island replay and prove2me in B-4).
+
 ## Unreleased -- the missions route foreign input through the door (Track B, B-2b, 2027-01-01)
 
 - The door gains a named output. `run_confined` takes `stdout_to`, a required keyword with no default: None keeps the

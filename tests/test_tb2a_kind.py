@@ -196,7 +196,8 @@ def test_A2_kind_of_refuses_anything_else(bad):
 
 def test_A3_f_closed_is_fixed_and_its_places_are_a_fixed_set():
     assert C.REFUSAL["F-CLOSED"] == "this place is closed for foreign input: {place}"
-    assert C.CLOSED_SET == frozenset({"the warm server", "the closure audit's direct mode"})
+    assert C.CLOSED_SET == frozenset({"the warm server", "the closure audit's direct mode",
+                                     "the mined repository's comparator"})                  # B-2c1 (P3)
     assert not any("{" in p or "}" in p for p in C.CLOSED_SET)
 
 
@@ -612,7 +613,9 @@ def test_F1_each_door_passes_foreign(door):
 
 def test_F2_own_is_passed_only_where_the_text_is_ours():
     own = sorted((c[0], c[2]) for c in _src_calls() if c[3] == "InputKind.OWN")
-    assert own == [("lean_server.py", "elaborate"), ("negative_control.py", "assert_kernel_rejects")], own
+    # B-2c1 (Q-2, bb s-2): the evolve kernel check's text is the emitter's own, rendered whole from a certified family
+    assert own == [("evolve/kernel.py", "verify_lean"), ("lean_server.py", "elaborate"),
+                   ("negative_control.py", "assert_kernel_rejects")], own
 
 
 def test_F3_every_other_call_passes_the_callers_kind():
