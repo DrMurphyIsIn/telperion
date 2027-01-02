@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased -- the door's self-check says why a namespace was not read (Track B, B-3r5, 2027-01-02)
+
+- The bubblewrap backend's read of a confined run's pid namespace now goes one step at a time and records why it
+  stopped, one value of a fixed set: "select timeout", "select <errno>", "select value", "read <errno>", "read
+  value", "empty read", "parse", "form", "no child-pid", "stat <errno>", "stat value", or "" when read (an errno
+  with no name reads "unknown"). It also records the byte count of an empty or unparsed read (never the bytes) and
+  the seconds the select waited, rounded to 0.01. A run with no --info-fd records none of them.
+- The self-check's row 5 ("5 survivor") prints the three in its evidence line (inode_why, read_bytes,
+  select_wait_s; "-" for none). No path, pid or text from the child is printed.
+- The verdict is unchanged: an unread namespace is a survivor, so the self-check still fails closed.
+- [BC] Bytes that are JSON but not an object ("form") are now caught like the other unread cases; they used to
+  raise out of the spawn before its watch loop, its kill and its survivor scan. So does a RecursionError while
+  parsing (reported as "parse"), which no earlier version caught.
+
 ## Unreleased -- mission freeze --fingerprints builds a campaign's statements in the door (Track B, B-2c2, 2027-01-02)
 
 - [BC] `missions.process.compute_statement_fingerprints`, `checks.fingerprint.run_statement_fingerprint` and

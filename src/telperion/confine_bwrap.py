@@ -30,6 +30,7 @@ that read can only add a check.
 """
 from __future__ import annotations
 
+import errno
 import json
 import os
 import resource
@@ -55,6 +56,17 @@ RESCAN_N = 10
 RESCAN_T = 0.1
 #: addendum 9 (r-2): the longest the parent waits for bwrap's --info-fd before it lets the command go (fail-safe).
 INFO_WAIT_S = 10.0
+#: B-3r5 (sheet v0.2): why a confined run's namespace inode was not read, one value of a closed set, by the step that
+#: stopped it; "" when it was read. A read or stat that raised is "read " or "stat " plus its errno's name.
+INODE_WHY: frozenset[str] = frozenset({"select timeout", "select value", "read value", "empty read", "parse",
+                                       "form", "no child-pid", "stat value", ""})
+#: g-1: a step that raised OSError is its prefix plus the errno's name, or "unknown" when it has none (n-c).
+INODE_WHY_PREFIXES: tuple[str, ...] = ("select ", "read ", "stat ")
+
+
+def _dash(value, fmt) -> str:
+    """B-3r5 (n-1): a row-5 evidence field; "-" when the run had no value (no --info-fd, or no count)."""
+    return "-" if value is None else fmt(value)
 OVERSHOOT_MB = 64
 MIB = 1024 * 1024
 SELF_CHECK_ROWS = ("1 bwrap present", "2 lean start", "3 ro root write", "4 network", "5 survivor", "6 environment",
@@ -252,6 +264,59 @@ def _ended_by(rc: int | None, stderr: str) -> str | None:
 class BwrapBackend:
     name = "bwrap"
 
+    def _read_inode(self, r_fd: int):
+        """B-3r5: read bwrap's --info-fd JSON and stat the child's pid namespace, one step at a time, recording in
+        last_inode_why the step that stopped it (INODE_WHY, or a prefix plus an errno name), the byte count of an empty
+        or unparsed read, and the select's wait. Returns the inode, or None. Nothing here is a verdict: an unread
+        inode is a survivor in _spawn (fail-safe)."""
+        t0 = time.monotonic()
+        try:                                                            # g-1: the select's own raise, caught
+            ready, _, _ = select.select([r_fd], [], [], INFO_WAIT_S)
+        except OSError as exc:
+            self.last_select_wait_s = round(time.monotonic() - t0, 2)   # n-e: the wait until the raise
+            self.last_inode_why = "select " + errno.errorcode.get(exc.errno, "unknown")
+            return None
+        except ValueError:                                              # e.g. an fd at or past FD_SETSIZE
+            self.last_select_wait_s = round(time.monotonic() - t0, 2)
+            self.last_inode_why = "select value"
+            return None
+        self.last_select_wait_s = round(time.monotonic() - t0, 2)
+        if not ready:
+            self.last_inode_why = "select timeout"
+            return None
+        try:
+            data = os.read(r_fd, 4096)
+        except OSError as exc:
+            self.last_inode_why = "read " + errno.errorcode.get(exc.errno, "unknown")
+            return None
+        except ValueError:                                              # bb's ruling: g-1 (i) by construction
+            self.last_inode_why = "read value"
+            return None
+        if not data:
+            self.last_inode_why, self.last_read_bytes = "empty read", 0
+            return None
+        try:
+            info = json.loads(data.decode())
+        except (ValueError, RecursionError):                            # g-2: deep nesting; UnicodeDecodeError is
+            self.last_inode_why, self.last_read_bytes = "parse", len(data)  # a ValueError
+            return None
+        if not isinstance(info, dict):                                  # r-2: used to raise TypeError, uncaught
+            self.last_inode_why = "form"
+            return None
+        if "child-pid" not in info:
+            self.last_inode_why = "no child-pid"
+            return None
+        try:
+            inode = os.stat(f"/proc/{info['child-pid']}/ns/pid").st_ino
+        except OSError as exc:
+            self.last_inode_why = "stat " + errno.errorcode.get(exc.errno, "unknown")
+            return None
+        except ValueError:                                              # g-1: e.g. an embedded NUL in the path
+            self.last_inode_why = "stat value"
+            return None
+        self.last_inode_why = ""
+        return inode
+
     def _spawn(self, argv: list[str], scratch: Path, timeout: float, limits, on_started=None,
                stdout_to: Path | None = None) -> C.ConfinedResult:
         """The one spawn of this module. For a confined run (argv holds --chdir), bwrap writes {"child-pid": N} to
@@ -274,6 +339,9 @@ class BwrapBackend:
             k = argv.index("--chdir")
             argv = argv[:k] + ["--info-fd", str(w_fd), "--block-fd", str(b_r)] + argv[k:]
         self.last_inode_read = False                                    # addendum 9 (r-2): row 5 prints it
+        # B-3r5: why the inode was not read, the byte count of an empty or unparsed read, and the select's wait
+        # (seconds, rounded to 0.01 when stored); all None for a run with no --info-fd (no select). Reset here, each run.
+        self.last_inode_why, self.last_read_bytes, self.last_select_wait_s = None, None, None
         preexec = None
         if limits is not None:
             nproc = nproc_limit(_uid_task_count(os.getuid()), limits.processes)
@@ -295,12 +363,7 @@ class BwrapBackend:
         inode = None
         try:
             if "--info-fd" in argv:
-                try:
-                    ready, _, _ = select.select([r_fd], [], [], INFO_WAIT_S)
-                    info = json.loads(os.read(r_fd, 4096).decode() or "{}") if ready else {}
-                    inode = os.stat(f"/proc/{info['child-pid']}/ns/pid").st_ino
-                except (OSError, ValueError, KeyError):
-                    pass
+                inode = self._read_inode(r_fd)
         finally:                                                       # addendum 9 (r-2): let the command go, always
             try:
                 os.write(b_w, b"g")
@@ -477,6 +540,9 @@ class BwrapBackend:
         r = self._probe(["/bin/sh", "-c", f"echo r > {ran}; setsid /bin/sleep 30 & exit 0"], scratch)
         print(f"row 5 evidence: rc={r.exit} ran={ran.exists()} no_survivor={r.no_survivor} "
               f"inode_read={getattr(self, 'last_inode_read', False)} "  # addendum 9 (r-2)
+              f"inode_why={_dash(getattr(self, 'last_inode_why', None), repr)} "          # B-3r5
+              f"read_bytes={_dash(getattr(self, 'last_read_bytes', None), str)} "
+              f"select_wait_s={_dash(getattr(self, 'last_select_wait_s', None), lambda w: f'{w:.2f}')} "
               f"stderr={evidence(r.stderr, scratch)}")                  # addendum 8 (q-2)
         return ran.exists() and r.no_survivor
 
