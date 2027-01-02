@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased -- mission freeze --fingerprints builds a campaign's statements in the door (Track B, B-2c2, 2027-01-02)
+
+- [BC] `missions.process.compute_statement_fingerprints`, `checks.fingerprint.run_statement_fingerprint` and
+  `checks.fingerprint.run_fingerprint_on_text` take a required `input_kind`. A campaign is foreign, so `mission
+  freeze --fingerprints`, `mission freeze --add --fingerprints` and `mission unfreeze --fingerprints` pass FOREIGN.
+  Text of our own (or a test's) keeps today's path.
+- For FOREIGN, each statement is copied under a random module name into a private dir of its own, with every
+  campaign module in its import closure, built there module by module with the pinned lean in the door (no lake,
+  no lakefile read, the campaign's own `.lake/build` never used), and its declaration ranges are read in the door
+  too. The fingerprint replay then reads that build dir alone, handed to `checks.fingerprint` as data (`Prebuilt`).
+  [BC] On macOS, and on Linux where no confinement backend is installed, the three forms now refuse, as one
+  "freeze refused:" (or "freeze --add refused:", "unfreeze refused:") line, and exit 2.
+- [BC] `--olean-dir` is refused with `--fingerprints` for a foreign campaign, before any build ("--olean-dir is
+  refused for a foreign campaign: its modules are built from source"), exit 1.
+- [BC] A foreign campaign whose imported modules are not built is no longer refused at the freeze: it is built in
+  the door, from source. The import walk of the statement files, at the freeze, is unchanged.
+- [BC] The declaration-range read of a foreign statement ends at 600 s (a module build's limit), against the
+  caller's timeout (1800 s by default) before.
+- [BC] The module note "NOT A SANDBOX" in `checks.fingerprint` now reads "for OWN text": our own text is still
+  compiled with the caller's permissions.
+- The places that start Lean, lake or Comparator on foreign input and are not yet routed: four, down from five (the
+  island replay and prove2me in B-4). A foreign freeze that succeeds runs in no CI job yet: lean-checks installs no
+  bubblewrap, and sandbox-controls holds no Mathlib.
+
 ## Unreleased -- the evolve kernel check and the mined repository's comparator (Track B, B-2c1, 2027-01-02)
 
 - `evolve.kernel.kernel_check_family` checks its emitted text through the writer gate (`lean_lint.gated_text`)

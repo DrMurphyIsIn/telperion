@@ -2707,16 +2707,17 @@ def test_compute_statement_fingerprints_calls_lean_per_node_in_its_mode(tmp_path
     manifest = _campaign(root)
     write_statement(root, load_campaign(root).nodes["Node_B"], "def StmtB : Prop := True", manifest)
     calls = []
-    out = compute_statement_fingerprints(root, fingerprint_text=_fake_statement_run(_honest, calls=calls),
+    out = compute_statement_fingerprints(root, input_kind=InputKind.OWN, fingerprint_text=_fake_statement_run(_honest, calls=calls),
                                          timeout=7)
     assert out == {"Node_A": FP_A, "Node_B": FP_B} and out.trusted_env_sha256 == FP_ENV
-    assert calls == [(root / "lean", "thm_Node_A", "type", True, {"timeout": 7}),
-                     (root / "lean", "StmtB", "value", True, {"timeout": 7})]
+    # B-2c2: the kind reaches the statement run with the other keywords
+    assert calls == [(root / "lean", "thm_Node_A", "type", True, {"timeout": 7, "input_kind": InputKind.OWN}),
+                     (root / "lean", "StmtB", "value", True, {"timeout": 7, "input_kind": InputKind.OWN})]
 
     def broken(project, text, target, *, mode, **kw):
         raise ValueError("refused (...): StmtB value-mode-not-prop")
     with pytest.raises(ValueError, match="node 'Node_A': statement fingerprint of 'thm_Node_A' \\(type mode\\)"):
-        compute_statement_fingerprints(root, fingerprint_text=broken)
+        compute_statement_fingerprints(root, input_kind=InputKind.OWN, fingerprint_text=broken)
 
 
 @pytest.mark.parametrize("declared", [
@@ -2731,7 +2732,7 @@ def test_compute_refuses_when_lean_declares_other_statement_constants(tmp_path, 
     root = tmp_path / "demo"
     _campaign(root, names=("Node_A",))
     with pytest.raises(ValueError, match="as Lean elaborates it, declares"):
-        compute_statement_fingerprints(root, fingerprint_text=_fake_statement_run(lambda t, m: declared))
+        compute_statement_fingerprints(root, input_kind=InputKind.OWN, fingerprint_text=_fake_statement_run(lambda t, m: declared))
 
 
 def test_compute_refuses_value_mode_target_lean_sees_as_a_theorem(tmp_path):
@@ -2740,7 +2741,7 @@ def test_compute_refuses_value_mode_target_lean_sees_as_a_theorem(tmp_path):
     manifest = _campaign(root, names=("Node_A",))
     write_statement(root, load_campaign(root).nodes["Node_A"], "def StmtB : Prop := True", manifest)
     with pytest.raises(ValueError, match="as Lean elaborates it"):
-        compute_statement_fingerprints(root, fingerprint_text=_fake_statement_run(
+        compute_statement_fingerprints(root, input_kind=InputKind.OWN, fingerprint_text=_fake_statement_run(
             lambda t, m: {"theorem": ["sneaky"], "propdef": [t]}))
 
 
@@ -2758,7 +2759,7 @@ def test_compute_refuses_missing_or_mixed_trusted_envs(tmp_path, envs, why):
         out.ranges = {target: (2, 0)}
         return out
     with pytest.raises(ValueError, match=why):
-        compute_statement_fingerprints(root, fingerprint_text=fake)
+        compute_statement_fingerprints(root, input_kind=InputKind.OWN, fingerprint_text=fake)
 
 
 def test_cli_freeze_and_unfreeze_with_fingerprints(tmp_path, capsys, monkeypatch):
@@ -2775,7 +2776,8 @@ def test_cli_freeze_and_unfreeze_with_fingerprints(tmp_path, capsys, monkeypatch
                "--session", "s1", "--fingerprints", "--trusted-env", "/pinned", "--timeout", "9", "--wrapper", ""])
     out = capsys.readouterr().out
     assert rc == 0 and "2 statement fingerprint(s) recorded" in out, out
-    assert seen == [{"trusted_env": Path("/pinned"), "wrapper": [], "timeout": 9}]
+    # B-2c2: the CLI passes FOREIGN (a campaign; entry 109)
+    assert seen == [{"trusted_env": Path("/pinned"), "wrapper": [], "timeout": 9, "input_kind": InputKind.FOREIGN}]
     assert _load_freeze_for_test(mroot / "demo")["fingerprints"] == {"Node_A": FP_A, "Node_B": FP_B}
 
     # an already-frozen campaign is refused before any Lean runs
@@ -2891,10 +2893,10 @@ def test_compute_refuses_a_constant_no_textual_declaration_accounts_for(tmp_path
                     "structure Box where\n  val : Nat\ntheorem thm_Node_A : True", manifest)
     aux = {"theorem": ["thm_Node_A", "Box.mk.injEq", "Box.mk.inj"], "propdef": [],
            "other": ["Box", "Box.mk", "Box.rec", "Box.val"]}
-    out = compute_statement_fingerprints(root, fingerprint_text=_fake_statement_run(lambda t, m: aux))
+    out = compute_statement_fingerprints(root, input_kind=InputKind.OWN, fingerprint_text=_fake_statement_run(lambda t, m: aux))
     assert out == {"Node_A": FP_A}
     with pytest.raises(ValueError, match=r"declares \['Wrapper', 'foo_def'\], which no declaration"):
-        compute_statement_fingerprints(root, fingerprint_text=_fake_statement_run(
+        compute_statement_fingerprints(root, input_kind=InputKind.OWN, fingerprint_text=_fake_statement_run(
             lambda t, m: {**aux, "theorem": aux["theorem"] + ["foo_def"], "other": aux["other"] + ["Wrapper"]}))
 
 
@@ -2906,9 +2908,9 @@ def test_compute_refuses_a_target_lean_records_elsewhere(tmp_path, ranges):
     from telperion.missions.process import compute_statement_fingerprints
     root = tmp_path / "demo"
     _campaign(root, names=("Node_A",))
-    assert compute_statement_fingerprints(root, fingerprint_text=_fake_statement_run(_honest)) == {"Node_A": FP_A}
+    assert compute_statement_fingerprints(root, input_kind=InputKind.OWN, fingerprint_text=_fake_statement_run(_honest)) == {"Node_A": FP_A}
     with pytest.raises(ValueError, match=r"Lean records the declaration of 'thm_Node_A' at \(line, column\)"):
-        compute_statement_fingerprints(root, fingerprint_text=_fake_statement_run(_honest,
+        compute_statement_fingerprints(root, input_kind=InputKind.OWN, fingerprint_text=_fake_statement_run(_honest,
                                                                                   ranges_for=lambda r: ranges))
 
 
@@ -2921,7 +2923,7 @@ def test_compute_keeps_a_target_under_a_textual_structure(tmp_path):
     write_statement(root, load_campaign(root).nodes["Node_A"],
                     "structure Pt where\n  x : Nat\ntheorem Pt.main (p : Pt) : p.x = p.x", manifest)
     aux = {"theorem": ["Pt.main", "Pt.mk.injEq", "Pt.mk.inj"], "propdef": [], "other": ["Pt", "Pt.mk", "Pt.x"]}
-    out = compute_statement_fingerprints(root, fingerprint_text=_fake_statement_run(lambda t, m: aux))
+    out = compute_statement_fingerprints(root, input_kind=InputKind.OWN, fingerprint_text=_fake_statement_run(lambda t, m: aux))
     assert out == {"Node_A": FP_C}
 
 
@@ -3303,16 +3305,16 @@ def test_compute_refuses_an_unbuilt_or_stale_project_import(tmp_path):
     root = tmp_path / "demo"
     _defs_campaign(root)
     with pytest.raises(ValueError, match="has no built .olean.*build the statement package first"):
-        compute_statement_fingerprints(root, fingerprint_text=_fake_statement_run(_honest))
+        compute_statement_fingerprints(root, input_kind=InputKind.OWN, fingerprint_text=_fake_statement_run(_honest))
     built = tmp_path / "oleans" / "Statements"
     built.mkdir(parents=True)
     (built / "Defs.olean").write_bytes(b"olean")
     src = root / "lean" / "Statements" / "Defs.lean"
     os.utime(built / "Defs.olean", (1_000_000, 1_000_000))
     with pytest.raises(ValueError, match="stale build"):
-        compute_statement_fingerprints(root, fingerprint_text=_fake_statement_run(_honest),
+        compute_statement_fingerprints(root, input_kind=InputKind.OWN, fingerprint_text=_fake_statement_run(_honest),
                                        untrusted_paths=[tmp_path / "oleans"])
     os.utime(src, (1_000, 1_000))
-    out = compute_statement_fingerprints(root, fingerprint_text=_fake_statement_run(_honest),
+    out = compute_statement_fingerprints(root, input_kind=InputKind.OWN, fingerprint_text=_fake_statement_run(_honest),
                                          untrusted_paths=[tmp_path / "oleans"])
     assert list(out) == ["Node_A"]

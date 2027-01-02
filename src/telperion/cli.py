@@ -2096,9 +2096,12 @@ def cmd_mission_grant(args) -> int:
 
 def _statement_fingerprints_for(args, camp_root, only=None):
     """Step 5 Task 6: `--fingerprints` -> `process.compute_statement_fingerprints` with the Lean
-    options given (trusted env, manifest, olean dirs, memory, wrapper, timeout); None without it."""
+    options given (trusted env, manifest, olean dirs, memory, wrapper, timeout); None without it.
+    B-2c2: a campaign is FOREIGN (entry 109), so freeze, freeze --add and unfreeze build its
+    statements in the Linux door; on macOS, or with no backend, the door refuses."""
     import shlex
 
+    from .confine import InputKind
     from .missions.process import compute_statement_fingerprints
 
     if not getattr(args, "fingerprints", False):
@@ -2110,7 +2113,7 @@ def _statement_fingerprints_for(args, camp_root, only=None):
     kw["wrapper"] = wrapper
     if getattr(args, "timeout", None) is not None:
         kw["timeout"] = args.timeout
-    return compute_statement_fingerprints(camp_root, **kw)
+    return compute_statement_fingerprints(camp_root, input_kind=InputKind.FOREIGN, **kw)
 
 
 def _print_fingerprints_note(campaign: str, doc: dict) -> None:

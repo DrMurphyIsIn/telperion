@@ -40,6 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from telperion.cli import main  # noqa: E402
+from telperion.confine import InputKind  # noqa: E402  (B-2c2: the kind of each fingerprint run's text)
 from telperion.missions.registry import load_campaign  # noqa: E402
 from telperion.missions.schema import (  # noqa: E402
     Author, MissionManifest, Node, Proof, Readback, load_node, save_manifest, save_node,
@@ -195,7 +196,7 @@ def frozen_statement():
     text, type mode, the module's own declarations listed)."""
     from telperion.checks.fingerprint import run_statement_fingerprint
     fps = run_statement_fingerprint(Path(LEAN_ENV), "-- statement\n" + STATEMENT + " := by sorry\n", "main_thm",
-                                    mode="type")
+                                    mode="type", input_kind=InputKind.OWN)
     assert fps.declared == {"theorem": ["main_thm"], "propdef": [], "other": []}
     assert fps.ranges == {"main_thm": (2, 0)}
     return fps["main_thm"], fps.trusted_env_sha256
@@ -218,6 +219,19 @@ def _load_freeze(root: Path) -> dict:
     return tomllib.loads((root / "FREEZE.toml").read_text())
 
 
+def _freeze_own(mroot: Path, **kw) -> dict:
+    """B-2c2, Q-5 (a): `mission freeze --fingerprints` at the process level. The CLI passes FOREIGN (a campaign;
+    entry 109), which in lean-checks is refused by the door (no bwrap there); these rows write their own campaign
+    text, which is OWN, so the statement tie stays on real Lean. What this drops is the CLI's printed lines and its
+    args-to-kwargs wiring only (tests/test_tb2c2.py's K-2 and C rows, and the refusal row below, hold those)."""
+    import datetime
+    from telperion.missions.process import compute_statement_fingerprints, freeze
+    root = mroot / "demo"
+    fps = compute_statement_fingerprints(root, input_kind=InputKind.OWN, **kw)
+    return freeze(root, identity=GATE[0], session=GATE[1], date=datetime.date.today().isoformat(),
+                  fingerprints=fps)
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # freeze --fingerprints, real
 # ---------------------------------------------------------------------------------------------------------------
@@ -235,11 +249,9 @@ def test_freeze_fingerprints_agree_with_the_artifact_theorem(tmp_path, capsys, f
     write_statement(root, other, "def StmtDef : Prop := 1 + 1 = 2", manifest)
     assert "def StmtDef : Prop := 1 + 1 = 2" in statement_path(root, other).read_text()
 
-    rc = main(["mission", "--missions-root", str(mroot), "freeze", "demo", "--identity", GATE[0],
-               "--session", GATE[1], "--fingerprints"])
-    out = capsys.readouterr().out
-    assert rc == 0 and "2 statement fingerprint(s) recorded" in out, out
+    _freeze_own(mroot)
     doc = _load_freeze(root)
+    assert len(doc["fingerprints"]) == 2
     fps = doc["fingerprints"]
     olean_dir = _compile(HONEST, tmp_path / "lib")
     art_fp = _fingerprint_json(capsys, olean_dir, "main_thm", root / "proof" / "Demo_ck.lean")
@@ -255,11 +267,33 @@ def test_freeze_fingerprints_refuses_a_statement_it_cannot_fingerprint(tmp_path,
     writes nothing."""
     mroot = tmp_path / "missions"
     _campaign(mroot, "import Mathlib\n\ntheorem main_thm : (sorry : ℕ) = 0", HONEST)
-    rc = main(["mission", "--missions-root", str(mroot), "freeze", "demo", "--identity", GATE[0],
-               "--session", GATE[1], "--fingerprints"])
-    out = capsys.readouterr().out
-    assert rc == 1 and "sorry" in out and "'Demo_ck'" in out, out
+    with pytest.raises(ValueError) as e:
+        _freeze_own(mroot)
+    assert "sorry" in str(e.value) and "'Demo_ck'" in str(e.value), e.value
     assert not (mroot / "demo" / "FREEZE.toml").exists()
+
+
+@pytest.mark.lean
+def test_freeze_fingerprints_foreign_is_refused_by_the_door(tmp_path, capsys):
+    """B-2c2 (Q-5 (a)): the CLI passes FOREIGN, and a FOREIGN freeze builds only in the Linux confinement. lean-checks
+    installs no bwrap, so there it is F-NOBACKEND; on macOS F-MAC. One line, rc 2, nothing frozen (q-a). A host with
+    bwrap would build instead, which this row does not read."""
+    import platform
+    from telperion import confine as C
+    if platform.system() == "Linux" and C.BWRAP.exists():
+        pytest.skip("bwrap is installed here: the FOREIGN freeze would build; this row reads the refusal")
+    mroot = tmp_path / "missions"
+    root = _campaign(mroot, STATEMENT, HONEST)
+    rc = main(["mission", "--missions-root", str(mroot), "freeze", "demo", "--identity", GATE[0],
+               "--session", GATE[1], "--fingerprints", "--trusted-env", str(LEAN_ENV)])
+    out = capsys.readouterr().out
+    if platform.system() == "Darwin":
+        want = "freeze refused: ConfineRefused: F-MAC: " + C.REFUSAL["F-MAC"]
+    else:
+        want = ("freeze refused: ConfineRefused: F-NOBACKEND: "
+                + C.REFUSAL["F-NOBACKEND"].format(what="the bubblewrap package is not installed"))
+    assert rc == 2 and out.strip() == want, out
+    assert not (root / "FREEZE.toml").exists()
 
 
 # Fix round 1 (Ruling 18, I1): the freeze picks the statement constant SEMANTICALLY, with a textual backstop.
@@ -278,10 +312,8 @@ def test_attack_chain_refused_at_the_freeze(tmp_path, capsys):
     root = _campaign(mroot, CHAIN_STATEMENT, CHAIN_ARTIFACT)
     stmt = statement_path(root, load_node(root / "nodes" / "Demo_ck.toml")).read_text()
     assert judge._guard_anchors().resolve_theorem(CHAIN_ARTIFACT, stmt) == "A.main"   # the name tie alone: fooled
-    rc = main(["mission", "--missions-root", str(mroot), "freeze", "demo", "--identity", GATE[0],
-               "--session", GATE[1], "--fingerprints"])
-    out = capsys.readouterr().out
-    assert rc == 1 and "`#` command" in out, out
+    with pytest.raises(ValueError, match="`#` command"):
+        _freeze_own(mroot)
     assert not (root / "FREEZE.toml").exists()
 
 
@@ -305,7 +337,7 @@ def test_generator_bypass_refused_at_the_freeze(tmp_path, capsys, case):
     text = GENERATOR_BYPASSES[case]
     # the bypass is real Lean: it compiles, and Lean declares exactly one theorem `main` (the alias)
     from telperion.checks.fingerprint import run_statement_fingerprint
-    fps = run_statement_fingerprint(Path(LEAN_ENV), text, "main", mode="type")
+    fps = run_statement_fingerprint(Path(LEAN_ENV), text, "main", mode="type", input_kind=InputKind.OWN)
     assert fps.declared["theorem"] == ["main"]
     # part 2's binding sees it too: Lean records `main` on the alias's line 2, not the textual theorem's line 4
     assert fps.ranges["main"] == (2, 0)
@@ -313,10 +345,8 @@ def test_generator_bypass_refused_at_the_freeze(tmp_path, capsys, case):
     assert judge._guard_anchors().statement_decl(text)[1].startswith("theorem main : ∀ n : ℕ, n = n + 1")
     mroot = tmp_path / "missions"
     root = _campaign(mroot, text, HONEST)
-    rc = main(["mission", "--missions-root", str(mroot), "freeze", "demo", "--identity", GATE[0],
-               "--session", GATE[1], "--fingerprints"])
-    out = capsys.readouterr().out
-    assert rc == 1 and "string literal" in out, out
+    with pytest.raises(ValueError, match="string literal"):
+        _freeze_own(mroot)
     assert not (root / "FREEZE.toml").exists()
     with pytest.raises(ValueError, match="string literal"):
         statement_target_of_text(judge._guard_anchors(), text, "Demo_ck")
@@ -329,10 +359,8 @@ def test_statement_lean_reads_differently_is_refused_at_the_freeze(tmp_path, cap
     refuses it first (no string literal at all)."""
     mroot = tmp_path / "missions"
     root = _campaign(mroot, 'def s : String := s!"{"\ntheorem main_thm : 1 + 1 = 2 := by sorry\n"}"', HONEST)
-    rc = main(["mission", "--missions-root", str(mroot), "freeze", "demo", "--identity", GATE[0],
-               "--session", GATE[1], "--fingerprints"])
-    out = capsys.readouterr().out
-    assert rc == 1 and "string literal" in out, out
+    with pytest.raises(ValueError, match="string literal"):
+        _freeze_own(mroot)
     assert not (root / "FREEZE.toml").exists()
 
 
@@ -347,14 +375,12 @@ def test_honest_statement_with_supporting_definitions_freezes(tmp_path, capsys):
             "def five : Fin 6 := ⟨5, Nat.lt_succ_self 5⟩\ntheorem main_thm : 1 + 1 = 2")
     mroot = tmp_path / "missions"
     root = _campaign(mroot, stmt, HONEST)
-    rc = main(["mission", "--missions-root", str(mroot), "freeze", "demo", "--identity", GATE[0],
-               "--session", GATE[1], "--fingerprints"])
-    out = capsys.readouterr().out
-    assert rc == 0 and "1 statement fingerprint(s) recorded" in out, out
+    _freeze_own(mroot)
+    assert len(_load_freeze(root)["fingerprints"]) == 1
     assert len(_load_freeze(root)["fingerprints"]["Demo_ck"]) == 64
     from telperion.checks.fingerprint import run_statement_fingerprint
     text = statement_path(root, load_node(root / "nodes" / "Demo_ck.toml")).read_text()
-    fps = run_statement_fingerprint(Path(LEAN_ENV), text, "main_thm", mode="type")
+    fps = run_statement_fingerprint(Path(LEAN_ENV), text, "main_thm", mode="type", input_kind=InputKind.OWN)
     line = text.split("\n").index("theorem main_thm : 1 + 1 = 2 := by sorry") + 1
     assert fps.ranges["main_thm"] == (line, 0) and fps.ranges["Box"][0] < line
 
@@ -365,14 +391,12 @@ def test_doc_comment_on_the_statement_refused_at_the_freeze(tmp_path, capsys):
     from the `theorem` line, so a doc comment on the statement is refused at the freeze with a clear message."""
     from telperion.checks.fingerprint import run_statement_fingerprint
     text = "import Mathlib\n/-- the statement -/\ntheorem main_thm : 1 + 1 = 2 := by sorry\n"
-    fps = run_statement_fingerprint(Path(LEAN_ENV), text, "main_thm", mode="type")
+    fps = run_statement_fingerprint(Path(LEAN_ENV), text, "main_thm", mode="type", input_kind=InputKind.OWN)
     assert fps.ranges["main_thm"] == (2, 0)                    # the doc comment's line, not the theorem's line 3
     mroot = tmp_path / "missions"
     root = _campaign(mroot, "import Mathlib\n/-- the statement -/\ntheorem main_thm : 1 + 1 = 2", HONEST)
-    rc = main(["mission", "--missions-root", str(mroot), "freeze", "demo", "--identity", GATE[0],
-               "--session", GATE[1], "--fingerprints"])
-    out = capsys.readouterr().out
-    assert rc == 1 and "move the docstring to a comment" in out, out
+    with pytest.raises(ValueError, match="move the docstring to a comment"):
+        _freeze_own(mroot)
     assert not (root / "FREEZE.toml").exists()
 
 
@@ -386,10 +410,7 @@ def test_project_import_is_hashed_and_unfolded(tmp_path, capsys, frozen_statemen
     defs = root / "lean" / "Statements" / "TieDefs.lean"
     defs.write_text("import Mathlib\ndef two : ℕ := 1 + 1\n", encoding="utf-8")
     olean_dir = _compile_module(defs.read_text(), tmp_path / "defs", "Statements.TieDefs")
-    rc = main(["mission", "--missions-root", str(mroot), "freeze", "demo", "--identity", GATE[0],
-               "--session", GATE[1], "--fingerprints", "--olean-dir", str(olean_dir)])
-    out = capsys.readouterr().out
-    assert rc == 0, out
+    _freeze_own(mroot, untrusted_paths=[olean_dir])
     doc = _load_freeze(root)
     assert doc["imports"] == {"Statements.TieDefs": hashlib.sha256(defs.read_bytes()).hexdigest()}
     assert doc["fingerprints"]["Demo_ck"] == frozen_statement_fp     # `two = 2` unfolds to `1 + 1 = 2`
@@ -499,8 +520,8 @@ def test_lean_e2e_freeze_checks_and_grant(tmp_path, capsys):
     assert cli("link", "Demo_ck", "--campaign", "demo", "--artifact", "proof/Demo_ck.lean", "--kind",
                "lean_module", "--via", "direct") == 0
 
-    # freeze --fingerprints (real Lean), committed
-    assert cli("freeze", "demo", "--identity", GATE[0], "--session", GATE[1], "--fingerprints") == 0
+    # freeze --fingerprints (real Lean), committed; at the process level with OWN (B-2c2, Q-5 (a))
+    _freeze_own(mroot)
     frozen = _load_freeze(croot)["fingerprints"]["Demo_ck"]
     frozen_env = _load_freeze(croot)["fingerprints_env"]
     subprocess.run(["git", "-C", str(croot), "init", "-q"], check=True, capture_output=True)

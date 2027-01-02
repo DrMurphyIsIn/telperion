@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from telperion.confine import InputKind  # B-2c2: the kind of each fingerprint run's text
+
 from telperion.checks import fingerprint
 from telperion.closure_audit import CLEAN_AXIOMS, AuditSpec, run_closure_audit_replayed
 from telperion.checks.lean_replay import (ExceptedFor, build_trusted_manifest, default_wrapper, pinned_env,
@@ -192,9 +194,10 @@ def test_rc2_env_fingerprint_pins_are_the_v4_35_0_pins(rc2_manifest):
     from test_fingerprint import PINS
     for body, want in PINS.items():
         assert fingerprint.run_fingerprint_on_text(Path(RC2_ENV), body, "t", trusted_env=Path(RC2_ENV),
+                                                   input_kind=InputKind.OWN,
                                                    manifest=rc2_manifest, **RC2_EXC) == want, body
     vb = "import Mathlib\ndef S : Prop := ∀ n : ℕ, n + 0 = n\ntheorem t : S := fun n => rfl\n"
-    assert fingerprint.run_fingerprint_on_text(Path(RC2_ENV), vb, "S", trusted_env=Path(RC2_ENV),
+    assert fingerprint.run_fingerprint_on_text(Path(RC2_ENV), vb, "S", trusted_env=Path(RC2_ENV), input_kind=InputKind.OWN,
                                                manifest=rc2_manifest, mode="value", **RC2_EXC) == \
         "8923733b8a40e2beb506ae45a77f22c6fadbd943885cee0389459abe0738652b"
 
