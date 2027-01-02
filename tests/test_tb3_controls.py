@@ -421,3 +421,25 @@ def test_b2b_h4_a_confined_build_writes_its_olean_to_a_named_path(tmp_path):
             sizes[name] = len(f.read())
     print("H-4 output bytes (the first Linux olean measure):", sizes)
     assert all(n > 0 for n in sizes.values()), sizes
+
+
+def test_b2c2_h5_a_foreign_statement_is_built_and_its_ranges_read_in_the_door(tmp_path, monkeypatch):
+    """B-2c2 (the sheet's H-5, restated by v-2): the routed part of P12 on Linux, with no Mathlib. copy_closure and
+    build_foreign of a statement under its random name, then the declaration-range read in the door by form 1,
+    parsed with its nonce. No fingerprint is taken here (the replay imports Mathlib, which this job does not hold);
+    the replay runs real in lean-checks through the tie rows (Q-5 (a))."""
+    _require()
+    monkeypatch.setenv("ELAN_HOME", str(Path(os.environ["TB3_TOOLCHAIN"]).parent.parent))
+    import secrets
+    from telperion.missions import foreign_build as FB
+    from telperion.missions import process as P
+    env = _b2a_env(tmp_path)
+    campaign_lean = tmp_path / "b2c2_campaign_lean"
+    campaign_lean.mkdir()
+    module = "TelperionFpBody_" + secrets.token_hex(8)
+    cdir = tmp_path / "b2c2_cdir"
+    FB.copy_closure(campaign_lean, cdir / "src", module, "theorem t : True := trivial\n")
+    assert FB.build_foreign(cdir / "src", module, env_dir=env, build_dir=cdir / "build") == [module]
+    ranges = P._foreign_ranges(cdir / "build", module, env_dir=env)
+    print("H-5 ranges:", ranges)
+    assert ranges.get("t") == (1, 0), ranges

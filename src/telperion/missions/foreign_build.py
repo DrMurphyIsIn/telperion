@@ -154,6 +154,44 @@ def _parsed_order(lean_dir, root_module: str, *, env_dir) -> list[tuple[str, byt
     return order
 
 
+def copy_closure(src_dir, lean_dir, root_module: str, text: str) -> list[str]:
+    """B-2c2 (w-1): a private module tree for build_foreign. `text` is written as `root_module` under the new
+    `lean_dir`, and every module of its local import closure that has a file under `src_dir` is copied to the same
+    relative path, its bytes read once by _read_module (read_output: no-follow, a regular file, under its size
+    limit) and parsed by the same _imports. A module with no file under `src_dir` is left for build_foreign's own
+    parse, which finds it in the pinned env or refuses it. Returns the modules copied, the root first."""
+    src_dir, lean_dir = Path(src_dir), Path(lean_dir)
+    if not _NAME.fullmatch(root_module):
+        raise ForeignBuildRefused("not a plain module name", root_module)
+    lean_dir.mkdir(mode=0o700, parents=True)
+    data = text.encode("utf-8")
+    if len(data) > MODULE_FILE_MAX_BYTES:
+        raise ForeignBuildRefused("a module file is over its size limit", root_module)
+    copied: list[str] = []
+    todo: list[tuple[str, bytes]] = [(root_module, data)]
+    seen = {root_module}
+    while todo:
+        m, raw = todo.pop(0)
+        dest = lean_dir / _relpath(m)
+        dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        dest.write_bytes(raw)
+        copied.append(m)
+        if len(copied) > MODULE_COUNT_MAX:
+            raise ForeignBuildRefused("more modules than the count limit", m)
+        try:
+            deps = _imports(raw.decode("utf-8"), m)
+        except UnicodeDecodeError:
+            raise ForeignBuildRefused("unreadable", m) from None
+        for dep in deps:
+            if dep in seen:
+                continue
+            seen.add(dep)
+            got = _read_module(src_dir, dep)
+            if got is not None:
+                todo.append((dep, got))
+    return copied
+
+
 def build_foreign(lean_dir, root_module: str, *, env_dir, build_dir) -> list[str]:
     """Build `root_module` and its local closure into `build_dir` (see the module's docstring). Returns the modules
     built, in order. Raises ForeignBuildRefused, ForeignBuildFailed, ForeignEnvRefused or ConfineRefused."""

@@ -1651,7 +1651,48 @@ class StatementFingerprints(dict):
         self.trusted_env_sha256 = trusted_env_sha256
 
 
-def compute_statement_fingerprints(root: Path, *, fingerprint_text=None, only=None,
+#: B-2c2 (Q-6): the fixed refusal of --olean-dir for a FOREIGN campaign.
+OLEAN_DIR_FOREIGN = "--olean-dir is refused for a foreign campaign: its modules are built from source"
+
+
+def _foreign_ranges(build_dir: Path, module: str, *, env_dir) -> dict:
+    """B-2c2: the declaration ranges of `module`'s olean in `build_dir`, read in the door. checks' own Ranges script
+    (it imports only Lean) is written into a fresh scratch with a nonce drawn now, after the build, and run by the
+    pinned lean under run_confined, with the build dir a read-only root and the script's stdout a named file (form
+    1), read back through read_output and parsed by checks' parse_ranges. Its limits are a module build's (q-f)."""
+    import secrets
+    import tempfile
+
+    from .. import confine as C
+    from ..checks import fingerprint as FPM
+    from ..verify import BUILD_LIMITS, BUILD_TIMEOUT, _foreign_setup
+
+    pinned, roots, env_allow = _foreign_setup(env_dir)
+    build_dir = Path(build_dir).resolve()
+    olean = build_dir / (module + ".olean")
+    build = C.Root("build", build_dir, build_dir)
+    roots = C.Roots(toolchain=roots.toolchain, env=roots.env, project=roots.project, system=(*roots.system, build))
+    cap = BUILD_LIMITS.file_mb * 1024 * 1024
+    nonce = secrets.token_hex(16)
+    with tempfile.TemporaryDirectory(prefix="telperion_franges_") as d:
+        scratch = Path(d).resolve()
+        script = scratch / "Ranges.lean"
+        script.write_text(FPM._RANGES_SCRIPT.replace("__NONCE__", nonce)
+                          .replace("__OLEAN__", FPM.lean_string_literal(str(olean))), encoding="utf-8")
+        r = C.run_confined([pinned.lean, str(script)], roots=roots, scratch=scratch, env_allow=env_allow,
+                           timeout=float(BUILD_TIMEOUT), limits=BUILD_LIMITS, input_kind=C.InputKind.FOREIGN,
+                           stdout_to="ranges.out")
+        if r.exit != 0 or r.ended_by is not None:
+            tail = " ".join(((r.stderr or "") + (r.stdout or "")).split())[-400:]
+            raise ValueError(f"the declaration-range read failed (exit {r.exit}, ended by {r.ended_by}): {tail}")
+        if not r.no_survivor:                                  # as build_foreign (bb f-2)
+            raise ValueError("the declaration-range read left a process behind")
+        with C.read_output(scratch, "ranges.out", cap) as f:
+            out = f.read(cap + 1).decode("utf-8", "replace")
+    return FPM.parse_ranges(out, nonce)
+
+
+def compute_statement_fingerprints(root: Path, *, input_kind, fingerprint_text=None, only=None,
                                    **lean_kw) -> StatementFingerprints:
     """slug -> statement fingerprint for every node with a statement file, each computed by
     compiling its statement file as its own module with the pinned `lean`, kernel-replaying it
@@ -1679,16 +1720,41 @@ def compute_statement_fingerprints(root: Path, *, fingerprint_text=None, only=No
     modules it imports is trusted (the operator and the node's reader are expected to have read
     it; no record binds that reading to the frozen hashes yet), and could defeat them.
 
-    NOT A SANDBOX: compiling a statement runs its code, and its imports' (see
-    `checks.fingerprint`). A campaign from an untrusted author must be frozen inside the
-    sandbox."""
+    B-2c2 (P12): `input_kind` is required, read once by kind_of. OWN (text a test or we wrote)
+    is compiled as above, with the caller's permissions: NOT A SANDBOX (see
+    `checks.fingerprint`). FOREIGN (a campaign; the CLI's only kind, entry 109): --olean-dir is
+    refused (Q-6); the built-imports check is skipped, since nothing built outside is used
+    (q-b); the pinned env is resolved once here and passed explicitly (q-c); and per node the
+    statement, under a random module name, and the whole local closure of its imports are
+    copied into a private dir (w-1), built there by build_foreign in the Linux door, and its
+    declaration ranges read in the door (_foreign_ranges). checks then replays that build dir
+    alone, given as a `Prebuilt`. The door refuses on macOS (F-MAC) and where no backend exists
+    (F-NOBACKEND); those refusals pass through to the caller unchanged."""
+    import hashlib as _hashlib
+    import secrets
+    import shutil
+    import tempfile
+
+    from .. import confine as C
+    from ..checks import fingerprint as FPM
+    from ..checks.lean_replay import pinned_env
+    from ..verify import BUILD_LIMITS
+    from . import foreign_build as _fb
     from .registry import load_campaign
 
+    kind = C.kind_of(input_kind)
+    foreign = kind is C.InputKind.FOREIGN
     root = Path(root)
     if fingerprint_text is None:
-        from ..checks.fingerprint import run_statement_fingerprint as fingerprint_text
+        fingerprint_text = FPM.run_statement_fingerprint
+    if foreign and tuple(lean_kw.get("untrusted_paths", ()) or ()):
+        raise ValueError(OLEAN_DIR_FOREIGN)
     campaign = load_campaign(root)
-    _project_imports_built(root, campaign, lean_kw.get("untrusted_paths", ()))
+    env_root = None
+    if foreign:
+        env_root = Path(pinned_env(lean_kw.get("trusted_env"), lean_kw.get("elan_home")).root)
+    else:
+        _project_imports_built(root, campaign, lean_kw.get("untrusted_paths", ()))
     out = StatementFingerprints()
     for slug, node in sorted(campaign.nodes.items()):
         path = statement_path(root, node)
@@ -1701,7 +1767,24 @@ def compute_statement_fingerprints(root: Path, *, fingerprint_text=None, only=No
             raise ValueError(f"node {slug!r}: cannot read its statement file ({exc})") from None
         target, mode, line = statement_target_details(_guard_anchors(), text, slug)
         try:
-            fps = fingerprint_text(root / "lean", text, target, mode=mode, **lean_kw)
+            if foreign:
+                cdir = Path(tempfile.mkdtemp(prefix="telperion_fp_"))
+                try:
+                    module = f"{FPM.BODY_MODULE}_{secrets.token_hex(8)}"
+                    _fb.copy_closure(root / "lean", cdir / "src", module, text)
+                    _fb.build_foreign(cdir / "src", module, env_dir=env_root, build_dir=cdir / "build")
+                    cap = BUILD_LIMITS.file_mb * 1024 * 1024
+                    with C.read_output(cdir / "build", module + ".olean", cap) as f:
+                        sha = _hashlib.sha256(f.read(cap + 1)).hexdigest()
+                    pre = FPM.Prebuilt(build_dir=cdir / "build", module=module,
+                                       ranges=_foreign_ranges(cdir / "build", module, env_dir=env_root),
+                                       olean_sha256=sha, env_root=env_root)
+                    fps = fingerprint_text(root / "lean", text, target, mode=mode, input_kind=kind,
+                                           prebuilt=pre, **lean_kw)
+                finally:
+                    shutil.rmtree(cdir, ignore_errors=True)
+            else:
+                fps = fingerprint_text(root / "lean", text, target, mode=mode, input_kind=kind, **lean_kw)
         except (OSError, ValueError) as exc:
             raise ValueError(f"node {slug!r}: statement fingerprint of {target!r} ({mode} mode) "
                              f"failed: {exc}") from None

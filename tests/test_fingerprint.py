@@ -5,6 +5,8 @@ import sys
 import time
 from pathlib import Path
 import pytest
+
+from telperion.confine import InputKind  # B-2c2: the kind of each fingerprint run's text
 from telperion.checks.fingerprint import parse_fingerprints, render_fingerprint_callback
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # shared lean_env helpers
@@ -123,7 +125,7 @@ def _trusted_manifest(request):
 
 def _fp(tmp_text: str, target: str, **kw) -> str:
     from telperion.checks.fingerprint import run_fingerprint_on_text
-    return run_fingerprint_on_text(Path(LEAN_ENV), tmp_text, target, **kw)
+    return run_fingerprint_on_text(Path(LEAN_ENV), tmp_text, target, input_kind=InputKind.OWN, **kw)
 
 
 @pytest.mark.lean
@@ -216,7 +218,8 @@ def test_library_root_spoof_refused(tmp_path, spoof):
     with pytest.raises(ValueError, match=f"library root.*{root}"):
         run_fingerprint(tmp_path, ["Mathlib"], ["t"], wrapper=["false"])
     with pytest.raises(ValueError, match=f"library root.*{root}"):
-        run_fingerprint_on_text(tmp_path, "import Mathlib\ntheorem t : True := trivial\n", "t", wrapper=["false"])
+        run_fingerprint_on_text(tmp_path, "import Mathlib\ntheorem t : True := trivial\n", "t", wrapper=["false"],
+                                input_kind=InputKind.OWN)
     assert not (tmp_path / ".telperion_fingerprint").exists()
 
 
@@ -370,7 +373,8 @@ def test_body_module_is_random_and_dir_per_run(monkeypatch, tmp_path, fake_env):
     fp_ = _fake_lean(monkeypatch, lambda n: f"FP-BEGIN {n} t\nX\nFP-END {n} t\nFP-DONE {n}\n", calls)
     (tmp_path / ".telperion_fingerprint").mkdir()            # a stale fixed-name dir no longer wedges a run
     for _ in range(2):
-        fp_.run_fingerprint_on_text(tmp_path, "theorem t : True := trivial\n", "t", wrapper=[], trusted_env=fake_env)
+        fp_.run_fingerprint_on_text(tmp_path, "theorem t : True := trivial\n", "t", wrapper=[], trusted_env=fake_env,
+                                    input_kind=InputKind.OWN)
     compiles = [c for c, _ in calls if "-o" in c]
     mods = [re.search(r"(TelperionFpBody_[0-9a-f]{16})\.olean$", c[c.index("-o") + 1]).group(1) for c in compiles]
     assert len(mods) == 2 and mods[0] != mods[1]

@@ -38,7 +38,7 @@ RUNNER_TYPES = frozenset({"RunFn", "Runner"})
 HELPERS = frozenset({"run_lean"})
 CLASSES = frozenset({"DOOR", "OWN-TEXT", "SEAM", "OPEN-B2", "ROUTED", "CLOSED", "FOREIGN-PYTHON", "NOT-LEAN"})
 #: bb Q-2: the OPEN-B2 remainder may only shrink. B-2 lowers this number in the commit that routes or closes a place.
-OPEN_B2_LEN = 5
+OPEN_B2_LEN = 4
 HELP_SENTENCE = ("This runs every script the project's manifest lists, as you and with no confinement: use it only "
                  "on a project you trust.")
 
@@ -130,7 +130,7 @@ def inventory(src: Path = SRC) -> dict:
 TABLE = {
     ('cert_meta.py', 'measure_heartbeats', 'subprocess.run', 1): 'ROUTED',
     ('checks/build.py', 'build_module', 'param:runner', 1): 'OWN-TEXT',
-    ('checks/fingerprint.py', '_read_decl_ranges', 'helper:run_lean', 1): 'OPEN-B2',
+    ('checks/fingerprint.py', '_read_decl_ranges', 'helper:run_lean', 1): 'ROUTED',
     ('checks/lean_replay.py', 'run_replay.run', 'helper:run_lean', 1): 'OWN-TEXT',
     ('checks/lean_run.py', 'run_lean', 'subprocess.Popen', 1): 'OWN-TEXT',
     ('cli.py', 'cmd_verify', 'subprocess.run', 1): 'FOREIGN-PYTHON',
@@ -182,9 +182,9 @@ NOTES = {
     ('cert_meta.py', 'measure_heartbeats'):
         "P5: cert_meta's copy of the dev loop; FOREIGN goes to the door (B-2a)",
     ('checks/build.py', 'build_module'):
-        'P11: our rendered text, through run_lean',
+        'P11: our rendered text (FOREIGN statement text goes to build_foreign, B-2c)',
     ('checks/fingerprint.py', '_read_decl_ranges'):
-        'P12: fingerprint on text',
+        "P12: fingerprint on text; FOREIGN is built and its ranges read in the door (B-2c2)",
     ('checks/lean_replay.py', 'run_replay.run'):
         'P11: the replay of built oleans; no foreign code runs',
     ('checks/lean_run.py', 'run_lean'):
@@ -286,6 +286,8 @@ GUARDS = {
     ('missions/compose.py', 'export_sha256'): ('missions/compose.py', 'export_sha256'),
     ('missions/compose.py', 'inspect'): ('missions/compose.py', 'inspect'),
     ('source_mining_challenges.py', 'run_comparator_check'): ('source_mining_challenges.py', 'run_comparator_check'),
+    # B-2c2 (r-1): the routing sits in missions, since checks may not import missions (tests/test_layers.py)
+    ('checks/fingerprint.py', '_read_decl_ranges'): ('missions/process.py', 'compute_statement_fingerprints'),
 }
 #: B-2b: a ROUTED scope may reach the door through one of these helpers, keyed by file, whose own bodies call
 #: run_confined (held by tests/test_tb2b_missions.py F-3); an exact set, not a pattern (bb's door-controls

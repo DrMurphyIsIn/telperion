@@ -343,7 +343,7 @@ REPLAY_CONTROLS = {
         ("AUDIT's targets: each component string data", "checks/audit.py", 320, '"__TARGETS__": names(spec.targets),'),
         ("TIE's rand: 16 lowercase hex characters", "kernel/identity.py", 88,
          'if not re.fullmatch(r"[0-9a-f]{16}", rand or ""):'),
-        ("FP's targets: identifiers or guillemet-quoted", "checks/fingerprint.py", 531,
+        ("FP's targets: identifiers or guillemet-quoted", "checks/fingerprint.py", 559,
          'return "[" + ", ".join(lean_name_literal(n) for n in names) + "]"'),
         ("FP's targets: no closing quote inside a quoted component", "checks/lean_text.py", 24, 'if "»" in p:'),
         ("FP's nonce: its one source on every src path (no check of its own; a note)", "kernel/sections.py", 51,

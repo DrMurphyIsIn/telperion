@@ -111,8 +111,15 @@ its whole process group when it returns (``lean_run``). A fresh 128-bit nonce is
 carried by every marker; Python requires exactly one nonce'd result per target and a final ``FP-DONE <nonce>``, and
 refuses duplicates and foreign markers.
 
-TRUST BOUNDARY: THIS IS NOT A SANDBOX. ``run_fingerprint_on_text``, like any build of untrusted Lean, RUNS that code
-with the caller's permissions: it can read and rewrite any file the caller can (the trusted env's oleans included,
+B-2c2 (P12): ``run_statement_fingerprint`` and ``run_fingerprint_on_text`` take a required ``input_kind``. OWN text
+(ours, or a test's) is compiled here as above. A FOREIGN statement is never compiled here: `mission freeze
+--fingerprints` builds it, and the campaign modules it imports, with build_foreign in the Linux door and reads its
+declaration ranges there (missions.process.compute_statement_fingerprints), then hands this module the build as data,
+``prebuilt``; this module then compiles nothing and replays that build dir alone. FOREIGN without ``prebuilt`` is
+refused before any Lean, and so is OWN with one.
+
+TRUST BOUNDARY: THIS IS NOT A SANDBOX for OWN text. ``run_fingerprint_on_text`` on OWN text, like any build of Lean,
+RUNS that code with the caller's permissions: it can read and rewrite any file the caller can (the trusted env's oleans included,
 which the manifest check then catches only if it happened before the check), open network connections, or ``setsid``
 a daemon that the group reaping cannot see. Untrusted text must only be fingerprinted inside a sandbox (e.g.
 Comparator's Linux sandbox in CI). Nor is the fingerprint a defence against a malicious pinned env; closure_audit
@@ -129,6 +136,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from dataclasses import dataclass
+
+from ..confine import InputKind, kind_of
 from ..trust.policy import LIBRARY_ROOTS as DEFAULT_LIBRARY_ROOTS
 from .lean_text import lean_name_literal, lean_string_literal
 from . import lean_replay
@@ -140,6 +150,24 @@ BODY_MODULE = "TelperionFpBody"
 SIZE_CAP = 2 ** 22
 
 ROOTS_DEF = "def tpRoots : List Name := __ROOTS__\n"
+
+#: B-2c2: the fixed refusals of a mis-paired kind and build (K-5, F-12).
+NEEDS_PREBUILT = "a foreign statement is built in the door; this takes its build only as prebuilt"
+OWN_PREBUILT = "prebuilt is for a foreign statement"
+OTHER_ENV = "the prebuilt build is of another trusted env than this run's"
+
+
+@dataclass(frozen=True)
+class Prebuilt:
+    """B-2c2: a FOREIGN statement module built in the door (missions.process). ``build_dir`` holds ``module``'s
+    olean and those of the campaign modules it imports, and nothing else of the project's; ``ranges`` are the
+    declaration ranges read from that olean in the door; ``olean_sha256`` is the sha256 of the olean bytes read back;
+    ``env_root`` is the pinned env the build used."""
+    build_dir: Path
+    module: str
+    ranges: dict
+    olean_sha256: str
+    env_root: Path
 
 # The Lean helpers, shared by the script and the serializer unit test. They need `tpRoots` in scope.
 HELPERS = """
@@ -717,24 +745,39 @@ def _fingerprint(project: Path, imports: list[str], targets: list[str], wrapper:
                  expect_body_olean: str | None = None, manifest=None, untrusted_paths=(),
                  elan_home=None, memory_mb: int | None = lean_replay.DEFAULT_MEMORY_MB,
                  mode: str = "type", list_declared: bool = False, allow_excepted: bool = False,
-                 excepted_for: "lean_replay.ExceptedFor | None" = None) -> Fingerprints:
+                 excepted_for: "lean_replay.ExceptedFor | None" = None,
+                 prebuilt: "Prebuilt | None" = None) -> Fingerprints:
     """Compile ``body`` (if given) as a randomly named module in a private temp dir, then replay the untrusted
     imports (or the body) and fingerprint ``targets`` in the replay callback, in ``mode`` (``MODES``). ``trusted``
     and ``expect_body_olean`` override the trusted prefixes given to the script and the expected body olean (tests
-    only)."""
+    only). B-2c2: with ``prebuilt`` (a FOREIGN statement built in the door) nothing is compiled and no range is read
+    here; the replay's untrusted path is the prebuilt build dir alone."""
     _check_mode(mode)
     project = Path(project)
     _precheck(project, LIBRARY_ROOTS)
     pinned = pinned_env(trusted_env, elan_home, allow_excepted=allow_excepted, excepted_for=excepted_for)
     prefix = default_wrapper() if wrapper is None else list(wrapper)
+    if prebuilt is not None:
+        if os.path.realpath(prebuilt.env_root) != os.path.realpath(pinned.root):
+            raise ValueError(OTHER_ENV)
+        if tuple(untrusted_paths):                              # Q-6: the caller refuses first; held here too
+            raise ValueError("untrusted olean dirs are refused with a prebuilt build")
     # a project that IS the pinned env adds no submission dir: its own build dir is a trusted prefix
     proj = None if os.path.realpath(project) == pinned.root else project
-    untrusted = submission_paths(proj, untrusted_paths)
-    cdir = Path(tempfile.mkdtemp(prefix="telperion_fp_")) if body is not None else None
+    untrusted = [] if prebuilt is not None else submission_paths(proj, untrusted_paths)
+    cdir = Path(tempfile.mkdtemp(prefix="telperion_fp_")) if body is not None and prebuilt is None else None
     ranges, ranges_sha, module = None, None, None
     try:
         expect = None
-        if body is not None:
+        if prebuilt is not None:
+            module = prebuilt.module
+            if list_declared:
+                ranges, ranges_sha = dict(prebuilt.ranges), prebuilt.olean_sha256
+            untrusted = [os.path.realpath(prebuilt.build_dir)]
+            imports = [module]
+            if expect_body_olean is not None:
+                expect = {module: expect_body_olean}
+        elif body is not None:
             module = f"{BODY_MODULE}_{secrets.token_hex(8)}"
             body_olean = _compile_body(body, module, cdir, [*pinned.entries, *untrusted], prefix, pinned.lean,
                                        timeout, memory_mb)
@@ -820,7 +863,17 @@ def run_fingerprint(project: Path, imports: list[str], targets: list[str], wrapp
                         allow_excepted=allow_excepted, excepted_for=excepted_for)
 
 
-def run_statement_fingerprint(project: Path, text: str, target: str, *, mode: str, wrapper: list[str] | None = None,
+def _paired(input_kind, prebuilt) -> None:
+    """B-2c2 (K-5): the kind first, by kind_of (fail closed), then its pairing with ``prebuilt``, before any Lean."""
+    kind = kind_of(input_kind)
+    if kind is InputKind.FOREIGN and prebuilt is None:
+        raise ValueError(NEEDS_PREBUILT)
+    if kind is InputKind.OWN and prebuilt is not None:
+        raise ValueError(OWN_PREBUILT)
+
+
+def run_statement_fingerprint(project: Path, text: str, target: str, *, mode: str, input_kind,
+                              prebuilt: "Prebuilt | None" = None, wrapper: list[str] | None = None,
                               timeout: int = 1800, trusted_env: Path | None = None, manifest=None,
                               memory_mb: int | None = lean_replay.DEFAULT_MEMORY_MB,
                               untrusted_paths=(), allow_excepted: bool = False,
@@ -829,21 +882,27 @@ def run_statement_fingerprint(project: Path, text: str, target: str, *, mode: st
     `Fingerprints` (``trusted_env_sha256`` included) and, in ``declared``, the statement module's own theorems and
     ``Prop`` definitions as the replay sees them, so the caller can require the target to be its only one.
 
-    NOT A SANDBOX: compiling ``text`` runs its code with the caller's permissions (see the module docstring)."""
+    B-2c2: ``input_kind`` is required. OWN compiles ``text`` here, with the caller's permissions (NOT A SANDBOX, see
+    the module docstring); FOREIGN takes the door's build as ``prebuilt`` and compiles nothing."""
+    _paired(input_kind, prebuilt)
     return _fingerprint(project, [], [target], wrapper, timeout, body=text, trusted_env=trusted_env,
                         manifest=manifest, memory_mb=memory_mb, mode=mode, untrusted_paths=untrusted_paths,
-                        list_declared=True, allow_excepted=allow_excepted, excepted_for=excepted_for)
+                        list_declared=True, allow_excepted=allow_excepted, excepted_for=excepted_for,
+                        prebuilt=prebuilt)
 
 
 def run_fingerprint_on_text(project: Path, text: str, target: str, wrapper: list[str] | None = None,
                             timeout: int = 1800, trusted_env: Path | None = None, manifest=None,
                             memory_mb: int | None = lean_replay.DEFAULT_MEMORY_MB, mode: str = "type",
                             untrusted_paths=(), allow_excepted: bool = False,
-                            excepted_for: "lean_replay.ExceptedFor | None" = None) -> str:
+                            excepted_for: "lean_replay.ExceptedFor | None" = None, *, input_kind,
+                            prebuilt: "Prebuilt | None" = None) -> str:
     """Fingerprint ``target`` as declared in the Lean source ``text``, compiled as its own module and then replayed,
     in ``mode`` (see ``run_fingerprint``). ``untrusted_paths`` are olean dirs the text may import from (replayed).
 
-    NOT A SANDBOX: compiling ``text`` runs its code with the caller's permissions (see the module docstring)."""
+    B-2c2: ``input_kind`` is required. OWN compiles ``text`` here, with the caller's permissions (NOT A SANDBOX, see
+    the module docstring); FOREIGN takes the door's build as ``prebuilt`` and compiles nothing."""
+    _paired(input_kind, prebuilt)
     return _fingerprint(project, [], [target], wrapper, timeout, body=text, trusted_env=trusted_env,
                         manifest=manifest, memory_mb=memory_mb, mode=mode, untrusted_paths=untrusted_paths,
-                        allow_excepted=allow_excepted, excepted_for=excepted_for)[target]
+                        allow_excepted=allow_excepted, excepted_for=excepted_for, prebuilt=prebuilt)[target]
