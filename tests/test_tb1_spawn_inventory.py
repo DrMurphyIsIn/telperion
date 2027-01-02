@@ -38,7 +38,7 @@ RUNNER_TYPES = frozenset({"RunFn", "Runner"})
 HELPERS = frozenset({"run_lean"})
 CLASSES = frozenset({"DOOR", "OWN-TEXT", "SEAM", "OPEN-B2", "ROUTED", "CLOSED", "FOREIGN-PYTHON", "NOT-LEAN"})
 #: bb Q-2: the OPEN-B2 remainder may only shrink. B-2 lowers this number in the commit that routes or closes a place.
-OPEN_B2_LEN = 7
+OPEN_B2_LEN = 5
 HELP_SENTENCE = ("This runs every script the project's manifest lists, as you and with no confinement: use it only "
                  "on a project you trust.")
 
@@ -142,7 +142,6 @@ TABLE = {
     ('cli.py', 'cmd_kernel_policy_check', 'subprocess.run', 1): 'NOT-LEAN',
     ('closure_audit.py', 'run_closure_audit', 'subprocess.run', 1): 'CLOSED',
     ('confine_bwrap.py', 'BwrapBackend._spawn', 'subprocess.Popen', 1): 'DOOR',
-    ('evolve/kernel.py', 'kernel_check_family', 'subprocess.run', 1): 'OPEN-B2',
     ('freeze_manifest.py', '_git', 'subprocess.run', 1): 'NOT-LEAN',
     ('freeze_manifest.py', '_package_record', 'subprocess.run', 1): 'NOT-LEAN',
     ('islands.py', '_dirty_clone_problem', 'param:run', 1): 'NOT-LEAN',
@@ -173,7 +172,7 @@ TABLE = {
     ('prove2me/attempt.py', 'lake_build', 'param:runner', 2): 'OPEN-B2',
     ('prove2me/workspace.py', 'Workspace.sync_official', 'subprocess.run', 1): 'NOT-LEAN',
     ('prove2me/workspace.py', 'Workspace.sync_official', 'subprocess.run', 2): 'NOT-LEAN',
-    ('source_mining_challenges.py', 'run_comparator_check', 'subprocess.run', 1): 'OPEN-B2',
+    ('source_mining_challenges.py', 'run_comparator_check', 'subprocess.run', 1): 'CLOSED',
     ('status.py', 'generate_status', 'subprocess.run', 1): 'FOREIGN-PYTHON',
     ('verify.py', 'verify_lean', 'subprocess.run', 1): 'ROUTED',
     ('verify.py', 'verify_lean', 'subprocess.run', 2): 'ROUTED',
@@ -204,8 +203,6 @@ NOTES = {
         "P13: direct mode; closed for FOREIGN (B-2a)",
     ('confine_bwrap.py', 'BwrapBackend._spawn'):
         "the door's bubblewrap backend: its one spawn (B-3)",
-    ('evolve/kernel.py', 'kernel_check_family'):
-        'P15: an evolved genome is a proposal',
     ('freeze_manifest.py', '_git'):
         'git',
     ('freeze_manifest.py', '_package_record'):
@@ -249,7 +246,7 @@ NOTES = {
     ('prove2me/workspace.py', 'Workspace.sync_official'):
         'git clone / pull',
     ('source_mining_challenges.py', 'run_comparator_check'):
-        'P3: Comparator on mined repositories',
+        "P3: Comparator on mined repositories; FOREIGN is closed (F-CLOSED), OWN runs (B-2c1)",
     ('status.py', 'generate_status'):
         "s-5: the user's own project only; help says so (Q-5)",
     ('verify.py', 'verify_lean'):
@@ -288,6 +285,7 @@ GUARDS = {
     ('missions/nanoda_direct.py', 'run_direct'): ('missions/nanoda_direct.py', 'run_direct'),
     ('missions/compose.py', 'export_sha256'): ('missions/compose.py', 'export_sha256'),
     ('missions/compose.py', 'inspect'): ('missions/compose.py', 'inspect'),
+    ('source_mining_challenges.py', 'run_comparator_check'): ('source_mining_challenges.py', 'run_comparator_check'),
 }
 #: B-2b: a ROUTED scope may reach the door through one of these helpers, keyed by file, whose own bodies call
 #: run_confined (held by tests/test_tb2b_missions.py F-3); an exact set, not a pattern (bb's door-controls

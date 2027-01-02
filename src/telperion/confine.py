@@ -61,7 +61,8 @@ REFUSAL: dict[str, str] = {
 OUTPUT_WHY: frozenset[str] = frozenset({"not a relative path", "missing", "not a regular file", "a symbolic link",
                                         "over its size limit", "unreadable"})
 #: B-2a k-3: the fixed set of F-CLOSED's `place`, with no path and no interpolation (as WHAT_SET).
-CLOSED_SET: frozenset[str] = frozenset({"the warm server", "the closure audit's direct mode"})
+CLOSED_SET: frozenset[str] = frozenset({"the warm server", "the closure audit's direct mode",
+                                        "the mined repository's comparator"})          # B-2c1 (P3)
 #: The names a caller may ask to pass in. PATH, HOME, LANG and TZ are the door's own.
 ENV_ALLOW: frozenset[str] = frozenset({"LEAN_PATH"})
 #: The allowed names whose value is a list of paths (colon-separated): each entry must lie inside a declared root.

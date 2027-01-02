@@ -14,6 +14,7 @@ from telperion.source_mining_challenges import (  # noqa: E402
     parse_challenge_config, run_comparator_check,
 )
 from telperion.source_mining_github import GITHUB_REPOS  # noqa: E402
+from telperion.confine import InputKind  # noqa: E402  (B-2c1)
 
 _NS_CFG = {
     "challenge_module": "ComparatorChallenges.NavierStokes",
@@ -76,7 +77,8 @@ def test_build_source_env_gating(tmp_path, monkeypatch):
 def test_run_comparator_skips_without_lakefile(tmp_path, monkeypatch):
     # even with lake on PATH, a repo without a lakefile is an honest skip
     repo = _mk_repo(tmp_path)
-    res = run_comparator_check(repo, repo / "ComparatorChallenges" / "NavierStokes.json")
+    res = run_comparator_check(repo, repo / "ComparatorChallenges" / "NavierStokes.json",
+                               input_kind=InputKind.OWN)                  # B-2c1: a fixture repository of our own
     assert res["status"] == "skipped"
 
 

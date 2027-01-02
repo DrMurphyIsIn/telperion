@@ -29,6 +29,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from .confine import ConfineRefused, InputKind, kind_of
+
 from .source_mining import LEAD_FORMALIZED, Source
 
 #: The conventional directory (openai/NavierStokesAndEuler, zeta-23-lean, and
@@ -102,9 +104,14 @@ def challenge_source(repo_path: str | Path, repo: str) -> Source:
 
 
 def run_comparator_check(repo_path: str | Path, config_path: str | Path,
-                         timeout: int = 3600) -> dict:
+                         timeout: int = 3600, *, input_kind) -> dict:
     """OPTIONALLY run ``lake exe comparator <config>`` in the repo, returning
-    ``{status: verified|failed|skipped, ...}``.
+    ``{status: verified|failed|skipped|refused, ...}``.
+
+    B-2c1 (P3): ``input_kind`` is required. A mined repository is FOREIGN: its lakefile would be evaluated and its
+    own comparator executable run, with no confined form until the Comparator front (B-4). So FOREIGN is refused
+    (F-CLOSED, "the mined repository's comparator") first, before the two "skipped" checks, as
+    ``{status: refused, reason: ...}``. OWN (a repository of our own) keeps the path below.
 
     Honest gating: requires ``lake`` on PATH and a lakefile in the repo —
     otherwise returns ``status: skipped`` with the reason (mirrors the Zulip
@@ -112,6 +119,9 @@ def run_comparator_check(repo_path: str | Path, config_path: str | Path,
     comparator toolchain (lean4export + nanoda + landrun) re-checked the
     statement — independent of this process's trust in the repo's CI.
     """
+    if kind_of(input_kind) is InputKind.FOREIGN:
+        return {"status": "refused",
+                "reason": ConfineRefused("F-CLOSED", place="the mined repository's comparator").reason}
     root = Path(repo_path)
     if shutil.which("lake") is None:
         return {"status": "skipped", "reason": "lake not on PATH"}
